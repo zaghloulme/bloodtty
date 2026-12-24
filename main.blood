@@ -36,6 +36,15 @@ priv shareable extern service BtLaunchSys {
     fn quit_requested() -> i32 = "bt_quit_requested"
 }
 
+@target(os: "macos")
+priv shareable extern service BtMacSys {
+    fn set_secure_input(on: i32) -> i32 = "bt_mac_secure_input_set"
+    fn quicklook_show(path: [u8]) -> i32 = "bt_mac_quicklook_show"
+    fn set_apple_script_enabled(on: i32) -> i32 = "bt_mac_apple_set_enabled"
+    fn set_shortcuts_policy(policy: i32) -> i32 = "bt_mac_shortcuts_set_policy"
+    fn apple_take_text(host: u64, mut out: [u8]) -> u64 = "bt_mac_apple_take_text"
+}
+
 priv struct DmApp {
     pane: ui.terminal.PaneState,
     top_inset: f32,
@@ -1737,6 +1746,11 @@ priv fn dm_run_single(parsed: DmArgs) -> u8
 
 priv const bt_UI_QUIT_APP: u32 = ui.QUIT_APP
 priv const bt_UI_EV_REOPEN: u32 = ui.EV_REOPEN
+priv const bt_UI_EV_MENU: u32 = 20u32
+priv const bt_UI_EV_APPLE: u32 = 21u32
+priv const bt_APPLE_TEXT_CAP: u64 = 8192u64
+priv const bt_STATE_AUTOSAVE_NS: u64 = 10_000_000_000u64
+priv const bt_STATE_REL_PATH: str = "Library/Application Support/com.anomaly.bloodtty/state.toml"
 priv const bt_QUICK_HOTKEY_ID: u64 = 1u64
 priv const bt_CONFIG_POLL_NS: u64 = 500_000_000u64
 priv const bt_BELL_FLASH_NS: u64 = 140_000_000u64
@@ -1835,6 +1849,27 @@ priv struct BtWin {
     last_present_ns: u64 = 0u64,
 }
 
+priv struct BtStateTab {
+    title: str,
+    focused: u64,
+    tree: str,
+    cwds: Vec<str>,
+}
+
+priv struct BtStateWindow {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    active_tab: u64,
+    tabs: Vec<BtStateTab>,
+}
+
+priv struct BtState {
+    focused: u64,
+    windows: Vec<BtStateWindow>,
+}
+
 priv struct BtApp {
     is_demo: bool,
     is_headless: bool,
@@ -1865,6 +1900,10 @@ priv struct BtApp {
     last_quit_token: i32 = 0i32,
     quit_prompted_this_tick: bool = false,
     quitting: bool = false,
+    pending_restore: Option<BtState> = .None,
+    secure_input_manual: bool = false,
+    secure_input_active: bool = false,
+    last_state_save_ns: u64 = 0u64,
     inline_locals: Vec<BtInlineLocal>,
     ev_buf: buf<ui.engine.HostEvent>,
     rx_buf: std.bytes.Bytes,
@@ -2044,6 +2083,777 @@ priv fn bt_fmt_u64_toml(v: u64) -> str {
     let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(20u64)
     out.push_u64(v)
     out.into_str_lossy()
+}
+
+priv fn bt_cfg_bool(cfg: BtConfig, key: str, default_v: bool) -> bool {
+    match cfg_ghostty_get(cfg, key) {
+        .Some(v) => {
+            let l: str = std.text.ascii_lower_str(v.trim())
+            !(l == "false" || l == "0" || l == "no" || l == "off")
+        }
+        .None => default_v,
+    }
+}
+
+priv fn bt_path_exists(path: str) -> bool needs { std.sys.Fs } {
+    if path.len() == 0u64 {
+        return false
+    }
+    try {
+        let _ = std.sys.Fs.stat(path)?
+        true
+    } catch {
+        std.sys.IoError { .. } => false,
+    }
+}
+
+priv fn bt_state_path(home: str) -> str {
+    if home.is_empty() {
+        return ""
+    }
+    cio_join_rel(home, bt_STATE_REL_PATH, '/')
+}
+
+priv fn bt_state_remove(home: str) needs { std.sys.Fs } {
+    let path: str = bt_state_path(home)
+    if path.is_empty() {
+        return
+    }
+    try {
+        std.sys.Fs.remove(path)?
+    } catch {
+        std.sys.IoError { .. } => {}
+    }
+}
+
+priv fn bt_state_tree_str(tab: LyTab, idx: u64, depth: u64) -> str {
+    if depth > 64u64 || idx >= tab.nodes.len() {
+        return "L"
+    }
+    match tab.nodes[idx] {
+        LyNode.Leaf { .. } => "L",
+        LyNode.Split { dir, ratio, first, second, .. } => {
+            let d: str = if dir is SplitDir.Horizontal { "H" } else { "V" }
+            let r: f32 = if std.f32.is_finite(ratio) { ch_clamp_f32(ratio, 0.1, 0.9) } else { 0.5 }
+            let rs: str = bt_fmt_f32_toml(r)
+            let a: str = bt_state_tree_str(tab, first, depth + 1u64)
+            let b: str = bt_state_tree_str(tab, second, depth + 1u64)
+            let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(d.len() + rs.len() + a.len() + b.len() + 4u64)
+            out.push_str(a)
+            out.push_byte(' ')
+            out.push_str(b)
+            out.push_byte(' ')
+            out.push_str(d)
+            out.push_byte(' ')
+            out.push_str(rs)
+            out.into_str_lossy()
+        }
+    }
+}
+
+priv fn bt_state_panes_in_tree(nodes: [LyNode], root: u64) -> Vec<PaneId> {
+    let out: Vec<PaneId> = Vec.with_capacity<PaneId>(8u64)
+    let stack: Vec<u64> = Vec.with_capacity<u64>(8u64)
+    if root < nodes.len() {
+        stack.push(root)
+    }
+    let guard: u64 = 0u64
+    while stack.try_pop() is .Some(idx) {
+        if idx >= nodes.len() || guard >= 512u64 {
+            continue
+        }
+        guard += 1u64
+        match nodes[idx] {
+            .Leaf { pane } => out.push(pane),
+            .Split { first, second, .. } => {
+                stack.push(second)
+                stack.push(first)
+            }
+        }
+    }
+    out
+}
+
+priv fn bt_state_serialize(app: BtApp) -> str needs { ui.WindowHost } {
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(2048u64)
+    out.push_str("version = 1\n")
+    let std_n: u64 = 0u64
+    let focused_idx: u64 = 0u64
+    let wi: u64 = 0u64
+    while wi < app.wins.len() {
+        if !app.wins[wi].model.is_quick {
+            if app.wins[wi].model.win_id == app.focused_win_id {
+                focused_idx = std_n
+            }
+            std_n += 1u64
+        }
+        wi += 1u64
+    }
+    out.push_str("focused = ")
+    out.push_str(bt_fmt_u64_toml(focused_idx))
+    out.push_byte('\n')
+    wi = 0u64
+    while wi < app.wins.len() && wi < 64u64 {
+        if !app.wins[wi].model.is_quick && app.wins[wi].model.ws.tabs.len() > 0u64 {
+            let ox: f32 = 0.0
+            let oy: f32 = 0.0
+            if app.wins[wi].sh.panel_origin() is .Some(p) {
+                ox = p.0
+                oy = p.1
+            }
+            let ww: f32 = app.wins[wi].model.win_w
+            let wh: f32 = app.wins[wi].model.win_h
+            let sx: f32 = if std.f32.is_finite(ox) { ox } else { 0.0 }
+            let sy: f32 = if std.f32.is_finite(oy) { oy } else { 0.0 }
+            let sw: f32 = if std.f32.is_finite(ww) && ww >= 10.0 { ww } else { 800.0 }
+            let shh: f32 = if std.f32.is_finite(wh) && wh >= 10.0 { wh } else { 600.0 }
+            out.push_str("\n[[windows]]\n")
+            out.push_str("x = ")
+            out.push_str(bt_fmt_f32_toml(sx))
+            out.push_byte('\n')
+            out.push_str("y = ")
+            out.push_str(bt_fmt_f32_toml(sy))
+            out.push_byte('\n')
+            out.push_str("w = ")
+            out.push_str(bt_fmt_f32_toml(sw))
+            out.push_byte('\n')
+            out.push_str("h = ")
+            out.push_str(bt_fmt_f32_toml(shh))
+            out.push_byte('\n')
+            let active_tab: u64 = if app.wins[wi].model.ws.active < app.wins[wi].model.ws.tabs.len() {
+                app.wins[wi].model.ws.active
+            } else {
+                0u64
+            }
+            out.push_str("active_tab = ")
+            out.push_str(bt_fmt_u64_toml(active_tab))
+            out.push_byte('\n')
+            let ti: u64 = 0u64
+            while ti < app.wins[wi].model.ws.tabs.len() && ti < 64u64 {
+                let tab: LyTab = app.wins[wi].model.ws.tabs[ti]
+                let panes: Vec<PaneId> = bt_state_panes_in_tree(tab.nodes.view_of(), tab.root)
+                let focus_idx: u64 = {
+                    let k: u64 = 0u64
+                    let found: u64 = 0u64
+                    while k < panes.len() {
+                        if panes[k] == tab.focused {
+                            found = k
+                            break
+                        }
+                        k += 1u64
+                    }
+                    found
+                }
+                out.push_str("\n[[windows.tabs]]\n")
+                out.push_str("title = ")
+                let ttl: str = match tab.title {
+                    .Some(t) => t.clone(),
+                    .None => "",
+                }
+                out.push_str(toml.format_toml_string(ttl))
+                out.push_byte('\n')
+                out.push_str("focused = ")
+                out.push_str(bt_fmt_u64_toml(focus_idx))
+                out.push_byte('\n')
+                out.push_str("tree = ")
+                let tree: str = bt_state_tree_str(tab, tab.root, 0u64)
+                out.push_str(toml.format_toml_string(tree))
+                out.push_byte('\n')
+                out.push_str("cwds = [")
+                let pi: u64 = 0u64
+                while pi < panes.len() {
+                    if pi > 0u64 {
+                        out.push_str(", ")
+                    }
+                    let cwd: str = if bt_find_pane_idx(app.wins[wi].model.panes.view_of(), panes[pi]) is .Some(px) {
+                        app.wins[wi].model.panes[px].cwd.clone()
+                    } else {
+                        ""
+                    }
+                    out.push_str(toml.format_toml_string(cwd))
+                    pi += 1u64
+                }
+                out.push_str("]\n")
+                ti += 1u64
+            }
+        }
+        wi += 1u64
+    }
+    out.into_str_lossy()
+}
+
+priv fn bt_state_save(app: BtApp) -> bool needs { ui.WindowHost, std.sys.Fs } {
+    let path: str = bt_state_path(app.home)
+    if path.is_empty() {
+        return false
+    }
+    let text: str = bt_state_serialize(app)
+    if text.len() > 1_048_576u64 {
+        return false
+    }
+    let dir: str = cio_join_rel(app.home, "Library/Application Support/com.anomaly.bloodtty", '/')
+    let made: bool = try {
+        std.sys.Fs.make_dir_all(dir)?
+        true
+    } catch {
+        std.sys.IoError { .. } => false,
+    }
+    if !made {
+        return false
+    }
+    let bytes: std.bytes.Bytes = std.bytes.Bytes.with_capacity(text.len())
+    bytes.push_str(text)
+    try {
+        std.sys.Fs.write_atomic(path, bytes.view_of())?
+        true
+    } catch {
+        std.sys.IoError { .. } => false,
+    }
+}
+
+priv fn bt_state_parse_tree(mut ws: LyWorkspace, tree: str) -> Option<(Vec<LyNode>, u64)> {
+    if tree.len() > 65536u64 {
+        return .None
+    }
+    let tokens: Vec<str> = std.text.split_whitespace(tree)
+    let nodes: Vec<LyNode> = Vec.with_capacity<LyNode>(16u64)
+    let stack: Vec<u64> = Vec.with_capacity<u64>(16u64)
+    let ti: u64 = 0u64
+    while ti < tokens.len() {
+        let tok: str = tokens[ti].clone()
+        if tok == "L" {
+            if nodes.len() >= 128u64 || stack.len() >= 128u64 {
+                return .None
+            }
+            let pane: PaneId = ly_alloc_pane(mut ws)
+            let idx: u64 = nodes.len()
+            nodes.push(LyNode.Leaf { pane })
+            stack.push(idx)
+            ti += 1u64
+        } else if tok == "H" || tok == "V" {
+            if ti + 1u64 >= tokens.len() || stack.len() < 2u64 || nodes.len() >= 128u64 {
+                return .None
+            }
+            let ratio_opt: Option<f32> = try {
+                .Some(std.num.parse_f32(tokens[ti + 1u64])?)
+            } catch {
+                std.Malformed { .. } => .None,
+            }
+            let .Some(rraw) = ratio_opt else {
+                return .None
+            }
+            let ratio: f32 = ch_clamp_f32(rraw, 0.1, 0.9)
+            let .Some(second) = stack.try_pop() else {
+                return .None
+            }
+            let .Some(first) = stack.try_pop() else {
+                return .None
+            }
+            let id: SplitId = ly_alloc_split(mut ws)
+            let dir: SplitDir = if tok == "H" { SplitDir.Horizontal } else { SplitDir.Vertical }
+            let idx: u64 = nodes.len()
+            nodes.push(LyNode.Split { id, dir, ratio, first, second })
+            stack.push(idx)
+            ti += 2u64
+        } else {
+            return .None
+        }
+    }
+    if stack.len() != 1u64 {
+        return .None
+    }
+    let root: u64 = stack[0u64]
+    .Some((move nodes, root))
+}
+
+priv fn bt_state_build_ws(saved: BtStateWindow, home: str) -> Option<(LyWorkspace, Vec<(PaneId, str)>)> {
+    let ws: LyWorkspace = LyWorkspace {
+        tabs: Vec.with_capacity<LyTab>(saved.tabs.len()),
+        active: 0u64,
+        next_pane: 1u64,
+        next_tab: 1u64,
+        next_split: 1u64,
+        next_seq: 1u64,
+    }
+    let spawns: Vec<(PaneId, str)> = Vec.with_capacity<(PaneId, str)>(8u64)
+    let ti: u64 = 0u64
+    while ti < saved.tabs.len() && ti < 64u64 {
+        let tab_saved: BtStateTab = saved.tabs[ti].clone()
+        let parsed: Option<(Vec<LyNode>, u64)> = bt_state_parse_tree(mut ws, tab_saved.tree.clone())
+        let .Some(parsed_pair) = move parsed else {
+            return .None
+        }
+        let (nodes, root) = move parsed_pair
+        let panes: Vec<PaneId> = bt_state_panes_in_tree(nodes.view_of(), root)
+        if panes.len() == 0u64 {
+            return .None
+        }
+        let focus_idx: u64 = if tab_saved.focused < panes.len() { tab_saved.focused } else { 0u64 }
+        let title_opt: Option<str> = if tab_saved.title.len() > 0u64 { .Some(tab_saved.title.clone()) } else { .None }
+        let tab_id: TabId = ly_alloc_tab(mut ws)
+        let seq: u64 = ly_alloc_seq(mut ws)
+        let tab: LyTab = LyTab {
+            id: tab_id,
+            root,
+            nodes: move nodes,
+            focused: panes[focus_idx],
+            zoomed: .None,
+            title: move title_opt,
+            unread: false,
+            mru_seq: seq,
+        }
+        ws.tabs.push(move tab)
+        let pi: u64 = 0u64
+        while pi < panes.len() {
+            let cwd: str = if pi < tab_saved.cwds.len() && tab_saved.cwds[pi].len() > 0u64 {
+                tab_saved.cwds[pi].clone()
+            } else {
+                home.clone()
+            }
+            let pair: (PaneId, str) = (panes[pi], move cwd)
+            spawns.push(move pair)
+            pi += 1u64
+        }
+        ti += 1u64
+    }
+    if ws.tabs.len() == 0u64 {
+        return .None
+    }
+    ws.active = if saved.active_tab < ws.tabs.len() { saved.active_tab } else { 0u64 }
+    .Some((move ws, move spawns))
+}
+
+priv fn bt_state_load(home: str) -> Option<BtState> needs { std.sys.Fs } {
+    let path: str = bt_state_path(home)
+    if path.is_empty() {
+        return .None
+    }
+    let src_opt: Option<str> = try {
+        .Some(std.sys.Fs.read_text(path)?)
+    } catch {
+        std.sys.IoError { .. } => .None,
+        std.Malformed { .. } => .None,
+    }
+    let .Some(src) = src_opt else {
+        return .None
+    }
+    if src.len() > 1_048_576u64 {
+        return .None
+    }
+    let parsed: Result<toml.Value, toml.Error> = try {
+        .Ok(toml.parse(src)?)
+    } catch {
+        e => .Err(e)
+    }
+    let doc: toml.Value = match move parsed {
+        .Ok(v) => v,
+        .Err(_) => return .None,
+    }
+    match toml.Value.get_int(doc, "version") {
+        .Some(v) => if v != 1i64 { return .None },
+        .None => return .None,
+    }
+    let focused: u64 = match toml.Value.get_int(doc, "focused") {
+        .Some(v) => if v >= 0i64 { v.to_u64() } else { 0u64 },
+        .None => 0u64,
+    }
+    let wins_opt: Option<Vec<toml.Value>> = toml.Value.get_array(doc, "windows")
+    let .Some(wins_arr) = wins_opt else {
+        return .None
+    }
+    let wins_out: Vec<BtStateWindow> = Vec.with_capacity<BtStateWindow>(4u64)
+    let wi: u64 = 0u64
+    while wi < wins_arr.len() && wi < 8u64 {
+        let wv: toml.Value = wins_arr[wi].clone()
+        let x: f32 = match toml.Value.get_float(wv, "x") {
+            .Some(f) => if std.f64.is_finite(f) { f.to_f32() } else { 0.0 },
+            .None => 0.0,
+        }
+        let y: f32 = match toml.Value.get_float(wv, "y") {
+            .Some(f) => if std.f64.is_finite(f) { f.to_f32() } else { 0.0 },
+            .None => 0.0,
+        }
+        let w: f32 = match toml.Value.get_float(wv, "w") {
+            .Some(f) => if std.f64.is_finite(f) { f.to_f32() } else { 800.0 },
+            .None => 800.0,
+        }
+        let h: f32 = match toml.Value.get_float(wv, "h") {
+            .Some(f) => if std.f64.is_finite(f) { f.to_f32() } else { 600.0 },
+            .None => 600.0,
+        }
+        let active_tab: u64 = match toml.Value.get_int(wv, "active_tab") {
+            .Some(v) => if v >= 0i64 { v.to_u64() } else { 0u64 },
+            .None => 0u64,
+        }
+        let tabs_opt: Option<Vec<toml.Value>> = toml.Value.get_array(wv, "tabs")
+        let .Some(tabs_arr) = tabs_opt else {
+            wi += 1u64
+            continue
+        }
+        let tabs_out: Vec<BtStateTab> = Vec.with_capacity<BtStateTab>(tabs_arr.len())
+        let ti: u64 = 0u64
+        while ti < tabs_arr.len() && ti < 64u64 {
+            let tv: toml.Value = tabs_arr[ti].clone()
+            let title: str = match toml.Value.get_str(tv, "title") {
+                .Some(s) => if s.len() <= 4096u64 { s.clone() } else { "" },
+                .None => "",
+            }
+            let focused_tab: u64 = match toml.Value.get_int(tv, "focused") {
+                .Some(v) => if v >= 0i64 { v.to_u64() } else { 0u64 },
+                .None => 0u64,
+            }
+            let tree: str = match toml.Value.get_str(tv, "tree") {
+                .Some(s) => s.clone(),
+                .None => "",
+            }
+            let cwds_out: Vec<str> = Vec.with_capacity<str>(8u64)
+            if toml.Value.get_array(tv, "cwds") is .Some(cwds_arr) {
+                let ci: u64 = 0u64
+                while ci < cwds_arr.len() && ci < 128u64 {
+                    let cv: toml.Value = cwds_arr[ci].clone()
+                    if cv is toml.Value.Str { v: s } {
+                        if s.len() <= 4096u64 {
+                            cwds_out.push(s.clone())
+                        } else {
+                            cwds_out.push("")
+                        }
+                    } else {
+                        cwds_out.push("")
+                    }
+                    ci += 1u64
+                }
+            }
+            tabs_out.push(BtStateTab {
+                title,
+                focused: focused_tab,
+                tree,
+                cwds: move cwds_out,
+            })
+            ti += 1u64
+        }
+        if tabs_out.len() > 0u64 {
+            wins_out.push(BtStateWindow {
+                x,
+                y,
+                w,
+                h,
+                active_tab,
+                tabs: move tabs_out,
+            })
+        }
+        wi += 1u64
+    }
+    if wins_out.len() == 0u64 {
+        return .None
+    }
+    .Some(BtState {
+        focused,
+        windows: move wins_out,
+    })
+}
+
+priv fn bt_secure_input_desired(app: BtApp) -> bool {
+    if !(std.os.target() is .MacOs) || app.is_headless || app.is_demo {
+        return false
+    }
+    if app.secure_input_manual {
+        return true
+    }
+    if !bt_cfg_bool(app.cfg, "macos-auto-secure-input", true) {
+        return false
+    }
+    if app.wins.len() == 0u64 {
+        return false
+    }
+    let wi: u64 = if app.focused_win_id != 0u64 {
+        match bt_find_win_idx(app.wins.view_of(), app.focused_win_id) {
+            .Some(i) => i,
+            .None => 0u64,
+        }
+    } else {
+        0u64
+    }
+    if wi >= app.wins.len() || app.wins[wi].model.is_quick || !app.wins[wi].model.is_focused {
+        return false
+    }
+    if ly_active_pane(app.wins[wi].model.ws) is .Some(pid) {
+        if bt_find_pane_idx(app.wins[wi].model.panes.view_of(), pid) is .Some(pi) {
+            return app.wins[wi].model.panes[pi].state.is_password_input()
+        }
+    }
+    false
+}
+
+priv fn bt_sync_secure_input(mut app: BtApp, win_id: u64, now_ns: u64, toast_on_change: bool) needs { BtMacSys } {
+    if !(std.os.target() is .MacOs) {
+        return
+    }
+    let desired: bool = bt_secure_input_desired(app)
+    if desired == app.secure_input_active {
+        return
+    }
+    let res: i32 = BtMacSys.set_secure_input(if desired { 1i32 } else { 0i32 })
+    app.secure_input_active = res != 0i32
+    let i: u64 = 0u64
+    while i < app.wins.len() {
+        app.wins[i].model.secure_input_active = app.secure_input_active
+        app.wins[i].model.dirty = true
+        i += 1u64
+    }
+    if toast_on_change {
+        let msg: str = if app.secure_input_active { "Secure keyboard entry on" } else { "Secure keyboard entry off" }
+        bt_set_toast(mut app, win_id, msg, now_ns)
+    }
+}
+
+priv fn bt_sync_mac_policies(app: BtApp) needs { BtMacSys } {
+    if !(std.os.target() is .MacOs) {
+        return
+    }
+    let as_on: bool = bt_cfg_bool(app.cfg, "macos-applescript", true)
+    let _ = BtMacSys.set_apple_script_enabled(if as_on { 1i32 } else { 0i32 })
+    let sc: str = match cfg_ghostty_get(app.cfg, "macos-shortcuts") {
+        .Some(v) => std.text.ascii_lower_str(v.trim()),
+        .None => "ask",
+    }
+    let pol: i32 = if sc == "allow" {
+        1i32
+    } else if sc == "deny" {
+        2i32
+    } else {
+        0i32
+    }
+    let _ = BtMacSys.set_shortcuts_policy(pol)
+}
+
+priv fn bt_apple_take_text(host: u64) -> str needs { BtMacSys } {
+    if !(std.os.target() is .MacOs) {
+        return ""
+    }
+    let buf: buf<u8> = std.buf.filled<u8>(bt_APPLE_TEXT_CAP, 0u8)
+    let dst: [u8] = std.buf.slice_u8_mut(mut buf, 0u64, bt_APPLE_TEXT_CAP)
+    let got: u64 = BtMacSys.apple_take_text(host, mut dst)
+    if got == 0u64 || got > bt_APPLE_TEXT_CAP {
+        return ""
+    }
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(got)
+    let i: u64 = 0u64
+    while i < got {
+        out.push_byte(buf.get(i))
+        i += 1u64
+    }
+    out.into_str_lossy()
+}
+
+priv fn bt_quicklook_path(app: BtApp, win_id: u64) -> Option<str> needs { std.sys.Fs } {
+    let .Some(wi) = bt_find_win_idx(app.wins.view_of(), win_id) else {
+        return .None
+    }
+    let .Some(pid) = ly_active_pane(app.wins[wi].model.ws) else {
+        return .None
+    }
+    let .Some(pi) = bt_find_pane_idx(app.wins[wi].model.panes.view_of(), pid) else {
+        return .None
+    }
+    if app.wins[wi].model.panes[pi].state.hover is .Some(h) {
+        if h.target is ui.terminal.LinkTarget.File { path, .. } {
+            if bt_path_exists(path) {
+                return .Some(path.clone())
+            }
+        }
+    }
+    if app.wins[wi].model.panes[pi].state.selection is .Some(_) {
+        let sel: str = app.wins[wi].model.panes[pi].state.term.selected_text()
+        let trimmed: str = sel.trim()
+        if trimmed.len() > 0u64 && trimmed.len() <= 4096u64 {
+            let clean: bool = true
+            let k: u64 = 0u64
+            while k < trimmed.len() {
+                let b: u8 = trimmed.byte(k)
+                if b == '\n' || b == '\r' || b == 0u8 {
+                    clean = false
+                    break
+                }
+                k += 1u64
+            }
+            if clean {
+                let candidate: str = if trimmed.starts_with("~/") && app.home.len() > 0u64 {
+                    std.text.concat(app.home, trimmed[1u64..trimmed.len()])
+                } else if trimmed.starts_with("/") {
+                    trimmed.clone()
+                } else if app.wins[wi].model.panes[pi].cwd.len() > 0u64 {
+                    std.text.concat(app.wins[wi].model.panes[pi].cwd, std.text.concat("/", trimmed))
+                } else {
+                    ""
+                }
+                if candidate.len() > 0u64 && bt_path_exists(candidate) {
+                    return .Some(candidate)
+                }
+            }
+        }
+    }
+    let cwd: str = app.wins[wi].model.panes[pi].cwd.clone()
+    if cwd.len() > 0u64 && bt_path_exists(cwd) {
+        return .Some(cwd)
+    }
+    .None
+}
+
+priv fn bt_open_quick_look(mut app: BtApp, win_id: u64, now_ns: u64) needs { BtMacSys, std.sys.Fs } {
+    if !(std.os.target() is .MacOs) {
+        bt_set_toast(mut app, win_id, "Quick Look is only available on macOS", now_ns)
+        return
+    }
+    match bt_quicklook_path(app, win_id) {
+        .Some(path) => {
+            let bytes: Vec<u8> = std.bytes.of_str(path)
+            let ok: bool = BtMacSys.quicklook_show(bytes.view_of()) == 1i32
+            if !ok {
+                bt_set_toast(mut app, win_id, "Could not preview path", now_ns)
+            }
+        }
+        .None => bt_set_toast(mut app, win_id, "No file to preview", now_ns),
+    }
+}
+
+priv fn bt_secure_input_shutdown() needs { BtMacSys } {
+    if !(std.os.target() is .MacOs) {
+        return
+    }
+    let _ = BtMacSys.set_secure_input(0i32)
+}
+
+priv fn bt_state_policy(cfg: BtConfig) -> str {
+    match cfg_ghostty_get(cfg, "window-save-state") {
+        .Some(v) => std.text.ascii_lower_str(v.trim()),
+        .None => "default",
+    }
+}
+
+priv fn bt_event_target_win(app: BtApp, win_id: u64) -> u64 {
+    if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(_) {
+        return win_id
+    }
+    if app.focused_win_id != 0u64 && bt_find_win_idx(app.wins.view_of(), app.focused_win_id) is .Some(_) {
+        return app.focused_win_id
+    }
+    if app.wins.len() > 0u64 {
+        return app.wins[0u64].model.win_id
+    }
+    win_id
+}
+
+priv fn bt_exec_menu_action(
+    mut app: BtApp,
+    win_id: u64,
+    code: i32,
+    mux: view BtMux,
+    now_ns: u64,
+) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, BtMacSys } {
+    match code {
+        1i32 => bt_exec_action(mut app, win_id, BtAction.NewWindow, mux, now_ns),
+        2i32 => bt_exec_action(mut app, win_id, BtAction.NewTab, mux, now_ns),
+        3i32 => bt_exec_action(mut app, win_id, BtAction.SplitRight, mux, now_ns),
+        4i32 => bt_exec_action(mut app, win_id, BtAction.SplitDown, mux, now_ns),
+        5i32 => bt_exec_action(mut app, win_id, BtAction.SplitLeft, mux, now_ns),
+        6i32 => bt_exec_action(mut app, win_id, BtAction.SplitUp, mux, now_ns),
+        7i32 => bt_exec_action(mut app, win_id, BtAction.CloseTab, mux, now_ns),
+        8i32 => bt_exec_action(mut app, win_id, BtAction.ClosePane, mux, now_ns),
+        9i32 => bt_exec_action(mut app, win_id, BtAction.OpenFind, mux, now_ns),
+        10i32 => bt_exec_action(mut app, win_id, BtAction.ToggleQuickTerminal, mux, now_ns),
+        11i32 => bt_exec_action(mut app, win_id, BtAction.OpenSettings, mux, now_ns),
+        12i32 => bt_exec_action(mut app, win_id, BtAction.ToggleSecureInput, mux, now_ns),
+        13i32 => bt_open_quick_look(mut app, win_id, now_ns),
+        14i32 => bt_exec_action(mut app, win_id, BtAction.ToggleZoom, mux, now_ns),
+        15i32 => bt_exec_action(mut app, win_id, BtAction.EqualizeSplits, mux, now_ns),
+        16i32 => bt_exec_action(mut app, win_id, BtAction.FocusLeft, mux, now_ns),
+        17i32 => bt_exec_action(mut app, win_id, BtAction.FocusRight, mux, now_ns),
+        18i32 => bt_exec_action(mut app, win_id, BtAction.FocusUp, mux, now_ns),
+        19i32 => bt_exec_action(mut app, win_id, BtAction.FocusDown, mux, now_ns),
+        20i32 => bt_exec_action(mut app, win_id, BtAction.NextTab, mux, now_ns),
+        21i32 => bt_exec_action(mut app, win_id, BtAction.PrevTab, mux, now_ns),
+        22i32 => bt_exec_action(mut app, win_id, BtAction.MoveTabLeft, mux, now_ns),
+        23i32 => bt_exec_action(mut app, win_id, BtAction.MoveTabRight, mux, now_ns),
+        24i32 => bt_exec_action(mut app, win_id, BtAction.FontIncrease, mux, now_ns),
+        25i32 => bt_exec_action(mut app, win_id, BtAction.FontDecrease, mux, now_ns),
+        26i32 => bt_exec_action(mut app, win_id, BtAction.FontReset, mux, now_ns),
+        27i32 => bt_exec_action(mut app, win_id, BtAction.ReloadConfig, mux, now_ns),
+        28i32 => bt_exec_action(mut app, win_id, BtAction.OpenPalette, mux, now_ns),
+        29i32 => bt_exec_action(mut app, win_id, BtAction.ToggleReadonly, mux, now_ns),
+        _ => {}
+    }
+}
+
+priv fn bt_exec_apple_action(
+    mut app: BtApp,
+    win_id: u64,
+    code: i32,
+    mux: view BtMux,
+    now_ns: u64,
+) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, BtMacSys } {
+    match code {
+        1i32 => bt_exec_action(mut app, win_id, BtAction.NewWindow, mux, now_ns),
+        2i32 => bt_exec_action(mut app, win_id, BtAction.NewTab, mux, now_ns),
+        3i32 => {
+            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
+                let host: u64 = app.wins[wi].sh.host_handle()
+                let text: str = bt_apple_take_text(host)
+                if text.len() > 0u64 {
+                    let payload: std.bytes.Bytes = std.bytes.Bytes.with_capacity(text.len())
+                    payload.push_str(text)
+                    bt_send_focused_bytes(mut app, win_id, move payload, mux)
+                }
+            }
+        }
+        4i32 => {
+            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
+                let host: u64 = app.wins[wi].sh.host_handle()
+                let raw: str = bt_apple_take_text(host)
+                let clean: str = ch_sanitize_title(raw)
+                app.wins[wi].model.cfg.title = clean.clone()
+                bt_sync_native_title(mut app.wins[wi])
+            }
+        }
+        _ => {}
+    }
+}
+
+priv fn bt_restore_session(
+    mut app: BtApp,
+    move state: BtState,
+    cols: u64,
+    rows: u64,
+    mux: view BtMux,
+    now_ns: u64,
+) -> bool needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup } {
+    let BtState { focused, windows } = move state
+    let ids: Vec<u64> = Vec.with_capacity<u64>(windows.len())
+    let i: u64 = 0u64
+    while i < windows.len() && i < 8u64 {
+        let saved: BtStateWindow = windows[i].clone()
+        if bt_open_window_ex(mut app, mux, false, cols, rows, "", "", true, 256u64, now_ns, .Some(saved)) is .Some(id) {
+            ids.push(id)
+            if bt_find_win_idx(app.wins.view_of(), id) is .Some(wi) {
+                bt_step_present_window(mut app.wins[wi], now_ns, false, true)
+            }
+        }
+        i += 1u64
+    }
+    if ids.len() == 0u64 {
+        return false
+    }
+    let fidx: u64 = if focused < ids.len() { focused } else { 0u64 }
+    let target: u64 = ids[fidx]
+    app.focused_win_id = target
+    let j: u64 = 0u64
+    while j < app.wins.len() {
+        app.wins[j].model.is_focused = app.wins[j].model.win_id == target
+        j += 1u64
+    }
+    if bt_find_win_idx(app.wins.view_of(), target) is .Some(ti) {
+        app.wins[ti].sh.set_visible(true)
+    }
+    true
 }
 
 priv fn bt_empty_config_store(path: str) -> BtConfigStore {
@@ -3456,6 +4266,22 @@ priv fn bt_open_window(
     scene_cap: u64,
     now_ns: u64,
 ) -> Option<u64> needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup } {
+    bt_open_window_ex(mut app, mux, is_quick, cols, rows, cwd, cmd, allow_cwd_fallback, scene_cap, now_ns, .None)
+}
+
+priv fn bt_open_window_ex(
+    mut app: BtApp,
+    mux: view BtMux,
+    is_quick: bool,
+    cols: u64,
+    rows: u64,
+    cwd: str,
+    cmd: str,
+    allow_cwd_fallback: bool,
+    scene_cap: u64,
+    now_ns: u64,
+    restore: Option<BtStateWindow>,
+) -> Option<u64> needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup } {
     let early_spawn: bool = app.pre_spawn_attempted
     let pre_mux_id: Option<u64> = if app.pre_mux_id != 0u64 { .Some(app.pre_mux_id) } else { .None }
     app.pre_mux_id = 0u64
@@ -3466,6 +4292,22 @@ priv fn bt_open_window(
     let defaults: ui.terminal.CellMetrics = ui.terminal.CellMetrics.default_mono()
     let win_w: f32 = cols.to_f32() * defaults.cell_w + (defaults.pad_x + app.cfg.padding_x) * 2.0
     let win_h: f32 = rows.to_f32() * defaults.cell_h + (defaults.pad_y + app.cfg.padding_y) * 2.0 + init_bar_h
+    let restore_geom: Option<(f32, f32, f32, f32)> = .None
+    let restore_ws_opt: Option<(LyWorkspace, Vec<(PaneId, str)>)> = .None
+    if restore is .Some(rw) {
+        restore_geom = .Some((rw.x, rw.y, rw.w, rw.h))
+        if std.f32.is_finite(rw.w) && rw.w >= 10.0 {
+            win_w = rw.w
+        }
+        if std.f32.is_finite(rw.h) && rw.h >= 10.0 {
+            win_h = rw.h
+        }
+        match bt_state_build_ws(rw, app.home.clone()) {
+            .Some(pair) => restore_ws_opt = .Some(pair),
+            .None => {}
+        }
+    }
+    let is_restore: bool = restore_ws_opt is .Some(_)
     let surface_mode: ui.SurfaceMode = if app.is_headless {
         ui.SurfaceMode.Headless { scale: ui.BackingScale.Retina2x }
     } else if is_quick {
@@ -3490,7 +4332,17 @@ priv fn bt_open_window(
         }
         return .None
     }
-    let (ws, first_pane_id) = ly_workspace_new()
+    let ws_sel: (LyWorkspace, Option<PaneId>, Option<Vec<(PaneId, str)>>) = match move restore_ws_opt {
+        .Some(pair) => {
+            let (rws, spawns) = move pair
+            (move rws, .None, .Some(move spawns))
+        }
+        .None => {
+            let (nws, pid) = ly_workspace_new()
+            (move nws, .Some(pid), .None)
+        }
+    }
+    let (ws, first_pane_opt, restore_spawns_opt) = move ws_sel
     let win_id: u64 = app.next_win_id
     app.next_win_id += 1u64
     let entries: Vec<BtPaletteEntry> = Vec.new<BtPaletteEntry>()
@@ -3528,6 +4380,7 @@ priv fn bt_open_window(
         readonly: false,
         inspector_open: false,
         float_on_top: false,
+        secure_input_active: app.secure_input_active,
     }
     let win: BtWin = BtWin {
         sh: move sh,
@@ -3551,9 +4404,22 @@ priv fn bt_open_window(
     if !app.is_headless && !is_quick {
         let want_w_u32: u32 = dm_ceil_u32(cols.to_f32() * metrics.cell_w + metrics.pad_x * 2.0)
         let want_h_u32: u32 = dm_ceil_u32(rows.to_f32() * metrics.cell_h + metrics.pad_y * 2.0 + init_bar_h)
+        if restore_geom is .Some(g) {
+            if std.f32.is_finite(g.2) && g.2 >= 10.0 {
+                want_w_u32 = dm_ceil_u32(g.2)
+            }
+            if std.f32.is_finite(g.3) && g.3 >= 10.0 {
+                want_h_u32 = dm_ceil_u32(g.3)
+            }
+        }
         win.sh.set_logical_size(want_w_u32, want_h_u32)
         win.model.win_w = want_w_u32.to_f32()
         win.model.win_h = want_h_u32.to_f32()
+        if restore_geom is .Some(g) {
+            if std.f32.is_finite(g.0) && std.f32.is_finite(g.1) {
+                let _ = win.sh.set_panel_origin(g.0, g.1)
+            }
+        }
         win.scene.input_with(
             mut win.model,
             ui.Input.Resize { width: win.model.win_w, height: win.model.win_h },
@@ -3565,17 +4431,59 @@ priv fn bt_open_window(
     if !app.is_headless && !is_quick && app.cfg.fullscreen {
         let _ = ui.WindowHost.toggle_fullscreen(win.sh.host_handle())
     }
-    let pane_h: f32 = std.f32.max(1.0, win.model.win_h - bt_chrome_bar_height(win.model))
-    let initial_size: vt.GridSize = metrics.grid_for(win.model.win_w, pane_h)
     app.wins.push(move win)
-    if !bt_spawn_pane(mut app, win_id, first_pane_id, initial_size, cwd, cmd, allow_cwd_fallback, .Some(metrics), pre_mux_id, early_spawn, mux, now_ns) {
-        if pre_mux_id is .Some(mid) {
-            bt_mux_send_cmd(mux, BtMuxCmd.Remove { mux_id: mid })
+    if is_restore {
+        let .Some(spawn_list) = move restore_spawns_opt else {
+            return .None
         }
-        let prev_sync: bool = app.hotkey_needs_sync
-        bt_close_window_force(mut app, win_id, mux)
-        app.hotkey_needs_sync = prev_sync
-        return .None
+        for pair in move spawn_list {
+            let (pid, pcwd) = move pair
+            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
+                let rect: LyRect = bt_pane_rect_for(app.wins[wi].model, pid)
+                let m_now: ui.terminal.CellMetrics = bt_measure_metrics(app.wins[wi].sh, app.cfg, app.wins[wi].reg_face, app.is_headless)
+                let size: vt.GridSize = m_now.grid_for(rect.w, rect.h)
+                if !bt_spawn_pane(mut app, win_id, pid, size, pcwd, "", true, .Some(m_now), pre_mux_id, false, mux, now_ns) {
+                    if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi2) {
+                        let _ = ly_close_pane(mut app.wins[wi2].model.ws, pid)
+                    }
+                } else {
+                    pre_mux_id = .None
+                }
+            }
+        }
+        let empty_ws: bool = if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
+            ly_is_empty(app.wins[wi].model.ws)
+        } else {
+            true
+        }
+        if empty_ws {
+            if pre_mux_id is .Some(mid) {
+                bt_mux_send_cmd(mux, BtMuxCmd.Remove { mux_id: mid })
+            }
+            let prev_sync: bool = app.hotkey_needs_sync
+            bt_close_window_force(mut app, win_id, mux)
+            app.hotkey_needs_sync = prev_sync
+            return .None
+        }
+        if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
+            bt_sync_native_title(mut app.wins[wi])
+        }
+    } else if first_pane_opt is .Some(first_pane_id) {
+        let bounds_now: LyRect = if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
+            bt_ws_bounds(app.wins[wi].model)
+        } else {
+            LyRect { x: 0.0, y: 0.0, w: win_w, h: std.f32.max(1.0, win_h - init_bar_h) }
+        }
+        let initial_size: vt.GridSize = metrics.grid_for(bounds_now.w, bounds_now.h)
+        if !bt_spawn_pane(mut app, win_id, first_pane_id, initial_size, cwd, cmd, allow_cwd_fallback, .Some(metrics), pre_mux_id, early_spawn, mux, now_ns) {
+            if pre_mux_id is .Some(mid) {
+                bt_mux_send_cmd(mux, BtMuxCmd.Remove { mux_id: mid })
+            }
+            let prev_sync: bool = app.hotkey_needs_sync
+            bt_close_window_force(mut app, win_id, mux)
+            app.hotkey_needs_sync = prev_sync
+            return .None
+        }
     }
     if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
         if !app.is_headless && !is_quick && !app.wins[wi].pending_show {
@@ -4384,9 +5292,10 @@ priv fn bt_apply_imported_config(
     toast_msg: str,
     mux: view BtMux,
     now_ns: u64,
-) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup } {
+) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, BtMacSys } {
     app.cfg = move next_cfg
     app.theme_override = .None
+    bt_sync_mac_policies(app)
     app.keymap = km_build(app.platform, app.cfg.keys.view_of())
     bt_refresh_palette_entries_all(mut app)
     bt_apply_config_all(mut app, mux, now_ns, true)
@@ -4401,7 +5310,7 @@ priv fn bt_reload_config(
     mux: view BtMux,
     now_ns: u64,
     show_feedback: bool,
-) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup } {
+) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, BtMacSys } {
     if app.cfg_store.path.is_empty() {
         if show_feedback {
             bt_set_toast(mut app, win_id, "No config file configured", now_ns)
@@ -4425,6 +5334,7 @@ priv fn bt_reload_config(
             || next_cfg.padding_y != app.cfg.padding_y
             || next_cfg.font_family != app.cfg.font_family
         app.cfg = move next_cfg
+        bt_sync_mac_policies(app)
         app.keymap = km_build(app.platform, app.cfg.keys.view_of())
         bt_refresh_palette_entries_all(mut app)
         bt_apply_config_all(mut app, mux, now_ns, remeasure)
@@ -4947,7 +5857,7 @@ priv fn bt_exec_action(
     action: BtAction,
     mux: view BtMux,
     now_ns: u64,
-) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup } {
+) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, BtMacSys } {
     match action {
         .Unbound => {}
         .Ignore => {}
@@ -5642,7 +6552,14 @@ priv fn bt_exec_action(
         .ShowOnScreenKeyboard => {}
         .ToggleMaximize => {}
         .ToggleWindowDecorations => {}
-        .ToggleSecureInput => {}
+        .ToggleSecureInput => {
+            if app.platform is BtPlatform.MacOs && !app.is_headless {
+                app.secure_input_manual = !app.secure_input_manual
+                bt_sync_secure_input(mut app, win_id, now_ns, true)
+            } else {
+                bt_set_toast(mut app, win_id, "Secure keyboard entry is only available on macOS", now_ns)
+            }
+        }
         .ToggleMouseReporting => {}
         .CheckForUpdates => bt_set_toast(mut app, win_id, "Updates are managed through your installation channel", now_ns),
         .Undo => {}
@@ -5665,7 +6582,7 @@ priv fn bt_handle_msg(
     msg: BtMsg,
     mux: view BtMux,
     now_ns: u64,
-) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup } {
+) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, BtMacSys } {
     match msg {
         .Noop => {}
         .SelectTab(idx) => bt_exec_action(mut app, win_id, BtAction.SelectTab(idx), mux, now_ns),
@@ -5955,9 +6872,13 @@ priv fn bt_handle_msg(
                 14u64 => .Some(BtAction.MoveTabRight),
                 _ => .None,
             }
-            match act {
-                .Some(action) => bt_exec_action(mut app, win_id, action, mux, now_ns),
-                .None => {}
+            if idx == 15u64 {
+                bt_open_quick_look(mut app, win_id, now_ns)
+            } else {
+                match act {
+                    .Some(action) => bt_exec_action(mut app, win_id, action, mux, now_ns),
+                    .None => {}
+                }
             }
         }
         .ConfirmAccept => {
@@ -6059,7 +6980,7 @@ priv fn bt_drain_win_msgs(
     win_id: u64,
     mux: view BtMux,
     now_ns: u64,
-) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup } {
+) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, BtMacSys } {
     loop {
         let msgs: Vec<BtMsg> = match bt_find_win_idx(app.wins.view_of(), win_id) {
             .Some(wi) => {
@@ -6230,7 +7151,7 @@ priv fn bt_handle_overlay_event(
     ime_text: str,
     mux: view BtMux,
     now_ns: u64,
-) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup } {
+) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, BtMacSys } {
     let .Some(wi) = bt_find_win_idx(app.wins.view_of(), win_id) else { return }
     if ev.kind == ui.engine.EV_MOVE || ev.kind == ui.engine.EV_DOWN || ev.kind == ui.engine.EV_UP {
         let px: f32 = ev.a.to_f32() / 16.0
@@ -6438,7 +7359,7 @@ priv fn bt_handle_host_event(
     ime_text: str,
     mux: view BtMux,
     now_ns: u64,
-) -> bool needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup } {
+) -> bool needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, BtMacSys } {
     if ev.kind == dm_EV_PTY_WAKE {
         return false
     }
@@ -6468,6 +7389,16 @@ priv fn bt_handle_host_event(
         if ev.a > 0i32 && ev.a.to_u64() == bt_QUICK_HOTKEY_ID {
             bt_toggle_quick_terminal(mut app, mux, now_ns)
         }
+        return true
+    }
+    if ev.kind == bt_UI_EV_MENU {
+        let target_wid: u64 = bt_event_target_win(app, win_id)
+        bt_exec_menu_action(mut app, target_wid, ev.a, mux, now_ns)
+        return true
+    }
+    if ev.kind == bt_UI_EV_APPLE {
+        let target_wid: u64 = bt_event_target_win(app, win_id)
+        bt_exec_apple_action(mut app, target_wid, ev.a, mux, now_ns)
         return true
     }
     let .Some(wi) = bt_find_win_idx(app.wins.view_of(), win_id) else { return false }
@@ -7228,7 +8159,7 @@ priv fn bt_tick_windows(
     mut app: BtApp,
     mux: view BtMux,
     now_ns: u64,
-) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.Log } {
+) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.Log, BtMacSys } {
     let wi: u64 = 0u64
     while wi < app.wins.len() {
         let win_id: u64 = app.wins[wi].model.win_id
@@ -7266,6 +8197,7 @@ priv fn bt_tick_windows(
         }
         wi += 1u64
     }
+    bt_sync_secure_input(mut app, app.focused_win_id, now_ns, false)
     match dm_notif_click_poll(mut app.notif_clicks) {
         .Some(hit) => {
             if bt_find_win_idx(app.wins.view_of(), hit.win_id) is .Some(wi) {
@@ -7478,25 +8410,42 @@ priv fn bt_run_app_inner(
     mut app: BtApp,
     parsed: DmArgs,
     mux: view BtMux,
-) -> u8 needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, ui.terminal.KittyTransferSys, BtLaunchSys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup } {
+) -> u8 needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, ui.terminal.KittyTransferSys, BtLaunchSys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, BtMacSys } {
     let now0: u64 = std.sys.Clock.now()
     app.last_cfg_poll_ns = now0
+    app.last_state_save_ns = now0
     if app.is_demo {
         if parsed.screenshot is .Some(shot_path) {
             return bt_run_headless_demo(mut app, parsed, shot_path, mux, now0)
         }
     }
-    let init_cmd: str = app.initial_cmd.clone()
-    let init_cwd: str = app.initial_cwd.clone()
-    let .Some(first_id) = bt_open_window(mut app, mux, false, parsed.cols, parsed.rows, init_cwd, init_cmd, false, 256u64, now0) else {
-        dm_write_stderr("bloodtty: failed to open window\n")
-        return 1u8
+    if !app.is_headless && !app.is_demo {
+        bt_sync_mac_policies(app)
     }
-    if bt_find_win_idx(app.wins.view_of(), first_id) is .Some(wi) {
-        if app.initial_cmd.len() > 0u64 && app.wins[wi].model.panes.len() > 0u64 {
-            app.initial_cmd_mux_id = app.wins[wi].model.panes[0u64].mux_id
+    let state_ok: bool = !app.is_demo && !app.is_headless && (parsed.mode is DmMode.Local { .. })
+        && parsed.cwd is .None && app.initial_cmd.is_empty() && std.os.target() is .MacOs
+    let restored: bool = false
+    if app.pending_restore is .Some(_) {
+        let state_opt: Option<BtState> = std.mem.replace(mut app.pending_restore, .None)
+        if state_opt is .Some(state) {
+            if bt_restore_session(mut app, move state, parsed.cols, parsed.rows, mux, now0) {
+                restored = true
+            }
         }
-        bt_step_present_window(mut app.wins[wi], now0, false, true)
+    }
+    if !restored {
+        let init_cmd: str = app.initial_cmd.clone()
+        let init_cwd: str = app.initial_cwd.clone()
+        let .Some(first_id) = bt_open_window(mut app, mux, false, parsed.cols, parsed.rows, init_cwd, init_cmd, false, 256u64, now0) else {
+            dm_write_stderr("bloodtty: failed to open window\n")
+            return 1u8
+        }
+        if bt_find_win_idx(app.wins.view_of(), first_id) is .Some(wi) {
+            if app.initial_cmd.len() > 0u64 && app.wins[wi].model.panes.len() > 0u64 {
+                app.initial_cmd_mux_id = app.wins[wi].model.panes[0u64].mux_id
+            }
+            bt_step_present_window(mut app.wins[wi], now0, false, true)
+        }
     }
     bt_sync_hotkey(mut app, mux, now0)
     while !app.quitting && app.wins.len() > 0u64 {
@@ -7563,6 +8512,12 @@ priv fn bt_run_app_inner(
             break
         }
         bt_tick_windows(mut app, mux, post_ns)
+        if state_ok {
+            if bt_state_policy(app.cfg) == "always" && dm_elapsed_ns(app.last_state_save_ns, post_ns) >= bt_STATE_AUTOSAVE_NS {
+                app.last_state_save_ns = post_ns
+                let _ = bt_state_save(app)
+            }
+        }
         if !app.cfg_store.path.is_empty() && dm_elapsed_ns(app.last_cfg_poll_ns, post_ns) >= bt_CONFIG_POLL_NS {
             app.last_cfg_poll_ns = post_ns
             let target_id: u64 = if app.focused_win_id != 0u64 { app.focused_win_id } else { app.wins[0u64].model.win_id }
@@ -7585,11 +8540,20 @@ priv fn bt_run_app_inner(
         }
         bt_reconcile_hotkey_and_liveness(mut app, mux, post_ns)
     }
+    if state_ok {
+        let mode_save: str = bt_state_policy(app.cfg)
+        if mode_save == "never" {
+            bt_state_remove(app.home.clone())
+        } else {
+            let _ = bt_state_save(app)
+        }
+    }
     bt_close_all(mut app, mux)
     dm_finish_cmd_exit_code(true, app.initial_cmd_exit_code)
 }
 
-priv fn bt_consume_app(move app: BtApp) needs { ui.WindowHost, pty.PtySys, std.os.Libc } {
+priv fn bt_consume_app(move app: BtApp) needs { ui.WindowHost, pty.PtySys, std.os.Libc, BtMacSys } {
+    bt_secure_input_shutdown()
     let BtApp { wins, inline_locals, hotkey_win_id, .. } = move app
     for win in move wins {
         let BtWin { sh, scene, model, .. } = move win
@@ -7611,7 +8575,7 @@ priv fn bt_consume_app(move app: BtApp) needs { ui.WindowHost, pty.PtySys, std.o
 }
 
 priv fn bt_run_app(parsed: DmArgs) -> u8
-    needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, ui.terminal.KittyTransferSys, DmHostPostSys, BtLaunchSys, std.tasks.Tasks, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.Log, std.sys.Clock, std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, http.HostLookup }
+    needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, ui.terminal.KittyTransferSys, DmHostPostSys, BtLaunchSys, std.tasks.Tasks, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.Log, std.sys.Clock, std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, http.HostLookup, BtMacSys }
 {
     let is_demo: bool = parsed.mode is DmMode.Demo
     let is_headless: bool = parsed.screenshot is .Some(_)
@@ -7732,6 +8696,14 @@ priv fn bt_run_app(parsed: DmArgs) -> u8
         rx_buf: std.bytes.Bytes.with_capacity(dm_LOCAL_RX_CAP),
         notif_clicks: dm_notif_click_map_new(),
     }
+    if !is_demo && !is_headless && (parsed.mode is DmMode.Local { .. }) && std.os.target() is .MacOs {
+        let mode_state: str = bt_state_policy(app.cfg)
+        if mode_state == "never" {
+            bt_state_remove(app.home.clone())
+        } else if app.initial_cmd.is_empty() && parsed.cwd is .None {
+            app.pending_restore = bt_state_load(app.home.clone())
+        }
+    }
     if !is_demo && !is_headless && std.os.target_os() < 2u8 && std.tasks.Tasks.width() > 1u64 {
         let setup: Option<(std.sys.Poller, std.sys.Waker)> = try {
             let poller: std.sys.Poller = std.sys.Poll.open()?
@@ -7753,6 +8725,7 @@ priv fn bt_run_app(parsed: DmArgs) -> u8
         if move setup is .Some((poller, waker)) {
             let fast_spawn_ok: bool = !is_demo && !is_headless
                 && (parsed.mode is DmMode.Local { .. }) && std.os.target_os() < 2u8
+                && app.pending_restore is .None
             let fast_mux_id: u64 = 0u64
             let fast_fd: i32 = -1i32
             let fast_local: Option<ui.terminal.LocalSession> = if fast_spawn_ok {
@@ -7828,7 +8801,7 @@ priv fn bt_run_app(parsed: DmArgs) -> u8
 }
 
 priv fn dm_run(parsed: DmArgs) -> u8
-    needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, ui.terminal.KittyTransferSys, DmHostPostSys, BtLaunchSys, std.tasks.Tasks, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.Log, std.sys.Clock, std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, http.HostLookup }
+    needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, ui.terminal.KittyTransferSys, DmHostPostSys, BtLaunchSys, std.tasks.Tasks, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.Log, std.sys.Clock, std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, http.HostLookup, BtMacSys }
 {
     let use_full: bool = (parsed.mode is DmMode.Demo)
         || ((parsed.mode is DmMode.Local { .. }) && (parsed.screenshot is .None))
@@ -7858,6 +8831,7 @@ pub fn main() -> u8 {
         ui.desktop.DesktopSys,
         DmHostPostSys,
         BtLaunchSys,
+        BtMacSys,
         std.tasks.Tasks = std.tasks.PoolTasks,
     } {
         provide { http.DnsLookup, ui.desktop.Host.Live } {

@@ -172,6 +172,7 @@ priv struct BtWinModel {
     resize_overlay_rows: u64 = 0u64,
     resize_overlay_until_ns: u64 = 0u64,
     resize_overlay_seen: bool = false,
+    secure_input_active: bool = false,
 }
 
 @derive(Copy)
@@ -984,6 +985,7 @@ priv fn ch_symbol(
             "arrow.down.doc.fill" => "↓",
             "folder" | "doc.on.clipboard" => "▤",
             "power" => "⏻",
+            "lock.fill" => "🔒",
             "paintbrush.fill" => "◐",
             "slider.horizontal.3" => "≡",
             "arrow.right" | "arrow.right.square" => "→",
@@ -1461,6 +1463,45 @@ priv fn bt_draw_readonly_badge(m: BtWinModel, pal: ChPalette, mut v: ui.View<BtM
             v.describe(0u8, "Read-only mode on")
             ch_symbol(mut v, "exclamationmark.triangle.fill", 12.0, 10.5, ink)
             v.text("label", "Read-only", ch_text_style(mut v, ink, 10.5, ui.FACE_MEDIUM))
+        }
+    }
+}
+
+priv fn ch_mac_indication_enabled(cfg: BtConfig) -> bool {
+    match cfg_ghostty_get(cfg, "macos-secure-input-indication") {
+        .Some(v) => {
+            let l: str = std.text.ascii_lower_str(v.trim())
+            !(l == "false" || l == "0" || l == "no" || l == "off")
+        }
+        .None => true,
+    }
+}
+
+priv fn bt_draw_secure_input_badge(m: BtWinModel, pal: ChPalette, mut v: ui.View<BtMsg>) {
+    if !m.secure_input_active || !ch_mac_indication_enabled(m.cfg) {
+        return
+    }
+    let ink: ui.Color = ch_tone_ink(pal, .Warning)
+    let pill_st: ui.StyleId = v.style(ui.Style {
+        bg: .Some(ch_tone_wash(pal, .Warning).with_alpha(0.96)),
+        border: .Some(ch_tone_ink(pal, .Warning).with_alpha(0.42)), border_w: 0.75,
+        corners: .Capsule,
+        pad: ui.Insets.xy(9.0, 4.0),
+        shadow_blur: 8.0, shadow_dy: 2.0,
+        shadow_alpha: if pal.is_dark { 0.24 } else { 0.12 },
+    })
+    let top_pad: f32 = if m.readonly { 44.0 } else { 8.0 }
+    v.col("bt_secure_layer", ui.Box {
+        w: .Fill, h: .Fill, align: .End, justify: .Start,
+        pad: ui.Insets { left: 10.0, top: top_pad, right: 10.0, bottom: 8.0 },
+        style: v.style(ui.Style { overlay: true, blocks_input: false }),
+    }) { mut v =>
+        v.row("bt_secure_pill", ui.Box {
+            w: .Hug, h: .Hug, gap: 5.0, align: .Center, justify: .Center, style: pill_st,
+        }) { mut v =>
+            v.describe(0u8, "Secure keyboard entry on")
+            ch_symbol(mut v, "lock.fill", 12.0, 10.5, ink)
+            v.text("label", "Secure Input", ch_text_style(mut v, ink, 10.5, ui.FACE_MEDIUM))
         }
     }
 }
@@ -2655,8 +2696,8 @@ priv const CH_CTX_W: f32 = 236.0;
 priv const CH_CTX_ITEM_H: f32 = 25.0;
 priv const CH_CTX_PAD: f32 = 6.0;
 priv const CH_CTX_SEP_H: f32 = 9.0;
-priv const CH_CTX_COUNT: u64 = 15u64;
-priv const CH_CTX_LABELS: [str; 15] = [
+priv const CH_CTX_COUNT: u64 = 16u64;
+priv const CH_CTX_LABELS: [str; 16] = [
     "Copy",
     "Paste",
     "Select All",
@@ -2672,6 +2713,7 @@ priv const CH_CTX_LABELS: [str; 15] = [
     "Close Tab",
     "Move Tab Left",
     "Move Tab Right",
+    "Quick Look",
 ];
 
 priv fn ch_context_sep_after(idx: u64) -> bool {
@@ -2802,6 +2844,7 @@ priv fn bt_draw_window(m: BtWinModel, mut v: ui.View<BtMsg>) {
                     }
                 }
                 bt_draw_readonly_badge(m, pal, mut v)
+                bt_draw_secure_input_badge(m, pal, mut v)
                 bt_draw_resize_overlay(m, pal, mut v)
             }
         }

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE dictionary SYSTEM "file://localhost/System/Library/DTDs/sdef.dtd">
+<dictionary title="Bloodtty Scripting Dictionary">
+  <suite name="Bloodtty Suite" code="Bldt" description="Commands for controlling Bloodtty windows and terminals.">
+    <command name="new window" code="BldtNWnd" description="Open a new terminal window and return the window title.">
+      <result type="text" description="The window title or ok."/>
+    </command>
+    <command name="new tab" code="BldtNTab" description="Open a new tab in the front window.">
+      <result type="text" description="ok when the request was queued."/>
+    </command>
+    <command name="send text" code="BldtSTxt" description="Send UTF-8 text to the focused terminal pane without adding a newline.">
+      <direct-parameter type="text" description="The text to type into the terminal."/>
+      <result type="text" description="ok when the text was queued."/>
+    </command>
+    <command name="get title" code="BldtGTtl" description="Return the front window title.">
+      <result type="text" description="The front window title."/>
+    </command>
+    <command name="set title" code="BldtSTtl" description="Set the front window title.">
+      <direct-parameter type="text" description="The new window title."/>
+      <result type="text" description="ok when the title was queued."/>
+    </command>
+    <command name="activate" code="BldtActv" description="Bring Bloodtty to the foreground.">
+    </command>
+  </suite>
+</dictionary>

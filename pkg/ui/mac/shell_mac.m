@@ -60,6 +60,46 @@ typedef struct {
 } UiOverlayRect;
 // 'BlUI': base signature for the per-shell/per-generation Carbon hotkey tags below.
 #define HOTKEY_SIGNATURE 0x426C5549u
+#define BT_UI_EV_MENU_ACTION 20u
+#define BT_UI_EV_APPLE_ACTION 21u
+#define BT_APPLE_TEXT_CAP 8192u
+enum {
+    BT_MENU_NEW_WINDOW = 1,
+    BT_MENU_NEW_TAB = 2,
+    BT_MENU_SPLIT_RIGHT = 3,
+    BT_MENU_SPLIT_DOWN = 4,
+    BT_MENU_SPLIT_LEFT = 5,
+    BT_MENU_SPLIT_UP = 6,
+    BT_MENU_CLOSE_TAB = 7,
+    BT_MENU_CLOSE_PANE = 8,
+    BT_MENU_FIND = 9,
+    BT_MENU_QUICK_TERMINAL = 10,
+    BT_MENU_SETTINGS = 11,
+    BT_MENU_SECURE_INPUT = 12,
+    BT_MENU_QUICK_LOOK = 13,
+    BT_MENU_TOGGLE_ZOOM = 14,
+    BT_MENU_EQUALIZE = 15,
+    BT_MENU_FOCUS_LEFT = 16,
+    BT_MENU_FOCUS_RIGHT = 17,
+    BT_MENU_FOCUS_UP = 18,
+    BT_MENU_FOCUS_DOWN = 19,
+    BT_MENU_NEXT_TAB = 20,
+    BT_MENU_PREV_TAB = 21,
+    BT_MENU_MOVE_TAB_LEFT = 22,
+    BT_MENU_MOVE_TAB_RIGHT = 23,
+    BT_MENU_FONT_INCREASE = 24,
+    BT_MENU_FONT_DECREASE = 25,
+    BT_MENU_FONT_RESET = 26,
+    BT_MENU_RELOAD_CONFIG = 27,
+    BT_MENU_OPEN_PALETTE = 28,
+    BT_MENU_TOGGLE_READONLY = 29,
+};
+enum {
+    BT_APPLE_NEW_WINDOW = 1,
+    BT_APPLE_NEW_TAB = 2,
+    BT_APPLE_SEND_TEXT = 3,
+    BT_APPLE_SET_TITLE = 4,
+};
 
 // Process-wide sequence so every shell and every adopt generation owns a distinct non-zero OSType
 // signature: stale deliveries from a prior generation never match, and never fall through into a
@@ -196,6 +236,8 @@ typedef struct MacShell {
     bool               ime_in_key;
     bool               ime_had_preedit;
     bool               ime_key_repeat;
+    char               apple_text[BT_APPLE_TEXT_CAP];
+    uint32_t           apple_text_len;
 
     // Headless telemetry: frames by kind, and Metal submit samples (microseconds).
     uint32_t           paint_n;
@@ -215,6 +257,9 @@ static UiHostTable     g_shells = UI_HOST_TABLE_INIT;
 static UiAppDelegate  *g_app_delegate = nil;
 static NSMenu         *g_edit_menu = nil;
 static NSMenuItem     *g_close_menu_item = nil;
+static NSMenuItem     *g_secure_menu_item = nil;
+static _Atomic int     g_apple_script_enabled = 1;
+static _Atomic int     g_shortcuts_policy = 0;
 static bool            g_close_menu_tabbed = false;
 static bool            g_close_menu_desired = false;
 static bool            g_close_menu_syncing = false;
@@ -1879,9 +1924,149 @@ static bool visit_pick_reopen_shell(void *ptr, void *ctx_ptr) {
     return prio == 5u;
 }
 
+typedef struct {
+    uint64_t handle;
+    uint8_t prio;
+} BtActionShellPick;
+
+static bool visit_pick_action_shell(void *ptr, void *ctx_ptr) {
+    MacShell *cand = (MacShell *)ptr;
+    BtActionShellPick *ctx = (BtActionShellPick *)ctx_ptr;
+    if (cand->headless || cand->handle == 0uLL) return false;
+    pthread_mutex_lock(&cand->mu);
+    bool closing = ui_shell_core_is_closing(&cand->core);
+    bool visible = ui_shell_core_is_visible(&cand->core);
+    pthread_mutex_unlock(&cand->mu);
+    if (closing) return false;
+    uint8_t prio = 1u;
+    if (!cand->is_panel && !cand->is_overlay) {
+        prio = visible ? 5u : 4u;
+    } else if (!cand->is_overlay) {
+        prio = visible ? 3u : 2u;
+    }
+    if (prio > ctx->prio) {
+        ctx->handle = cand->handle;
+        ctx->prio = prio;
+    }
+    return prio == 5u;
+}
+
+static bool post_action_event(uint32_t kind, uint32_t action, const char *text, size_t text_len) {
+    uint64_t handle = 0uLL;
+    MacShell *s = NULL;
+    NSWindow *kw = [NSApp keyWindow] ?: [NSApp mainWindow];
+    if (kw) s = borrow_shell_for_nswindow(kw, &handle);
+    if (!s) {
+        BtActionShellPick ctx = { .handle = 0uLL, .prio = 0u };
+        (void)ui_host_table_for_each(&g_shells, visit_pick_action_shell, &ctx);
+        if (ctx.handle != 0uLL) {
+            handle = ctx.handle;
+            s = borrow_shell(handle);
+        }
+    }
+    if (!s) return false;
+    bool ok = false;
+    uint32_t n = 0u;
+    if (text && text_len > 0u) {
+        if (text_len > BT_APPLE_TEXT_CAP) {
+            end_shell_borrow(s);
+            return false;
+        }
+        n = (uint32_t)text_len;
+    }
+    pthread_mutex_lock(&s->mu);
+    if (n > 0u) memcpy(s->apple_text, text, (size_t)n);
+    s->apple_text_len = n;
+    HostEvent ev = {
+        .kind = kind,
+        .mods = 0u,
+        .a = (int32_t)action,
+        .b = (int32_t)n,
+        .t_ns = shell_now_ns(s),
+    };
+    ok = inbox_push_locked(s, ev);
+    pthread_mutex_unlock(&s->mu);
+    if (ok && !s->headless) post_wakeup_event();
+    end_shell_borrow(s);
+    return ok;
+}
+
+static bool apple_commands_allowed(void) {
+    if (atomic_load_explicit(&g_apple_script_enabled, memory_order_acquire) == 0) return false;
+    if (atomic_load_explicit(&g_shortcuts_policy, memory_order_acquire) == 2) return false;
+    return true;
+}
+
+void blood_mac_set_apple_script_enabled(int enabled) {
+    atomic_store_explicit(&g_apple_script_enabled, enabled != 0 ? 1 : 0, memory_order_release);
+}
+
+void blood_mac_set_shortcuts_policy(int policy) {
+    atomic_store_explicit(&g_shortcuts_policy, policy, memory_order_release);
+}
+
+uint64_t blood_mac_apple_take_text(uint64_t host, uint8_t *out, uint64_t cap) {
+    BORROW_SHELL(s, host);
+    if (!s || !out || cap == 0u) return 0u;
+    pthread_mutex_lock(&s->mu);
+    uint64_t n = (uint64_t)s->apple_text_len;
+    if (n > cap) n = cap;
+    if (n > 0u) memcpy(out, s->apple_text, (size_t)n);
+    s->apple_text_len = 0u;
+    pthread_mutex_unlock(&s->mu);
+    return n;
+}
+
+static void set_secure_menu_state_main(int on) {
+    if (g_secure_menu_item) {
+        g_secure_menu_item.state = on ? NSControlStateValueOn : NSControlStateValueOff;
+    }
+}
+
+void blood_mac_menu_set_secure_input(int on) {
+    if ([NSThread isMainThread]) {
+        set_secure_menu_state_main(on);
+    } else {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            set_secure_menu_state_main(on);
+        });
+    }
+}
+
+static NSMenuItem *bt_menu_action_item(NSMenu *menu, UiAppDelegate *del, NSString *title, uint32_t code, NSString *key, NSEventModifierFlags mods) {
+    NSMenuItem *it = [[NSMenuItem alloc] initWithTitle:title action:@selector(btMenuAction:) keyEquivalent:key];
+    it.target = del;
+    it.tag = (NSInteger)code;
+    if (key.length > 0u) {
+        it.keyEquivalentModifierMask = mods != 0 ? mods : NSEventModifierFlagCommand;
+    }
+    [menu addItem:it];
+    return it;
+}
+
+static void register_apple_event_handlers(UiAppDelegate *del) {
+    NSAppleEventManager *mgr = [NSAppleEventManager sharedAppleEventManager];
+    if (!mgr) return;
+    const AEEventClass suite = (AEEventClass)0x426C6474u;
+    [mgr setEventHandler:del andSelector:@selector(appleNewWindow:withReplyEvent:) forEventClass:suite andEventID:(AEEventID)0x4E576E64u];
+    [mgr setEventHandler:del andSelector:@selector(appleNewTab:withReplyEvent:) forEventClass:suite andEventID:(AEEventID)0x4E546162u];
+    [mgr setEventHandler:del andSelector:@selector(appleSendText:withReplyEvent:) forEventClass:suite andEventID:(AEEventID)0x53547874u];
+    [mgr setEventHandler:del andSelector:@selector(appleGetTitle:withReplyEvent:) forEventClass:suite andEventID:(AEEventID)0x4754746Cu];
+    [mgr setEventHandler:del andSelector:@selector(appleSetTitle:withReplyEvent:) forEventClass:suite andEventID:(AEEventID)0x5354746Cu];
+    [mgr setEventHandler:del andSelector:@selector(appleActivate:withReplyEvent:) forEventClass:suite andEventID:(AEEventID)0x41637476u];
+    [mgr setEventHandler:del andSelector:@selector(appleActivate:withReplyEvent:) forEventClass:kCoreEventClass andEventID:kAEActivate];
+}
+
 // Process-wide application delegate initialized once across all open shells.
 @interface UiAppDelegate : NSObject <NSApplicationDelegate>
 - (void)cmdQuit:(id)sender;
+- (void)btMenuAction:(id)sender;
+- (void)appleNewWindow:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)replyEvent;
+- (void)appleNewTab:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)replyEvent;
+- (void)appleSendText:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)replyEvent;
+- (void)appleGetTitle:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)replyEvent;
+- (void)appleSetTitle:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)replyEvent;
+- (void)appleActivate:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)replyEvent;
 @end
 
 @implementation UiAppDelegate
@@ -1896,6 +2081,61 @@ static bool visit_pick_reopen_shell(void *ptr, void *ctx_ptr) {
 - (void)cmdQuit:(id)sender {
     (void)sender;
     (void)fan_out_quit_app();
+}
+- (void)btMenuAction:(id)sender {
+    NSMenuItem *item = (NSMenuItem *)sender;
+    if (!item) return;
+    (void)post_action_event(BT_UI_EV_MENU_ACTION, (uint32_t)item.tag, NULL, 0u);
+}
+- (void)appleNewWindow:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)replyEvent {
+    (void)event;
+    BOOL ok = apple_commands_allowed() && post_action_event(BT_UI_EV_APPLE_ACTION, BT_APPLE_NEW_WINDOW, NULL, 0u);
+    [replyEvent setParamDescriptor:[NSAppleEventDescriptor descriptorWithString:(ok ? @"ok" : @"error")] forKeyword:keyDirectObject];
+}
+- (void)appleNewTab:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)replyEvent {
+    (void)event;
+    BOOL ok = apple_commands_allowed() && post_action_event(BT_UI_EV_APPLE_ACTION, BT_APPLE_NEW_TAB, NULL, 0u);
+    [replyEvent setParamDescriptor:[NSAppleEventDescriptor descriptorWithString:(ok ? @"ok" : @"error")] forKeyword:keyDirectObject];
+}
+- (void)appleSendText:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)replyEvent {
+    BOOL ok = NO;
+    if (apple_commands_allowed()) {
+        NSAppleEventDescriptor *direct = [event paramDescriptorForKeyword:keyDirectObject];
+        NSString *text = direct ? [direct stringValue] : nil;
+        NSData *utf8 = text ? [text dataUsingEncoding:NSUTF8StringEncoding] : nil;
+        if (utf8 && utf8.length > 0u && utf8.length <= BT_APPLE_TEXT_CAP) {
+            ok = post_action_event(BT_UI_EV_APPLE_ACTION, BT_APPLE_SEND_TEXT, (const char *)utf8.bytes, (size_t)utf8.length);
+        }
+    }
+    [replyEvent setParamDescriptor:[NSAppleEventDescriptor descriptorWithString:(ok ? @"ok" : @"error")] forKeyword:keyDirectObject];
+}
+- (void)appleSetTitle:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)replyEvent {
+    BOOL ok = NO;
+    if (apple_commands_allowed()) {
+        NSAppleEventDescriptor *direct = [event paramDescriptorForKeyword:keyDirectObject];
+        NSString *text = direct ? [direct stringValue] : nil;
+        NSData *utf8 = text ? [text dataUsingEncoding:NSUTF8StringEncoding] : nil;
+        if (utf8 && utf8.length <= BT_APPLE_TEXT_CAP) {
+            ok = post_action_event(BT_UI_EV_APPLE_ACTION, BT_APPLE_SET_TITLE, (const char *)utf8.bytes, (size_t)utf8.length);
+        }
+    }
+    [replyEvent setParamDescriptor:[NSAppleEventDescriptor descriptorWithString:(ok ? @"ok" : @"error")] forKeyword:keyDirectObject];
+}
+- (void)appleGetTitle:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)replyEvent {
+    (void)event;
+    NSString *title = @"";
+    if (apple_commands_allowed()) {
+        NSWindow *kw = [NSApp keyWindow] ?: [NSApp mainWindow];
+        if (kw && kw.title) title = kw.title;
+    }
+    [replyEvent setParamDescriptor:[NSAppleEventDescriptor descriptorWithString:title] forKeyword:keyDirectObject];
+}
+- (void)appleActivate:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)replyEvent {
+    (void)event;
+    (void)replyEvent;
+    if (apple_commands_allowed()) {
+        [[NSApplication sharedApplication] activateIgnoringOtherApps:YES];
+    }
 }
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)sender hasVisibleWindows:(BOOL)flag {
     (void)sender;
@@ -2097,9 +2337,10 @@ static void detach_appkit(MacShell *s) {
     s->frost_view = nil;
 }
 
-// Installs standard macOS App, Edit, View, and Window menus. Edit items target the first responder
-// (target = nil) so embedded native subviews (e.g. WKWebView, NSTextView) and auxiliary NSWindows
-// receive standard Cmd+Z/X/C/V/A shortcuts through [NSApp sendEvent:].
+// Installs the macOS menu bar: App, Shell, Edit, View, Tab, Split, and Window menus. Edit items
+// target the first responder (target = nil) so embedded native subviews (e.g. WKWebView,
+// NSTextView) and auxiliary NSWindows keep standard Cmd+Z/X/C/V/A routing. Blood actions target
+// the app delegate and post BT_UI_EV_MENU_ACTION to the key window.
 static void build_native_menus(UiAppDelegate *del, NSString *title) {
     NSMenu *menubar = [[NSMenu alloc] init];
     [NSApp setMainMenu:menubar];
@@ -2112,8 +2353,25 @@ static void build_native_menus(UiAppDelegate *del, NSString *title) {
     hideOthers.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
     [appMenu addItemWithTitle:@"Show All" action:@selector(unhideAllApplications:) keyEquivalent:@""];
     [appMenu addItem:[NSMenuItem separatorItem]];
+    (void)bt_menu_action_item(appMenu, del, @"Settings…", BT_MENU_SETTINGS, @",", NSEventModifierFlagCommand);
+    g_secure_menu_item = [appMenu addItemWithTitle:@"Secure Keyboard Entry" action:@selector(btMenuAction:) keyEquivalent:@""];
+    g_secure_menu_item.target = del;
+    g_secure_menu_item.tag = BT_MENU_SECURE_INPUT;
+    g_secure_menu_item.state = NSControlStateValueOff;
+    [appMenu addItem:[NSMenuItem separatorItem]];
     [appMenu addItemWithTitle:[@"Quit " stringByAppendingString:title] action:@selector(cmdQuit:) keyEquivalent:@"q"].target = del;
     [appItem setSubmenu:appMenu];
+
+    NSMenuItem *shellItem = [[NSMenuItem alloc] init];
+    [menubar addItem:shellItem];
+    NSMenu *shellMenu = [[NSMenu alloc] initWithTitle:@"Shell"];
+    (void)bt_menu_action_item(shellMenu, del, @"New Window", BT_MENU_NEW_WINDOW, @"n", NSEventModifierFlagCommand);
+    (void)bt_menu_action_item(shellMenu, del, @"Quick Terminal", BT_MENU_QUICK_TERMINAL, @"", 0);
+    (void)bt_menu_action_item(shellMenu, del, @"Quick Look", BT_MENU_QUICK_LOOK, @"", 0);
+    [shellMenu addItem:[NSMenuItem separatorItem]];
+    (void)bt_menu_action_item(shellMenu, del, @"Command Palette", BT_MENU_OPEN_PALETTE, @"p", NSEventModifierFlagCommand | NSEventModifierFlagShift);
+    (void)bt_menu_action_item(shellMenu, del, @"Reload Configuration", BT_MENU_RELOAD_CONFIG, @",", NSEventModifierFlagCommand | NSEventModifierFlagShift);
+    [shellItem setSubmenu:shellMenu];
 
     NSMenuItem *editItem = [[NSMenuItem alloc] init];
     [menubar addItem:editItem];
@@ -2126,6 +2384,8 @@ static void build_native_menus(UiAppDelegate *del, NSString *title) {
     [editMenu addItemWithTitle:@"Copy" action:@selector(copy:) keyEquivalent:@"c"];
     [editMenu addItemWithTitle:@"Paste" action:@selector(paste:) keyEquivalent:@"v"];
     [editMenu addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
+    [editMenu addItem:[NSMenuItem separatorItem]];
+    (void)bt_menu_action_item(editMenu, del, @"Find…", BT_MENU_FIND, @"f", NSEventModifierFlagCommand);
     [editItem setSubmenu:editMenu];
     g_edit_menu = editMenu;
 
@@ -2134,7 +2394,44 @@ static void build_native_menus(UiAppDelegate *del, NSString *title) {
     NSMenu *viewMenu = [[NSMenu alloc] initWithTitle:@"View"];
     NSMenuItem *full = [viewMenu addItemWithTitle:@"Enter Full Screen" action:@selector(toggleFullScreen:) keyEquivalent:@"f"];
     full.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagControl;
+    [viewMenu addItem:[NSMenuItem separatorItem]];
+    (void)bt_menu_action_item(viewMenu, del, @"Increase Font Size", BT_MENU_FONT_INCREASE, @"=", NSEventModifierFlagCommand);
+    (void)bt_menu_action_item(viewMenu, del, @"Decrease Font Size", BT_MENU_FONT_DECREASE, @"-", NSEventModifierFlagCommand);
+    (void)bt_menu_action_item(viewMenu, del, @"Reset Font Size", BT_MENU_FONT_RESET, @"0", NSEventModifierFlagCommand);
+    [viewMenu addItem:[NSMenuItem separatorItem]];
+    (void)bt_menu_action_item(viewMenu, del, @"Toggle Read-only", BT_MENU_TOGGLE_READONLY, @"", 0);
     [viewItem setSubmenu:viewMenu];
+
+    NSMenuItem *tabItem = [[NSMenuItem alloc] init];
+    [menubar addItem:tabItem];
+    NSMenu *tabMenu = [[NSMenu alloc] initWithTitle:@"Tab"];
+    (void)bt_menu_action_item(tabMenu, del, @"New Tab", BT_MENU_NEW_TAB, @"t", NSEventModifierFlagCommand);
+    [tabMenu addItem:[NSMenuItem separatorItem]];
+    (void)bt_menu_action_item(tabMenu, del, @"Select Next Tab", BT_MENU_NEXT_TAB, @"]", NSEventModifierFlagCommand | NSEventModifierFlagShift);
+    (void)bt_menu_action_item(tabMenu, del, @"Select Previous Tab", BT_MENU_PREV_TAB, @"[", NSEventModifierFlagCommand | NSEventModifierFlagShift);
+    (void)bt_menu_action_item(tabMenu, del, @"Move Tab Left", BT_MENU_MOVE_TAB_LEFT, @"", 0);
+    (void)bt_menu_action_item(tabMenu, del, @"Move Tab Right", BT_MENU_MOVE_TAB_RIGHT, @"", 0);
+    [tabMenu addItem:[NSMenuItem separatorItem]];
+    (void)bt_menu_action_item(tabMenu, del, @"Close Tab", BT_MENU_CLOSE_TAB, @"w", NSEventModifierFlagCommand | NSEventModifierFlagOption);
+    [tabItem setSubmenu:tabMenu];
+
+    NSMenuItem *splitItem = [[NSMenuItem alloc] init];
+    [menubar addItem:splitItem];
+    NSMenu *splitMenu = [[NSMenu alloc] initWithTitle:@"Split"];
+    (void)bt_menu_action_item(splitMenu, del, @"Split Right", BT_MENU_SPLIT_RIGHT, @"d", NSEventModifierFlagCommand);
+    (void)bt_menu_action_item(splitMenu, del, @"Split Down", BT_MENU_SPLIT_DOWN, @"d", NSEventModifierFlagCommand | NSEventModifierFlagShift);
+    (void)bt_menu_action_item(splitMenu, del, @"Split Left", BT_MENU_SPLIT_LEFT, @"", 0);
+    (void)bt_menu_action_item(splitMenu, del, @"Split Up", BT_MENU_SPLIT_UP, @"", 0);
+    [splitMenu addItem:[NSMenuItem separatorItem]];
+    (void)bt_menu_action_item(splitMenu, del, @"Focus Left", BT_MENU_FOCUS_LEFT, @"", 0);
+    (void)bt_menu_action_item(splitMenu, del, @"Focus Right", BT_MENU_FOCUS_RIGHT, @"", 0);
+    (void)bt_menu_action_item(splitMenu, del, @"Focus Up", BT_MENU_FOCUS_UP, @"", 0);
+    (void)bt_menu_action_item(splitMenu, del, @"Focus Down", BT_MENU_FOCUS_DOWN, @"", 0);
+    [splitMenu addItem:[NSMenuItem separatorItem]];
+    (void)bt_menu_action_item(splitMenu, del, @"Equalize Splits", BT_MENU_EQUALIZE, @"=", NSEventModifierFlagCommand | NSEventModifierFlagControl);
+    (void)bt_menu_action_item(splitMenu, del, @"Toggle Split Zoom", BT_MENU_TOGGLE_ZOOM, @"\r", NSEventModifierFlagCommand | NSEventModifierFlagShift);
+    (void)bt_menu_action_item(splitMenu, del, @"Close Split", BT_MENU_CLOSE_PANE, @"", 0);
+    [splitItem setSubmenu:splitMenu];
 
     NSMenuItem *winItem = [[NSMenuItem alloc] init];
     [menubar addItem:winItem];
@@ -2227,6 +2524,7 @@ static void ensure_app_initialized(NSString *title) {
     g_app_delegate = [[UiAppDelegate alloc] init];
     [NSApp setDelegate:g_app_delegate];
     build_native_menus(g_app_delegate, title);
+    register_apple_event_handlers(g_app_delegate);
     [NSApp finishLaunching];
     NSRunningApplication *front = NSWorkspace.sharedWorkspace.frontmostApplication;
     pid_t self_pid = getpid();
