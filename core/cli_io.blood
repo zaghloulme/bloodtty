@@ -1,0 +1,19 @@
+namespace bloodtty
+
+pub fn dm_write_stderr(text: str) needs { std.sys.Stdio } {
+    let _ = try {
+        std.sys.Stdio.write_err_bytes(text)?
+        true
+    } catch {
+        std.sys.IoError { .. } => false,
+    }
+}
+
+pub fn dm_write_stdout(text: str) -> bool needs { std.sys.Stdio } {
+    try {
+        std.sys.Stdio.write_out(text)?
+        true
+    } catch {
+        std.sys.IoError { .. } => false,
+    }
+}

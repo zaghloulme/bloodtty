@@ -1,0 +1,51 @@
+Package {
+    name: "bloodtty"
+    version: "0.1.0"
+    src: "."
+    entry: "bloodtty.main"
+    deps: [
+        Dep { name: "core", caps: [.Clock, .Env, .Fs, .Process] }
+        Dep { name: "ui.terminal", caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler], allow_ffi: true }
+        Dep { name: "ui", allow_ffi: true }
+        Dep { name: "ui.desktop", allow_ffi: true }
+        Dep { name: "ui.tokens" }
+        Dep { name: "vt", caps: [.Env] }
+        Dep { name: "pty", source: .Blood, allow_ffi: true }
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
+        Dep { name: "log", source: .Blood, caps: [.Clock, .Env, .Fs, .Stdio] }
+        Dep { name: "toml", source: .Blood }
+    ]
+    grants: [
+        Grant { via: ["http", "schedule"], caps: [.Clock] }
+        Grant { via: ["http", "tls"], caps: [.Fs] }
+        Grant { via: ["http", "tls.io"], caps: [.Fs, .Net] }
+    ]
+    ffi: Ffi {
+        symbols: ["blood_ui_post_event", "bt_quit_requested"]
+        macos: Link {
+            c_sources: ["mac_launch_opt.m", "bt_quit_posix.c"]
+            c_flags: ["-std=c23", "-fobjc-arc"]
+            libs: ["objc"]
+        }
+        linux: Link {
+            c_sources: ["bt_quit_posix.c"]
+            c_flags: ["-std=c11", "-Wall", "-Wextra"]
+        }
+        windows: Link {
+            c_sources: ["bt_quit_win.c"]
+            c_flags: ["-std=c11", "-DWIN32_LEAN_AND_MEAN"]
+            libs: ["kernel32"]
+        }
+    }
+    batches: [
+        Batch { name: "gui_glue", include: ["gui_glue.blood"] }
+        Batch { name: "notif", include: ["notif.blood"] }
+        Batch { name: "layout", include: ["layout.blood"] }
+        Batch { name: "redact", include: ["redact.blood"] }
+        Batch { name: "transport", include: ["transport.blood"] }
+        Batch { name: "chrome", include: ["chrome.blood"] }
+        Batch { name: "inspector", include: ["inspector.blood"] }
+        Batch { name: "worker", include: ["worker.blood"] }
+        Batch { name: "bloodtty", marks: [.Leaf], include: ["main.blood"] }
+    ]
+}

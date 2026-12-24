@@ -1,0 +1,1740 @@
+namespace bloodtty
+
+priv const KM_KEY_COPY: i32 = 0x200001i32
+priv const KM_KEY_PASTE: i32 = 0x200002i32
+priv const KM_KEY_INSERT: i32 = 0x200003i32
+priv const KM_KEY_CATCH_ALL: i32 = -2i32
+
+@derive(Copy, Eq, Show)
+pub enum BtAction {
+    Unbound,
+    Ignore,
+    NewTab,
+    CloseTab,
+    CloseOtherTabs,
+    CloseTabsRight,
+    ClosePane,
+    CloseWindow,
+    CloseAllWindows,
+    QuitApp,
+    NextTab,
+    PrevTab,
+    LastTab,
+    SelectTab(u64),
+    MoveTabLeft,
+    MoveTabRight,
+    MoveTabBy(i32),
+    MoveTabToNewWindow,
+    ToggleTabOverview,
+    SplitRight,
+    SplitDown,
+    SplitLeft,
+    SplitUp,
+    SplitAuto,
+    FocusLeft,
+    FocusRight,
+    FocusUp,
+    FocusDown,
+    FocusPrevPane,
+    FocusNextPane,
+    GotoWindowPrev,
+    GotoWindowNext,
+    EqualizeSplits,
+    ToggleZoom,
+    ToggleReadonly,
+    ResizeLeft,
+    ResizeRight,
+    ResizeUp,
+    ResizeDown,
+    ResizeSplitBy(u32, u8),
+    ResetWindowSize,
+    NewWindow,
+    ToggleQuickTerminal,
+    ToggleMaximize,
+    ToggleFullscreen,
+    ToggleWindowDecorations,
+    ToggleWindowFloatOnTop,
+    ToggleSecureInput,
+    ToggleMouseReporting,
+    ToggleVisibility,
+    ToggleBackgroundOpacity,
+    OpenSettings,
+    OpenPalette,
+    OpenFind,
+    EndSearch,
+    SearchText(u64),
+    SearchSelection,
+    NavigateSearchPrev,
+    NavigateSearchNext,
+    Copy,
+    Paste,
+    PasteFromSelection,
+    CopyUrl,
+    CopyTitle,
+    FontIncrease,
+    FontDecrease,
+    FontReset,
+    FontIncreaseBy(u32),
+    FontDecreaseBy(u32),
+    SetFontSize(u32),
+    ReloadConfig,
+    JumpPrevPrompt,
+    JumpNextPrompt,
+    JumpPromptBy(i32),
+    ClearScrollback,
+    SelectAll,
+    ScrollToTop,
+    ScrollToBottom,
+    ScrollToSelection,
+    ScrollToRow(u64),
+    ScrollPageUp,
+    ScrollPageDown,
+    ScrollPageFractional(i32),
+    ScrollPageLines(i32),
+    AdjustSelection(u64),
+    WriteScrollbackFile(u64),
+    WriteScreenFile(u64),
+    WriteSelectionFile(u64),
+    PromptSurfaceTitle,
+    PromptTabTitle,
+    PromptWindowTitle,
+    SetSurfaceTitle(u64),
+    SetTabTitle(u64),
+    SetWindowTitle(u64),
+    Inspector(u8),
+    ShowGtkInspector,
+    ShowOnScreenKeyboard,
+    Reset,
+    SendCsi(u64),
+    SendEsc(u64),
+    SendCursorKey(u64),
+    SendText(u64),
+    CheckForUpdates,
+    Undo,
+    Redo,
+    EndKeySequence,
+    ActivateKeyTable(u64),
+    ActivateKeyTableOnce(u64),
+    DeactivateKeyTable,
+    DeactivateAllKeyTables,
+    Crash,
+}
+
+priv const BT_GHOSTTY_ACTIONS: [str; 88] = [
+    "ignore",
+    "unbind",
+    "csi",
+    "esc",
+    "text",
+    "cursor_key",
+    "reset",
+    "copy_to_clipboard",
+    "paste_from_clipboard",
+    "paste_from_selection",
+    "copy_url_to_clipboard",
+    "copy_title_to_clipboard",
+    "increase_font_size",
+    "decrease_font_size",
+    "reset_font_size",
+    "set_font_size",
+    "search",
+    "search_selection",
+    "navigate_search",
+    "start_search",
+    "end_search",
+    "clear_screen",
+    "select_all",
+    "scroll_to_top",
+    "scroll_to_bottom",
+    "scroll_to_selection",
+    "scroll_to_row",
+    "scroll_page_up",
+    "scroll_page_down",
+    "scroll_page_fractional",
+    "scroll_page_lines",
+    "adjust_selection",
+    "jump_to_prompt",
+    "write_scrollback_file",
+    "write_screen_file",
+    "write_selection_file",
+    "new_window",
+    "new_tab",
+    "previous_tab",
+    "next_tab",
+    "last_tab",
+    "goto_tab",
+    "move_tab",
+    "move_tab_to_new_window",
+    "toggle_tab_overview",
+    "prompt_surface_title",
+    "prompt_tab_title",
+    "prompt_window_title",
+    "set_surface_title",
+    "set_tab_title",
+    "set_window_title",
+    "new_split",
+    "goto_split",
+    "goto_window",
+    "toggle_split_zoom",
+    "toggle_readonly",
+    "resize_split",
+    "equalize_splits",
+    "reset_window_size",
+    "inspector",
+    "show_gtk_inspector",
+    "show_on_screen_keyboard",
+    "open_config",
+    "reload_config",
+    "close_surface",
+    "close_tab",
+    "close_window",
+    "close_all_windows",
+    "toggle_maximize",
+    "toggle_fullscreen",
+    "toggle_window_decorations",
+    "toggle_window_float_on_top",
+    "toggle_secure_input",
+    "toggle_mouse_reporting",
+    "toggle_command_palette",
+    "toggle_quick_terminal",
+    "toggle_visibility",
+    "toggle_background_opacity",
+    "check_for_updates",
+    "undo",
+    "redo",
+    "end_key_sequence",
+    "activate_key_table",
+    "activate_key_table_once",
+    "deactivate_key_table",
+    "deactivate_all_key_tables",
+    "quit",
+    "crash",
+]
+
+priv const BT_MAC_DEFAULT_KEYBINDS: [(str, str); 93] = [
+    ("super+shift+,", "reload_config"),
+    ("super+,", "open_config:os_open"),
+    ("copy", "copy_to_clipboard:mixed"),
+    ("paste", "paste_from_clipboard"),
+    ("super+c", "copy_to_clipboard:mixed"),
+    ("super+v", "paste_from_clipboard"),
+    ("super+=", "increase_font_size:1"),
+    ("super++", "increase_font_size:1"),
+    ("super+-", "decrease_font_size:1"),
+    ("super+0", "reset_font_size"),
+    ("super+ctrl+shift+j", "write_screen_file:copy,plain"),
+    ("super+shift+j", "write_screen_file:paste,plain"),
+    ("super+alt+shift+j", "write_screen_file:open,plain"),
+    ("shift+arrow_left", "adjust_selection:left"),
+    ("shift+arrow_right", "adjust_selection:right"),
+    ("shift+arrow_up", "adjust_selection:up"),
+    ("shift+arrow_down", "adjust_selection:down"),
+    ("shift+page_up", "adjust_selection:page_up"),
+    ("shift+page_down", "adjust_selection:page_down"),
+    ("shift+home", "adjust_selection:home"),
+    ("shift+end", "adjust_selection:end"),
+    ("ctrl+shift+tab", "previous_tab"),
+    ("ctrl+tab", "next_tab"),
+    ("super+digit_1", "goto_tab:1"),
+    ("super+1", "goto_tab:1"),
+    ("super+digit_2", "goto_tab:2"),
+    ("super+2", "goto_tab:2"),
+    ("super+digit_3", "goto_tab:3"),
+    ("super+3", "goto_tab:3"),
+    ("super+digit_4", "goto_tab:4"),
+    ("super+4", "goto_tab:4"),
+    ("super+digit_5", "goto_tab:5"),
+    ("super+5", "goto_tab:5"),
+    ("super+digit_6", "goto_tab:6"),
+    ("super+6", "goto_tab:6"),
+    ("super+digit_7", "goto_tab:7"),
+    ("super+7", "goto_tab:7"),
+    ("super+digit_8", "goto_tab:8"),
+    ("super+8", "goto_tab:8"),
+    ("super+9", "last_tab"),
+    ("super+enter", "toggle_fullscreen"),
+    ("super+shift+enter", "toggle_split_zoom"),
+    ("super+shift+p", "toggle_command_palette"),
+    ("super+q", "quit"),
+    ("super+k", "clear_screen"),
+    ("super+a", "select_all"),
+    ("super+shift+t", "undo"),
+    ("super+z", "undo"),
+    ("super+shift+z", "redo"),
+    ("super+home", "scroll_to_top"),
+    ("super+end", "scroll_to_bottom"),
+    ("super+page_up", "scroll_page_up"),
+    ("super+page_down", "scroll_page_down"),
+    ("super+j", "scroll_to_selection"),
+    ("super+shift+arrow_up", "jump_to_prompt:-1"),
+    ("super+shift+arrow_down", "jump_to_prompt:1"),
+    ("super+n", "new_window"),
+    ("super+w", "close_surface"),
+    ("super+alt+w", "close_tab:this"),
+    ("super+shift+w", "close_window"),
+    ("super+alt+shift+w", "close_all_windows"),
+    ("super+t", "new_tab"),
+    ("super+shift+[", "previous_tab"),
+    ("super+shift+]", "next_tab"),
+    ("super+d", "new_split:right"),
+    ("super+shift+d", "new_split:down"),
+    ("super+[", "goto_split:previous"),
+    ("super+]", "goto_split:next"),
+    ("super+alt+arrow_up", "goto_split:up"),
+    ("super+alt+arrow_down", "goto_split:down"),
+    ("super+alt+arrow_left", "goto_split:left"),
+    ("super+alt+arrow_right", "goto_split:right"),
+    ("super+ctrl+arrow_up", "resize_split:up,10"),
+    ("super+ctrl+arrow_down", "resize_split:down,10"),
+    ("super+ctrl+arrow_left", "resize_split:left,10"),
+    ("super+ctrl+arrow_right", "resize_split:right,10"),
+    ("super+ctrl+=", "equalize_splits"),
+    ("super+arrow_up", "jump_to_prompt:-1"),
+    ("super+arrow_down", "jump_to_prompt:1"),
+    ("super+f", "start_search"),
+    ("super+e", "search_selection"),
+    ("super+shift+f", "end_search"),
+    ("escape", "end_search"),
+    ("super+g", "navigate_search:next"),
+    ("super+shift+g", "navigate_search:previous"),
+    ("super+alt+i", "inspector:toggle"),
+    ("super+ctrl+f", "toggle_fullscreen"),
+    ("super+shift+v", "paste_from_selection"),
+    ("super+arrow_right", "text:\\x05"),
+    ("super+arrow_left", "text:\\x01"),
+    ("super+backspace", "text:\\x15"),
+    ("alt+arrow_left", "esc:b"),
+    ("alt+arrow_right", "esc:f"),
+]
+
+@derive(Copy, Eq, Show)
+priv struct BtChord {
+    key: i32,
+    ctrl: bool,
+    alt: bool,
+    shift: bool,
+    super_key: bool,
+}
+
+@derive(Copy, Eq, Show)
+pub enum BtKeyMatch {
+    Unmatched,
+    Matched(BtAction),
+    Consumed,
+}
+
+priv struct BtBinding {
+    chord: BtChord,
+    action: BtAction,
+    raw_chord: str,
+}
+
+pub struct BtKeymap {
+    bindings: Vec<BtBinding>,
+    send_texts: Vec<str>,
+}
+
+pub struct BtPaletteEntry {
+    title: str,
+    category: str,
+    shortcut: str,
+    action: BtAction,
+    theme_idx: Option<u64>,
+}
+
+priv fn km_has_ascii_prefix_ci(s: str, prefix: str) -> bool {
+    let pn: u64 = prefix.len()
+    if s.len() < pn {
+        return false
+    }
+    let i: u64 = 0u64
+    while i < pn {
+        if std.text.ascii_lower(s.byte(i)) != std.text.ascii_lower(prefix.byte(i)) {
+            return false
+        }
+        i += 1u64
+    }
+    true
+}
+
+priv const BT_CLI_ACTIONS: [(BtAction, str); 46] = [
+    (BtAction.Unbound, "unbind"),
+    (BtAction.NewTab, "new_tab"),
+    (BtAction.CloseTab, "close_tab"),
+    (BtAction.ClosePane, "close_surface"),
+    (BtAction.CloseWindow, "close_window"),
+    (BtAction.QuitApp, "quit"),
+    (BtAction.NextTab, "next_tab"),
+    (BtAction.PrevTab, "previous_tab"),
+    (BtAction.SelectTab(0u64), "goto_tab:1"),
+    (BtAction.SelectTab(1u64), "goto_tab:2"),
+    (BtAction.SelectTab(2u64), "goto_tab:3"),
+    (BtAction.SelectTab(3u64), "goto_tab:4"),
+    (BtAction.SelectTab(4u64), "goto_tab:5"),
+    (BtAction.SelectTab(5u64), "goto_tab:6"),
+    (BtAction.SelectTab(6u64), "goto_tab:7"),
+    (BtAction.SelectTab(7u64), "goto_tab:8"),
+    (BtAction.SelectTab(8u64), "goto_tab:9"),
+    (BtAction.MoveTabLeft, "move_tab:-1"),
+    (BtAction.MoveTabRight, "move_tab:1"),
+    (BtAction.SplitRight, "new_split:right"),
+    (BtAction.SplitDown, "new_split:down"),
+    (BtAction.FocusLeft, "goto_split:left"),
+    (BtAction.FocusRight, "goto_split:right"),
+    (BtAction.FocusUp, "goto_split:up"),
+    (BtAction.FocusDown, "goto_split:down"),
+    (BtAction.EqualizeSplits, "equalize_splits"),
+    (BtAction.ToggleZoom, "toggle_split_zoom"),
+    (BtAction.ResizeLeft, "resize_split:left"),
+    (BtAction.ResizeRight, "resize_split:right"),
+    (BtAction.ResizeUp, "resize_split:up"),
+    (BtAction.ResizeDown, "resize_split:down"),
+    (BtAction.NewWindow, "new_window"),
+    (BtAction.ToggleQuickTerminal, "toggle_quick_terminal"),
+    (BtAction.OpenSettings, "open_config"),
+    (BtAction.OpenPalette, "toggle_command_palette"),
+    (BtAction.OpenFind, "start_search"),
+    (BtAction.Copy, "copy_to_clipboard"),
+    (BtAction.Paste, "paste_from_clipboard"),
+    (BtAction.FontIncrease, "increase_font_size"),
+    (BtAction.FontDecrease, "decrease_font_size"),
+    (BtAction.FontReset, "reset_font_size"),
+    (BtAction.ReloadConfig, "reload_config"),
+    (BtAction.JumpPrevPrompt, "jump_to_prompt:-1"),
+    (BtAction.JumpNextPrompt, "jump_to_prompt:1"),
+    (BtAction.ClearScrollback, "clear_screen"),
+    (BtAction.SendText(0u64), "text:..."),
+]
+
+priv const KM_CANONICAL_KEYS: [(i32, str); 39] = [
+    (45i32, "-"),
+    (61i32, "="),
+    (43i32, "+"),
+    (44i32, ","),
+    (46i32, "."),
+    (47i32, "/"),
+    (92i32, "\\"),
+    (91i32, "["),
+    (93i32, "]"),
+    (96i32, "grave"),
+    (BT_HOST_KEY_SPACE, "space"),
+    (BT_HOST_KEY_TAB, "tab"),
+    (BT_HOST_KEY_ENTER, "enter"),
+    (BT_HOST_KEY_ESCAPE, "escape"),
+    (BT_HOST_KEY_BACKSPACE, "backspace"),
+    (BT_HOST_KEY_DELETE, "delete"),
+    (KM_KEY_INSERT, "insert"),
+    (KM_KEY_COPY, "copy"),
+    (KM_KEY_PASTE, "paste"),
+    (BT_HOST_KEY_UP, "arrow_up"),
+    (BT_HOST_KEY_DOWN, "arrow_down"),
+    (BT_HOST_KEY_LEFT, "arrow_left"),
+    (BT_HOST_KEY_RIGHT, "arrow_right"),
+    (BT_HOST_KEY_HOME, "home"),
+    (BT_HOST_KEY_END, "end"),
+    (BT_HOST_KEY_PAGE_UP, "page_up"),
+    (BT_HOST_KEY_PAGE_DOWN, "page_down"),
+    (BT_HOST_KEY_F1, "f1"),
+    (BT_HOST_KEY_F2, "f2"),
+    (BT_HOST_KEY_F3, "f3"),
+    (BT_HOST_KEY_F4, "f4"),
+    (BT_HOST_KEY_F5, "f5"),
+    (BT_HOST_KEY_F6, "f6"),
+    (BT_HOST_KEY_F7, "f7"),
+    (BT_HOST_KEY_F8, "f8"),
+    (BT_HOST_KEY_F9, "f9"),
+    (BT_HOST_KEY_F10, "f10"),
+    (BT_HOST_KEY_F11, "f11"),
+    (BT_HOST_KEY_F12, "f12"),
+]
+
+priv fn km_push_key_name(mut out: std.bytes.Bytes, key: i32) -> bool {
+    if key == KM_KEY_CATCH_ALL {
+        out.push_str("catch_all")
+        return true
+    }
+    for i in 0u64..KM_CANONICAL_KEYS.len() {
+        if KM_CANONICAL_KEYS[i].0 == key {
+            out.push_str(KM_CANONICAL_KEYS[i].1)
+            return true
+        }
+    }
+    if key >= 65i32 && key <= 90i32 {
+        out.push_byte((key + 32i32).to_u8())
+        true
+    } else if (key >= 97i32 && key <= 122i32) || (key >= 48i32 && key <= 57i32) {
+        out.push_byte(key.to_u8())
+        true
+    } else {
+        false
+    }
+}
+
+priv fn km_parse_key_name(lower: str) -> Option<i32> {
+    if lower.len() == 1u64 {
+        let b: u8 = lower.byte(0u64)
+        if std.text.is_ascii_lower(b) || std.text.is_ascii_digit(b) {
+            return .Some(b.to_i32())
+        }
+    }
+    if lower == "catch_all" {
+        return .Some(KM_KEY_CATCH_ALL)
+    }
+    if lower.len() == 7u64 && km_has_ascii_prefix_ci(lower, "digit_") {
+        let b: u8 = lower.byte(6u64)
+        if std.text.is_ascii_digit(b) {
+            return .Some(b.to_i32())
+        }
+    }
+    if lower.len() == 6u64 && km_has_ascii_prefix_ci(lower, "digit") {
+        let b: u8 = lower.byte(5u64)
+        if std.text.is_ascii_digit(b) {
+            return .Some(b.to_i32())
+        }
+    }
+    if lower.len() == 4u64 && km_has_ascii_prefix_ci(lower, "key") {
+        let b: u8 = lower.byte(3u64)
+        if std.text.is_ascii_lower(b) || std.text.is_ascii_digit(b) {
+            return .Some(b.to_i32())
+        }
+    }
+    if lower.len() > 4u64 && km_has_ascii_prefix_ci(lower, "key_") {
+        let sub: str = lower[4u64..lower.len()]
+        if km_has_ascii_prefix_ci(sub, "key_") || km_has_ascii_prefix_ci(sub, "key") {
+            return .None
+        }
+        return km_parse_key_name(sub)
+    }
+    for i in 0u64..KM_CANONICAL_KEYS.len() {
+        if KM_CANONICAL_KEYS[i].1 == lower {
+            return .Some(KM_CANONICAL_KEYS[i].0)
+        }
+    }
+    match lower {
+        "-" => .Some(45i32),
+        "equals" | "=" => .Some(61i32),
+        "+" => .Some(43i32),
+        "," => .Some(44i32),
+        "." => .Some(46i32),
+        "/" => .Some(47i32),
+        "\\" => .Some(92i32),
+        "[" => .Some(91i32),
+        "]" => .Some(93i32),
+        "backquote" | "backtick" | "`" => .Some(96i32),
+        "return" => .Some(BT_HOST_KEY_ENTER),
+        "esc" => .Some(BT_HOST_KEY_ESCAPE),
+        "del" => .Some(BT_HOST_KEY_DELETE),
+        "pageup" => .Some(BT_HOST_KEY_PAGE_UP),
+        "pagedown" => .Some(BT_HOST_KEY_PAGE_DOWN),
+        "left" | "arrowleft" => .Some(BT_HOST_KEY_LEFT),
+        "right" | "arrowright" => .Some(BT_HOST_KEY_RIGHT),
+        "up" | "arrowup" => .Some(BT_HOST_KEY_UP),
+        "down" | "arrowdown" => .Some(BT_HOST_KEY_DOWN),
+        "minus" => .Some(45i32),
+        "equal" => .Some(61i32),
+        "plus" => .Some(43i32),
+        "comma" => .Some(44i32),
+        "period" => .Some(46i32),
+        "slash" => .Some(47i32),
+        "backslash" => .Some(92i32),
+        "left_bracket" | "bracket_left" => .Some(91i32),
+        "right_bracket" | "bracket_right" => .Some(93i32),
+        "semicolon" => .Some(59i32),
+        "quote" | "apostrophe" => .Some(39i32),
+        _ => .None,
+    }
+}
+
+pub fn km_parse_chord(raw: str, platform: BtPlatform) -> Option<BtChord> {
+    let body: str = raw.trim().clone()
+    let stripping: bool = true
+    while stripping {
+        if km_has_ascii_prefix_ci(body, "global:") {
+            body = body[7u64..body.len()].trim().clone()
+        } else if km_has_ascii_prefix_ci(body, "performable:") {
+            body = body[12u64..body.len()].trim().clone()
+        } else if km_has_ascii_prefix_ci(body, "unconsumed:") {
+            body = body[11u64..body.len()].trim().clone()
+        } else if km_has_ascii_prefix_ci(body, "physical:") {
+            body = body[9u64..body.len()].trim().clone()
+        } else if km_has_ascii_prefix_ci(body, "all:") {
+            body = body[4u64..body.len()].trim().clone()
+        } else {
+            stripping = false
+        }
+    }
+    let n: u64 = body.len()
+    if n == 0u64 {
+        return .None
+    }
+    let ctrl: bool = false
+    let alt: bool = false
+    let shift: bool = false
+    let super_key: bool = false
+    let seen_mods: u8 = 0u8
+    let key: Option<i32> = .None
+    let pos: u64 = 0u64
+    loop {
+        while pos < n && std.text.is_ascii_space(body.byte(pos)) {
+            pos += 1u64
+        }
+        if pos >= n {
+            return .None
+        }
+        if body.byte(pos) == '+' {
+            let rest: u64 = pos + 1u64
+            while rest < n && std.text.is_ascii_space(body.byte(rest)) {
+                rest += 1u64
+            }
+            if rest < n || (key is .Some(_)) {
+                return .None
+            }
+            key = .Some(43i32)
+            break
+        }
+        let sep: u64 = std.text.find_byte_in(body, pos, n, '+')
+        let tok: str = body[pos..sep].trim()
+        let lower: str = std.text.ascii_lower_str(tok)
+        match lower {
+            "cmd" | "super" | "meta" | "command" | "left_super" | "right_super" => {
+                if (seen_mods & 1u8) != 0u8 {
+                    return .None
+                }
+                seen_mods = seen_mods | 1u8
+                super_key = true
+            },
+            "ctrl" | "control" | "left_ctrl" | "right_ctrl" => {
+                if (seen_mods & 2u8) != 0u8 {
+                    return .None
+                }
+                seen_mods = seen_mods | 2u8
+                ctrl = true
+            },
+            "alt" | "opt" | "option" | "left_alt" | "right_alt" => {
+                if (seen_mods & 4u8) != 0u8 {
+                    return .None
+                }
+                seen_mods = seen_mods | 4u8
+                alt = true
+            },
+            "shift" | "left_shift" | "right_shift" => {
+                if (seen_mods & 8u8) != 0u8 {
+                    return .None
+                }
+                seen_mods = seen_mods | 8u8
+                shift = true
+            },
+            "primary" => {
+                let bit: u8 = if platform is BtPlatform.MacOs { 1u8 } else { 2u8 }
+                if (seen_mods & bit) != 0u8 {
+                    return .None
+                }
+                seen_mods = seen_mods | bit
+                if platform is BtPlatform.MacOs {
+                    super_key = true
+                } else {
+                    ctrl = true
+                }
+            },
+            _ => {
+                if key is .Some(_) {
+                    return .None
+                }
+                let .Some(parsed_key) = km_parse_key_name(lower) else {
+                    return .None
+                }
+                key = .Some(parsed_key)
+            },
+        }
+        if sep == n {
+            break
+        }
+        pos = sep + 1u64
+    }
+    let .Some(final_key) = key else {
+        return .None
+    }
+    let canonical_key: i32 = if shift {
+        km_fold_shifted_key(final_key)
+    } else {
+        final_key
+    }
+    .Some(BtChord { key: canonical_key, ctrl, alt, shift, super_key })
+}
+
+priv fn km_parse_i32_text(raw: str) -> Option<i32> {
+    let s: str = raw.trim()
+    if s.len() == 0u64 {
+        return .None
+    }
+    let norm: str = if s.byte(0u64) == '+' {
+        s[1u64..s.len()].clone()
+    } else {
+        s.clone()
+    }
+    if norm.len() == 0u64 {
+        return .None
+    }
+    try {
+        let v: i64 = std.text.parse_i64(norm)?
+        if v < -2_147_483_648i64 || v > 2_147_483_647i64 {
+            return .None
+        }
+        .Some(v.to_i32())
+    } catch {
+        std.Malformed { .. } => .None,
+        std.Overflow { .. } => .None,
+    }
+}
+
+priv fn km_parse_scaled(raw: str, scale: u64) -> Option<i64> {
+    let s: str = raw.trim()
+    let n: u64 = s.len()
+    if n == 0u64 || scale > 6u64 {
+        return .None
+    }
+    let neg: bool = false
+    let i: u64 = 0u64
+    if s.byte(0u64) == '-' {
+        neg = true
+        i = 1u64
+    } else if s.byte(0u64) == '+' {
+        i = 1u64
+    }
+    if i >= n {
+        return .None
+    }
+    let whole: i64 = 0i64
+    let wdigits: u64 = 0u64
+    while i < n && s.byte(i) != '.' {
+        let b: u8 = s.byte(i)
+        if !std.text.is_ascii_digit(b) {
+            return .None
+        }
+        whole = whole * 10i64 + (b - '0').to_i64()
+        if whole > 1_000_000_000i64 {
+            return .None
+        }
+        wdigits += 1u64
+        i += 1u64
+    }
+    let frac: i64 = 0i64
+    let fdigits: u64 = 0u64
+    if i < n && s.byte(i) == '.' {
+        i += 1u64
+        while i < n && fdigits < scale {
+            let b: u8 = s.byte(i)
+            if !std.text.is_ascii_digit(b) {
+                return .None
+            }
+            frac = frac * 10i64 + (b - '0').to_i64()
+            fdigits += 1u64
+            i += 1u64
+        }
+        while i < n && std.text.is_ascii_digit(s.byte(i)) {
+            i += 1u64
+        }
+    }
+    if i != n || (wdigits == 0u64 && scale == 0u64) {
+        return .None
+    }
+    if wdigits == 0u64 && fdigits == 0u64 && scale > 0u64 {
+        return .None
+    }
+    while fdigits < scale {
+        frac *= 10i64
+        fdigits += 1u64
+    }
+    let mult: i64 = 1i64
+    let k: u64 = 0u64
+    while k < scale {
+        mult *= 10i64
+        k += 1u64
+    }
+    let val: i64 = whole * mult + frac
+    .Some(if neg { 0i64 - val } else { val })
+}
+
+priv fn km_parse_action(raw: str, mut send_texts: Vec<str>) -> Option<BtAction> {
+    let lead: str = raw.trim_start()
+    if lead.len() == 0u64 {
+        return .None
+    }
+    let colon: u64 = std.text.find_byte_in(lead, 0u64, lead.len(), ':')
+    let has_param: bool = colon < lead.len()
+    let base_raw: str = if has_param {
+        lead[0u64..colon].trim()
+    } else {
+        lead.trim()
+    }
+    let param: str = if has_param {
+        lead[(colon + 1u64)..lead.len()].clone()
+    } else {
+        ""
+    }
+    let base: str = std.text.ascii_lower_str(base_raw)
+    if base.len() == 0u64 {
+        return .None
+    }
+    if base == "text" {
+        if !has_param {
+            return .None
+        }
+        let idx: u64 = send_texts.len()
+        send_texts.push(cfg_unescape_keybind_text(param))
+        return .Some(BtAction.SendText(idx))
+    }
+    if base == "csi" || base == "esc" || base == "cursor_key" {
+        if !has_param {
+            return .None
+        }
+        let idx: u64 = send_texts.len()
+        send_texts.push(cfg_unescape_keybind_text(param))
+        if base == "csi" {
+            return .Some(BtAction.SendCsi(idx))
+        } else if base == "esc" {
+            return .Some(BtAction.SendEsc(idx))
+        }
+        return .Some(BtAction.SendCursorKey(idx))
+    }
+    let ptrim: str = param.trim()
+    let plower: str = std.text.ascii_lower_str(ptrim)
+    match base {
+        "ignore" => .Some(BtAction.Ignore),
+        "unbind" => .Some(BtAction.Unbound),
+        "reset" => .Some(BtAction.Reset),
+        "copy_to_clipboard" => .Some(BtAction.Copy),
+        "paste_from_clipboard" => .Some(BtAction.Paste),
+        "paste_from_selection" => .Some(BtAction.PasteFromSelection),
+        "copy_url_to_clipboard" => .Some(BtAction.CopyUrl),
+        "copy_title_to_clipboard" => .Some(BtAction.CopyTitle),
+        "increase_font_size" => if has_param && ptrim.len() > 0u64 {
+            match km_parse_scaled(ptrim, 2u64) {
+                .Some(v) => if v > 0i64 && v <= 72_000i64 { .Some(BtAction.FontIncreaseBy(v.to_u32())) } else { .None },
+                .None => .None,
+            }
+        } else {
+            .Some(BtAction.FontIncrease)
+        },
+        "decrease_font_size" => if has_param && ptrim.len() > 0u64 {
+            match km_parse_scaled(ptrim, 2u64) {
+                .Some(v) => if v > 0i64 && v <= 72_000i64 { .Some(BtAction.FontDecreaseBy(v.to_u32())) } else { .None },
+                .None => .None,
+            }
+        } else {
+            .Some(BtAction.FontDecrease)
+        },
+        "reset_font_size" => .Some(BtAction.FontReset),
+        "set_font_size" => match km_parse_scaled(ptrim, 2u64) {
+            .Some(v) => if v > 0i64 && v <= 72_000i64 { .Some(BtAction.SetFontSize(v.to_u32())) } else { .None },
+            .None => .None,
+        },
+        "search" => {
+            if !has_param {
+                return .None
+            }
+            let idx: u64 = send_texts.len()
+            send_texts.push(cfg_unescape_keybind_text(param))
+            .Some(BtAction.SearchText(idx))
+        },
+        "search_selection" => .Some(BtAction.SearchSelection),
+        "navigate_search" => match plower {
+            "next" => .Some(BtAction.NavigateSearchNext),
+            "previous" => .Some(BtAction.NavigateSearchPrev),
+            _ => .None,
+        },
+        "start_search" => .Some(BtAction.OpenFind),
+        "end_search" => .Some(BtAction.EndSearch),
+        "clear_screen" => .Some(BtAction.ClearScrollback),
+        "select_all" => .Some(BtAction.SelectAll),
+        "scroll_to_top" => .Some(BtAction.ScrollToTop),
+        "scroll_to_bottom" => .Some(BtAction.ScrollToBottom),
+        "scroll_to_selection" => .Some(BtAction.ScrollToSelection),
+        "scroll_to_row" => match km_parse_scaled(ptrim, 0u64) {
+            .Some(v) => if v >= 0i64 { .Some(BtAction.ScrollToRow(v.to_u64())) } else { .None },
+            .None => .None,
+        },
+        "scroll_page_up" => .Some(BtAction.ScrollPageUp),
+        "scroll_page_down" => .Some(BtAction.ScrollPageDown),
+        "scroll_page_fractional" => match km_parse_scaled(ptrim, 3u64) {
+            .Some(v) => if v >= -1_000_000i64 && v <= 1_000_000i64 { .Some(BtAction.ScrollPageFractional(v.to_i32())) } else { .None },
+            .None => .None,
+        },
+        "scroll_page_lines" => match km_parse_i32_text(ptrim) {
+            .Some(v) => .Some(BtAction.ScrollPageLines(v)),
+            .None => .None,
+        },
+        "adjust_selection" => if plower.len() == 0u64 {
+            .None
+        } else {
+            let idx: u64 = send_texts.len()
+            send_texts.push(plower.clone())
+            .Some(BtAction.AdjustSelection(idx))
+        },
+        "jump_to_prompt" => match km_parse_i32_text(ptrim) {
+            .Some(-1i32) => .Some(BtAction.JumpPrevPrompt),
+            .Some(1i32) => .Some(BtAction.JumpNextPrompt),
+            .Some(v) => if v != 0i32 { .Some(BtAction.JumpPromptBy(v)) } else { .None },
+            .None => .None,
+        },
+        "write_scrollback_file" | "write_screen_file" | "write_selection_file" => if plower.len() == 0u64 {
+            .None
+        } else {
+            let idx: u64 = send_texts.len()
+            send_texts.push(plower.clone())
+            if base == "write_scrollback_file" {
+                .Some(BtAction.WriteScrollbackFile(idx))
+            } else if base == "write_screen_file" {
+                .Some(BtAction.WriteScreenFile(idx))
+            } else {
+                .Some(BtAction.WriteSelectionFile(idx))
+            }
+        },
+        "new_window" => .Some(BtAction.NewWindow),
+        "new_tab" => .Some(BtAction.NewTab),
+        "previous_tab" => .Some(BtAction.PrevTab),
+        "next_tab" => .Some(BtAction.NextTab),
+        "last_tab" => .Some(BtAction.LastTab),
+        "goto_tab" => match km_parse_scaled(ptrim, 0u64) {
+            .Some(v) => if v >= 1i64 { .Some(BtAction.SelectTab((v - 1i64).to_u64())) } else { .None },
+            .None => .None,
+        },
+        "move_tab" => match km_parse_i32_text(ptrim) {
+            .Some(-1i32) => .Some(BtAction.MoveTabLeft),
+            .Some(1i32) => .Some(BtAction.MoveTabRight),
+            .Some(v) => if v != 0i32 { .Some(BtAction.MoveTabBy(v)) } else { .None },
+            .None => .None,
+        },
+        "move_tab_to_new_window" => .Some(BtAction.MoveTabToNewWindow),
+        "toggle_tab_overview" => .Some(BtAction.ToggleTabOverview),
+        "prompt_surface_title" => .Some(BtAction.PromptSurfaceTitle),
+        "prompt_tab_title" => .Some(BtAction.PromptTabTitle),
+        "prompt_window_title" => .Some(BtAction.PromptWindowTitle),
+        "set_surface_title" | "set_tab_title" | "set_window_title" => {
+            if !has_param {
+                return .None
+            }
+            let idx: u64 = send_texts.len()
+            send_texts.push(cfg_unescape_keybind_text(param))
+            if base == "set_surface_title" {
+                .Some(BtAction.SetSurfaceTitle(idx))
+            } else if base == "set_tab_title" {
+                .Some(BtAction.SetTabTitle(idx))
+            } else {
+                .Some(BtAction.SetWindowTitle(idx))
+            }
+        },
+        "new_split" => match plower {
+            "right" | "" => .Some(BtAction.SplitRight),
+            "down" => .Some(BtAction.SplitDown),
+            "left" => .Some(BtAction.SplitLeft),
+            "up" => .Some(BtAction.SplitUp),
+            "auto" => .Some(BtAction.SplitAuto),
+            _ => .None,
+        },
+        "goto_split" => match plower {
+            "left" => .Some(BtAction.FocusLeft),
+            "right" => .Some(BtAction.FocusRight),
+            "up" => .Some(BtAction.FocusUp),
+            "down" => .Some(BtAction.FocusDown),
+            "previous" => .Some(BtAction.FocusPrevPane),
+            "next" => .Some(BtAction.FocusNextPane),
+            _ => .None,
+        },
+        "goto_window" => match plower {
+            "previous" => .Some(BtAction.GotoWindowPrev),
+            "next" => .Some(BtAction.GotoWindowNext),
+            _ => .None,
+        },
+        "toggle_split_zoom" => .Some(BtAction.ToggleZoom),
+        "toggle_readonly" => .Some(BtAction.ToggleReadonly),
+        "resize_split" => {
+            let comma: u64 = std.text.find_byte_in(param, 0u64, param.len(), ',')
+            let dir_s: str = if comma < param.len() {
+                std.text.ascii_lower_str(param[0u64..comma].trim())
+            } else {
+                plower.clone()
+            }
+            let dir_code: Option<u8> = match dir_s {
+                "left" => .Some(0u8),
+                "right" => .Some(1u8),
+                "up" => .Some(2u8),
+                "down" => .Some(3u8),
+                _ => .None,
+            }
+            let .Some(code) = dir_code else { return .None }
+            if comma < param.len() {
+                let amt_s: str = param[(comma + 1u64)..param.len()].trim()
+                match km_parse_scaled(amt_s, 0u64) {
+                    .Some(v) => if v > 0i64 && v <= 10_000i64 {
+                        .Some(BtAction.ResizeSplitBy(v.to_u32(), code))
+                    } else {
+                        .None
+                    },
+                    .None => .None,
+                }
+            } else {
+                match code {
+                    0u8 => .Some(BtAction.ResizeLeft),
+                    1u8 => .Some(BtAction.ResizeRight),
+                    2u8 => .Some(BtAction.ResizeUp),
+                    _ => .Some(BtAction.ResizeDown),
+                }
+            }
+        },
+        "equalize_splits" => .Some(BtAction.EqualizeSplits),
+        "reset_window_size" => .Some(BtAction.ResetWindowSize),
+        "inspector" => match plower {
+            "" | "toggle" => .Some(BtAction.Inspector(0u8)),
+            "show" => .Some(BtAction.Inspector(1u8)),
+            "hide" => .Some(BtAction.Inspector(2u8)),
+            _ => .None,
+        },
+        "show_gtk_inspector" => .Some(BtAction.ShowGtkInspector),
+        "show_on_screen_keyboard" => .Some(BtAction.ShowOnScreenKeyboard),
+        "open_config" => .Some(BtAction.OpenSettings),
+        "open_settings" => .Some(BtAction.OpenSettings),
+        "reload_config" => .Some(BtAction.ReloadConfig),
+        "close_surface" | "close_pane" => .Some(BtAction.ClosePane),
+        "close_tab" => match plower {
+            "" | "this" => .Some(BtAction.CloseTab),
+            "other" => .Some(BtAction.CloseOtherTabs),
+            "right" => .Some(BtAction.CloseTabsRight),
+            _ => .None,
+        },
+        "close_window" => .Some(BtAction.CloseWindow),
+        "close_all_windows" => .Some(BtAction.CloseAllWindows),
+        "toggle_maximize" => .Some(BtAction.ToggleMaximize),
+        "toggle_fullscreen" => .Some(BtAction.ToggleFullscreen),
+        "toggle_window_decorations" => .Some(BtAction.ToggleWindowDecorations),
+        "toggle_window_float_on_top" => .Some(BtAction.ToggleWindowFloatOnTop),
+        "toggle_secure_input" => .Some(BtAction.ToggleSecureInput),
+        "toggle_mouse_reporting" => .Some(BtAction.ToggleMouseReporting),
+        "toggle_command_palette" => .Some(BtAction.OpenPalette),
+        "toggle_quick_terminal" => .Some(BtAction.ToggleQuickTerminal),
+        "toggle_visibility" => .Some(BtAction.ToggleVisibility),
+        "toggle_background_opacity" => .Some(BtAction.ToggleBackgroundOpacity),
+        "check_for_updates" => .Some(BtAction.CheckForUpdates),
+        "undo" => .Some(BtAction.Undo),
+        "redo" => .Some(BtAction.Redo),
+        "end_key_sequence" => .Some(BtAction.EndKeySequence),
+        "activate_key_table" | "activate_key_table_once" => if plower.len() == 0u64 {
+            .None
+        } else {
+            let idx: u64 = send_texts.len()
+            send_texts.push(plower.clone())
+            if base == "activate_key_table" {
+                .Some(BtAction.ActivateKeyTable(idx))
+            } else {
+                .Some(BtAction.ActivateKeyTableOnce(idx))
+            }
+        },
+        "deactivate_key_table" => .Some(BtAction.DeactivateKeyTable),
+        "deactivate_all_key_tables" => .Some(BtAction.DeactivateAllKeyTables),
+        "quit" => .Some(BtAction.QuitApp),
+        "crash" => .Some(BtAction.Crash),
+        _ => .None,
+    }
+}
+
+priv fn km_remove_chord(mut bindings: Vec<BtBinding>, chord: BtChord) {
+    let i: u64 = bindings.len()
+    while i > 0u64 {
+        i -= 1u64
+        if bindings[i].chord == chord {
+            let _ = bindings.try_remove(i)
+        }
+    }
+}
+
+priv fn km_set_default(
+    mut bindings: Vec<BtBinding>,
+    raw: str,
+    platform: BtPlatform,
+    action: BtAction,
+) {
+    if km_parse_chord(raw, platform) is .Some(chord) {
+        km_remove_chord(mut bindings, chord)
+        bindings.push(BtBinding { chord, action, raw_chord: raw.clone() })
+    }
+}
+
+priv fn km_apply_default_pairs(
+    mut bindings: Vec<BtBinding>,
+    mut send_texts: Vec<str>,
+    pairs: [(str, str)],
+    platform: BtPlatform,
+) {
+    let i: u64 = 0u64
+    while i < pairs.len() {
+        let raw_chord: str = pairs[i].0.clone()
+        let raw_action: str = pairs[i].1.clone()
+        if km_parse_chord(raw_chord, platform) is .Some(chord) {
+            if km_parse_action(raw_action, mut send_texts) is .Some(action) {
+                km_remove_chord(mut bindings, chord)
+                bindings.push(BtBinding { chord, action, raw_chord: raw_chord.clone() })
+            }
+        }
+        i += 1u64
+    }
+}
+
+priv fn km_default(platform: BtPlatform) -> BtKeymap {
+    let bindings: Vec<BtBinding> = Vec.new<BtBinding>()
+    let send_texts: Vec<str> = Vec.new<str>()
+    match platform {
+        .MacOs => km_apply_default_pairs(
+            mut bindings,
+            mut send_texts,
+            BT_MAC_DEFAULT_KEYBINDS,
+            platform,
+        ),
+        .Other => {
+            km_set_default(mut bindings, "Ctrl+Shift+T", platform, .NewTab)
+            km_set_default(mut bindings, "Ctrl+Shift+W", platform, .ClosePane)
+            km_set_default(mut bindings, "Ctrl+Shift+Q", platform, .QuitApp)
+            km_set_default(mut bindings, "Ctrl+Tab", platform, .NextTab)
+            km_set_default(mut bindings, "Ctrl+Shift+Tab", platform, .PrevTab)
+            km_set_default(mut bindings, "Alt+1", platform, .SelectTab(0u64))
+            km_set_default(mut bindings, "Alt+2", platform, .SelectTab(1u64))
+            km_set_default(mut bindings, "Alt+3", platform, .SelectTab(2u64))
+            km_set_default(mut bindings, "Alt+4", platform, .SelectTab(3u64))
+            km_set_default(mut bindings, "Alt+5", platform, .SelectTab(4u64))
+            km_set_default(mut bindings, "Alt+6", platform, .SelectTab(5u64))
+            km_set_default(mut bindings, "Alt+7", platform, .SelectTab(6u64))
+            km_set_default(mut bindings, "Alt+8", platform, .SelectTab(7u64))
+            km_set_default(mut bindings, "Alt+9", platform, .SelectTab(8u64))
+            km_set_default(mut bindings, "Ctrl+Shift+O", platform, .SplitRight)
+            km_set_default(mut bindings, "Ctrl+Shift+E", platform, .SplitDown)
+            km_set_default(mut bindings, "Ctrl+Shift+Left", platform, .FocusLeft)
+            km_set_default(mut bindings, "Ctrl+Shift+Right", platform, .FocusRight)
+            km_set_default(mut bindings, "Ctrl+Shift+Up", platform, .FocusUp)
+            km_set_default(mut bindings, "Ctrl+Shift+Down", platform, .FocusDown)
+            km_set_default(mut bindings, "Ctrl+Shift+Z", platform, .ToggleZoom)
+            km_set_default(mut bindings, "Ctrl+Shift+N", platform, .NewWindow)
+            km_set_default(mut bindings, "Ctrl+,", platform, .OpenSettings)
+            km_set_default(mut bindings, "Ctrl+Shift+P", platform, .OpenPalette)
+            km_set_default(mut bindings, "Ctrl+Shift+F", platform, .OpenFind)
+            km_set_default(mut bindings, "Ctrl+Shift+C", platform, .Copy)
+            km_set_default(mut bindings, "Ctrl+Shift+V", platform, .Paste)
+            km_set_default(mut bindings, "Ctrl+=", platform, .FontIncrease)
+            km_set_default(mut bindings, "Ctrl+Shift+=", platform, .FontIncrease)
+            km_set_default(mut bindings, "Ctrl++", platform, .FontIncrease)
+            km_set_default(mut bindings, "Ctrl+-", platform, .FontDecrease)
+            km_set_default(mut bindings, "Ctrl+0", platform, .FontReset)
+            km_set_default(mut bindings, "Ctrl+Shift+,", platform, .ReloadConfig)
+            km_set_default(mut bindings, "Ctrl+Shift+Up", platform, .JumpPrevPrompt)
+            km_set_default(mut bindings, "Ctrl+Shift+Down", platform, .JumpNextPrompt)
+            km_set_default(mut bindings, "Ctrl+Shift+K", platform, .ClearScrollback)
+        },
+    }
+    BtKeymap { bindings, send_texts }
+}
+
+pub fn km_build(platform: BtPlatform, overrides: [BtKeybind]) -> BtKeymap {
+    let km: BtKeymap = km_default(platform)
+    let i: u64 = 0u64
+    let n: u64 = overrides.len()
+    while i < n {
+        let parsed_chord: Option<BtChord> = km_parse_chord(overrides[i].chord, platform)
+        if parsed_chord is .Some(chord) {
+            let parsed_action: Option<BtAction> = km_parse_action(overrides[i].action, mut km.send_texts)
+            if parsed_action is .Some(action) {
+                km_remove_chord(mut km.bindings, chord)
+                if !(action == BtAction.Unbound) {
+                    km.bindings.push(BtBinding {
+                        chord,
+                        action,
+                        raw_chord: overrides[i].chord.clone(),
+                    })
+                }
+            }
+        }
+        i += 1u64
+    }
+    km
+}
+
+priv fn km_fold_shifted_key(code: i32) -> i32 {
+    match code {
+        33i32 => 49i32,
+        64i32 => 50i32,
+        35i32 => 51i32,
+        36i32 => 52i32,
+        37i32 => 53i32,
+        94i32 => 54i32,
+        38i32 => 55i32,
+        42i32 => 56i32,
+        40i32 => 57i32,
+        41i32 => 48i32,
+        95i32 => 45i32,
+        43i32 => 61i32,
+        123i32 => 91i32,
+        125i32 => 93i32,
+        124i32 => 92i32,
+        63i32 => 47i32,
+        60i32 => 44i32,
+        62i32 => 46i32,
+        126i32 => 96i32,
+        _ => code,
+    }
+}
+
+pub fn km_normalize_host_key(code: i32, mods: vt.KeyMods) -> Option<i32> {
+    if code <= 0i32 || (code >= 0xD800i32 && code <= 0xDFFFi32) || code > 0x10FFFFi32 {
+        return .None
+    }
+    if code == BT_HOST_KEY_TAB {
+        return .Some(BT_HOST_KEY_TAB)
+    }
+    if code == BT_HOST_KEY_ENTER {
+        return .Some(BT_HOST_KEY_ENTER)
+    }
+    if code == 10i32 {
+        return if mods.ctrl { .Some(106i32) } else { .Some(BT_HOST_KEY_ENTER) }
+    }
+    if code == 8i32 {
+        return .Some(BT_HOST_KEY_BACKSPACE)
+    }
+    if mods.ctrl && code >= 1i32 && code <= 26i32 {
+        return .Some(code + 96i32)
+    }
+    if code >= 65i32 && code <= 90i32 {
+        return .Some(code + 32i32)
+    }
+    if code == 123i32 {
+        return .Some(91i32)
+    }
+    if code == 125i32 {
+        return .Some(93i32)
+    }
+    if mods.shift {
+        return .Some(km_fold_shifted_key(code))
+    }
+    .Some(code)
+}
+
+priv fn km_action_allows_repeat(action: BtAction) -> bool {
+    match action {
+        .FontIncrease
+        | .FontDecrease
+        | .FontReset
+        | .FontIncreaseBy(_)
+        | .FontDecreaseBy(_)
+        | .SetFontSize(_)
+        | .NextTab
+        | .PrevTab
+        | .ResizeLeft
+        | .ResizeRight
+        | .ResizeUp
+        | .ResizeDown
+        | .ResizeSplitBy(_, _)
+        | .FocusLeft
+        | .FocusRight
+        | .FocusUp
+        | .FocusDown
+        | .JumpPrevPrompt
+        | .JumpNextPrompt
+        | .JumpPromptBy(_)
+        | .ScrollToTop
+        | .ScrollToBottom
+        | .ScrollToSelection
+        | .ScrollToRow(_)
+        | .ScrollPageUp
+        | .ScrollPageDown
+        | .ScrollPageFractional(_)
+        | .ScrollPageLines(_)
+        | .AdjustSelection(_)
+        | .NavigateSearchPrev
+        | .NavigateSearchNext => true,
+        .Unbound
+        | .Ignore
+        | .NewTab
+        | .CloseTab
+        | .CloseOtherTabs
+        | .CloseTabsRight
+        | .ClosePane
+        | .CloseWindow
+        | .CloseAllWindows
+        | .QuitApp
+        | .LastTab
+        | .SelectTab(_)
+        | .MoveTabLeft
+        | .MoveTabRight
+        | .MoveTabBy(_)
+        | .MoveTabToNewWindow
+        | .ToggleTabOverview
+        | .SplitRight
+        | .SplitDown
+        | .SplitLeft
+        | .SplitUp
+        | .SplitAuto
+        | .FocusPrevPane
+        | .FocusNextPane
+        | .GotoWindowPrev
+        | .GotoWindowNext
+        | .EqualizeSplits
+        | .ToggleZoom
+        | .ToggleReadonly
+        | .ResetWindowSize
+        | .NewWindow
+        | .ToggleQuickTerminal
+        | .ToggleMaximize
+        | .ToggleFullscreen
+        | .ToggleWindowDecorations
+        | .ToggleWindowFloatOnTop
+        | .ToggleSecureInput
+        | .ToggleMouseReporting
+        | .ToggleVisibility
+        | .ToggleBackgroundOpacity
+        | .OpenSettings
+        | .OpenPalette
+        | .OpenFind
+        | .EndSearch
+        | .SearchText(_)
+        | .SearchSelection
+        | .Copy
+        | .Paste
+        | .PasteFromSelection
+        | .CopyUrl
+        | .CopyTitle
+        | .ReloadConfig
+        | .ClearScrollback
+        | .SelectAll
+        | .WriteScrollbackFile(_)
+        | .WriteScreenFile(_)
+        | .WriteSelectionFile(_)
+        | .PromptSurfaceTitle
+        | .PromptTabTitle
+        | .PromptWindowTitle
+        | .SetSurfaceTitle(_)
+        | .SetTabTitle(_)
+        | .SetWindowTitle(_)
+        | .Inspector(_)
+        | .ShowGtkInspector
+        | .ShowOnScreenKeyboard
+        | .Reset
+        | .SendCsi(_)
+        | .SendEsc(_)
+        | .SendCursorKey(_)
+        | .SendText(_)
+        | .CheckForUpdates
+        | .Undo
+        | .Redo
+        | .EndKeySequence
+        | .ActivateKeyTable(_)
+        | .ActivateKeyTableOnce(_)
+        | .DeactivateKeyTable
+        | .DeactivateAllKeyTables
+        | .Crash => false,
+    }
+}
+
+priv fn km_lookup_chord(km: BtKeymap, want: BtChord, is_repeat: bool) -> BtKeyMatch {
+    let i: u64 = 0u64
+    let n: u64 = km.bindings.len()
+    while i < n {
+        if km.bindings[i].chord == want {
+            let action: BtAction = km.bindings[i].action
+            if action == BtAction.Unbound {
+                return BtKeyMatch.Consumed
+            }
+            if is_repeat && !km_action_allows_repeat(action) {
+                return BtKeyMatch.Consumed
+            }
+            return BtKeyMatch.Matched(action)
+        }
+        i += 1u64
+    }
+    BtKeyMatch.Unmatched
+}
+
+pub fn km_match_event_full(
+    km: BtKeymap,
+    ev: BtHostEvent,
+    platform: BtPlatform,
+) -> BtKeyMatch {
+    let mods: vt.KeyMods = bt_mods_from_host_for(ev.mods, platform)
+    let raw_code: i32 = if ev.kind == BT_EV_KEY {
+        ev.a
+    } else if ev.kind == BT_EV_TEXT && mods.alt && !mods.ctrl && !mods.super_key {
+        ev.b
+    } else {
+        return BtKeyMatch.Unmatched
+    }
+    let .Some(key) = km_normalize_host_key(raw_code, mods) else {
+        return BtKeyMatch.Unmatched
+    }
+    let is_repeat: bool = (ev.mods & BT_MOD_REPEAT) != 0u32
+    let want: BtChord = BtChord {
+        key,
+        ctrl: mods.ctrl,
+        alt: mods.alt,
+        shift: mods.shift,
+        super_key: mods.super_key,
+    }
+    let exact_match: BtKeyMatch = km_lookup_chord(km, want, is_repeat)
+    if !(exact_match is BtKeyMatch.Unmatched) {
+        return exact_match
+    }
+    let catch_with_mods: BtChord = BtChord {
+        key: KM_KEY_CATCH_ALL,
+        ctrl: want.ctrl,
+        alt: want.alt,
+        shift: want.shift,
+        super_key: want.super_key,
+    }
+    let catch_match: BtKeyMatch = km_lookup_chord(km, catch_with_mods, is_repeat)
+    if !(catch_match is BtKeyMatch.Unmatched) {
+        return catch_match
+    }
+    if want.ctrl || want.alt || want.shift || want.super_key {
+        let catch_plain: BtChord = BtChord {
+            key: KM_KEY_CATCH_ALL,
+            ctrl: false,
+            alt: false,
+            shift: false,
+            super_key: false,
+        }
+        return km_lookup_chord(km, catch_plain, is_repeat)
+    }
+    BtKeyMatch.Unmatched
+}
+
+priv fn km_match_event(
+    km: BtKeymap,
+    ev: BtHostEvent,
+    platform: BtPlatform,
+) -> Option<BtAction> {
+    match km_match_event_full(km, ev, platform) {
+        .Matched(action) => .Some(action),
+        .Unmatched | .Consumed => .None,
+    }
+}
+
+priv fn km_key_to_macos_vk(key: i32) -> Option<u32> {
+    if key == BT_HOST_KEY_TAB { return .Some(48u32) }
+    if key == BT_HOST_KEY_SPACE { return .Some(49u32) }
+    if key == BT_HOST_KEY_ESCAPE { return .Some(53u32) }
+    if key == BT_HOST_KEY_F1 { return .Some(122u32) }
+    if key == BT_HOST_KEY_F2 { return .Some(120u32) }
+    if key == BT_HOST_KEY_F3 { return .Some(99u32) }
+    if key == BT_HOST_KEY_F4 { return .Some(118u32) }
+    if key == BT_HOST_KEY_F5 { return .Some(96u32) }
+    if key == BT_HOST_KEY_F6 { return .Some(97u32) }
+    if key == BT_HOST_KEY_F7 { return .Some(98u32) }
+    if key == BT_HOST_KEY_F8 { return .Some(100u32) }
+    if key == BT_HOST_KEY_F9 { return .Some(101u32) }
+    if key == BT_HOST_KEY_F10 { return .Some(109u32) }
+    if key == BT_HOST_KEY_F11 { return .Some(103u32) }
+    if key == BT_HOST_KEY_F12 { return .Some(111u32) }
+    match key {
+        97i32 => .Some(0u32),
+        115i32 => .Some(1u32),
+        100i32 => .Some(2u32),
+        102i32 => .Some(3u32),
+        104i32 => .Some(4u32),
+        103i32 => .Some(5u32),
+        122i32 => .Some(6u32),
+        120i32 => .Some(7u32),
+        99i32 => .Some(8u32),
+        118i32 => .Some(9u32),
+        98i32 => .Some(11u32),
+        113i32 => .Some(12u32),
+        119i32 => .Some(13u32),
+        101i32 => .Some(14u32),
+        114i32 => .Some(15u32),
+        121i32 => .Some(16u32),
+        116i32 => .Some(17u32),
+        49i32 => .Some(18u32),
+        50i32 => .Some(19u32),
+        51i32 => .Some(20u32),
+        52i32 => .Some(21u32),
+        54i32 => .Some(22u32),
+        53i32 => .Some(23u32),
+        61i32 => .Some(24u32),
+        57i32 => .Some(25u32),
+        55i32 => .Some(26u32),
+        45i32 => .Some(27u32),
+        56i32 => .Some(28u32),
+        48i32 => .Some(29u32),
+        93i32 => .Some(30u32),
+        111i32 => .Some(31u32),
+        117i32 => .Some(32u32),
+        91i32 => .Some(33u32),
+        105i32 => .Some(34u32),
+        112i32 => .Some(35u32),
+        108i32 => .Some(37u32),
+        106i32 => .Some(38u32),
+        107i32 => .Some(40u32),
+        92i32 => .Some(42u32),
+        44i32 => .Some(43u32),
+        47i32 => .Some(44u32),
+        110i32 => .Some(45u32),
+        109i32 => .Some(46u32),
+        46i32 => .Some(47u32),
+        96i32 => .Some(50u32),
+        _ => .None,
+    }
+}
+
+pub fn km_to_macos_hotkey(raw: str) -> Option<(u32, BtMods)> {
+    let .Some(chord) = km_parse_chord(raw, BtPlatform.MacOs) else {
+        return .None
+    }
+    if !chord.ctrl && !chord.alt && !chord.super_key {
+        return .None
+    }
+    let .Some(vk) = km_key_to_macos_vk(chord.key) else {
+        return .None
+    }
+    .Some((
+        vk,
+        BtMods {
+            cmd: chord.super_key,
+            shift: chord.shift,
+            opt: chord.alt,
+            ctrl: chord.ctrl,
+        },
+    ))
+}
+
+priv fn km_push_palette_cmd(
+    mut out: Vec<BtPaletteEntry>,
+    bindings: [BtBinding],
+    platform: BtPlatform,
+    title: str,
+    category: str,
+    action: BtAction,
+) {
+    out.push(BtPaletteEntry {
+        title: title.clone(),
+        category: category.clone(),
+        shortcut: km_find_action_shortcut(bindings, action, platform),
+        action,
+        theme_idx: .None,
+    })
+}
+
+priv fn km_format_key_display(key: i32, is_mac: bool) -> str {
+    if key == KM_KEY_CATCH_ALL { return "catch_all" }
+    if key == BT_HOST_KEY_SPACE { return "Space" }
+    if key == BT_HOST_KEY_TAB { return if is_mac { "\u{21E5}" } else { "Tab" } }
+    if key == BT_HOST_KEY_ENTER { return if is_mac { "\u{21A9}" } else { "Enter" } }
+    if key == BT_HOST_KEY_ESCAPE { return if is_mac { "\u{238B}" } else { "Esc" } }
+    if key == BT_HOST_KEY_BACKSPACE { return if is_mac { "\u{232B}" } else { "Backspace" } }
+    if key == BT_HOST_KEY_DELETE { return if is_mac { "\u{2326}" } else { "Del" } }
+    if key == BT_HOST_KEY_UP { return if is_mac { "\u{2191}" } else { "Up" } }
+    if key == BT_HOST_KEY_DOWN { return if is_mac { "\u{2193}" } else { "Down" } }
+    if key == BT_HOST_KEY_LEFT { return if is_mac { "\u{2190}" } else { "Left" } }
+    if key == BT_HOST_KEY_RIGHT { return if is_mac { "\u{2192}" } else { "Right" } }
+    if key == BT_HOST_KEY_HOME { return if is_mac { "\u{2196}" } else { "Home" } }
+    if key == BT_HOST_KEY_END { return if is_mac { "\u{2198}" } else { "End" } }
+    if key == BT_HOST_KEY_PAGE_UP { return if is_mac { "\u{21DE}" } else { "PgUp" } }
+    if key == BT_HOST_KEY_PAGE_DOWN { return if is_mac { "\u{21DF}" } else { "PgDn" } }
+    if key == BT_HOST_KEY_F1 { return "F1" }
+    if key == BT_HOST_KEY_F2 { return "F2" }
+    if key == BT_HOST_KEY_F3 { return "F3" }
+    if key == BT_HOST_KEY_F4 { return "F4" }
+    if key == BT_HOST_KEY_F5 { return "F5" }
+    if key == BT_HOST_KEY_F6 { return "F6" }
+    if key == BT_HOST_KEY_F7 { return "F7" }
+    if key == BT_HOST_KEY_F8 { return "F8" }
+    if key == BT_HOST_KEY_F9 { return "F9" }
+    if key == BT_HOST_KEY_F10 { return "F10" }
+    if key == BT_HOST_KEY_F11 { return "F11" }
+    if key == BT_HOST_KEY_F12 { return "F12" }
+    if key >= 97i32 && key <= 122i32 {
+        return std.text.from_scalar((key - 32i32).to_u32())
+    }
+    if key >= 33i32 && key <= 0x10FFFFi32 && !(key >= 0xD800i32 && key <= 0xDFFFi32) {
+        return std.text.from_scalar(key.to_u32())
+    }
+    ""
+}
+
+pub fn km_format_chord_display(chord: BtChord, platform: BtPlatform) -> str {
+    let is_mac: bool = platform is BtPlatform.MacOs
+    let out: str = std.text.with_capacity(24u64)
+    if is_mac {
+        if chord.ctrl { out.push("\u{2303}") }
+        if chord.alt { out.push("\u{2325}") }
+        if chord.shift { out.push("\u{21E7}") }
+        if chord.super_key { out.push("\u{2318}") }
+    } else {
+        if chord.ctrl { out.push("Ctrl+") }
+        if chord.alt { out.push("Alt+") }
+        if chord.shift { out.push("Shift+") }
+        if chord.super_key { out.push("Super+") }
+    }
+    let key_str: str = km_format_key_display(chord.key, is_mac)
+    out.push(key_str)
+    out
+}
+
+priv fn km_action_equiv(bound: BtAction, want: BtAction) -> bool {
+    if bound == want {
+        return true
+    }
+    match want {
+        .FontIncrease => bound is .FontIncreaseBy(_),
+        .FontDecrease => bound is .FontDecreaseBy(_),
+        .ResizeLeft => bound is .ResizeSplitBy(_, 0u8),
+        .ResizeRight => bound is .ResizeSplitBy(_, 1u8),
+        .ResizeUp => bound is .ResizeSplitBy(_, 2u8),
+        .ResizeDown => bound is .ResizeSplitBy(_, 3u8),
+        _ => false,
+    }
+}
+
+priv fn km_find_action_shortcut(
+    bindings: [BtBinding],
+    action: BtAction,
+    platform: BtPlatform,
+) -> str {
+    let i: u64 = 0u64
+    let n: u64 = bindings.len()
+    while i < n {
+        if km_action_equiv(bindings[i].action, action) {
+            return km_format_chord_display(bindings[i].chord, platform)
+        }
+        i += 1u64
+    }
+    ""
+}
+
+pub fn km_palette_entries_for(
+    platform: BtPlatform,
+    km: BtKeymap,
+) -> Vec<BtPaletteEntry> {
+    let bindings = km.bindings.view_of()
+    let out: Vec<BtPaletteEntry> = Vec.with_capacity(46 + BT_THEME_NAMES.len())
+
+    km_push_palette_cmd(mut out, bindings, platform, "New Tab", "Tabs", .NewTab)
+    km_push_palette_cmd(mut out, bindings, platform, "Close Tab", "Tabs", .CloseTab)
+    km_push_palette_cmd(mut out, bindings, platform, "Next Tab", "Tabs", .NextTab)
+    km_push_palette_cmd(mut out, bindings, platform, "Previous Tab", "Tabs", .PrevTab)
+    km_push_palette_cmd(mut out, bindings, platform, "Move Tab Left", "Tabs", .MoveTabLeft)
+    km_push_palette_cmd(mut out, bindings, platform, "Move Tab Right", "Tabs", .MoveTabRight)
+
+    km_push_palette_cmd(mut out, bindings, platform, "Split Right", "Panes", .SplitRight)
+    km_push_palette_cmd(mut out, bindings, platform, "Split Down", "Panes", .SplitDown)
+    km_push_palette_cmd(mut out, bindings, platform, "Close Pane", "Panes", .ClosePane)
+    km_push_palette_cmd(mut out, bindings, platform, "Focus Left Pane", "Panes", .FocusLeft)
+    km_push_palette_cmd(mut out, bindings, platform, "Focus Right Pane", "Panes", .FocusRight)
+    km_push_palette_cmd(mut out, bindings, platform, "Focus Up Pane", "Panes", .FocusUp)
+    km_push_palette_cmd(mut out, bindings, platform, "Focus Down Pane", "Panes", .FocusDown)
+    km_push_palette_cmd(mut out, bindings, platform, "Equalize Splits", "Panes", .EqualizeSplits)
+    km_push_palette_cmd(mut out, bindings, platform, "Toggle Split Zoom", "Panes", .ToggleZoom)
+    km_push_palette_cmd(mut out, bindings, platform, "Resize Pane Left", "Panes", .ResizeLeft)
+    km_push_palette_cmd(mut out, bindings, platform, "Resize Pane Right", "Panes", .ResizeRight)
+    km_push_palette_cmd(mut out, bindings, platform, "Resize Pane Up", "Panes", .ResizeUp)
+    km_push_palette_cmd(mut out, bindings, platform, "Resize Pane Down", "Panes", .ResizeDown)
+
+    km_push_palette_cmd(mut out, bindings, platform, "New Window", "Window", .NewWindow)
+    km_push_palette_cmd(mut out, bindings, platform, "Close Window", "Window", .CloseWindow)
+    km_push_palette_cmd(mut out, bindings, platform, "Toggle Quick Terminal", "Window", .ToggleQuickTerminal)
+    km_push_palette_cmd(mut out, bindings, platform, "Quit bloodtty", "Window", .QuitApp)
+
+    km_push_palette_cmd(mut out, bindings, platform, "Copy", "Edit", .Copy)
+    km_push_palette_cmd(mut out, bindings, platform, "Paste", "Edit", .Paste)
+    km_push_palette_cmd(mut out, bindings, platform, "Select All", "Edit", .SelectAll)
+    km_push_palette_cmd(mut out, bindings, platform, "Find", "Edit", .OpenFind)
+    km_push_palette_cmd(mut out, bindings, platform, "Search Selection", "Edit", .SearchSelection)
+    km_push_palette_cmd(mut out, bindings, platform, "Find Next", "Edit", .NavigateSearchNext)
+    km_push_palette_cmd(mut out, bindings, platform, "Find Previous", "Edit", .NavigateSearchPrev)
+    km_push_palette_cmd(mut out, bindings, platform, "Copy URL", "Edit", .CopyUrl)
+    km_push_palette_cmd(mut out, bindings, platform, "Copy Title", "Edit", .CopyTitle)
+    km_push_palette_cmd(mut out, bindings, platform, "Clear Scrollback", "Edit", .ClearScrollback)
+
+    km_push_palette_cmd(mut out, bindings, platform, "Increase Font Size", "View", .FontIncrease)
+    km_push_palette_cmd(mut out, bindings, platform, "Decrease Font Size", "View", .FontDecrease)
+    km_push_palette_cmd(mut out, bindings, platform, "Reset Font Size", "View", .FontReset)
+    km_push_palette_cmd(mut out, bindings, platform, "Toggle Fullscreen", "View", .ToggleFullscreen)
+    km_push_palette_cmd(mut out, bindings, platform, "Toggle Read-Only", "View", .ToggleReadonly)
+    km_push_palette_cmd(mut out, bindings, platform, "Toggle Inspector", "View", .Inspector(0u8))
+
+    km_push_palette_cmd(mut out, bindings, platform, "Jump to Previous Prompt", "Navigation", .JumpPrevPrompt)
+    km_push_palette_cmd(mut out, bindings, platform, "Jump to Next Prompt", "Navigation", .JumpNextPrompt)
+    km_push_palette_cmd(mut out, bindings, platform, "Scroll to Top", "Navigation", .ScrollToTop)
+    km_push_palette_cmd(mut out, bindings, platform, "Scroll to Bottom", "Navigation", .ScrollToBottom)
+
+    km_push_palette_cmd(mut out, bindings, platform, "Reset Window Size", "Window", .ResetWindowSize)
+
+    km_push_palette_cmd(mut out, bindings, platform, "Open Settings", "Config", .OpenSettings)
+    km_push_palette_cmd(mut out, bindings, platform, "Reload Config", "Config", .ReloadConfig)
+
+    let i: u64 = 0
+    let theme_count = BT_THEME_NAMES.len()
+    while i < theme_count {
+        out.push(BtPaletteEntry {
+            title: std.text.concat("Theme: ", BT_THEME_NAMES[i]),
+            category: "Theme",
+            shortcut: "",
+            action: .Unbound,
+            theme_idx: .Some(i),
+        })
+        i += 1
+    }
+    out
+}
+
+priv fn km_contains_ascii_ci(haystack: str, needle: str, n_start: u64, n_end: u64) -> bool {
+    let m: u64 = n_end - n_start
+    let h_len: u64 = haystack.len()
+    if m == 0u64 {
+        return true
+    }
+    if m > h_len {
+        return false
+    }
+    let limit: u64 = h_len - m
+    let i: u64 = 0u64
+    while i <= limit {
+        let j: u64 = 0u64
+        while j < m && std.text.ascii_lower(haystack.byte(i + j)) == std.text.ascii_lower(needle.byte(n_start + j)) {
+            j += 1u64
+        }
+        if j == m {
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+priv fn km_entry_matches_query(entry: BtPaletteEntry, query: str) -> bool {
+    let qn: u64 = query.len()
+    let pos: u64 = 0u64
+    while pos < qn {
+        while pos < qn && std.text.is_ascii_space(query.byte(pos)) {
+            pos += 1u64
+        }
+        if pos >= qn {
+            break
+        }
+        let tok_start: u64 = pos
+        while pos < qn && !std.text.is_ascii_space(query.byte(pos)) {
+            pos += 1u64
+        }
+        let in_title: bool = km_contains_ascii_ci(entry.title, query, tok_start, pos)
+        let in_cat: bool = km_contains_ascii_ci(entry.category, query, tok_start, pos)
+        if !in_title && !in_cat {
+            return false
+        }
+    }
+    true
+}
+
+pub fn km_filter_palette(entries: [BtPaletteEntry], query: str) -> Vec<u64> {
+    let n: u64 = entries.len()
+    let hits: Vec<u64> = Vec.new<u64>()
+    let i: u64 = 0u64
+    while i < n {
+        if km_entry_matches_query(entries[i], query) {
+            hits.push(i)
+        }
+        i += 1u64
+    }
+    hits
+}

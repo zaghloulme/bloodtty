@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1d2231"/>
+      <stop offset="0.55" stop-color="#10121a"/>
+      <stop offset="1" stop-color="#07080d"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.3" cy="0.42" r="0.55">
+      <stop offset="0" stop-color="#741b29" stop-opacity="0.42"/>
+      <stop offset="0.65" stop-color="#301018" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="drop" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0" stop-color="#ff7d88"/>
+      <stop offset="0.3" stop-color="#ff485b"/>
+      <stop offset="0.72" stop-color="#de2541"/>
+      <stop offset="1" stop-color="#9c0e28"/>
+    </linearGradient>
+    <radialGradient id="shine" cx="0.34" cy="0.26" r="0.58">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.36"/>
+      <stop offset="0.55" stop-color="#ffffff" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="clip"><rect x="0" y="0" width="1024" height="1024" rx="232"/></clipPath>
+  </defs>
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <rect width="1280" height="640" fill="url(#glow)"/>
+  <g transform="translate(86 170) scale(0.2930)"><g clip-path="url(#clip)">
+    <rect width="1024" height="1024" fill="#141722"/>
+    <path d="M512 186 C532 228 746 446 746 604 C746 736 641 840 512 840 C383 840 278 736 278 604 C278 446 492 228 512 186 Z" fill="url(#drop)"/>
+    <path d="M512 186 C532 228 746 446 746 604 C746 736 641 840 512 840 C383 840 278 736 278 604 C278 446 492 228 512 186 Z" fill="url(#shine)"/>
+    <path d="M408 544 L484 610 L408 676" fill="none" stroke="#fff6ee" stroke-width="48" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="514" y="644" width="102" height="46" rx="14" fill="#fff6ee"/>
+    <rect x="2" y="2" width="1020" height="1020" rx="230" fill="none" stroke="#ffffff" stroke-opacity="0.10" stroke-width="7"/>
+  </g></g>
+  <text x="440" y="330" font-family="'SF Mono', 'JetBrains Mono', Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="138" font-weight="700" letter-spacing="-4"><tspan fill="#ff5666">blood</tspan><tspan fill="#eef0f5">tty</tspan></text>
+  <text x="446" y="408" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif" font-size="36" fill="#aab1c2">A fast, native terminal emulator written in Blood.</text>
+</svg>

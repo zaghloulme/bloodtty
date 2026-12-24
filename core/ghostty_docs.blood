@@ -1,0 +1,151 @@
+namespace bloodtty
+
+priv const BT_GHOSTTY_DOCS_MAX_PACKED: u64 = 262_144u64
+priv const BT_GHOSTTY_DOCS_MAX_RAW: u64 = 1_048_576u64
+
+priv struct BtGhosttyDocs {
+    raw: str,
+    options_end: u64,
+}
+
+priv fn bt_ghostty_docs_parent(path: str) -> str {
+    let i: u64 = path.len()
+    while i > 0u64 {
+        i -= 1u64
+        let b: u8 = path.byte(i)
+        if b == '/' || b == '\\' {
+            if i == 0u64 {
+                return if b == '/' { "/" } else { "\\" }
+            }
+            if i == 2u64 && path.byte(1u64) == ':' {
+                return path[0u64..2u64].clone()
+            }
+            return path[0u64..i].clone()
+        }
+    }
+    ""
+}
+
+priv fn bt_ghostty_docs_find(section: str, name: str) -> Option<str> {
+    let n: u64 = section.len()
+    let pos: u64 = 0u64
+    while pos < n {
+        let key_end: u64 = std.text.find_byte_in(section, pos, n, '\x00')
+        if key_end >= n {
+            break
+        }
+        let doc_start: u64 = key_end + 1u64
+        let doc_end: u64 = std.text.find_byte_in(section, doc_start, n, '\x00')
+        if doc_end >= n {
+            break
+        }
+        if section[pos..key_end] == name {
+            return .Some(section[doc_start..doc_end].clone())
+        }
+        pos = doc_end + 1u64
+    }
+    .None
+}
+
+priv fn bt_ghostty_docs_read_path(path: str) -> Option<BtGhosttyDocs> needs { std.sys.Fs } {
+    let packed: std.bytes.Bytes = try {
+        std.sys.Fs.read_regular_bounded(path, BT_GHOSTTY_DOCS_MAX_PACKED)?
+    } catch {
+        std.sys.IoError { .. } => return .None,
+    }
+    let raw_bytes: Vec<u8> = try {
+        std.compress.deflate.inflate_zlib(packed.view_of(), std.compress.deflate.Options { max_out: BT_GHOSTTY_DOCS_MAX_RAW })?
+    } catch {
+        std.compress.deflate.Error.Malformed => return .None,
+        std.compress.deflate.Error.Truncated => return .None,
+        std.compress.deflate.Error.OutputTooLarge => return .None,
+        std.compress.deflate.Error.ChecksumMismatch => return .None,
+        std.compress.deflate.Error.BlockLimit => return .None,
+        std.compress.deflate.Error.UnsupportedDictionary => return .None,
+    }
+    let raw_opt: Option<str> = try {
+        .Some(std.bytes.to_str(raw_bytes.view_of())?)
+    } catch {
+        std.Malformed { .. } => .None,
+    }
+    let raw: str = match raw_opt {
+        .Some(s) => s,
+        .None => return .None,
+    }
+    let options_end: u64 = std.text.find_byte_in(raw, 0u64, raw.len(), '\x1e')
+    if options_end >= raw.len() {
+        return .None
+    }
+    .Some(BtGhosttyDocs { raw, options_end })
+}
+
+priv fn bt_ghostty_docs_find_near() -> Option<BtGhosttyDocs> needs { std.sys.Fs, std.sys.Process } {
+    let exe_opt: Option<str> = try {
+        .Some(std.sys.Process.self_path()?)
+    } catch {
+        std.sys.IoError { .. } => .None,
+    }
+    if exe_opt is .Some(exe) {
+        let at: str = bt_ghostty_docs_parent(exe)
+        let depth: u64 = 0u64
+        while depth < 8u64 && at.len() > 0u64 {
+            if bt_ghostty_docs_read_path(cio_join_rel(at, "ghostty_docs.z", '/')) is .Some(d) {
+                return .Some(d)
+            }
+            if bt_ghostty_docs_read_path(cio_join_rel(at, "Resources/ghostty_docs.z", '/')) is .Some(d) {
+                return .Some(d)
+            }
+            if bt_ghostty_docs_read_path(cio_join_rel(at, "assets/ghostty_docs.z", '/')) is .Some(d) {
+                return .Some(d)
+            }
+            let up: str = bt_ghostty_docs_parent(at)
+            if up == at {
+                break
+            }
+            at = up
+            depth += 1u64
+        }
+    }
+    if bt_ghostty_docs_read_path("assets/ghostty_docs.z") is .Some(d) {
+        return .Some(d)
+    }
+    if bt_ghostty_docs_read_path("ghostty_docs.z") is .Some(d) {
+        return .Some(d)
+    }
+    if bt_ghostty_docs_read_path("/Applications/Bloodtty.app/Contents/Resources/ghostty_docs.z") is .Some(d) {
+        return .Some(d)
+    }
+    .None
+}
+
+priv fn bt_ghostty_docs_load() -> Option<BtGhosttyDocs> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    if std.sys.Env.var_non_empty("BLOODTTY_GHOSTTY_DOCS") is .Some(p) {
+        if bt_ghostty_docs_read_path(p) is .Some(d) {
+            return .Some(d)
+        }
+    }
+    if std.sys.Env.var_non_empty("BLOODTTY_RESOURCES_DIR") is .Some(dir) {
+        if bt_ghostty_docs_read_path(cio_join_rel(dir, "ghostty_docs.z", '/')) is .Some(d) {
+            return .Some(d)
+        }
+        if bt_ghostty_docs_read_path(cio_join_rel(dir, "../ghostty_docs.z", '/')) is .Some(d) {
+            return .Some(d)
+        }
+        if bt_ghostty_docs_read_path(cio_join_rel(dir, "ghostty/ghostty_docs.z", '/')) is .Some(d) {
+            return .Some(d)
+        }
+    }
+    bt_ghostty_docs_find_near()
+}
+
+priv fn bt_ghostty_docs_option(docs: BtGhosttyDocs, name: str) -> Option<str> {
+    bt_ghostty_docs_find(docs.raw[0u64..docs.options_end], name)
+}
+
+priv fn bt_ghostty_docs_action(docs: BtGhosttyDocs, name: str) -> Option<str> {
+    let n: u64 = docs.raw.len()
+    if docs.options_end + 1u64 >= n {
+        return .None
+    }
+    bt_ghostty_docs_find(docs.raw[(docs.options_end + 1u64)..n], name)
+}

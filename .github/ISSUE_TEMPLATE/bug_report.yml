@@ -1,0 +1,55 @@
+name: Bug report
+description: Report a problem with Bloodtty
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please include enough detail to reproduce it.
+  - type: input
+    id: version
+    attributes:
+      label: Bloodtty version
+      description: Output of `bloodtty +version`
+      placeholder: "Bloodtty (bloodtty) 0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Windows x86_64
+        - Linux x86_64 (Wayland)
+        - Linux x86_64 (X11)
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What did you run, and what happened?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Configuration
+      description: Relevant output of `bloodtty +show-config --changes-only` or config file contents (remove secrets)
+      render: toml
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Include terminal output, shell, program in the terminal, or screenshots
+      render: text

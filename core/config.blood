@@ -1,0 +1,3811 @@
+namespace bloodtty
+
+priv const BT_GHOSTTY_KEY_COUNT: u64 = 211u64
+priv const BT_GHOSTTY_KEYS: [str; 211] = [
+    "language",
+    "font-family",
+    "font-family-bold",
+    "font-family-italic",
+    "font-family-bold-italic",
+    "font-style",
+    "font-style-bold",
+    "font-style-italic",
+    "font-style-bold-italic",
+    "font-synthetic-style",
+    "font-feature",
+    "font-size",
+    "font-variation",
+    "font-variation-bold",
+    "font-variation-italic",
+    "font-variation-bold-italic",
+    "font-codepoint-map",
+    "clipboard-codepoint-map",
+    "font-thicken",
+    "font-thicken-strength",
+    "font-shaping-break",
+    "alpha-blending",
+    "adjust-cell-width",
+    "adjust-cell-height",
+    "adjust-font-baseline",
+    "adjust-underline-position",
+    "adjust-underline-thickness",
+    "adjust-strikethrough-position",
+    "adjust-strikethrough-thickness",
+    "adjust-overline-position",
+    "adjust-overline-thickness",
+    "adjust-cursor-thickness",
+    "adjust-cursor-height",
+    "adjust-box-thickness",
+    "adjust-icon-height",
+    "grapheme-width-method",
+    "freetype-load-flags",
+    "theme",
+    "background",
+    "foreground",
+    "background-image",
+    "background-image-opacity",
+    "background-image-position",
+    "background-image-fit",
+    "background-image-repeat",
+    "selection-foreground",
+    "selection-background",
+    "selection-clear-on-typing",
+    "selection-clear-on-copy",
+    "selection-word-chars",
+    "minimum-contrast",
+    "palette",
+    "palette-generate",
+    "palette-harmonious",
+    "cursor-color",
+    "cursor-opacity",
+    "cursor-style",
+    "cursor-style-blink",
+    "cursor-text",
+    "cursor-click-to-move",
+    "mouse-hide-while-typing",
+    "scroll-to-bottom",
+    "mouse-shift-capture",
+    "mouse-reporting",
+    "mouse-scroll-multiplier",
+    "background-opacity",
+    "background-opacity-cells",
+    "background-blur",
+    "unfocused-split-opacity",
+    "unfocused-split-fill",
+    "split-divider-color",
+    "split-preserve-zoom",
+    "search-foreground",
+    "search-background",
+    "search-selected-foreground",
+    "search-selected-background",
+    "command",
+    "initial-command",
+    "notify-on-command-finish",
+    "notify-on-command-finish-action",
+    "notify-on-command-finish-after",
+    "env",
+    "input",
+    "wait-after-command",
+    "abnormal-command-exit-runtime",
+    "scrollback-limit-bytes",
+    "scrollback-limit-lines",
+    "scrollback-compression",
+    "scrollbar",
+    "link-url",
+    "link-osc8",
+    "link-previews",
+    "maximize",
+    "fullscreen",
+    "title",
+    "class",
+    "x11-instance-name",
+    "working-directory",
+    "keybind",
+    "key-remap",
+    "window-padding-x",
+    "window-padding-y",
+    "window-padding-balance",
+    "window-padding-color",
+    "window-vsync",
+    "window-inherit-working-directory",
+    "tab-inherit-working-directory",
+    "split-inherit-working-directory",
+    "window-inherit-font-size",
+    "window-decoration",
+    "window-title-font-family",
+    "window-subtitle",
+    "window-theme",
+    "window-colorspace",
+    "window-height",
+    "window-width",
+    "window-position-x",
+    "window-position-y",
+    "window-save-state",
+    "window-step-resize",
+    "window-new-tab-position",
+    "window-show-tab-bar",
+    "window-titlebar-background",
+    "window-titlebar-foreground",
+    "drag-handle",
+    "resize-overlay",
+    "resize-overlay-position",
+    "resize-overlay-duration",
+    "focus-follows-mouse",
+    "clipboard-read",
+    "clipboard-write",
+    "clipboard-write-limit-bytes",
+    "clipboard-trim-trailing-spaces",
+    "clipboard-paste-protection",
+    "clipboard-paste-bracketed-safe",
+    "title-report",
+    "image-storage-limit",
+    "copy-on-select",
+    "right-click-action",
+    "middle-click-action",
+    "click-repeat-interval",
+    "config-file",
+    "config-default-files",
+    "confirm-close-surface",
+    "quit-after-last-window-closed",
+    "quit-after-last-window-closed-delay",
+    "initial-window",
+    "undo-timeout",
+    "quick-terminal-position",
+    "gtk-quick-terminal-layer",
+    "gtk-quick-terminal-namespace",
+    "quick-terminal-screen",
+    "quick-terminal-animation-duration",
+    "quick-terminal-autohide",
+    "quick-terminal-space-behavior",
+    "quick-terminal-keyboard-interactivity",
+    "shell-integration",
+    "shell-integration-features",
+    "command-palette-entry",
+    "osc-color-report-format",
+    "vt-kam-allowed",
+    "vt-window-resize-allowed",
+    "vt-xt-checksum-report",
+    "vt-xt-checksum-extension",
+    "custom-shader",
+    "custom-shader-animation",
+    "bell-features",
+    "bell-audio-path",
+    "bell-audio-volume",
+    "app-notifications",
+    "macos-non-native-fullscreen",
+    "macos-window-buttons",
+    "macos-titlebar-style",
+    "macos-titlebar-proxy-icon",
+    "macos-dock-drop-behavior",
+    "macos-option-as-alt",
+    "macos-window-shadow",
+    "macos-hidden",
+    "macos-auto-secure-input",
+    "macos-secure-input-indication",
+    "macos-applescript",
+    "macos-icon",
+    "macos-custom-icon",
+    "macos-icon-frame",
+    "macos-icon-ghost-color",
+    "macos-icon-screen-color",
+    "macos-shortcuts",
+    "linux-cgroup",
+    "linux-cgroup-memory-limit",
+    "linux-cgroup-processes-limit",
+    "linux-cgroup-hard-fail",
+    "gtk-opengl-debug",
+    "gtk-single-instance",
+    "gtk-titlebar",
+    "gtk-tabs-location",
+    "gtk-tabs-inverted",
+    "gtk-titlebar-hide-when-maximized",
+    "gtk-toolbar-style",
+    "gtk-titlebar-style",
+    "gtk-wide-tabs",
+    "gtk-horizontal-tab-scroll",
+    "gtk-custom-css",
+    "desktop-notifications",
+    "progress-style",
+    "bold-color",
+    "faint-opacity",
+    "term",
+    "enquiry-response",
+    "async-backend",
+    "auto-update",
+    "auto-update-channel",
+]
+priv const BT_GHOSTTY_DEFAULTS: [str; 211] = [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "default",
+    "default",
+    "default",
+    "default",
+    "bold,italic,bold-italic",
+    "",
+    "13",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "false",
+    "255",
+    "cursor",
+    "native",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "unicode",
+    "hinting,no-force-autohint,no-monochrome,autohint,light",
+    "",
+    "#282c34",
+    "#ffffff",
+    "",
+    "1",
+    "center",
+    "contain",
+    "false",
+    "",
+    "",
+    "true",
+    "false",
+    " \t'\"│`|:;,()[]{}<>$",
+    "1",
+    "",
+    "false",
+    "false",
+    "",
+    "1",
+    "block",
+    "",
+    "",
+    "true",
+    "false",
+    "keystroke,no-output",
+    "false",
+    "true",
+    "precision:1,discrete:3",
+    "1",
+    "false",
+    "false",
+    "0.7",
+    "",
+    "",
+    "no-navigation",
+    "#000000",
+    "#ffe082",
+    "#000000",
+    "#f2a57e",
+    "",
+    "",
+    "never",
+    "bell,no-notify",
+    "5s",
+    "",
+    "",
+    "false",
+    "250",
+    "50000000",
+    "unlimited",
+    "true",
+    "system",
+    "true",
+    "true",
+    "true",
+    "false",
+    "false",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "2",
+    "2",
+    "false",
+    "background",
+    "true",
+    "true",
+    "true",
+    "true",
+    "true",
+    "auto",
+    "",
+    "false",
+    "auto",
+    "srgb",
+    "0",
+    "0",
+    "",
+    "",
+    "default",
+    "false",
+    "current",
+    "auto",
+    "",
+    "",
+    "auto",
+    "after-first",
+    "center",
+    "750ms",
+    "false",
+    "ask",
+    "allow",
+    "67108864",
+    "true",
+    "true",
+    "true",
+    "false",
+    "320000000",
+    "none",
+    "context-menu",
+    "primary-paste",
+    "0",
+    "",
+    "true",
+    "true",
+    "false",
+    "",
+    "true",
+    "5s",
+    "top",
+    "top",
+    "ghostty-quick-terminal",
+    "main",
+    "0.2",
+    "true",
+    "move",
+    "on-demand",
+    "detect",
+    "cursor,no-sudo,title,no-ssh-env,no-ssh-terminfo,path",
+    "",
+    "16-bit",
+    "false",
+    "false",
+    "false",
+    "negate,attributes,trim,no-undrawn,no-full",
+    "",
+    "true",
+    "no-system,no-audio,attention,title,no-border",
+    "",
+    "0.5",
+    "clipboard-copy,config-reload",
+    "false",
+    "visible",
+    "transparent",
+    "visible",
+    "new-tab",
+    "",
+    "true",
+    "never",
+    "true",
+    "true",
+    "true",
+    "official",
+    "",
+    "aluminum",
+    "",
+    "",
+    "ask",
+    "never",
+    "",
+    "",
+    "false",
+    "false",
+    "detect",
+    "true",
+    "top",
+    "false",
+    "false",
+    "raised",
+    "native",
+    "true",
+    "true",
+    "",
+    "true",
+    "true",
+    "",
+    "0.5",
+    "xterm-ghostty",
+    "",
+    "auto",
+    "",
+    "",
+]
+priv const BT_GHOSTTY_KINDS: [str; 211] = [
+    "repeatable",
+    "repeatable",
+    "string",
+    "string",
+    "string",
+    "string",
+    "string",
+    "string",
+    "string",
+    "list",
+    "repeatable",
+    "float",
+    "repeatable",
+    "repeatable",
+    "repeatable",
+    "repeatable",
+    "repeatable",
+    "repeatable",
+    "bool",
+    "int",
+    "list",
+    "enum",
+    "percent_or_px",
+    "percent_or_px",
+    "percent_or_px",
+    "percent_or_px",
+    "percent_or_px",
+    "percent_or_px",
+    "percent_or_px",
+    "percent_or_px",
+    "percent_or_px",
+    "percent_or_px",
+    "percent_or_px",
+    "percent_or_px",
+    "percent_or_px",
+    "enum",
+    "list",
+    "string",
+    "color",
+    "color",
+    "string",
+    "float",
+    "enum",
+    "enum",
+    "bool",
+    "color",
+    "color",
+    "bool",
+    "bool",
+    "string",
+    "float",
+    "repeatable",
+    "bool",
+    "bool",
+    "color",
+    "float",
+    "enum",
+    "enum",
+    "color",
+    "bool",
+    "bool",
+    "list",
+    "enum",
+    "bool",
+    "list",
+    "float",
+    "bool",
+    "string",
+    "float",
+    "color",
+    "color",
+    "list",
+    "color",
+    "color",
+    "color",
+    "color",
+    "string",
+    "string",
+    "enum",
+    "list",
+    "duration",
+    "repeatable",
+    "repeatable",
+    "bool",
+    "uint",
+    "scrollback_bytes",
+    "scrollback_lines",
+    "bool",
+    "enum",
+    "bool",
+    "bool",
+    "bool",
+    "bool",
+    "enum",
+    "string",
+    "string",
+    "string",
+    "string",
+    "repeatable",
+    "repeatable",
+    "padding",
+    "padding",
+    "enum",
+    "enum",
+    "bool",
+    "bool",
+    "bool",
+    "bool",
+    "bool",
+    "enum",
+    "string",
+    "enum",
+    "enum",
+    "enum",
+    "uint",
+    "uint",
+    "int",
+    "int",
+    "enum",
+    "bool",
+    "enum",
+    "enum",
+    "color",
+    "color",
+    "enum",
+    "enum",
+    "enum",
+    "duration",
+    "bool",
+    "enum",
+    "enum",
+    "uint",
+    "bool",
+    "bool",
+    "bool",
+    "bool",
+    "uint",
+    "enum",
+    "enum",
+    "enum",
+    "uint",
+    "repeatable",
+    "bool",
+    "bool",
+    "bool",
+    "duration",
+    "bool",
+    "duration",
+    "enum",
+    "enum",
+    "string",
+    "enum",
+    "float",
+    "bool",
+    "enum",
+    "enum",
+    "enum",
+    "list",
+    "repeatable",
+    "enum",
+    "bool",
+    "bool",
+    "bool",
+    "list",
+    "repeatable",
+    "bool",
+    "list",
+    "string",
+    "float",
+    "list",
+    "enum",
+    "enum",
+    "enum",
+    "enum",
+    "enum",
+    "enum",
+    "bool",
+    "enum",
+    "bool",
+    "bool",
+    "bool",
+    "enum",
+    "string",
+    "enum",
+    "color",
+    "color",
+    "enum",
+    "enum",
+    "uint",
+    "uint",
+    "bool",
+    "bool",
+    "enum",
+    "bool",
+    "enum",
+    "bool",
+    "bool",
+    "enum",
+    "enum",
+    "bool",
+    "bool",
+    "repeatable",
+    "bool",
+    "bool",
+    "color",
+    "float",
+    "string",
+    "string",
+    "enum",
+    "enum",
+    "enum",
+]
+
+priv const BT_GHOSTTY_SORTED: [u64; 211] = [
+    84u64, 33u64, 23u64, 22u64, 32u64, 31u64, 24u64, 34u64, 29u64, 30u64,
+    27u64, 28u64, 25u64, 26u64, 21u64, 169u64, 208u64, 209u64, 210u64, 38u64,
+    67u64, 40u64, 43u64, 41u64, 42u64, 44u64, 65u64, 66u64, 167u64, 168u64,
+    166u64, 204u64, 95u64, 140u64, 17u64, 134u64, 133u64, 129u64, 132u64, 130u64,
+    131u64, 76u64, 158u64, 142u64, 141u64, 143u64, 137u64, 59u64, 54u64, 55u64,
+    56u64, 57u64, 58u64, 164u64, 165u64, 202u64, 124u64, 207u64, 81u64, 205u64,
+    128u64, 16u64, 1u64, 2u64, 4u64, 3u64, 10u64, 20u64, 11u64, 5u64,
+    6u64, 8u64, 7u64, 9u64, 18u64, 19u64, 12u64, 13u64, 15u64, 14u64,
+    39u64, 36u64, 93u64, 35u64, 201u64, 200u64, 191u64, 149u64, 150u64, 192u64,
+    195u64, 194u64, 193u64, 196u64, 198u64, 197u64, 199u64, 136u64, 77u64, 146u64,
+    82u64, 99u64, 98u64, 0u64, 90u64, 91u64, 89u64, 187u64, 190u64, 188u64,
+    189u64, 180u64, 178u64, 182u64, 174u64, 177u64, 181u64, 183u64, 184u64, 185u64,
+    170u64, 175u64, 179u64, 186u64, 173u64, 172u64, 171u64, 176u64, 92u64, 139u64,
+    50u64, 60u64, 63u64, 64u64, 62u64, 78u64, 79u64, 80u64, 159u64, 51u64,
+    52u64, 53u64, 203u64, 152u64, 153u64, 155u64, 148u64, 151u64, 154u64, 144u64,
+    145u64, 125u64, 127u64, 126u64, 138u64, 61u64, 87u64, 85u64, 86u64, 88u64,
+    73u64, 72u64, 75u64, 74u64, 46u64, 48u64, 47u64, 45u64, 49u64, 156u64,
+    157u64, 70u64, 107u64, 71u64, 106u64, 206u64, 37u64, 94u64, 135u64, 147u64,
+    69u64, 68u64, 160u64, 161u64, 163u64, 162u64, 83u64, 113u64, 109u64, 114u64,
+    108u64, 105u64, 120u64, 102u64, 103u64, 100u64, 101u64, 116u64, 117u64, 118u64,
+    121u64, 119u64, 111u64, 112u64, 110u64, 122u64, 123u64, 104u64, 115u64, 97u64,
+    96u64,
+]
+
+priv const BT_GHOSTTY_NATIVE: [bool; 211] = [
+    false, true, true, true, true, false, false, false, false, false,
+    true, true, false, false, false, false, false, false, false, false,
+    false, false, false, false, false, false, false, false, false, false,
+    false, false, false, false, false, false, false, true, false, false,
+    false, false, false, false, false, false, false, false, true, false,
+    true, false, false, false, false, false, false, true, false, false,
+    false, false, false, false, false, true, false, true, true, false,
+    true, false, false, false, false, false, false, false, true, true,
+    true, true, false, false, false, true, true, false, true, true,
+    true, true, true, true, true, false, false, false, true, false,
+    true, true, false, true, false, true, true, true, true, false,
+    false, false, true, false, false, false, false, false, false, false,
+    false, false, false, false, false, false, false, false, false, true,
+    true, false, false, false, false, false, false, true, false, false,
+    false, false, true, true, false, false, false, false, true, false,
+    false, true, false, true, false, false, true, false, false, false,
+    false, false, false, false, false, false, true, false, false, false,
+    false, false, false, false, false, true, false, false, false, false,
+    false, false, false, false, false, false, false, false, false, false,
+    false, false, false, false, false, false, false, false, false, false,
+    false, false, true, false, false, false, true, false, false, false,
+    false,
+]
+
+priv const CFG_MAX_FONT_FEATURES: u64 = 64u64
+priv const CFG_MAX_SCROLLBACK_LINES: u64 = 10_000_000u64
+priv const CFG_GHOSTTY_BYTES_PER_LINE: u64 = 80u64
+
+priv const CFG_NAMED_COLOR_FALLBACK: [(str, str); 36] = [
+    ("red", "#ff0000"),
+    ("white", "#ffffff"),
+    ("yellow", "#ffff00"),
+    ("purple", "#800080"),
+    ("teal", "#008080"),
+    ("silver", "#c0c0c0"),
+    ("violet", "#ee82ee"),
+    ("indigo", "#4b0082"),
+    ("pink", "#ffc0cb"),
+    ("gold", "#ffd700"),
+    ("tan", "#d2b48c"),
+    ("snow", "#fffafa"),
+    ("tomato", "#ff6347"),
+    ("turquoise", "#40e0d0"),
+    ("salmon", "#fa8072"),
+    ("plum", "#dda0dd"),
+    ("orchid", "#da70d6"),
+    ("khaki", "#f0e68c"),
+    ("ivory", "#fffff0"),
+    ("coral", "#ff7f50"),
+    ("wheat", "#f5deb3"),
+    ("linen", "#faf0e6"),
+    ("moccasin", "#ffe4b5"),
+    ("oldlace", "#fdf5e6"),
+    ("peru", "#cd853f"),
+    ("royalblue", "#4169e1"),
+    ("sienna", "#a0522d"),
+    ("skyblue", "#87ceeb"),
+    ("slategray", "#708090"),
+    ("springgreen", "#00ff7f"),
+    ("steelblue", "#4682b4"),
+    ("thistle", "#d8bfd8"),
+    ("whitesmoke", "#f5f5f5"),
+    ("yellowgreen", "#9acd32"),
+    ("lightblue", "#add8e6"),
+    ("lightgreen", "#90ee90"),
+]
+
+@derive(Copy, Eq, Hash, Show)
+priv enum BtConfigScope {
+    Live,
+    NewPane,
+}
+
+@derive(Copy, Eq, Hash, Show)
+pub enum BtClipboardPolicy {
+    Allow,
+    Deny,
+    Ask,
+}
+
+@derive(Eq, Show)
+priv struct BtKeybind {
+    chord: str,
+    action: str,
+}
+
+@derive(Eq, Show)
+pub struct BtGhosttyOpt {
+    key: str,
+    value: str,
+}
+
+@derive(Eq, Show)
+pub struct BtConfig {
+    theme: str = "Blood Dark",
+    font_family: str = "",
+    font_family_bold: str = "",
+    font_family_italic: str = "",
+    font_family_bold_italic: str = "",
+    font_size: f32 = 13.0,
+    line_height: f32 = 1.0,
+    cell_width: f32 = 1.0,
+    font_features: Vec<str> = [],
+    padding_x: f32 = 0.0,
+    padding_x2: f32 = -1.0,
+    padding_y: f32 = 0.0,
+    padding_y2: f32 = -1.0,
+    background_opacity: f32 = 1.0,
+    glass: bool = false,
+    unfocused_split_opacity: f32 = 0.7,
+    option_as_alt: vt.OptionAsAlt = .None,
+    scrollback_lines: u64 = 10000u64,
+    scrollback_limit_bytes: u64 = 0u64,
+    shell_integration: bool = true,
+    shell_integration_mode: str = "detect",
+    confirm_close: bool = true,
+    copy_on_select: bool = false,
+    clipboard_write: BtClipboardPolicy = .Allow,
+    clipboard_read: str = "ask",
+    bell_visual: bool = true,
+    bell_haptic: bool = true,
+    bell_features: str = "",
+    cursor_blink: bool = true,
+    cursor_blink_unset: bool = false,
+    quick_terminal_hotkey: str = "",
+    quick_terminal_position: str = "top",
+    quick_terminal_autohide: bool = true,
+    quick_terminal_screen: str = "main",
+    quick_terminal_size: str = "",
+    title: str = "",
+    tab_inherit_cwd: bool = false,
+    split_inherit_cwd: bool = false,
+    window_inherit_cwd: bool = false,
+    split_divider_color: str = "",
+    window_theme: str = "auto",
+    notify_on_command_finish: str = "",
+    notify_on_command_finish_action: str = "",
+    notify_on_command_finish_after: str = "",
+    desktop_notifications: bool = true,
+    minimum_contrast: f32 = 1.0,
+    scrollbar: str = "system",
+    link_url: bool = true,
+    link_osc8: bool = true,
+    link_previews: bool = true,
+    background_blur: str = "",
+    selection_clear_on_copy: bool = false,
+    env: Vec<str> = [],
+    term: str = "",
+    config_default_files: bool = true,
+    fullscreen: bool = false,
+    maximize: bool = false,
+    window_inherit_font_size: bool = true,
+    window_padding_color: str = "background",
+    ghostty_opts: Vec<BtGhosttyOpt> = [],
+    keys: Vec<BtKeybind> = [],
+}
+
+priv struct BtConfigLoad {
+    config: BtConfig,
+    warnings: Vec<str>,
+}
+
+pub fn cfg_default() -> BtConfig {
+    BtConfig {
+        font_features: Vec.new<str>(),
+        env: Vec.new<str>(),
+        ghostty_opts: Vec.new<BtGhosttyOpt>(),
+        keys: Vec.new<BtKeybind>(),
+    }
+}
+
+priv fn cfg_field_scope(path: str) -> BtConfigScope {
+    if path == "scrollback_lines" || path == "shell_integration" {
+        .NewPane
+    } else {
+        .Live
+    }
+}
+
+priv fn cfg_fmt_parse_error(line: u64, col: u64, msg: str) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    out.push_str("TOML parse error at ")
+    out.push_u64(line)
+    out.push_byte(':')
+    out.push_u64(col)
+    out.push_str(": ")
+    out.push_str(msg)
+    out.into_str_lossy()
+}
+
+priv fn cfg_fmt_conflict_error(path: str, msg: str) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    out.push_str("TOML edit conflict at ")
+    out.push_str(path)
+    out.push_str(": ")
+    out.push_str(msg)
+    out.into_str_lossy()
+}
+
+priv fn cfg_fmt_warn(prefix: str, key: str, suffix: str) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    out.push_str(prefix)
+    out.push_str(key)
+    out.push_str(suffix)
+    out.into_str_lossy()
+}
+
+priv fn cfg_clamp_f32(raw: f64, key: str, lo: f64, hi: f64, mut warnings: Vec<str>) -> Option<f32> {
+    if !std.f64.is_finite(raw) {
+        warnings.push(cfg_fmt_warn("invalid value for ", key, ": expected finite number"))
+        return .None
+    }
+    if raw < lo {
+        warnings.push(cfg_fmt_warn("value for ", key, " out of range; clamped to minimum"))
+        return .Some(lo.to_f32())
+    }
+    if raw > hi {
+        warnings.push(cfg_fmt_warn("value for ", key, " out of range; clamped to maximum"))
+        return .Some(hi.to_f32())
+    }
+    let v: f32 = raw.to_f32()
+    .Some(if v == 0.0 { 0.0 } else { v })
+}
+
+priv fn cfg_parse_toml_f32(val: toml.Value, key: str, lo: f64, hi: f64, mut warnings: Vec<str>) -> Option<f32> {
+    match val {
+        .Float(f) => cfg_clamp_f32(f, key, lo, hi, mut warnings),
+        .Int(n) => cfg_clamp_f32(n.to_f64(), key, lo, hi, mut warnings),
+        .Str(s) => match cfg_parse_f64_opt(s.trim()) {
+            .Some(f) => cfg_clamp_f32(f, key, lo, hi, mut warnings),
+            .None => {
+                warnings.push(cfg_fmt_warn("invalid value for ", key, ": expected number"))
+                .None
+            },
+        },
+        _ => {
+            warnings.push(cfg_fmt_warn("invalid value for ", key, ": expected number"))
+            .None
+        },
+    }
+}
+
+priv fn cfg_parse_toml_bool(val: toml.Value, key: str, mut warnings: Vec<str>) -> Option<bool> {
+    match val {
+        .Bool(b) => .Some(b),
+        .Str(s) => match cfg_parse_bool_str(s.trim()) {
+            .Some(b) => .Some(b),
+            .None => {
+                warnings.push(cfg_fmt_warn("invalid value for ", key, ": expected boolean"))
+                .None
+            },
+        },
+        _ => {
+            warnings.push(cfg_fmt_warn("invalid value for ", key, ": expected boolean"))
+            .None
+        },
+    }
+}
+
+priv fn cfg_parse_option_as_alt(raw: str) -> Option<vt.OptionAsAlt> {
+    let t: str = raw.trim()
+    if t.eq_ignore_ascii_case("none") || t.eq_ignore_ascii_case("false") {
+        .Some(vt.OptionAsAlt.None)
+    } else if t.eq_ignore_ascii_case("left") {
+        .Some(.Left)
+    } else if t.eq_ignore_ascii_case("right") {
+        .Some(.Right)
+    } else if t.eq_ignore_ascii_case("both") || t.eq_ignore_ascii_case("true") {
+        .Some(.Both)
+    } else {
+        .None
+    }
+}
+
+priv fn cfg_parse_clipboard_policy(raw: str) -> Option<BtClipboardPolicy> {
+    let t: str = raw.trim()
+    if t.eq_ignore_ascii_case("allow") {
+        .Some(.Allow)
+    } else if t.eq_ignore_ascii_case("deny") {
+        .Some(.Deny)
+    } else if t.eq_ignore_ascii_case("ask") {
+        .Some(.Ask)
+    } else {
+        .None
+    }
+}
+
+priv fn cfg_parse_bool_str(raw: str) -> Option<bool> {
+    if raw.eq_ignore_ascii_case("true") {
+        .Some(true)
+    } else if raw.eq_ignore_ascii_case("false") {
+        .Some(false)
+    } else {
+        .None
+    }
+}
+
+priv fn cfg_parse_f64_opt(raw: str) -> Option<f64> {
+    try {
+        .Some(std.num.parse_f64(raw)?)
+    } catch {
+        std.Malformed { .. } => .None,
+    }
+}
+
+priv fn cfg_parse_u64_opt(raw: str) -> Option<u64> {
+    try {
+        .Some(std.text.parse_u64(raw)?)
+    } catch {
+        std.Malformed { .. } => .None,
+        std.Overflow { .. } => .None,
+    }
+}
+
+priv fn cfg_parse_i64_opt(raw: str) -> Option<i64> {
+    try {
+        .Some(std.text.parse_i64(raw)?)
+    } catch {
+        std.Malformed { .. } => .None,
+        std.Overflow { .. } => .None,
+    }
+}
+
+priv fn cfg_f32_to_str(v: f32) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(32u64)
+    cfg_push_f32(mut out, v)
+    out.into_str_lossy()
+}
+
+priv fn cfg_parse_ghostty_f32(raw: str, key: str, lo: f64, hi: f64, mut warnings: Vec<str>) -> Option<f32> {
+    match cfg_parse_f64_opt(raw.trim()) {
+        .Some(f) => cfg_clamp_f32(f, key, lo, hi, mut warnings),
+        .None => {
+            warnings.push(cfg_fmt_warn("invalid Ghostty value for ", key, ": expected number"))
+            .None
+        },
+    }
+}
+
+priv fn cfg_schema_index(key: str) -> Option<u64> {
+    let lo: u64 = 0u64
+    let hi: u64 = BT_GHOSTTY_SORTED.len()
+    while lo < hi {
+        let mid: u64 = lo + (hi - lo) / 2u64
+        let idx: u64 = BT_GHOSTTY_SORTED[mid]
+        let candidate: str = BT_GHOSTTY_KEYS[idx]
+        match std.text.cmp(candidate, key) {
+            .Less => lo = mid + 1u64,
+            .Greater => hi = mid,
+            .Equal => return .Some(idx),
+        }
+    }
+    .None
+}
+
+priv fn cfg_ghostty_known(key: str) -> bool {
+    if key == "quick-terminal-size" || key == "scrollback-limit" {
+        return true
+    }
+    cfg_schema_index(key) is .Some(_)
+}
+
+priv fn cfg_ghostty_default(key: str) -> Option<str> {
+    if key == "quick-terminal-size" {
+        return .Some("")
+    }
+    if key == "scrollback-limit" {
+        return .Some("50000000")
+    }
+    match cfg_schema_index(key) {
+        .Some(i) => {
+            let def: str = BT_GHOSTTY_DEFAULTS[i]
+            .Some(def.clone())
+        },
+        .None => .None,
+    }
+}
+
+priv fn cfg_ghostty_kind(key: str) -> str {
+    match cfg_schema_index(key) {
+        .Some(i) => {
+            let kind: str = BT_GHOSTTY_KINDS[i]
+            kind.clone()
+        },
+        .None => "",
+    }
+}
+
+priv fn cfg_ghostty_repeatable_key(key: str) -> bool {
+    match cfg_schema_index(key) {
+        .Some(i) => {
+            let kind: str = BT_GHOSTTY_KINDS[i]
+            kind == "repeatable"
+        },
+        .None => false,
+    }
+}
+
+priv fn cfg_ghostty_native_key(key: str) -> bool {
+    match cfg_schema_index(key) {
+        .Some(i) => BT_GHOSTTY_NATIVE[i],
+        .None => false,
+    }
+}
+
+priv fn cfg_enum_pick(raw: str, allowed_csv: str) -> Option<str> {
+    let t: str = raw.trim()
+    let parts: Vec<str> = std.text.split(allowed_csv, ",")
+    let i: u64 = 0u64
+    while i < parts.len() {
+        let item: str = parts[i].trim()
+        if t.eq_ignore_ascii_case(item) {
+            return .Some(item)
+        }
+        i += 1u64
+    }
+    .None
+}
+
+priv fn cfg_enum_allowed(key: str) -> str {
+    match key {
+        "alpha-blending" => "native,linear,linear-corrected",
+        "grapheme-width-method" => "unicode,legacy",
+        "background-image-position" => "top-left,top-center,top-right,center-left,center,center-right,bottom-left,bottom-center,bottom-right",
+        "background-image-fit" => "contain,cover,stretch,none",
+        "cursor-style" => "block,bar,underline,block_hollow",
+        "cursor-style-blink" => "true,false",
+        "mouse-shift-capture" => "true,false,always,never",
+        "window-padding-balance" => "false,true,equal",
+        "window-padding-color" => "background,extend,extend-always",
+        "window-decoration" => "none,auto,client,server,true,false",
+        "window-subtitle" => "false,working-directory",
+        "window-theme" => "auto,system,light,dark,ghostty",
+        "window-colorspace" => "srgb,display-p3",
+        "window-save-state" => "default,never,always",
+        "window-new-tab-position" => "current,end",
+        "window-show-tab-bar" => "always,auto,never",
+        "drag-handle" => "always,auto,never",
+        "resize-overlay" => "always,never,after-first",
+        "resize-overlay-position" => "center,top-left,top-center,top-right,bottom-left,bottom-center,bottom-right",
+        "clipboard-read" => "ask,allow,deny",
+        "clipboard-write" => "allow,deny,ask",
+        "copy-on-select" => "none,primary,clipboard,both,true,false",
+        "right-click-action" => "context-menu,paste,copy,copy-or-paste,ignore",
+        "middle-click-action" => "primary-paste,clipboard-paste,ignore",
+        "quick-terminal-position" => "top,bottom,left,right,center",
+        "quick-terminal-screen" => "main,mouse,macos-menu-bar",
+        "quick-terminal-space-behavior" => "move,remain",
+        "quick-terminal-keyboard-interactivity" => "none,on-demand,exclusive",
+        "shell-integration" => "none,detect,bash,elvish,fish,zsh,nushell,true,false",
+        "osc-color-report-format" => "none,8-bit,16-bit",
+        "fullscreen" => "false,true,non-native,non-native-visible-menu,non-native-padded-notch",
+        "macos-non-native-fullscreen" => "true,false,visible-menu,padded-notch",
+        "macos-window-buttons" => "visible,hidden",
+        "macos-titlebar-style" => "native,transparent,tabs,hidden",
+        "macos-titlebar-proxy-icon" => "visible,hidden",
+        "macos-dock-drop-behavior" => "new-tab,new-window",
+        "macos-option-as-alt" => "none,left,right,both,true,false",
+        "macos-hidden" => "never,always",
+        "macos-icon" => "official,blueprint,chalkboard,microchip,glass,holographic,paper,retro,xray,custom,custom-style",
+        "macos-icon-frame" => "aluminum,beige,plastic,chrome",
+        "macos-shortcuts" => "ask,allow,deny",
+        "linux-cgroup" => "never,always,single-instance",
+        "gtk-single-instance" => "true,false,detect,desktop",
+        "gtk-tabs-location" => "top,bottom,hidden",
+        "gtk-toolbar-style" => "flat,raised,raised-border",
+        "gtk-titlebar-style" => "native,tabs",
+        "gtk-quick-terminal-layer" => "overlay,top,bottom,background",
+        "async-backend" => "auto,epoll,io_uring",
+        "auto-update" => "off,check,download",
+        "auto-update-channel" => "stable,tip",
+        "notify-on-command-finish" => "never,unfocused,always",
+        "scrollbar" => "system,never",
+        _ => "",
+    }
+}
+
+priv fn cfg_validate_enum(key: str, raw: str, mut warnings: Vec<str>) -> Option<str> {
+    let allowed: str = cfg_enum_allowed(key)
+    if allowed.len() == 0u64 {
+        warnings.push(cfg_fmt_warn("invalid value for ", key, ": unknown enumerated setting"))
+        return .None
+    }
+    match cfg_enum_pick(raw, allowed) {
+        .Some(v) => {
+            if key == "shell-integration" {
+                if v == "true" {
+                    return .Some("detect")
+                }
+                if v == "false" {
+                    return .Some("none")
+                }
+            }
+            if key == "macos-option-as-alt" {
+                if v == "true" {
+                    return .Some("both")
+                }
+                if v == "false" {
+                    return .Some("none")
+                }
+            }
+            if key == "window-decoration" {
+                if v == "true" {
+                    return .Some("auto")
+                }
+                if v == "false" {
+                    return .Some("none")
+                }
+            }
+            if key == "gtk-single-instance" && v == "desktop" {
+                return .Some("detect")
+            }
+            .Some(v)
+        },
+        .None => {
+            warnings.push(cfg_fmt_warn("invalid value for ", key, ": expected one of the documented values"))
+            .None
+        },
+    }
+}
+
+priv fn cfg_list_allowed_bases(key: str) -> str {
+    match key {
+        "font-synthetic-style" => "bold,italic,bold-italic",
+        "font-shaping-break" => "cursor",
+        "freetype-load-flags" => "hinting,force-autohint,autohint,monochrome,light,normal",
+        "scroll-to-bottom" => "keystroke,output",
+        "split-preserve-zoom" => "navigation",
+        "notify-on-command-finish-action" => "bell,notify",
+        "shell-integration-features" => "cursor,sudo,title,ssh-env,ssh-terminfo,path",
+        "vt-xt-checksum-extension" => "negate,attributes,trim,undrawn,full",
+        "bell-features" => "system,audio,attention,title,border",
+        "app-notifications" => "clipboard-copy,config-reload",
+        _ => "",
+    }
+}
+
+priv fn cfg_token_pick(raw_token: str, allowed_csv: str) -> Option<str> {
+    let t: str = raw_token.trim()
+    if t.len() == 0u64 {
+        return .None
+    }
+    let prefixed: bool = t.len() > 3u64 && t[0u64..3u64].eq_ignore_ascii_case("no-")
+    let base_raw: str = if prefixed { t[3u64..t.len()].trim() } else { t.clone() }
+    if base_raw.len() == 0u64 {
+        return .None
+    }
+    let parts: Vec<str> = std.text.split(allowed_csv, ",")
+    let i: u64 = 0u64
+    while i < parts.len() {
+        let item: str = parts[i].trim()
+        if base_raw.eq_ignore_ascii_case(item) {
+            if prefixed {
+                let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(item.len() + 3u64)
+                out.push_str("no-")
+                out.push_str(item)
+                return .Some(out.into_str_lossy())
+            }
+            return .Some(item)
+        }
+        i += 1u64
+    }
+    .None
+}
+
+priv fn cfg_validate_mouse_scroll_multiplier(raw: str, mut warnings: Vec<str>) -> Option<str> {
+    let trimmed: str = raw.trim()
+    let parts: Vec<str> = std.text.split(trimmed, ",")
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(trimmed.len())
+    let i: u64 = 0u64
+    while i < parts.len() {
+        let tok: str = parts[i].trim()
+        if tok.len() == 0u64 {
+            warnings.push("invalid value for mouse-scroll-multiplier: empty entry")
+            return .None
+        }
+        let colon: u64 = std.text.find_byte_in(tok, 0u64, tok.len(), ':')
+        let prefix: str = if colon < tok.len() { tok[0u64..colon].trim() } else { "" }
+        let num_raw: str = if colon < tok.len() { tok[(colon + 1u64)..tok.len()].trim() } else { tok }
+        if colon < tok.len() {
+            if !(prefix.eq_ignore_ascii_case("precision") || prefix.eq_ignore_ascii_case("discrete")) {
+                warnings.push("invalid value for mouse-scroll-multiplier: expected precision: or discrete: prefix")
+                return .None
+            }
+        }
+        let parsed: Option<f64> = cfg_parse_f64_opt(num_raw)
+        if parsed is .None {
+            warnings.push("invalid value for mouse-scroll-multiplier: expected number")
+            return .None
+        }
+        let num: f64 = parsed ?? 0.0
+        if !std.f64.is_finite(num) || num < 0.0 {
+            warnings.push("invalid value for mouse-scroll-multiplier: expected non-negative finite number")
+            return .None
+        }
+        if i > 0u64 {
+            out.push_byte(',')
+        }
+        if colon < tok.len() {
+            if prefix.eq_ignore_ascii_case("precision") {
+                out.push_str("precision:")
+            } else {
+                out.push_str("discrete:")
+            }
+        }
+        out.push_str(num_raw)
+        i += 1u64
+    }
+    .Some(out.into_str_lossy())
+}
+
+priv fn cfg_validate_list(key: str, raw: str, mut warnings: Vec<str>) -> Option<str> {
+    let trimmed: str = raw.trim()
+    if trimmed.eq_ignore_ascii_case("true") || trimmed.eq_ignore_ascii_case("false") {
+        if trimmed.eq_ignore_ascii_case("true") {
+            return .Some("true")
+        }
+        return .Some("false")
+    }
+    if key == "mouse-scroll-multiplier" {
+        return cfg_validate_mouse_scroll_multiplier(trimmed, mut warnings)
+    }
+    let bases: str = cfg_list_allowed_bases(key)
+    let parts: Vec<str> = std.text.split(trimmed, ",")
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(trimmed.len())
+    let i: u64 = 0u64
+    while i < parts.len() {
+        let tok: str = parts[i].trim()
+        if tok.len() == 0u64 {
+            warnings.push(cfg_fmt_warn("invalid value for ", key, ": empty list entry"))
+            return .None
+        }
+        let canon: Option<str> = if bases.len() > 0u64 {
+            cfg_token_pick(tok, bases)
+        } else {
+            .Some(tok.clone())
+        }
+        match canon {
+            .Some(v) => {
+                if i > 0u64 {
+                    out.push_byte(',')
+                }
+                out.push_str(v)
+            },
+            .None => {
+                warnings.push(cfg_fmt_warn("invalid value for ", key, ": unknown list entry"))
+                return .None
+            },
+        }
+        i += 1u64
+    }
+    .Some(out.into_str_lossy())
+}
+
+priv fn cfg_duration_valid(raw: str) -> bool {
+    let s: str = raw.trim()
+    let n: u64 = s.len()
+    if n == 0u64 {
+        return false
+    }
+    let i: u64 = 0u64
+    let units: u64 = 0u64
+    while i < n {
+        while i < n && s.byte(i) == ' ' {
+            i += 1u64
+        }
+        if i >= n {
+            break
+        }
+        let d0: u64 = i
+        let digits: u64 = 0u64
+        let dots: u64 = 0u64
+        while i < n {
+            let b: u8 = s.byte(i)
+            if b >= '0' && b <= '9' {
+                digits += 1u64
+                i += 1u64
+            } else if b == '.' && dots == 0u64 {
+                dots += 1u64
+                i += 1u64
+            } else {
+                break
+            }
+        }
+        if i == d0 || digits == 0u64 || s.byte(i - 1u64) == '.' {
+            return false
+        }
+        while i < n && s.byte(i) == ' ' {
+            i += 1u64
+        }
+        if i >= n {
+            return false
+        }
+        if std.text.matches_at(s, i, "ms") || std.text.matches_at(s, i, "us") || std.text.matches_at(s, i, "ns") {
+            i += 2u64
+        } else if std.text.matches_at(s, i, "µs") {
+            i += 3u64
+        } else {
+            let b: u8 = s.byte(i)
+            if b == 'y' || b == 'd' || b == 'h' || b == 'm' || b == 's' {
+                i += 1u64
+            } else {
+                return false
+            }
+        }
+        units += 1u64
+        while i < n && s.byte(i) == ' ' {
+            i += 1u64
+        }
+    }
+    units > 0u64
+}
+
+priv fn cfg_adjust_valid(raw: str) -> bool {
+    let s: str = raw.trim()
+    let n: u64 = s.len()
+    if n == 0u64 {
+        return false
+    }
+    let i: u64 = 0u64
+    if s.byte(i) == '+' || s.byte(i) == '-' {
+        i += 1u64
+    }
+    let d0: u64 = i
+    let digits: u64 = 0u64
+    let dots: u64 = 0u64
+    while i < n {
+        let b: u8 = s.byte(i)
+        if b >= '0' && b <= '9' {
+            digits += 1u64
+            i += 1u64
+        } else if b == '.' && dots == 0u64 {
+            dots += 1u64
+            i += 1u64
+        } else {
+            break
+        }
+    }
+    if i == d0 || digits == 0u64 || s.byte(i - 1u64) == '.' {
+        return false
+    }
+    let rest: str = s[i..n]
+    rest == "" || rest == "%" || rest.eq_ignore_ascii_case("px") || rest == "px"
+}
+
+priv fn cfg_srgb_hex(c: BtSrgb) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(7u64)
+    out.push_byte('#')
+    out.push_byte(std.enc.hex_digit_lower((c.r >> 4u8).to_u64()))
+    out.push_byte(std.enc.hex_digit_lower((c.r & 0x0Fu8).to_u64()))
+    out.push_byte(std.enc.hex_digit_lower((c.g >> 4u8).to_u64()))
+    out.push_byte(std.enc.hex_digit_lower((c.g & 0x0Fu8).to_u64()))
+    out.push_byte(std.enc.hex_digit_lower((c.b >> 4u8).to_u64()))
+    out.push_byte(std.enc.hex_digit_lower((c.b & 0x0Fu8).to_u64()))
+    out.into_str_lossy()
+}
+
+priv fn cfg_normalize_color(raw: str) -> Option<str> {
+    let t: str = raw.trim()
+    if t.len() == 0u64 {
+        return .None
+    }
+    match bt_parse_hex_color(t) {
+        .Some(c) => return .Some(cfg_srgb_hex(c)),
+        .None => {},
+    }
+    let n: u64 = t.len()
+    let i: u64 = 0u64
+    while i < BT_NAMED_COLOR_COUNT {
+        let pair: (str, str) = BT_NAMED_COLORS[i]
+        let name: str = pair.0
+        if name.len() == n && name.eq_ignore_ascii_case(t) {
+            let hex: str = pair.1
+            match bt_parse_hex_color(hex) {
+                .Some(c) => return .Some(cfg_srgb_hex(c)),
+                .None => return .Some(hex.clone()),
+            }
+        }
+        i += 1u64
+    }
+    let j: u64 = 0u64
+    while j < CFG_NAMED_COLOR_FALLBACK.len() {
+        let pair: (str, str) = CFG_NAMED_COLOR_FALLBACK[j]
+        let name: str = pair.0
+        if name.len() == n && name.eq_ignore_ascii_case(t) {
+            let hex: str = pair.1
+            match bt_parse_hex_color(hex) {
+                .Some(c) => return .Some(cfg_srgb_hex(c)),
+                .None => return .Some(hex.clone()),
+            }
+        }
+        j += 1u64
+    }
+    .None
+}
+
+priv fn cfg_palette_index(raw: str) -> Option<u64> {
+    let t: str = raw.trim()
+    let n: u64 = t.len()
+    if n == 0u64 {
+        return .None
+    }
+    if n > 2u64 && t[0u64..2u64].eq_ignore_ascii_case("0x") {
+        let digits: str = t[2u64..n]
+        let v: Option<u64> = cfg_parse_u64_base(digits, 16u64)
+        return match v { .Some(x) => if x <= 255u64 { .Some(x) } else { .None }, .None => .None }
+    }
+    if n > 2u64 && t[0u64..2u64].eq_ignore_ascii_case("0b") {
+        let digits: str = t[2u64..n]
+        let v: Option<u64> = cfg_parse_u64_base(digits, 2u64)
+        return match v { .Some(x) => if x <= 255u64 { .Some(x) } else { .None }, .None => .None }
+    }
+    if n > 2u64 && t[0u64..2u64].eq_ignore_ascii_case("0o") {
+        let digits: str = t[2u64..n]
+        let v: Option<u64> = cfg_parse_u64_base(digits, 8u64)
+        return match v { .Some(x) => if x <= 255u64 { .Some(x) } else { .None }, .None => .None }
+    }
+    match cfg_parse_u64_opt(t) {
+        .Some(x) => if x <= 255u64 { .Some(x) } else { .None },
+        .None => .None,
+    }
+}
+
+priv fn cfg_parse_u64_base(digits: str, move base: u64) -> Option<u64> {
+    if digits.len() == 0u64 {
+        return .None
+    }
+    let acc: u64 = 0u64
+    let i: u64 = 0u64
+    while i < digits.len() {
+        let d: u8 = std.enc.HEX_VALUES[digits.byte(i).to_u64()]
+        if d >= 16u8 || d.to_u64() >= base {
+            return .None
+        }
+        if acc > (std.u64.MAX - d.to_u64()) / base {
+            return .None
+        }
+        acc = acc * base + d.to_u64()
+        i += 1u64
+    }
+    .Some(acc)
+}
+
+priv fn cfg_validate_palette(raw: str, mut warnings: Vec<str>) -> Option<str> {
+    let t: str = raw.trim()
+    let n: u64 = t.len()
+    let eq: u64 = std.text.find_byte_in(t, 0u64, n, '=')
+    if eq >= n {
+        warnings.push("invalid value for palette: expected N=COLOR")
+        return .None
+    }
+    let idx_raw: str = t[0u64..eq].trim()
+    let col_raw: str = t[(eq + 1u64)..n].trim()
+    let idx: Option<u64> = cfg_palette_index(idx_raw)
+    if idx is .None {
+        warnings.push("invalid value for palette: expected index 0-255")
+        return .None
+    }
+    let color: Option<str> = cfg_normalize_color(col_raw)
+    if color is .None {
+        warnings.push("invalid value for palette: expected color")
+        return .None
+    }
+    let idx_v: u64 = idx ?? 0u64
+    let col_v: str = color ?? ""
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(16u64)
+    out.push_u64(idx_v)
+    out.push_byte('=')
+    out.push_str(col_v)
+    .Some(out.into_str_lossy())
+}
+
+priv fn cfg_validate_background_blur(raw: str, mut warnings: Vec<str>) -> Option<str> {
+    let t: str = raw.trim()
+    if t.len() == 0u64 {
+        warnings.push("invalid value for background-blur: expected boolean, integer, or glass mode")
+        return .None
+    }
+    if t.eq_ignore_ascii_case("true") {
+        return .Some("true")
+    }
+    if t.eq_ignore_ascii_case("false") {
+        return .Some("false")
+    }
+    if t.eq_ignore_ascii_case("macos-glass-regular") {
+        return .Some("macos-glass-regular")
+    }
+    if t.eq_ignore_ascii_case("macos-glass-clear") {
+        return .Some("macos-glass-clear")
+    }
+    match cfg_parse_u64_opt(t) {
+        .Some(n) => {
+            let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(20u64)
+            out.push_u64(n)
+            .Some(out.into_str_lossy())
+        },
+        .None => {
+            warnings.push("invalid value for background-blur: expected boolean, integer, or glass mode")
+            .None
+        },
+    }
+}
+
+priv fn cfg_validate_quick_terminal_size(raw: str, mut warnings: Vec<str>) -> Option<str> {
+    let t: str = raw.trim()
+    if t.len() == 0u64 {
+        warnings.push("invalid value for quick-terminal-size: expected <number>% or <number>px")
+        return .None
+    }
+    let parts: Vec<str> = std.text.split(t, ",")
+    if parts.len() > 2u64 {
+        warnings.push("invalid value for quick-terminal-size: expected at most two sizes")
+        return .None
+    }
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(t.len())
+    let i: u64 = 0u64
+    while i < parts.len() {
+        let tok: str = parts[i].trim()
+        let (num_end_opt, suffix_ok): (Option<u64>, bool) = cfg_scan_size_token(tok)
+        if num_end_opt is .None || !suffix_ok {
+            warnings.push("invalid value for quick-terminal-size: expected <number>% or <number>px")
+            return .None
+        }
+        if i > 0u64 {
+            out.push_byte(',')
+        }
+        out.push_str(tok)
+        i += 1u64
+    }
+    .Some(out.into_str_lossy())
+}
+
+priv fn cfg_scan_size_token(tok: str) -> (Option<u64>, bool) {
+    let n: u64 = tok.len()
+    if n < 2u64 {
+        return (.None, false)
+    }
+    let i: u64 = 0u64
+    let digits: u64 = 0u64
+    let dots: u64 = 0u64
+    while i < n {
+        let b: u8 = tok.byte(i)
+        if b >= '0' && b <= '9' {
+            digits += 1u64
+            i += 1u64
+        } else if b == '.' && dots == 0u64 {
+            dots += 1u64
+            i += 1u64
+        } else {
+            break
+        }
+    }
+    if digits == 0u64 || i == 0u64 || tok.byte(i - 1u64) == '.' {
+        return (.None, false)
+    }
+    let suffix: str = tok[i..n]
+    let ok: bool = suffix == "%" || suffix.eq_ignore_ascii_case("px") || suffix == "px"
+    (.Some(i), ok)
+}
+
+priv fn cfg_validate_ghostty(key: str, val: str, mut warnings: Vec<str>) -> Option<str> {
+    let kind: str = cfg_ghostty_kind(key)
+    if kind.len() == 0u64 {
+        if key == "quick-terminal-size" {
+            return cfg_validate_quick_terminal_size(val, mut warnings)
+        }
+        warnings.push(cfg_fmt_warn("unknown config key: ", key, ""))
+        return .None
+    }
+    let trimmed: str = val.trim()
+    if kind == "bool" {
+        match cfg_parse_bool_str(trimmed) {
+            .Some(b) => return .Some(if b { "true" } else { "false" }),
+            .None => {
+                warnings.push(cfg_fmt_warn("invalid value for ", key, ": expected true or false"))
+                return .None
+            },
+        }
+    }
+    if kind == "int" {
+        if key == "font-thicken-strength" {
+            match cfg_parse_i64_opt(trimmed) {
+                .Some(v) => {
+                    if v < 0i64 {
+                        warnings.push("value for font-thicken-strength out of range; clamped to minimum")
+                        return .Some("0")
+                    }
+                    if v > 255i64 {
+                        warnings.push("value for font-thicken-strength out of range; clamped to maximum")
+                        return .Some("255")
+                    }
+                    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(8u64)
+                    out.push_u64(v.to_u64())
+                    return .Some(out.into_str_lossy())
+                },
+                .None => {
+                    warnings.push("invalid value for font-thicken-strength: expected integer")
+                    return .None
+                },
+            }
+        }
+        match cfg_parse_i64_opt(trimmed) {
+            .Some(v) => {
+                let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(24u64)
+                if v < 0i64 {
+                    out.push_byte('-')
+                    out.push_u64((0i64 - v).to_u64())
+                } else {
+                    out.push_u64(v.to_u64())
+                }
+                return .Some(out.into_str_lossy())
+            },
+            .None => {
+                warnings.push(cfg_fmt_warn("invalid value for ", key, ": expected integer"))
+                return .None
+            },
+        }
+    }
+    if kind == "uint" {
+        match cfg_parse_u64_opt(trimmed) {
+            .Some(v) => {
+                let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(24u64)
+                out.push_u64(v)
+                return .Some(out.into_str_lossy())
+            },
+            .None => {
+                warnings.push(cfg_fmt_warn("invalid value for ", key, ": expected non-negative integer"))
+                return .None
+            },
+        }
+    }
+    if kind == "float" {
+        let parsed_opt: Option<f64> = cfg_parse_f64_opt(trimmed)
+        if parsed_opt is .None {
+            warnings.push(cfg_fmt_warn("invalid value for ", key, ": expected number"))
+            return .None
+        }
+        let f: f64 = parsed_opt ?? 0.0
+        if !std.f64.is_finite(f) {
+            warnings.push(cfg_fmt_warn("invalid value for ", key, ": expected finite number"))
+            return .None
+        }
+        if key == "background-opacity" {
+            return match cfg_clamp_f32(f, key, 0.0, 1.0, mut warnings) {
+                .Some(v) => .Some(cfg_f32_to_str(v)),
+                .None => .None,
+            }
+        }
+        if key == "unfocused-split-opacity" {
+            return match cfg_clamp_f32(f, key, 0.15, 1.0, mut warnings) {
+                .Some(v) => .Some(cfg_f32_to_str(v)),
+                .None => .None,
+            }
+        }
+        if key == "minimum-contrast" {
+            return match cfg_clamp_f32(f, key, 1.0, 21.0, mut warnings) {
+                .Some(v) => .Some(cfg_f32_to_str(v)),
+                .None => .None,
+            }
+        }
+        if key == "font-size" {
+            return match cfg_clamp_f32(f, key, 6.0, 72.0, mut warnings) {
+                .Some(v) => .Some(cfg_f32_to_str(v)),
+                .None => .None,
+            }
+        }
+        if key == "cursor-opacity" || key == "faint-opacity" || key == "bell-audio-volume" {
+            return match cfg_clamp_f32(f, key, 0.0, 1.0, mut warnings) {
+                .Some(v) => .Some(cfg_f32_to_str(v)),
+                .None => .None,
+            }
+        }
+        if key == "quick-terminal-animation-duration" {
+            return match cfg_clamp_f32(f, key, 0.0, 1_000_000.0, mut warnings) {
+                .Some(v) => .Some(cfg_f32_to_str(v)),
+                .None => .None,
+            }
+        }
+        if key == "background-image-opacity" {
+            if f < 0.0 {
+                warnings.push("value for background-image-opacity out of range; clamped to minimum")
+                return .Some(cfg_f32_to_str(0.0))
+            }
+            return .Some(cfg_f32_to_str(f.to_f32()))
+        }
+        return .Some(cfg_f32_to_str(f.to_f32()))
+    }
+    if kind == "color" {
+        if key == "bold-color" && trimmed.eq_ignore_ascii_case("bright") {
+            return .Some("bright")
+        }
+        if key == "selection-foreground" || key == "selection-background" || key == "cursor-color"
+            || key == "cursor-text" || key == "search-foreground" || key == "search-background"
+            || key == "search-selected-foreground" || key == "search-selected-background"
+        {
+            if trimmed.eq_ignore_ascii_case("cell-foreground") {
+                return .Some("cell-foreground")
+            }
+            if trimmed.eq_ignore_ascii_case("cell-background") {
+                return .Some("cell-background")
+            }
+        }
+        match cfg_normalize_color(trimmed) {
+            .Some(c) => return .Some(c),
+            .None => {
+                warnings.push(cfg_fmt_warn("invalid value for ", key, ": expected hex or named color"))
+                return .None
+            },
+        }
+    }
+    if kind == "enum" {
+        return cfg_validate_enum(key, trimmed, mut warnings)
+    }
+    if kind == "list" {
+        return cfg_validate_list(key, trimmed, mut warnings)
+    }
+    if kind == "duration" {
+        if cfg_duration_valid(trimmed) {
+            return .Some(trimmed)
+        }
+        warnings.push(cfg_fmt_warn("invalid value for ", key, ": expected duration"))
+        return .None
+    }
+    if kind == "percent_or_px" {
+        if cfg_adjust_valid(trimmed) {
+            return .Some(trimmed)
+        }
+        warnings.push(cfg_fmt_warn("invalid value for ", key, ": expected number, percent, or px"))
+        return .None
+    }
+    if kind == "repeatable" {
+        return cfg_validate_repeatable(key, val, mut warnings)
+    }
+    if kind == "string" {
+        if key == "background-blur" {
+            return cfg_validate_background_blur(val, mut warnings)
+        }
+        return .Some(val.clone())
+    }
+    .Some(val.clone())
+}
+
+priv fn cfg_validate_repeatable(key: str, val: str, mut warnings: Vec<str>) -> Option<str> {
+    if key == "palette" {
+        return cfg_validate_palette(val, mut warnings)
+    }
+    let trimmed: str = val.trim()
+    if key == "font-variation" || key == "font-variation-bold" || key == "font-variation-italic"
+        || key == "font-variation-bold-italic" || key == "font-codepoint-map"
+        || key == "clipboard-codepoint-map" || key == "key-remap"
+    {
+        let eq: u64 = std.text.find_byte_in(trimmed, 0u64, trimmed.len(), '=')
+        if eq == 0u64 || eq >= trimmed.len() || eq + 1u64 >= trimmed.len() {
+            warnings.push(cfg_fmt_warn("invalid value for ", key, ": expected key=value"))
+            return .None
+        }
+        if trimmed[(eq + 1u64)..trimmed.len()].trim().len() == 0u64 {
+            warnings.push(cfg_fmt_warn("invalid value for ", key, ": expected key=value"))
+            return .None
+        }
+        return .Some(trimmed)
+    }
+    if key == "command-palette-entry" {
+        if trimmed.contains("title:") && trimmed.contains("action:") {
+            return .Some(trimmed)
+        }
+        warnings.push("invalid value for command-palette-entry: expected title:, action:, and optional description:")
+        return .None
+    }
+    if key == "config-file" || key == "input" || key == "custom-shader" || key == "gtk-custom-css" {
+        if val.len() == 0u64 {
+            warnings.push(cfg_fmt_warn("invalid value for ", key, ": expected non-empty string"))
+            return .None
+        }
+        return .Some(val.clone())
+    }
+    if val.len() == 0u64 {
+        warnings.push(cfg_fmt_warn("invalid value for ", key, ": expected non-empty string"))
+        return .None
+    }
+    .Some(val.clone())
+}
+
+priv fn cfg_parse_padding(raw: str, key: str, mut warnings: Vec<str>) -> Option<(f32, f32)> {
+    let trimmed: str = raw.trim()
+    let parts: Vec<str> = std.text.split(trimmed, ",")
+    if parts.len() == 1u64 {
+        let a: Option<f32> = cfg_parse_ghostty_f32(parts[0].trim(), key, 0.0, 64.0, mut warnings)
+        return match a {
+            .Some(v) => .Some((v, -1.0)),
+            .None => .None,
+        }
+    }
+    if parts.len() == 2u64 {
+        let a: Option<f32> = cfg_parse_ghostty_f32(parts[0].trim(), key, 0.0, 64.0, mut warnings)
+        let b: Option<f32> = cfg_parse_ghostty_f32(parts[1].trim(), key, 0.0, 64.0, mut warnings)
+        if a is .None || b is .None {
+            return .None
+        }
+        let av: f32 = a ?? 0.0
+        let bv: f32 = b ?? 0.0
+        if cfg_f32_eq(av, bv) {
+            return .Some((av, -1.0))
+        }
+        return .Some((av, bv))
+    }
+    warnings.push(cfg_fmt_warn("invalid value for ", key, ": expected number or a,b pair"))
+    .None
+}
+
+priv fn cfg_opts_remove_key(mut cfg: BtConfig, key: str) {
+    let i: u64 = cfg.ghostty_opts.len()
+    while i > 0u64 {
+        i -= 1u64
+        if cfg.ghostty_opts[i].key == key {
+            let _ = try {
+                let _ = cfg.ghostty_opts.remove(i)?
+                true
+            } catch {
+                std.NotFound { .. } => false,
+            }
+        }
+    }
+}
+
+priv fn cfg_opts_schema_order(key: str) -> u64 {
+    match cfg_schema_index(key) {
+        .Some(i) => i,
+        .None => BT_GHOSTTY_KEY_COUNT,
+    }
+}
+
+priv fn cfg_opts_insert_sorted(mut cfg: BtConfig, key: str, val: str) {
+    let ord: u64 = cfg_opts_schema_order(key)
+    let idx: u64 = cfg.ghostty_opts.len()
+    let found: u64 = idx
+    let i: u64 = 0u64
+    while i < cfg.ghostty_opts.len() {
+        let oi: u64 = cfg_opts_schema_order(cfg.ghostty_opts[i].key)
+        if oi > ord && found == idx {
+            found = i
+        }
+        i += 1u64
+    }
+    let opt: BtGhosttyOpt = BtGhosttyOpt { key: key.clone(), value: val.clone() }
+    if found >= cfg.ghostty_opts.len() {
+        cfg.ghostty_opts.push(move opt)
+    } else {
+        let _ = try {
+            cfg.ghostty_opts.insert(found, move opt)?
+            true
+        } catch {
+            std.NotFound { .. } => false,
+        }
+    }
+}
+
+priv fn cfg_opts_upsert(mut cfg: BtConfig, key: str, val: str) {
+    let i: u64 = 0u64
+    while i < cfg.ghostty_opts.len() {
+        if cfg.ghostty_opts[i].key == key {
+            cfg.ghostty_opts[i].value = val.clone()
+            return
+        }
+        i += 1u64
+    }
+    cfg_opts_insert_sorted(mut cfg, key, val)
+}
+
+priv fn cfg_opts_get_last(cfg: BtConfig, key: str) -> Option<str> {
+    let i: u64 = cfg.ghostty_opts.len()
+    while i > 0u64 {
+        i -= 1u64
+        if cfg.ghostty_opts[i].key == key {
+            return .Some(cfg.ghostty_opts[i].value.clone())
+        }
+    }
+    .None
+}
+
+priv fn cfg_opts_append(mut cfg: BtConfig, key: str, val: str) {
+    cfg_opts_insert_sorted(mut cfg, key, val)
+}
+
+priv fn cfg_values_equal(key: str, a: str, b: str) -> bool {
+    let kind: str = cfg_ghostty_kind(key)
+    if kind == "float" {
+        match (cfg_parse_f64_opt(a.trim()), cfg_parse_f64_opt(b.trim())) {
+            (.Some(x), .Some(y)) => return x == y,
+            _ => {},
+        }
+    }
+    a == b
+}
+
+priv fn cfg_generic_set(mut cfg: BtConfig, key: str, val: str) {
+    if cfg_ghostty_repeatable_key(key) {
+        if val.len() == 0u64 {
+            cfg_opts_remove_key(mut cfg, key)
+        } else {
+            cfg_opts_append(mut cfg, key, val)
+        }
+        return
+    }
+    let def: Option<str> = cfg_ghostty_default(key)
+    if def is .Some(d) && cfg_values_equal(key, d, val) {
+        cfg_opts_remove_key(mut cfg, key)
+        return
+    }
+    cfg_opts_upsert(mut cfg, key, val)
+}
+
+priv fn cfg_env_remove(mut cfg: BtConfig, env_key: str) {
+    let i: u64 = cfg.env.len()
+    while i > 0u64 {
+        i -= 1u64
+        let e: str = cfg.env[i]
+        let eq: u64 = std.text.find_byte_in(e, 0u64, e.len(), '=')
+        if eq < e.len() && e[0u64..eq].trim() == env_key {
+            let _ = try {
+                let _ = cfg.env.remove(i)?
+                true
+            } catch {
+                std.NotFound { .. } => false,
+            }
+        }
+    }
+}
+
+priv fn cfg_env_apply(mut cfg: BtConfig, raw: str, mut warnings: Vec<str>) {
+    let trimmed: str = raw.trim()
+    let eq: u64 = std.text.find_byte_in(trimmed, 0u64, trimmed.len(), '=')
+    if eq == 0u64 || eq >= trimmed.len() {
+        warnings.push("invalid value for env: expected KEY=VALUE")
+        return
+    }
+    let env_key: str = trimmed[0u64..eq].trim()
+    if env_key.len() == 0u64 {
+        warnings.push("invalid value for env: expected non-empty KEY")
+        return
+    }
+    let env_val: str = trimmed[(eq + 1u64)..trimmed.len()]
+    cfg_env_remove(mut cfg, env_key)
+    if env_val.len() == 0u64 {
+        return
+    }
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(env_key.len() + env_val.len() + 1u64)
+    out.push_str(env_key)
+    out.push_byte('=')
+    out.push_str(env_val)
+    cfg.env.push(out.into_str_lossy())
+}
+
+priv fn cfg_clear_key(mut cfg: BtConfig, key: str) {
+    match key {
+        "font-feature" => {
+            cfg.font_features.clear()
+        },
+        "font-family" => {
+            cfg.font_family = ""
+            cfg_opts_remove_key(mut cfg, "font-family")
+        },
+        "env" => {
+            cfg.env.clear()
+        },
+        "keybind" => {
+            cfg.keys.clear()
+        },
+        "scrollback-limit-lines" => {
+            cfg.scrollback_lines = 10000u64
+            cfg_opts_remove_key(mut cfg, "scrollback-limit-lines")
+        },
+        "scrollback-limit-bytes" => {
+            cfg.scrollback_limit_bytes = 0u64
+            cfg_opts_remove_key(mut cfg, "scrollback-limit-bytes")
+        },
+        _ => {
+            if cfg_ghostty_kind(key) == "repeatable" {
+                cfg_opts_remove_key(mut cfg, key)
+            }
+        },
+    }
+}
+
+priv fn cfg_reset_key(mut cfg: BtConfig, key: str) {
+    let def: BtConfig = cfg_default()
+    if !cfg_ghostty_native_key(key) {
+        if key == "scrollback-limit" {
+            cfg.scrollback_lines = def.scrollback_lines
+            return
+        }
+        if key == "quick-terminal-size" {
+            cfg.quick_terminal_size = def.quick_terminal_size
+            return
+        }
+        cfg_opts_remove_key(mut cfg, key)
+        return
+    }
+    match key {
+        "theme" => cfg.theme = def.theme,
+        "font-family" => {
+            cfg.font_family = def.font_family
+            cfg_opts_remove_key(mut cfg, "font-family")
+        },
+        "font-family-bold" => cfg.font_family_bold = def.font_family_bold,
+        "font-family-italic" => cfg.font_family_italic = def.font_family_italic,
+        "font-family-bold-italic" => cfg.font_family_bold_italic = def.font_family_bold_italic,
+        "font-feature" => cfg.font_features.clear(),
+        "font-size" => cfg.font_size = def.font_size,
+        "window-padding-x" => {
+            cfg.padding_x = def.padding_x
+            cfg.padding_x2 = def.padding_x2
+        },
+        "window-padding-y" => {
+            cfg.padding_y = def.padding_y
+            cfg.padding_y2 = def.padding_y2
+        },
+        "background-opacity" => cfg.background_opacity = def.background_opacity,
+        "unfocused-split-opacity" => cfg.unfocused_split_opacity = def.unfocused_split_opacity,
+        "macos-option-as-alt" => cfg.option_as_alt = def.option_as_alt,
+        "scrollback-limit-lines" => {
+            cfg.scrollback_lines = def.scrollback_lines
+            cfg_opts_remove_key(mut cfg, "scrollback-limit-lines")
+        },
+        "scrollback-limit-bytes" => {
+            cfg.scrollback_limit_bytes = def.scrollback_limit_bytes
+            cfg_opts_remove_key(mut cfg, "scrollback-limit-bytes")
+        },
+        "scrollback-limit" => {
+            cfg.scrollback_lines = def.scrollback_lines
+        },
+        "shell-integration" => {
+            cfg.shell_integration = def.shell_integration
+            cfg.shell_integration_mode = def.shell_integration_mode
+        },
+        "confirm-close-surface" => cfg.confirm_close = def.confirm_close,
+        "copy-on-select" => cfg.copy_on_select = def.copy_on_select,
+        "clipboard-write" => cfg.clipboard_write = def.clipboard_write,
+        "cursor-style-blink" => {
+            cfg.cursor_blink = def.cursor_blink
+            cfg.cursor_blink_unset = def.cursor_blink_unset
+        },
+        "keybind" => cfg.keys.clear(),
+        "title" => cfg.title = def.title,
+        "quick-terminal-position" => cfg.quick_terminal_position = def.quick_terminal_position,
+        "quick-terminal-autohide" => cfg.quick_terminal_autohide = def.quick_terminal_autohide,
+        "quick-terminal-screen" => cfg.quick_terminal_screen = def.quick_terminal_screen,
+        "tab-inherit-working-directory" => cfg.tab_inherit_cwd = def.tab_inherit_cwd,
+        "split-inherit-working-directory" => cfg.split_inherit_cwd = def.split_inherit_cwd,
+        "window-inherit-working-directory" => cfg.window_inherit_cwd = def.window_inherit_cwd,
+        "split-divider-color" => cfg.split_divider_color = def.split_divider_color,
+        "window-theme" => cfg.window_theme = def.window_theme,
+        "bell-features" => cfg.bell_features = def.bell_features,
+        "notify-on-command-finish" => cfg.notify_on_command_finish = def.notify_on_command_finish,
+        "notify-on-command-finish-action" => cfg.notify_on_command_finish_action = def.notify_on_command_finish_action,
+        "notify-on-command-finish-after" => cfg.notify_on_command_finish_after = def.notify_on_command_finish_after,
+        "desktop-notifications" => cfg.desktop_notifications = def.desktop_notifications,
+        "minimum-contrast" => cfg.minimum_contrast = def.minimum_contrast,
+        "scrollbar" => cfg.scrollbar = def.scrollbar,
+        "link-url" => cfg.link_url = def.link_url,
+        "link-osc8" => cfg.link_osc8 = def.link_osc8,
+        "link-previews" => cfg.link_previews = def.link_previews,
+        "background-blur" => cfg.background_blur = def.background_blur,
+        "clipboard-read" => cfg.clipboard_read = def.clipboard_read,
+        "selection-clear-on-copy" => cfg.selection_clear_on_copy = def.selection_clear_on_copy,
+        "env" => cfg.env.clear(),
+        "term" => cfg.term = def.term,
+        "config-default-files" => cfg.config_default_files = def.config_default_files,
+        "fullscreen" => cfg.fullscreen = def.fullscreen,
+        "maximize" => cfg.maximize = def.maximize,
+        "window-inherit-font-size" => cfg.window_inherit_font_size = def.window_inherit_font_size,
+        "window-padding-color" => cfg.window_padding_color = def.window_padding_color,
+        _ => cfg_opts_remove_key(mut cfg, key),
+    }
+}
+
+priv fn cfg_apply_native_typed(mut cfg: BtConfig, key: str, val: str) {
+    let v: str = val.clone()
+    match key {
+        "theme" => cfg.theme = v,
+        "font-family-bold" => cfg.font_family_bold = v,
+        "font-family-italic" => cfg.font_family_italic = v,
+        "font-family-bold-italic" => cfg.font_family_bold_italic = v,
+        "font-size" => match cfg_parse_f64_opt(v) {
+            .Some(f) => cfg.font_size = f.to_f32(),
+            .None => {},
+        },
+        "background-opacity" => match cfg_parse_f64_opt(v) {
+            .Some(f) => cfg.background_opacity = f.to_f32(),
+            .None => {},
+        },
+        "unfocused-split-opacity" => match cfg_parse_f64_opt(v) {
+            .Some(f) => cfg.unfocused_split_opacity = f.to_f32(),
+            .None => {},
+        },
+        "minimum-contrast" => match cfg_parse_f64_opt(v) {
+            .Some(f) => cfg.minimum_contrast = f.to_f32(),
+            .None => {},
+        },
+        "macos-option-as-alt" => match cfg_parse_option_as_alt(v) {
+            .Some(mode) => cfg.option_as_alt = mode,
+            .None => {},
+        },
+        "shell-integration" => {
+            cfg.shell_integration_mode = v.clone()
+            cfg.shell_integration = v != "none"
+        },
+        "confirm-close-surface" => cfg.confirm_close = v == "true",
+        "copy-on-select" => cfg.copy_on_select = !(v == "none" || v == "primary" || v == "false"),
+        "clipboard-write" => match cfg_parse_clipboard_policy(v) {
+            .Some(p) => cfg.clipboard_write = p,
+            .None => {},
+        },
+        "cursor-style-blink" => {
+            if v == "false" {
+                cfg.cursor_blink = false
+                cfg.cursor_blink_unset = false
+            } else {
+                cfg.cursor_blink = true
+                cfg.cursor_blink_unset = false
+            }
+        },
+        "title" => cfg.title = v,
+        "quick-terminal-position" => cfg.quick_terminal_position = v,
+        "quick-terminal-autohide" => cfg.quick_terminal_autohide = v == "true",
+        "quick-terminal-screen" => cfg.quick_terminal_screen = v,
+        "tab-inherit-working-directory" => cfg.tab_inherit_cwd = v == "true",
+        "split-inherit-working-directory" => cfg.split_inherit_cwd = v == "true",
+        "window-inherit-working-directory" => cfg.window_inherit_cwd = v == "true",
+        "split-divider-color" => cfg.split_divider_color = v,
+        "window-theme" => cfg.window_theme = v,
+        "bell-features" => cfg.bell_features = v,
+        "notify-on-command-finish" => cfg.notify_on_command_finish = v,
+        "notify-on-command-finish-action" => cfg.notify_on_command_finish_action = v,
+        "notify-on-command-finish-after" => cfg.notify_on_command_finish_after = v,
+        "desktop-notifications" => cfg.desktop_notifications = v == "true",
+        "scrollbar" => cfg.scrollbar = v,
+        "link-url" => cfg.link_url = v == "true",
+        "link-osc8" => cfg.link_osc8 = v == "true",
+        "link-previews" => cfg.link_previews = v == "true",
+        "background-blur" => cfg.background_blur = v,
+        "clipboard-read" => cfg.clipboard_read = v,
+        "selection-clear-on-copy" => cfg.selection_clear_on_copy = v == "true",
+        "term" => cfg.term = v,
+        "config-default-files" => cfg.config_default_files = v == "true",
+        "fullscreen" => cfg.fullscreen = v != "false",
+        "maximize" => cfg.maximize = v == "true",
+        "window-inherit-font-size" => cfg.window_inherit_font_size = v == "true",
+        "window-padding-color" => cfg.window_padding_color = v,
+        _ => {},
+    }
+}
+
+priv fn cfg_apply_feature_tokens(
+    mut cfg: BtConfig,
+    mut warnings: Vec<str>,
+    mut feat_capped: bool,
+    raw: str,
+) {
+    let parts: Vec<str> = std.text.split(raw, ",")
+    let i: u64 = 0u64
+    while i < parts.len() {
+        let tok: str = parts[i].trim()
+        if tok.len() > 0u64 {
+            if cfg.font_features.len() < CFG_MAX_FONT_FEATURES {
+                cfg.font_features.push(tok)
+            } else if !feat_capped {
+                feat_capped = true
+                warnings.push("font-feature exceeds maximum of 64; extra entries ignored")
+            }
+        }
+        i += 1u64
+    }
+}
+
+priv fn cfg_apply_canonical_line(
+    mut cfg: BtConfig,
+    mut warnings: Vec<str>,
+    mut feat_capped: bool,
+    key: str,
+    move val: str,
+) {
+    if key == "cursor-style-blink" {
+        if val.len() == 0u64 {
+            cfg.cursor_blink = true
+            cfg.cursor_blink_unset = true
+            return
+        }
+        match cfg_validate_enum(key, val, mut warnings) {
+            .Some(v) => cfg_apply_native_typed(mut cfg, key, v),
+            .None => {},
+        }
+        return
+    }
+    if val.len() == 0u64 {
+        if key == "font-feature" {
+            feat_capped = false
+        }
+        cfg_reset_key(mut cfg, key)
+        return
+    }
+    if key == "quick-terminal-size" {
+        match cfg_validate_quick_terminal_size(val, mut warnings) {
+            .Some(v) => cfg.quick_terminal_size = move v,
+            .None => {},
+        }
+        return
+    }
+    if key == "font-family" {
+        if cfg.font_family.len() == 0u64 {
+            cfg.font_family = val
+        } else {
+            cfg_opts_append(mut cfg, "font-family", val)
+        }
+        return
+    }
+    if key == "font-feature" {
+        cfg_apply_feature_tokens(mut cfg, mut warnings, mut feat_capped, val)
+        return
+    }
+    if key == "keybind" {
+        if val.eq_ignore_ascii_case("clear") {
+            cfg.keys.clear()
+            return
+        }
+        let vn: u64 = val.len()
+        let eq_pos: u64 = std.text.find_byte_in(val, 0u64, vn, '=')
+        if eq_pos < vn {
+            let chord: str = val[0u64..eq_pos].trim()
+            if chord.len() == 0u64 {
+                warnings.push("ignored Ghostty keybind with empty chord")
+            } else {
+                let action: str = val[(eq_pos + 1u64)..vn].trim_start()
+                cfg_upsert_keybind(mut cfg.keys, move chord, move action)
+            }
+        } else {
+            warnings.push("invalid Ghostty keybind: expected chord=action")
+        }
+        return
+    }
+    if key == "env" {
+        cfg_env_apply(mut cfg, val, mut warnings)
+        return
+    }
+    if key == "window-padding-x" || key == "window-padding-y" {
+        match cfg_parse_padding(val, key, mut warnings) {
+            .Some(pair) => {
+                if key == "window-padding-x" {
+                    cfg.padding_x = pair.0
+                    cfg.padding_x2 = pair.1
+                } else {
+                    cfg.padding_y = pair.0
+                    cfg.padding_y2 = pair.1
+                }
+            },
+            .None => {},
+        }
+        return
+    }
+    if key == "scrollback-limit-lines" {
+        let t: str = val.trim()
+        if t.eq_ignore_ascii_case("unlimited") {
+            cfg.scrollback_lines = CFG_MAX_SCROLLBACK_LINES
+            cfg_opts_remove_key(mut cfg, "scrollback-limit-lines")
+            cfg_opts_append(mut cfg, "scrollback-limit-lines", "unlimited")
+            return
+        }
+        match cfg_parse_u64_opt(t) {
+            .Some(n) => {
+                if n > CFG_MAX_SCROLLBACK_LINES {
+                    cfg.scrollback_lines = CFG_MAX_SCROLLBACK_LINES
+                    warnings.push("value for scrollback-limit-lines out of range; clamped to maximum")
+                } else {
+                    cfg.scrollback_lines = n
+                }
+                cfg_opts_remove_key(mut cfg, "scrollback-limit-lines")
+            },
+            .None => {
+                if cfg_parse_i64_opt(t) is .Some(_) {
+                    cfg.scrollback_lines = 0u64
+                    warnings.push("value for scrollback-limit-lines out of range; clamped to minimum")
+                    cfg_opts_remove_key(mut cfg, "scrollback-limit-lines")
+                } else {
+                    warnings.push("invalid Ghostty value for scrollback-limit-lines: expected non-negative integer or unlimited")
+                }
+            },
+        }
+        return
+    }
+    if key == "scrollback-limit-bytes" {
+        let t: str = val.trim()
+        if t.eq_ignore_ascii_case("unlimited") {
+            cfg.scrollback_limit_bytes = 0u64
+            cfg_opts_remove_key(mut cfg, "scrollback-limit-bytes")
+            cfg_opts_append(mut cfg, "scrollback-limit-bytes", "unlimited")
+            return
+        }
+        try {
+            let n: u64 = std.text.parse_u64(t)?
+            cfg.scrollback_limit_bytes = n
+            cfg_opts_remove_key(mut cfg, "scrollback-limit-bytes")
+        } catch {
+            std.Malformed { .. } => {
+                warnings.push("invalid Ghostty value for scrollback-limit-bytes: expected non-negative integer or unlimited")
+            },
+            std.Overflow { .. } => {
+                cfg.scrollback_limit_bytes = std.u64.MAX
+                warnings.push("value for scrollback-limit-bytes out of range; clamped to maximum")
+                cfg_opts_remove_key(mut cfg, "scrollback-limit-bytes")
+            },
+        }
+        return
+    }
+    if key == "scrollback-limit" {
+        if !cfg_is_all_ascii_digits(val) {
+            warnings.push("invalid Ghostty value for scrollback-limit: expected non-negative integer")
+            return
+        }
+        try {
+            let bytes: u64 = std.text.parse_u64(val)?
+            let lines: u64 = bytes / CFG_GHOSTTY_BYTES_PER_LINE
+            if lines > CFG_MAX_SCROLLBACK_LINES {
+                cfg.scrollback_lines = CFG_MAX_SCROLLBACK_LINES
+                warnings.push("value for scrollback-limit out of range; clamped to maximum")
+            } else {
+                cfg.scrollback_lines = lines
+            }
+        } catch {
+            std.Malformed { .. } => {
+                warnings.push("invalid Ghostty value for scrollback-limit: expected non-negative integer")
+            },
+            std.Overflow { .. } => {
+                cfg.scrollback_lines = CFG_MAX_SCROLLBACK_LINES
+                warnings.push("value for scrollback-limit out of range; clamped to maximum")
+            },
+        }
+        return
+    }
+    if key == "command-palette-entry" && val.trim() == "clear" {
+        cfg_opts_remove_key(mut cfg, "command-palette-entry")
+        return
+    }
+    match cfg_validate_ghostty(key, val, mut warnings) {
+        .Some(norm) => {
+            if cfg_ghostty_native_key(key) {
+                cfg_apply_native_typed(mut cfg, key, norm)
+            } else {
+                cfg_generic_set(mut cfg, key, norm)
+            }
+        },
+        .None => {},
+    }
+}
+
+priv fn cfg_native_alias_to_ghostty(key: str) -> Option<str> {
+    match key {
+        "font_family" => .Some("font-family"),
+        "font_family_bold" => .Some("font-family-bold"),
+        "font_family_italic" => .Some("font-family-italic"),
+        "font_family_bold_italic" => .Some("font-family-bold-italic"),
+        "font_size" => .Some("font-size"),
+        "font_features" => .Some("font-feature"),
+        "padding_x" => .Some("window-padding-x"),
+        "padding_y" => .Some("window-padding-y"),
+        "background_opacity" => .Some("background-opacity"),
+        "unfocused_split_opacity" => .Some("unfocused-split-opacity"),
+        "option_as_alt" => .Some("macos-option-as-alt"),
+        "scrollback_lines" => .Some("scrollback-limit-lines"),
+        "scrollback_limit_bytes" => .Some("scrollback-limit-bytes"),
+        "shell_integration" => .Some("shell-integration"),
+        "shell_integration_mode" => .Some("shell-integration"),
+        "confirm_close" => .Some("confirm-close-surface"),
+        "copy_on_select" => .Some("copy-on-select"),
+        "clipboard_write" => .Some("clipboard-write"),
+        "clipboard_read" => .Some("clipboard-read"),
+        "cursor_blink" => .Some("cursor-style-blink"),
+        "bell_features" => .Some("bell-features"),
+        "title" => .Some("title"),
+        "quick_terminal_position" => .Some("quick-terminal-position"),
+        "quick_terminal_autohide" => .Some("quick-terminal-autohide"),
+        "quick_terminal_screen" => .Some("quick-terminal-screen"),
+        "quick_terminal_size" => .Some("quick-terminal-size"),
+        "tab_inherit_cwd" => .Some("tab-inherit-working-directory"),
+        "split_inherit_cwd" => .Some("split-inherit-working-directory"),
+        "window_inherit_cwd" => .Some("window-inherit-working-directory"),
+        "split_divider_color" => .Some("split-divider-color"),
+        "window_theme" => .Some("window-theme"),
+        "notify_on_command_finish" => .Some("notify-on-command-finish"),
+        "notify_on_command_finish_action" => .Some("notify-on-command-finish-action"),
+        "notify_on_command_finish_after" => .Some("notify-on-command-finish-after"),
+        "desktop_notifications" => .Some("desktop-notifications"),
+        "minimum_contrast" => .Some("minimum-contrast"),
+        "scrollbar" => .Some("scrollbar"),
+        "link_url" => .Some("link-url"),
+        "link_osc8" => .Some("link-osc8"),
+        "link_previews" => .Some("link-previews"),
+        "background_blur" => .Some("background-blur"),
+        "selection_clear_on_copy" => .Some("selection-clear-on-copy"),
+        "env" => .Some("env"),
+        "term" => .Some("term"),
+        "config_default_files" => .Some("config-default-files"),
+        "fullscreen" => .Some("fullscreen"),
+        "maximize" => .Some("maximize"),
+        "window_inherit_font_size" => .Some("window-inherit-font-size"),
+        "window_padding_color" => .Some("window-padding-color"),
+        "theme" => .Some("theme"),
+        _ => .None,
+    }
+}
+
+priv fn cfg_snake_to_hyphen(key: str) -> str {
+    let has_us: bool = false
+    let si: u64 = 0u64
+    while si < key.len() {
+        if key.byte(si) == '_' {
+            has_us = true
+            break
+        }
+        si += 1u64
+    }
+    if !has_us {
+        return key.clone()
+    }
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(key.len())
+    let i: u64 = 0u64
+    while i < key.len() {
+        let b: u8 = key.byte(i)
+        if b == '_' {
+            out.push_byte('-')
+        } else {
+            out.push_byte(b)
+        }
+        i += 1u64
+    }
+    out.into_str_lossy()
+}
+
+priv fn cfg_resolve_ghostty_key(key: str) -> Option<str> {
+    if cfg_ghostty_known(key) {
+        return .Some(key.clone())
+    }
+    match cfg_native_alias_to_ghostty(key) {
+        .Some(k) => return .Some(k),
+        .None => {},
+    }
+    let hyp: str = cfg_snake_to_hyphen(key)
+    if cfg_ghostty_known(hyp) {
+        return .Some(hyp)
+    }
+    .None
+}
+
+priv fn cfg_toml_value_to_str(val: toml.Value) -> Option<str> {
+    match val {
+        .Str(s) => .Some(s.clone()),
+        .Bool(b) => .Some(if b { "true" } else { "false" }),
+        .Int(n) => {
+            let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(24u64)
+            if n < 0i64 {
+                out.push_byte('-')
+                out.push_u64((0i64 - n).to_u64())
+            } else {
+                out.push_u64(n.to_u64())
+            }
+            .Some(out.into_str_lossy())
+        },
+        .Float(f) => {
+            let out: str = std.text.with_capacity(32u64)
+            std.text.push_f64_shortest(mut out, f)
+            .Some(out)
+        },
+        _ => .None,
+    }
+}
+
+priv fn cfg_apply_toml_entry(
+    mut cfg: BtConfig,
+    mut warnings: Vec<str>,
+    mut feat_capped: bool,
+    key: str,
+    val: toml.Value,
+) {
+    match key {
+        "theme" => match val {
+            .Str(v) => cfg.theme = v.clone(),
+            _ => warnings.push("invalid value for theme: expected string"),
+        },
+        "font_family" => match val {
+            .Str(v) => cfg.font_family = v.clone(),
+            _ => warnings.push("invalid value for font_family: expected string"),
+        },
+        "font_size" => if cfg_parse_toml_f32(val, key, 6.0, 72.0, mut warnings) is .Some(v) {
+            cfg.font_size = v
+        },
+        "line_height" => if cfg_parse_toml_f32(val, key, 0.8, 2.5, mut warnings) is .Some(v) {
+            cfg.line_height = v
+        },
+        "cell_width" => if cfg_parse_toml_f32(val, key, 0.7, 1.8, mut warnings) is .Some(v) {
+            cfg.cell_width = v
+        },
+        "padding_x" => match val {
+            .Int(_) | .Float(_) => if cfg_parse_toml_f32(val, key, 0.0, 64.0, mut warnings) is .Some(v) {
+                cfg.padding_x = v
+                cfg.padding_x2 = -1.0
+            },
+            .Str(s) => match cfg_parse_padding(s, key, mut warnings) {
+                .Some(pair) => {
+                    cfg.padding_x = pair.0
+                    cfg.padding_x2 = pair.1
+                },
+                .None => {},
+            },
+            _ => warnings.push("invalid value for padding_x: expected number or a,b pair"),
+        },
+        "padding_y" => match val {
+            .Int(_) | .Float(_) => if cfg_parse_toml_f32(val, key, 0.0, 64.0, mut warnings) is .Some(v) {
+                cfg.padding_y = v
+                cfg.padding_y2 = -1.0
+            },
+            .Str(s) => match cfg_parse_padding(s, key, mut warnings) {
+                .Some(pair) => {
+                    cfg.padding_y = pair.0
+                    cfg.padding_y2 = pair.1
+                },
+                .None => {},
+            },
+            _ => warnings.push("invalid value for padding_y: expected number or a,b pair"),
+        },
+        "background_opacity" => if cfg_parse_toml_f32(val, key, 0.0, 1.0, mut warnings) is .Some(v) {
+            cfg.background_opacity = v
+        },
+        "glass" => if cfg_parse_toml_bool(val, key, mut warnings) is .Some(v) {
+            cfg.glass = v
+        },
+        "unfocused_split_opacity" => if cfg_parse_toml_f32(val, key, 0.15, 1.0, mut warnings) is .Some(v) {
+            cfg.unfocused_split_opacity = v
+        },
+        "option_as_alt" => match val {
+            .Bool(b) => cfg.option_as_alt = if b { .Both } else { vt.OptionAsAlt.None },
+            .Str(s) => match cfg_parse_option_as_alt(s) {
+                .Some(mode) => cfg.option_as_alt = mode,
+                .None => warnings.push("invalid value for option_as_alt: expected none, left, right, or both"),
+            },
+            _ => warnings.push("invalid value for option_as_alt: expected boolean or string"),
+        },
+        "scrollback_lines" => match val {
+            .Int(n) => {
+                if n < 0i64 {
+                    cfg.scrollback_lines = 0u64
+                    warnings.push("value for scrollback_lines out of range; clamped to minimum")
+                } else {
+                    let u: u64 = n.to_u64()
+                    if u > CFG_MAX_SCROLLBACK_LINES {
+                        cfg.scrollback_lines = CFG_MAX_SCROLLBACK_LINES
+                        warnings.push("value for scrollback_lines out of range; clamped to maximum")
+                    } else {
+                        cfg.scrollback_lines = u
+                    }
+                }
+                cfg_opts_remove_key(mut cfg, "scrollback-limit-lines")
+            },
+            .Str(s) => cfg_apply_canonical_line(mut cfg, mut warnings, mut feat_capped, "scrollback-limit-lines", s.clone()),
+            _ => warnings.push("invalid value for scrollback_lines: expected integer"),
+        },
+        "scrollback_limit_bytes" => {
+            let raw_opt: Option<str> = cfg_toml_value_to_str(val)
+            match raw_opt {
+                .Some(s) => cfg_apply_canonical_line(mut cfg, mut warnings, mut feat_capped, "scrollback-limit-bytes", move s),
+                .None => warnings.push("invalid value for scrollback_limit_bytes: expected integer or string"),
+            }
+        },
+        "shell_integration" => match val {
+            .Bool(b) => {
+                cfg.shell_integration = b
+                if b {
+                    if cfg.shell_integration_mode == "none" {
+                        cfg.shell_integration_mode = "detect"
+                    }
+                } else {
+                    cfg.shell_integration_mode = "none"
+                }
+            },
+            .Str(s) => cfg_apply_canonical_line(mut cfg, mut warnings, mut feat_capped, "shell-integration", s.clone()),
+            _ => warnings.push("invalid value for shell_integration: expected boolean or string"),
+        },
+        "shell_integration_mode" => match val {
+            .Str(s) => match cfg_validate_ghostty("shell-integration", s, mut warnings) {
+                .Some(v) => cfg.shell_integration_mode = v,
+                .None => {},
+            },
+            _ => warnings.push("invalid value for shell_integration_mode: expected string"),
+        },
+        "confirm_close" => if cfg_parse_toml_bool(val, key, mut warnings) is .Some(v) {
+            cfg.confirm_close = v
+        },
+        "copy_on_select" => match val {
+            .Bool(b) => cfg.copy_on_select = b,
+            .Str(s) => cfg_apply_canonical_line(mut cfg, mut warnings, mut feat_capped, "copy-on-select", s.clone()),
+            _ => warnings.push("invalid value for copy_on_select: expected boolean or string"),
+        },
+        "clipboard_write" => match val {
+            .Str(s) => cfg_apply_canonical_line(mut cfg, mut warnings, mut feat_capped, "clipboard-write", s.clone()),
+            _ => warnings.push("invalid value for clipboard_write: expected string"),
+        },
+        "clipboard_read" => match val {
+            .Str(s) => cfg_apply_canonical_line(mut cfg, mut warnings, mut feat_capped, "clipboard-read", s.clone()),
+            _ => warnings.push("invalid value for clipboard_read: expected string"),
+        },
+        "bell_visual" => if cfg_parse_toml_bool(val, key, mut warnings) is .Some(v) {
+            cfg.bell_visual = v
+        },
+        "bell_haptic" => if cfg_parse_toml_bool(val, key, mut warnings) is .Some(v) {
+            cfg.bell_haptic = v
+        },
+        "cursor_blink" => match val {
+            .Bool(b) => {
+                cfg.cursor_blink = b
+                cfg.cursor_blink_unset = false
+            },
+            .Str(s) => cfg_apply_canonical_line(mut cfg, mut warnings, mut feat_capped, "cursor-style-blink", s.clone()),
+            _ => warnings.push("invalid value for cursor_blink: expected boolean or string"),
+        },
+        "cursor_blink_unset" => if cfg_parse_toml_bool(val, key, mut warnings) is .Some(v) {
+            cfg.cursor_blink_unset = v
+        },
+        "quick_terminal_hotkey" => match val {
+            .Str(v) => cfg.quick_terminal_hotkey = v.clone(),
+            _ => warnings.push("invalid value for quick_terminal_hotkey: expected string"),
+        },
+        "keys" => match val {
+            .Table(key_entries) => {
+                let i: u64 = 0u64
+                while i < key_entries.len() {
+                    match key_entries[i].value {
+                        .Str(action) => cfg.keys.push(BtKeybind {
+                            chord: key_entries[i].key.clone(),
+                            action: action.clone(),
+                        }),
+                        _ => warnings.push(cfg_fmt_warn("invalid value for keys.", key_entries[i].key, ": expected string")),
+                    }
+                    i += 1u64
+                }
+            },
+            _ => warnings.push("invalid value for keys: expected table"),
+        },
+        _ => {
+            let resolved_opt: Option<str> = cfg_resolve_ghostty_key(key)
+            let Some(resolved) = resolved_opt else {
+                warnings.push(std.text.concat("unknown config key: ", key))
+                return
+            }
+            let canonical: str = resolved
+            let repeatable: bool = cfg_ghostty_repeatable_key(canonical)
+            let keep_existing_on_list: bool = canonical == "font-family"
+            if repeatable {
+                let should_clear: bool = !keep_existing_on_list
+                if should_clear {
+                    cfg_clear_key(mut cfg, canonical)
+                }
+            }
+            match val {
+                .Array(items) => {
+                    if !repeatable {
+                        warnings.push(cfg_fmt_warn("invalid value for ", canonical, ": expected scalar value"))
+                    } else {
+                        if items.len() == 0u64 {
+                            cfg_clear_key(mut cfg, canonical)
+                        } else {
+                            let i: u64 = 0u64
+                            while i < items.len() {
+                                let item_str_opt: Option<str> = cfg_toml_value_to_str(items[i])
+                                match item_str_opt {
+                                    .Some(raw) => cfg_apply_canonical_line(mut cfg, mut warnings, mut feat_capped, canonical, move raw),
+                                    .None => warnings.push(cfg_fmt_warn("invalid entry in ", canonical, ": expected string")),
+                                }
+                                i += 1u64
+                            }
+                        }
+                    }
+                },
+                _ => match cfg_toml_value_to_str(val) {
+                    .Some(raw) => {
+                        if keep_existing_on_list && raw.len() == 0u64 {
+                            cfg_clear_key(mut cfg, canonical)
+                        } else {
+                            cfg_apply_canonical_line(mut cfg, mut warnings, mut feat_capped, canonical, move raw)
+                        }
+                    },
+                    .None => warnings.push(cfg_fmt_warn("invalid value for ", canonical, ": expected scalar or array")),
+                },
+            }
+        },
+    }
+}
+
+priv fn cfg_decode_doc(doc: toml.Value) -> BtConfigLoad {
+    let cfg: BtConfig = cfg_default()
+    let warnings: Vec<str> = Vec.new<str>()
+    let feat_capped: bool = false
+    let .Table(entries) = doc else {
+        warnings.push("expected top-level TOML table")
+        return BtConfigLoad { config: cfg, warnings }
+    }
+    let i: u64 = 0u64
+    while i < entries.len() {
+        cfg_apply_toml_entry(mut cfg, mut warnings, mut feat_capped, entries[i].key, entries[i].value)
+        i += 1u64
+    }
+    BtConfigLoad { config: cfg, warnings }
+}
+
+pub fn cfg_parse_toml(src: str) -> Result<BtConfigLoad, str> {
+    let parsed: Result<toml.Value, str> = try {
+        .Ok(toml.parse(src)?)
+    } catch {
+        e => .Err(cfg_fmt_parse_error(e.line, e.col, e.msg)),
+    }
+    match move parsed {
+        .Ok(doc) => .Ok(cfg_decode_doc(doc)),
+        .Err(msg) => .Err(msg),
+    }
+}
+
+priv fn cfg_apply_edit(src: str, path: str, raw_value: str, as_string: bool) -> Result<str, str> {
+    let ops: Vec<toml.EditOp> = [
+        .Set {
+            path: path.clone(),
+            raw_value: raw_value.clone(),
+            as_string,
+        },
+    ]
+    try {
+        .Ok(toml.edit(src, ops.view_of())?)
+    } catch {
+        toml.EditError.Parse(e) => .Err(cfg_fmt_parse_error(e.line, e.col, e.msg)),
+        toml.EditError.NotFound(p) => .Err(std.text.concat("TOML path not found: ", p)),
+        toml.EditError.Conflict { path: p, msg } => .Err(cfg_fmt_conflict_error(p, msg)),
+    }
+}
+
+priv fn cfg_unescape_keybind_text(raw: str) -> str {
+    let n: u64 = raw.len()
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(n)
+    let i: u64 = 0u64
+    while i < n {
+        let b: u8 = raw.byte(i)
+        if b == '\\' && i + 1u64 < n {
+            let next: u8 = raw.byte(i + 1u64)
+            match next {
+                'r' => {
+                    out.push_byte(0x0Du8)
+                    i += 2u64
+                },
+                'n' => {
+                    out.push_byte(0x0Au8)
+                    i += 2u64
+                },
+                't' => {
+                    out.push_byte(0x09u8)
+                    i += 2u64
+                },
+                'e' => {
+                    out.push_byte(0x1Bu8)
+                    i += 2u64
+                },
+                '\\' => {
+                    out.push_byte('\\')
+                    i += 2u64
+                },
+                '"' => {
+                    out.push_byte('"')
+                    i += 2u64
+                },
+                'x' => {
+                    let decoded: Option<u8> = if i + 3u64 < n {
+                        match std.enc.hex_nibble(raw.byte(i + 2u64)) {
+                            .Some(hi) => match std.enc.hex_nibble(raw.byte(i + 3u64)) {
+                                .Some(lo) => {
+                                    let ch: u8 = (hi << 4u8) | lo
+                                    if ch <= 0x7Fu8 { .Some(ch) } else { .None }
+                                },
+                                .None => .None,
+                            },
+                            .None => .None,
+                        }
+                    } else {
+                        .None
+                    }
+                    match decoded {
+                        .Some(ch) => {
+                            out.push_byte(ch)
+                            i += 4u64
+                        },
+                        .None => {
+                            out.push_byte('\\')
+                            out.push_byte('x')
+                            i += 2u64
+                        },
+                    }
+                },
+                'u' => {
+                    let parsed: Option<(u32, u64)> = if i + 2u64 < n && raw.byte(i + 2u64) == '{' {
+                        let j: u64 = i + 3u64
+                        let digits: u64 = 0u64
+                        let cp: u32 = 0u32
+                        let ok: bool = true
+                        while j < n && raw.byte(j) != '}' {
+                            if digits >= 6u64 {
+                                ok = false
+                                break
+                            }
+                            match std.enc.hex_nibble(raw.byte(j)) {
+                                .Some(nib) => {
+                                    cp = (cp << 4u32) | nib.to_u32()
+                                    digits += 1u64
+                                    j += 1u64
+                                },
+                                .None => {
+                                    ok = false
+                                    break
+                                },
+                            }
+                        }
+                        if ok && digits >= 1u64 && j < n && raw.byte(j) == '}'
+                            && cp <= 0x10FFFFu32 && !(cp >= 0xD800u32 && cp <= 0xDFFFu32)
+                        {
+                            .Some((cp, j + 1u64))
+                        } else {
+                            .None
+                        }
+                    } else {
+                        .None
+                    }
+                    match parsed {
+                        .Some((cp, next_i)) => {
+                            let _ = out.push_scalar(cp)
+                            i = next_i
+                        },
+                        .None => {
+                            out.push_byte('\\')
+                            out.push_byte('u')
+                            i += 2u64
+                        },
+                    }
+                },
+                _ => {
+                    out.push_byte('\\')
+                    out.push_byte(next)
+                    i += 2u64
+                },
+            }
+        } else {
+            out.push_byte(b)
+            i += 1u64
+        }
+    }
+    out.into_str_lossy()
+}
+
+priv fn cfg_is_all_ascii_digits(s: str) -> bool {
+    let n: u64 = s.len()
+    if n == 0u64 {
+        return false
+    }
+    let i: u64 = 0u64
+    while i < n {
+        if !std.text.is_ascii_digit(s.byte(i)) {
+            return false
+        }
+        i += 1u64
+    }
+    true
+}
+
+priv fn cfg_unquote_ghostty(raw: str) -> str {
+    let n: u64 = raw.len()
+    if n < 2u64 || raw.byte(0u64) != '"' || raw.byte(n - 1u64) != '"' {
+        return raw.clone()
+    }
+    let slashes: u64 = 0u64
+    let k: u64 = n - 1u64
+    while k > 1u64 && raw.byte(k - 1u64) == '\\' {
+        slashes += 1u64
+        k -= 1u64
+    }
+    if (slashes & 1u64) == 1u64 {
+        return raw.clone()
+    }
+    let inner_end: u64 = n - 1u64
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(inner_end - 1u64)
+    let i: u64 = 1u64
+    while i < inner_end {
+        let b: u8 = raw.byte(i)
+        if b == '\\' && i + 1u64 < inner_end {
+            let next: u8 = raw.byte(i + 1u64)
+            if next == '"' || next == '\\' {
+                out.push_byte(next)
+            } else {
+                out.push_byte('\\')
+                out.push_byte(next)
+            }
+            i += 2u64
+        } else {
+            out.push_byte(b)
+            i += 1u64
+        }
+    }
+    out.into_str_lossy()
+}
+
+priv fn cfg_upsert_keybind(mut keys: Vec<BtKeybind>, move chord: str, move action: str) {
+    let found: Option<u64> = for i in 0u64..keys.len() {
+        if keys[i].chord == chord {
+            break .Some(i)
+        }
+    } else {
+        .None
+    }
+    match found {
+        .Some(i) => keys[i].action = action,
+        .None => keys.push(BtKeybind { chord, action }),
+    }
+}
+
+priv fn cfg_apply_ghostty_entry(
+    mut cfg: BtConfig,
+    mut warnings: Vec<str>,
+    mut feat_capped: bool,
+    key: str,
+    move val: str,
+) {
+    if !cfg_ghostty_known(key) {
+        if val.len() == 0u64 {
+            warnings.push(std.text.concat("ignored Ghostty option: ", key))
+            return
+        }
+        warnings.push(std.text.concat("ignored Ghostty option: ", key))
+        return
+    }
+    cfg_apply_canonical_line(mut cfg, mut warnings, mut feat_capped, key, move val)
+}
+
+priv fn cfg_import_ghostty(src: str) -> BtConfigLoad {
+    let cfg: BtConfig = cfg_default()
+    let warnings: Vec<str> = Vec.new<str>()
+    let feat_capped: bool = false
+    let lines: Vec<str> = std.text.lines(src)
+    let i: u64 = 0u64
+    while i < lines.len() {
+        let trimmed: str = lines[i].trim()
+        let tn: u64 = trimmed.len()
+        if tn > 0u64 && trimmed.byte(0u64) != '#' {
+            let eq_pos: u64 = std.text.find_byte_in(trimmed, 0u64, tn, '=')
+            if eq_pos < tn {
+                let key: str = trimmed[0u64..eq_pos].trim()
+                if key.len() == 0u64 {
+                    warnings.push("ignored Ghostty line with empty key")
+                } else {
+                    let raw_val: str = trimmed[(eq_pos + 1u64)..tn].trim()
+                    let val: str = cfg_unquote_ghostty(raw_val)
+                    cfg_apply_ghostty_entry(mut cfg, mut warnings, mut feat_capped, key, move val)
+                }
+            } else {
+                warnings.push(std.text.concat("ignored Ghostty line without '=': ", trimmed))
+            }
+        }
+        i += 1u64
+    }
+    BtConfigLoad { config: cfg, warnings }
+}
+
+pub fn cfg_ghostty_get(cfg: BtConfig, key: str) -> Option<str> {
+    let k: str = key
+    if k == "quick-terminal-size" {
+        return .Some(cfg.quick_terminal_size.clone())
+    }
+    if k == "scrollback-limit" {
+        let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(24u64)
+        out.push_u64(cfg.scrollback_lines.saturating_mul(CFG_GHOSTTY_BYTES_PER_LINE))
+        return .Some(out.into_str_lossy())
+    }
+    let .Some(schema_idx) = cfg_schema_index(k) else {
+        return .None
+    }
+    if !BT_GHOSTTY_NATIVE[schema_idx] {
+        match cfg_opts_get_last(cfg, k) {
+            .Some(v) => return .Some(v),
+            .None => return cfg_ghostty_default(k),
+        }
+    }
+    if k == "font-family" {
+        return .Some(cfg.font_family.clone())
+    }
+    if k == "theme" {
+        return .Some(cfg.theme.clone())
+    }
+    if k == "font-family-bold" {
+        return .Some(cfg.font_family_bold.clone())
+    }
+    if k == "font-family-italic" {
+        return .Some(cfg.font_family_italic.clone())
+    }
+    if k == "font-family-bold-italic" {
+        return .Some(cfg.font_family_bold_italic.clone())
+    }
+    if k == "font-feature" {
+        let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(32u64)
+        let i: u64 = 0u64
+        while i < cfg.font_features.len() {
+            if i > 0u64 {
+                out.push_byte(',')
+            }
+            out.push_str(cfg.font_features[i])
+            i += 1u64
+        }
+        return .Some(out.into_str_lossy())
+    }
+    if k == "font-size" {
+        return .Some(cfg_f32_to_str(cfg.font_size))
+    }
+    if k == "window-padding-x" || k == "window-padding-y" {
+        let first: f32 = if k == "window-padding-x" { cfg.padding_x } else { cfg.padding_y }
+        let second: f32 = if k == "window-padding-x" { cfg.padding_x2 } else { cfg.padding_y2 }
+        if second >= 0.0 && !cfg_f32_eq(second, first) {
+            let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(32u64)
+            cfg_push_f32(mut out, first)
+            out.push_byte(',')
+            cfg_push_f32(mut out, second)
+            return .Some(out.into_str_lossy())
+        }
+        return .Some(cfg_f32_to_str(first))
+    }
+    if k == "background-opacity" {
+        return .Some(cfg_f32_to_str(cfg.background_opacity))
+    }
+    if k == "unfocused-split-opacity" {
+        return .Some(cfg_f32_to_str(cfg.unfocused_split_opacity))
+    }
+    if k == "minimum-contrast" {
+        return .Some(cfg_f32_to_str(cfg.minimum_contrast))
+    }
+    if k == "macos-option-as-alt" {
+        return .Some(cfg_option_as_alt_str(cfg.option_as_alt))
+    }
+    if k == "scrollback-limit-lines" {
+        match cfg_opts_get_last(cfg, k) {
+            .Some(v) => return .Some(v),
+            .None => {
+                let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(24u64)
+                out.push_u64(cfg.scrollback_lines)
+                return .Some(out.into_str_lossy())
+            },
+        }
+    }
+    if k == "scrollback-limit-bytes" {
+        match cfg_opts_get_last(cfg, k) {
+            .Some(v) => return .Some(v),
+            .None => {
+                if cfg.scrollback_limit_bytes > 0u64 {
+                    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(24u64)
+                    out.push_u64(cfg.scrollback_limit_bytes)
+                    return .Some(out.into_str_lossy())
+                }
+                return cfg_ghostty_default(k)
+            },
+        }
+    }
+    if k == "shell-integration" {
+        if cfg.shell_integration_mode.len() > 0u64 {
+            return .Some(cfg.shell_integration_mode.clone())
+        }
+        return .Some(if cfg.shell_integration { "detect" } else { "none" })
+    }
+    if k == "confirm-close-surface" {
+        return .Some(if cfg.confirm_close { "true" } else { "false" })
+    }
+    if k == "copy-on-select" {
+        return .Some(if cfg.copy_on_select { "clipboard" } else { "none" })
+    }
+    if k == "clipboard-write" {
+        return .Some(cfg_clipboard_policy_str(cfg.clipboard_write))
+    }
+    if k == "cursor-style-blink" {
+        if cfg.cursor_blink_unset {
+            return .Some("")
+        }
+        return .Some(if cfg.cursor_blink { "true" } else { "false" })
+    }
+    if k == "keybind" {
+        let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(32u64)
+        let i: u64 = 0u64
+        while i < cfg.keys.len() {
+            if i > 0u64 {
+                out.push_byte(',')
+            }
+            out.push_str(cfg.keys[i].chord)
+            out.push_byte('=')
+            out.push_str(cfg.keys[i].action)
+            i += 1u64
+        }
+        return .Some(out.into_str_lossy())
+    }
+    if k == "title" {
+        return .Some(cfg.title.clone())
+    }
+    if k == "quick-terminal-position" {
+        return .Some(cfg.quick_terminal_position.clone())
+    }
+    if k == "quick-terminal-autohide" {
+        return .Some(if cfg.quick_terminal_autohide { "true" } else { "false" })
+    }
+    if k == "quick-terminal-screen" {
+        return .Some(cfg.quick_terminal_screen.clone())
+    }
+    if k == "tab-inherit-working-directory" {
+        return .Some(if cfg.tab_inherit_cwd { "true" } else { "false" })
+    }
+    if k == "split-inherit-working-directory" {
+        return .Some(if cfg.split_inherit_cwd { "true" } else { "false" })
+    }
+    if k == "window-inherit-working-directory" {
+        return .Some(if cfg.window_inherit_cwd { "true" } else { "false" })
+    }
+    if k == "split-divider-color" {
+        return .Some(cfg.split_divider_color.clone())
+    }
+    if k == "window-theme" {
+        return .Some(cfg.window_theme.clone())
+    }
+    if k == "bell-features" {
+        if cfg.bell_features.len() > 0u64 {
+            return .Some(cfg.bell_features.clone())
+        }
+        return cfg_ghostty_default(k)
+    }
+    if k == "notify-on-command-finish" {
+        if cfg.notify_on_command_finish.len() > 0u64 {
+            return .Some(cfg.notify_on_command_finish.clone())
+        }
+        return cfg_ghostty_default(k)
+    }
+    if k == "notify-on-command-finish-action" {
+        if cfg.notify_on_command_finish_action.len() > 0u64 {
+            return .Some(cfg.notify_on_command_finish_action.clone())
+        }
+        return cfg_ghostty_default(k)
+    }
+    if k == "notify-on-command-finish-after" {
+        if cfg.notify_on_command_finish_after.len() > 0u64 {
+            return .Some(cfg.notify_on_command_finish_after.clone())
+        }
+        return cfg_ghostty_default(k)
+    }
+    if k == "desktop-notifications" {
+        return .Some(if cfg.desktop_notifications { "true" } else { "false" })
+    }
+    if k == "scrollbar" {
+        return .Some(cfg.scrollbar.clone())
+    }
+    if k == "link-url" {
+        return .Some(if cfg.link_url { "true" } else { "false" })
+    }
+    if k == "link-osc8" {
+        return .Some(if cfg.link_osc8 { "true" } else { "false" })
+    }
+    if k == "link-previews" {
+        return .Some(if cfg.link_previews { "true" } else { "false" })
+    }
+    if k == "background-blur" {
+        if cfg.background_blur.len() > 0u64 {
+            return .Some(cfg.background_blur.clone())
+        }
+        return cfg_ghostty_default(k)
+    }
+    if k == "clipboard-read" {
+        return .Some(cfg.clipboard_read.clone())
+    }
+    if k == "selection-clear-on-copy" {
+        return .Some(if cfg.selection_clear_on_copy { "true" } else { "false" })
+    }
+    if k == "env" {
+        let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(32u64)
+        let i: u64 = 0u64
+        while i < cfg.env.len() {
+            if i > 0u64 {
+                out.push_byte(',')
+            }
+            out.push_str(cfg.env[i])
+            i += 1u64
+        }
+        return .Some(out.into_str_lossy())
+    }
+    if k == "term" {
+        if cfg.term.len() > 0u64 {
+            return .Some(cfg.term.clone())
+        }
+        return cfg_ghostty_default(k)
+    }
+    if k == "config-default-files" {
+        return .Some(if cfg.config_default_files { "true" } else { "false" })
+    }
+    if k == "fullscreen" {
+        return .Some(if cfg.fullscreen { "true" } else { "false" })
+    }
+    if k == "maximize" {
+        return .Some(if cfg.maximize { "true" } else { "false" })
+    }
+    if k == "window-inherit-font-size" {
+        return .Some(if cfg.window_inherit_font_size { "true" } else { "false" })
+    }
+    if k == "window-padding-color" {
+        return .Some(cfg.window_padding_color.clone())
+    }
+    cfg_ghostty_default(k)
+}
+
+pub fn cfg_ghostty_set(mut cfg: BtConfig, key: str, val: str, mut warnings: Vec<str>) {
+    if !cfg_ghostty_known(key) {
+        warnings.push(std.text.concat("ignored Ghostty option: ", key))
+        return
+    }
+    let feat_capped: bool = false
+    cfg_apply_canonical_line(mut cfg, mut warnings, mut feat_capped, key, val.clone())
+}
+
+pub fn cfg_cli_override(mut cfg: BtConfig, key: str, val: str, mut warnings: Vec<str>) {
+    match key {
+        "line_height" | "line-height" => {
+            match cfg_parse_f64_opt(val.trim()) {
+                .Some(f) => match cfg_clamp_f32(f, "line_height", 0.8, 2.5, mut warnings) {
+                    .Some(v) => cfg.line_height = v,
+                    .None => {},
+                },
+                .None => warnings.push("invalid value for line_height: expected number"),
+            }
+            return
+        },
+        "cell_width" | "cell-width" => {
+            match cfg_parse_f64_opt(val.trim()) {
+                .Some(f) => match cfg_clamp_f32(f, "cell_width", 0.7, 1.8, mut warnings) {
+                    .Some(v) => cfg.cell_width = v,
+                    .None => {},
+                },
+                .None => warnings.push("invalid value for cell_width: expected number"),
+            }
+            return
+        },
+        "glass" => {
+            match cfg_parse_bool_str(val.trim()) {
+                .Some(b) => cfg.glass = b,
+                .None => warnings.push("invalid value for glass: expected true or false"),
+            }
+            return
+        },
+        "bell_visual" | "bell-visual" => {
+            match cfg_parse_bool_str(val.trim()) {
+                .Some(b) => cfg.bell_visual = b,
+                .None => warnings.push("invalid value for bell_visual: expected true or false"),
+            }
+            return
+        },
+        "bell_haptic" | "bell-haptic" => {
+            match cfg_parse_bool_str(val.trim()) {
+                .Some(b) => cfg.bell_haptic = b,
+                .None => warnings.push("invalid value for bell_haptic: expected true or false"),
+            }
+            return
+        },
+        "quick_terminal_hotkey" | "quick-terminal-hotkey" => {
+            cfg.quick_terminal_hotkey = val.clone()
+            return
+        },
+        "cursor_blink_unset" | "cursor-blink-unset" => {
+            match cfg_parse_bool_str(val.trim()) {
+                .Some(b) => cfg.cursor_blink_unset = b,
+                .None => warnings.push("invalid value for cursor_blink_unset: expected true or false"),
+            }
+            return
+        },
+        _ => {},
+    }
+    match cfg_resolve_ghostty_key(key) {
+        .Some(canonical) => {
+            let feat_capped: bool = false
+            cfg_apply_canonical_line(mut cfg, mut warnings, mut feat_capped, canonical, val.clone())
+        },
+        .None => warnings.push(std.text.concat("unknown config key: ", key)),
+    }
+}
+
+pub fn cfg_push_f32(mut out: std.bytes.Bytes, v: f32) {
+    let x: f64 = v.to_f64()
+    if !std.f64.is_finite(x) {
+        out.push_str("0.0")
+        return
+    }
+    let neg: bool = x < 0.0
+    let mag: f64 = if neg { 0.0 - x } else { x }
+    let capped: f64 = if mag > 1_000_000_000.0 { 1_000_000_000.0 } else { mag }
+    let scaled: u64 = (capped * 10_000.0 + 0.5).to_u64()
+    if neg && scaled > 0u64 {
+        out.push_byte('-')
+    }
+    let whole: u64 = scaled / 10_000u64
+    let frac: u64 = scaled % 10_000u64
+    out.push_u64(whole)
+    out.push_byte('.')
+    let d1: u8 = (48u64 + (frac / 1000u64)).to_u8()
+    let d2: u8 = (48u64 + ((frac / 100u64) % 10u64)).to_u8()
+    let d3: u8 = (48u64 + ((frac / 10u64) % 10u64)).to_u8()
+    let d4: u8 = (48u64 + (frac % 10u64)).to_u8()
+    out.push_byte(d1)
+    if d2 != '0' || d3 != '0' || d4 != '0' {
+        out.push_byte(d2)
+    }
+    if d3 != '0' || d4 != '0' {
+        out.push_byte(d3)
+    }
+    if d4 != '0' {
+        out.push_byte(d4)
+    }
+}
+
+priv fn cfg_push_kv_str(mut out: std.bytes.Bytes, key: str, val: str) {
+    out.push_str(key)
+    out.push_str(" = ")
+    out.push_str(toml.format_toml_string(val))
+    out.push_byte('\n')
+}
+
+priv fn cfg_push_kv_f32(mut out: std.bytes.Bytes, key: str, val: f32) {
+    out.push_str(key)
+    out.push_str(" = ")
+    cfg_push_f32(mut out, val)
+    out.push_byte('\n')
+}
+
+priv fn cfg_push_kv_bool(mut out: std.bytes.Bytes, key: str, val: bool) {
+    out.push_str(key)
+    out.push_str(if val { " = true\n" } else { " = false\n" })
+}
+
+pub fn cfg_option_as_alt_str(mode: vt.OptionAsAlt) -> str {
+    match mode {
+        .None => "none",
+        .Left => "left",
+        .Right => "right",
+        .Both => "both",
+    }
+}
+
+pub fn cfg_clipboard_policy_str(policy: BtClipboardPolicy) -> str {
+    match policy {
+        .Allow => "allow",
+        .Deny => "deny",
+        .Ask => "ask",
+    }
+}
+
+priv fn cfg_f32_eq(a: f32, b: f32) -> bool {
+    if std.f32.is_nan(a) && std.f32.is_nan(b) {
+        return true
+    }
+    a == b
+}
+
+priv fn cfg_push_kv_u64(mut out: std.bytes.Bytes, key: str, val: u64) {
+    out.push_str(key)
+    out.push_str(" = ")
+    out.push_u64(val)
+    out.push_byte('\n')
+}
+
+priv fn cfg_push_str_array(mut out: std.bytes.Bytes, key: str, items: [str], max_items: u64) {
+    out.push_str(key)
+    out.push_str(" = [")
+    let limit: u64 = if items.len() > max_items { max_items } else { items.len() }
+    let i: u64 = 0u64
+    while i < limit {
+        if i > 0u64 {
+            out.push_str(", ")
+        }
+        out.push_str(toml.format_toml_string(items[i]))
+        i += 1u64
+    }
+    out.push_str("]\n")
+}
+
+priv fn cfg_push_font_features(mut out: std.bytes.Bytes, features: [str]) {
+    cfg_push_str_array(mut out, "font_features", features, CFG_MAX_FONT_FEATURES)
+}
+
+priv fn cfg_push_keys_table(mut out: std.bytes.Bytes, keys: [BtKeybind]) {
+    if out.len() > 0u64 {
+        out.push_byte('\n')
+    }
+    out.push_str("[keys]\n")
+    let key_len: u64 = keys.len()
+    let ki: u64 = 0u64
+    while ki < key_len {
+        let shadowed: bool = false
+        let kj: u64 = ki + 1u64
+        while kj < key_len {
+            if keys[kj].chord == keys[ki].chord {
+                shadowed = true
+                break
+            }
+            kj += 1u64
+        }
+        if !shadowed {
+            toml.write_toml_key_seg(mut out, keys[ki].chord)
+            out.push_str(" = ")
+            out.push_str(toml.format_toml_string(keys[ki].action))
+            out.push_byte('\n')
+        }
+        ki += 1u64
+    }
+}
+
+priv fn cfg_push_padding(mut out: std.bytes.Bytes, key: str, first: f32, second: f32) {
+    if second >= 0.0 && !cfg_f32_eq(second, first) {
+        let pair: std.bytes.Bytes = std.bytes.Bytes.with_capacity(32u64)
+        cfg_push_f32(mut pair, first)
+        pair.push_byte(',')
+        cfg_push_f32(mut pair, second)
+        cfg_push_kv_str(mut out, key, pair.into_str_lossy())
+        return
+    }
+    cfg_push_kv_f32(mut out, key, first)
+}
+
+priv fn cfg_opts_has_key(cfg: BtConfig, key: str) -> bool {
+    let i: u64 = 0u64
+    while i < cfg.ghostty_opts.len() {
+        if cfg.ghostty_opts[i].key == key {
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+priv fn cfg_opts_count_key(cfg: BtConfig, key: str) -> u64 {
+    let n: u64 = 0u64
+    let i: u64 = 0u64
+    while i < cfg.ghostty_opts.len() {
+        if cfg.ghostty_opts[i].key == key {
+            n += 1u64
+        }
+        i += 1u64
+    }
+    n
+}
+
+priv fn cfg_opts_emit_key(mut out: std.bytes.Bytes, cfg: BtConfig, key: str) {
+    let n: u64 = cfg_opts_count_key(cfg, key)
+    if n == 0u64 {
+        return
+    }
+    if n == 1u64 {
+        let i: u64 = 0u64
+        while i < cfg.ghostty_opts.len() {
+            if cfg.ghostty_opts[i].key == key {
+                cfg_push_kv_str(mut out, key, cfg.ghostty_opts[i].value)
+                return
+            }
+            i += 1u64
+        }
+        return
+    }
+    let vals: Vec<str> = Vec.with_capacity<str>(n)
+    let i: u64 = 0u64
+    while i < cfg.ghostty_opts.len() {
+        if cfg.ghostty_opts[i].key == key {
+            vals.push(cfg.ghostty_opts[i].value.clone())
+        }
+        i += 1u64
+    }
+    cfg_push_str_array(mut out, key, vals.view_of(), std.u64.MAX)
+}
+
+priv fn cfg_push_generic_opts(mut out: std.bytes.Bytes, cfg: BtConfig, include_defaults: bool) {
+    if !include_defaults {
+        let i: u64 = 0u64
+        while i < cfg.ghostty_opts.len() {
+            let key: str = cfg.ghostty_opts[i].key
+            if i == 0u64 || cfg.ghostty_opts[i - 1u64].key != key {
+                cfg_opts_emit_key(mut out, cfg, key)
+            }
+            i += 1u64
+        }
+        return
+    }
+    if cfg.ghostty_opts.len() == 0u64 {
+        let i: u64 = 0u64
+        while i < BT_GHOSTTY_KEY_COUNT {
+            if !BT_GHOSTTY_NATIVE[i] {
+                let key: str = BT_GHOSTTY_KEYS[i]
+                let kind: str = BT_GHOSTTY_KINDS[i]
+                if kind == "repeatable" {
+                    cfg_push_kv_str(mut out, key, "")
+                } else {
+                    let def: str = BT_GHOSTTY_DEFAULTS[i]
+                    cfg_push_kv_str(mut out, key, def)
+                }
+            }
+            i += 1u64
+        }
+        return
+    }
+    let i: u64 = 0u64
+    while i < BT_GHOSTTY_KEY_COUNT {
+        let key: str = BT_GHOSTTY_KEYS[i]
+        let has: bool = cfg_opts_has_key(cfg, key)
+        let kind: str = BT_GHOSTTY_KINDS[i]
+        let repeatable: bool = kind == "repeatable"
+        if BT_GHOSTTY_NATIVE[i] {
+            if has {
+                cfg_opts_emit_key(mut out, cfg, key)
+            }
+        } else if repeatable {
+            if has {
+                cfg_opts_emit_key(mut out, cfg, key)
+            } else {
+                cfg_push_kv_str(mut out, key, "")
+            }
+        } else if has {
+            cfg_opts_emit_key(mut out, cfg, key)
+        } else {
+            let def: str = BT_GHOSTTY_DEFAULTS[i]
+            cfg_push_kv_str(mut out, key, def)
+        }
+        i += 1u64
+    }
+    let j: u64 = 0u64
+    while j < cfg.ghostty_opts.len() {
+        let k: str = cfg.ghostty_opts[j].key
+        if cfg_schema_index(k) is .None {
+            if j == 0u64 || cfg.ghostty_opts[j - 1u64].key != k {
+                cfg_opts_emit_key(mut out, cfg, k)
+            }
+        }
+        j += 1u64
+    }
+}
+
+priv fn cfg_render_toml_filtered(cfg: BtConfig, include_defaults: bool, defaults: BtConfig) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(if include_defaults { 2048u64 } else { 128u64 })
+    if include_defaults || cfg.theme != defaults.theme {
+        cfg_push_kv_str(mut out, "theme", cfg.theme)
+    }
+    if include_defaults || cfg.font_family != defaults.font_family {
+        cfg_push_kv_str(mut out, "font_family", cfg.font_family)
+    }
+    if include_defaults || cfg.font_family_bold != defaults.font_family_bold {
+        cfg_push_kv_str(mut out, "font_family_bold", cfg.font_family_bold)
+    }
+    if include_defaults || cfg.font_family_italic != defaults.font_family_italic {
+        cfg_push_kv_str(mut out, "font_family_italic", cfg.font_family_italic)
+    }
+    if include_defaults || cfg.font_family_bold_italic != defaults.font_family_bold_italic {
+        cfg_push_kv_str(mut out, "font_family_bold_italic", cfg.font_family_bold_italic)
+    }
+    if include_defaults || !cfg_f32_eq(cfg.font_size, defaults.font_size) {
+        cfg_push_kv_f32(mut out, "font_size", cfg.font_size)
+    }
+    if include_defaults || !cfg_f32_eq(cfg.line_height, defaults.line_height) {
+        cfg_push_kv_f32(mut out, "line_height", cfg.line_height)
+    }
+    if include_defaults || !cfg_f32_eq(cfg.cell_width, defaults.cell_width) {
+        cfg_push_kv_f32(mut out, "cell_width", cfg.cell_width)
+    }
+    if include_defaults || cfg.font_features != defaults.font_features {
+        cfg_push_font_features(mut out, cfg.font_features.view_of())
+    }
+    if include_defaults || !cfg_f32_eq(cfg.padding_x, defaults.padding_x) || !cfg_f32_eq(cfg.padding_x2, defaults.padding_x2) {
+        cfg_push_padding(mut out, "padding_x", cfg.padding_x, cfg.padding_x2)
+    }
+    if include_defaults || !cfg_f32_eq(cfg.padding_y, defaults.padding_y) || !cfg_f32_eq(cfg.padding_y2, defaults.padding_y2) {
+        cfg_push_padding(mut out, "padding_y", cfg.padding_y, cfg.padding_y2)
+    }
+    if include_defaults || !cfg_f32_eq(cfg.background_opacity, defaults.background_opacity) {
+        cfg_push_kv_f32(mut out, "background_opacity", cfg.background_opacity)
+    }
+    if include_defaults || cfg.glass != defaults.glass {
+        cfg_push_kv_bool(mut out, "glass", cfg.glass)
+    }
+    if include_defaults || !cfg_f32_eq(cfg.unfocused_split_opacity, defaults.unfocused_split_opacity) {
+        cfg_push_kv_f32(mut out, "unfocused_split_opacity", cfg.unfocused_split_opacity)
+    }
+    if include_defaults || cfg.option_as_alt != defaults.option_as_alt {
+        cfg_push_kv_str(mut out, "option_as_alt", cfg_option_as_alt_str(cfg.option_as_alt))
+    }
+    if include_defaults || cfg.scrollback_lines != defaults.scrollback_lines {
+        let sb_lines: u64 = if cfg.scrollback_lines > CFG_MAX_SCROLLBACK_LINES {
+            CFG_MAX_SCROLLBACK_LINES
+        } else {
+            cfg.scrollback_lines
+        }
+        cfg_push_kv_u64(mut out, "scrollback_lines", sb_lines)
+    }
+    if include_defaults || cfg.scrollback_limit_bytes != defaults.scrollback_limit_bytes {
+        cfg_push_kv_u64(mut out, "scrollback_limit_bytes", cfg.scrollback_limit_bytes)
+    }
+    if include_defaults || cfg.shell_integration != defaults.shell_integration {
+        cfg_push_kv_bool(mut out, "shell_integration", cfg.shell_integration)
+    }
+    if include_defaults || cfg.shell_integration_mode != defaults.shell_integration_mode {
+        cfg_push_kv_str(mut out, "shell_integration_mode", cfg.shell_integration_mode)
+    }
+    if include_defaults || cfg.confirm_close != defaults.confirm_close {
+        cfg_push_kv_bool(mut out, "confirm_close", cfg.confirm_close)
+    }
+    if include_defaults || cfg.copy_on_select != defaults.copy_on_select {
+        cfg_push_kv_bool(mut out, "copy_on_select", cfg.copy_on_select)
+    }
+    if include_defaults || cfg.clipboard_write != defaults.clipboard_write {
+        cfg_push_kv_str(mut out, "clipboard_write", cfg_clipboard_policy_str(cfg.clipboard_write))
+    }
+    if include_defaults || cfg.clipboard_read != defaults.clipboard_read {
+        cfg_push_kv_str(mut out, "clipboard_read", cfg.clipboard_read)
+    }
+    if include_defaults || cfg.bell_visual != defaults.bell_visual {
+        cfg_push_kv_bool(mut out, "bell_visual", cfg.bell_visual)
+    }
+    if include_defaults || cfg.bell_haptic != defaults.bell_haptic {
+        cfg_push_kv_bool(mut out, "bell_haptic", cfg.bell_haptic)
+    }
+    if include_defaults || cfg.bell_features != defaults.bell_features {
+        cfg_push_kv_str(mut out, "bell_features", cfg.bell_features)
+    }
+    if include_defaults || cfg.cursor_blink != defaults.cursor_blink {
+        cfg_push_kv_bool(mut out, "cursor_blink", cfg.cursor_blink)
+    }
+    if include_defaults || cfg.cursor_blink_unset != defaults.cursor_blink_unset {
+        cfg_push_kv_bool(mut out, "cursor_blink_unset", cfg.cursor_blink_unset)
+    }
+    if include_defaults || cfg.quick_terminal_hotkey != defaults.quick_terminal_hotkey {
+        cfg_push_kv_str(mut out, "quick_terminal_hotkey", cfg.quick_terminal_hotkey)
+    }
+    if include_defaults || cfg.quick_terminal_position != defaults.quick_terminal_position {
+        cfg_push_kv_str(mut out, "quick_terminal_position", cfg.quick_terminal_position)
+    }
+    if include_defaults || cfg.quick_terminal_autohide != defaults.quick_terminal_autohide {
+        cfg_push_kv_bool(mut out, "quick_terminal_autohide", cfg.quick_terminal_autohide)
+    }
+    if include_defaults || cfg.quick_terminal_screen != defaults.quick_terminal_screen {
+        cfg_push_kv_str(mut out, "quick_terminal_screen", cfg.quick_terminal_screen)
+    }
+    if include_defaults || cfg.quick_terminal_size != defaults.quick_terminal_size {
+        cfg_push_kv_str(mut out, "quick_terminal_size", cfg.quick_terminal_size)
+    }
+    if include_defaults || cfg.title != defaults.title {
+        cfg_push_kv_str(mut out, "title", cfg.title)
+    }
+    if include_defaults || cfg.tab_inherit_cwd != defaults.tab_inherit_cwd {
+        cfg_push_kv_bool(mut out, "tab_inherit_cwd", cfg.tab_inherit_cwd)
+    }
+    if include_defaults || cfg.split_inherit_cwd != defaults.split_inherit_cwd {
+        cfg_push_kv_bool(mut out, "split_inherit_cwd", cfg.split_inherit_cwd)
+    }
+    if include_defaults || cfg.window_inherit_cwd != defaults.window_inherit_cwd {
+        cfg_push_kv_bool(mut out, "window_inherit_cwd", cfg.window_inherit_cwd)
+    }
+    if include_defaults || cfg.split_divider_color != defaults.split_divider_color {
+        cfg_push_kv_str(mut out, "split_divider_color", cfg.split_divider_color)
+    }
+    if include_defaults || cfg.window_theme != defaults.window_theme {
+        cfg_push_kv_str(mut out, "window_theme", cfg.window_theme)
+    }
+    if include_defaults || cfg.notify_on_command_finish != defaults.notify_on_command_finish {
+        cfg_push_kv_str(mut out, "notify_on_command_finish", cfg.notify_on_command_finish)
+    }
+    if include_defaults || cfg.notify_on_command_finish_action != defaults.notify_on_command_finish_action {
+        cfg_push_kv_str(mut out, "notify_on_command_finish_action", cfg.notify_on_command_finish_action)
+    }
+    if include_defaults || cfg.notify_on_command_finish_after != defaults.notify_on_command_finish_after {
+        cfg_push_kv_str(mut out, "notify_on_command_finish_after", cfg.notify_on_command_finish_after)
+    }
+    if include_defaults || cfg.desktop_notifications != defaults.desktop_notifications {
+        cfg_push_kv_bool(mut out, "desktop_notifications", cfg.desktop_notifications)
+    }
+    if include_defaults || !cfg_f32_eq(cfg.minimum_contrast, defaults.minimum_contrast) {
+        cfg_push_kv_f32(mut out, "minimum_contrast", cfg.minimum_contrast)
+    }
+    if include_defaults || cfg.scrollbar != defaults.scrollbar {
+        cfg_push_kv_str(mut out, "scrollbar", cfg.scrollbar)
+    }
+    if include_defaults || cfg.link_url != defaults.link_url {
+        cfg_push_kv_bool(mut out, "link_url", cfg.link_url)
+    }
+    if include_defaults || cfg.link_osc8 != defaults.link_osc8 {
+        cfg_push_kv_bool(mut out, "link_osc8", cfg.link_osc8)
+    }
+    if include_defaults || cfg.link_previews != defaults.link_previews {
+        cfg_push_kv_bool(mut out, "link_previews", cfg.link_previews)
+    }
+    if include_defaults || cfg.background_blur != defaults.background_blur {
+        cfg_push_kv_str(mut out, "background_blur", cfg.background_blur)
+    }
+    if include_defaults || cfg.selection_clear_on_copy != defaults.selection_clear_on_copy {
+        cfg_push_kv_bool(mut out, "selection_clear_on_copy", cfg.selection_clear_on_copy)
+    }
+    if include_defaults || cfg.env != defaults.env {
+        cfg_push_str_array(mut out, "env", cfg.env.view_of(), std.u64.MAX)
+    }
+    if include_defaults || cfg.term != defaults.term {
+        cfg_push_kv_str(mut out, "term", cfg.term)
+    }
+    if include_defaults || cfg.config_default_files != defaults.config_default_files {
+        cfg_push_kv_bool(mut out, "config_default_files", cfg.config_default_files)
+    }
+    if include_defaults || cfg.fullscreen != defaults.fullscreen {
+        cfg_push_kv_bool(mut out, "fullscreen", cfg.fullscreen)
+    }
+    if include_defaults || cfg.maximize != defaults.maximize {
+        cfg_push_kv_bool(mut out, "maximize", cfg.maximize)
+    }
+    if include_defaults || cfg.window_inherit_font_size != defaults.window_inherit_font_size {
+        cfg_push_kv_bool(mut out, "window_inherit_font_size", cfg.window_inherit_font_size)
+    }
+    if include_defaults || cfg.window_padding_color != defaults.window_padding_color {
+        cfg_push_kv_str(mut out, "window_padding_color", cfg.window_padding_color)
+    }
+    cfg_push_generic_opts(mut out, cfg, include_defaults)
+    if include_defaults {
+        if cfg.keys.len() > 0u64 {
+            cfg_push_keys_table(mut out, cfg.keys.view_of())
+        }
+    } else if cfg.keys != defaults.keys {
+        if cfg.keys.len() == 0u64 {
+            out.push_str("keys = {}\n")
+        } else {
+            cfg_push_keys_table(mut out, cfg.keys.view_of())
+        }
+    }
+    out.into_str_lossy()
+}
+
+priv fn cfg_render_toml(cfg: BtConfig) -> str {
+    cfg_render_toml_filtered(cfg, true, cfg)
+}

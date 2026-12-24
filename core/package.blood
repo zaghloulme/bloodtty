@@ -1,0 +1,20 @@
+Package {
+    name: "core"
+    version: "0.1.0"
+    src: "."
+    caps: [.Clock, .Env, .Fs, .Process]
+    deps: [
+        Dep { name: "vt", caps: [.Env] }
+        Dep { name: "toml", source: .Blood }
+    ]
+    batches: [
+        Batch { name: "core_types", include: ["core/bt_core_types.blood", "core/cli_io.blood"] }
+        Batch { name: "args", include: ["core/args.blood"] }
+        Batch { name: "config", include: ["core/config.blood"] }
+        Batch { name: "config_io", include: ["core/config_io.blood"] }
+        Batch { name: "themes", include: ["core/themes.blood", "core/named_colors.blood"] }
+        Batch { name: "keymap", include: ["core/keymap.blood"] }
+        Batch { name: "ghostty_docs", include: ["core/ghostty_docs.blood"] }
+        Batch { name: "cli_cmds", include: ["core/cli_cmds.blood"] }
+    ]
+}

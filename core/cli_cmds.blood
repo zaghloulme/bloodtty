@@ -1,0 +1,2485 @@
+namespace bloodtty
+
+@derive(Copy, Eq, Show)
+priv enum BtCliCmd {
+    ListThemes,
+    ListKeybinds,
+    ListActions,
+    ListColors,
+    ShowConfig,
+    Version,
+    Help,
+    ValidateConfig,
+    ExplainConfig,
+    ListFonts,
+    ShowFace,
+    EditConfig,
+    CrashReport,
+    Boo,
+    NewWindow,
+    NewTab,
+    ToggleQuickTerminal,
+    Ssh,
+    SshCache,
+}
+
+priv struct BtSshCacheEntry {
+    dest: str,
+    added: i64,
+    version: i64 = 0i64,
+}
+
+@derive(Eq)
+priv struct BtSshGConfig {
+    host: str = "",
+    user: str = "",
+    port: str = "",
+    controlmaster: str = "",
+    controlpath: str = "",
+    controlpersist: str = "",
+    serveraliveinterval: str = "",
+    serveralivecountmax: str = "",
+}
+
+priv const BT_SSH_DEFAULT_BINARY: str = "/usr/bin/ssh"
+priv const BT_SSH_TERMINFO_NAME: str = "xterm-bloodtty"
+priv const BT_SSH_CACHE_VERSION: i64 = 1i64
+priv const BT_SSH_ARG_OPTS: str = "BbcDEeFIiJLlmoOPpQRSWw"
+priv const BT_SSH_TERMINFO_SOURCE: str = r##"xterm-bloodtty|bloodtty|Bloodtty terminal,
+	use=xterm-256color,
+	Ms=\E]52;%p1%s;%p2%s\007,
+	kbs=\177,
+	u8=\E[?%[;0123456789]c,
+	BE=\E[?2004h,
+	BD=\E[?2004l,
+	PS=\E[200~,
+	PE=\E[201~,
+	Tc,
+	RGB#8,
+	setrgbf=\E[38\:2\:%p1%d\:%p2%d\:%p3%dm,
+	setrgbb=\E[48\:2\:%p1%d\:%p2%d\:%p3%dm,
+	Smulx=\E[4\:%p1%dm,
+	Setulc=\E[58\:2\:\:%p1%{65536}%/%d\:%p1%{256}%/%{255}%&%d\:%p1%{255}%&%d%;m,
+	Sync=\E[?2026%?%p1%{1}%-%tl%eh%;,
+	oc=\E]104\007,
+	kmous=\E[<,
+	XM=\E[?1006;1000%?%p1%{1}%=%th%el%;,
+	smm@,
+	rmm@,
+	mc0@,
+	mc4@,
+	mc5@,
+	mc5i@,
+	meml@,
+	memu@,
+"##
+priv const BT_SSH_INSTALL_SCRIPT: str = r##"command -v tic >/dev/null 2>&1 || exit 127; d=${TERMINFO:-$HOME/.terminfo}; mkdir -p "$d" 2>/dev/null || exit 1; tic -x -o "$d" - >/dev/null 2>&1 || exit 1"##
+
+@derive(Copy, Eq)
+priv enum CliEscapeMode {
+    KeybindText,
+    LineValue,
+}
+
+priv fn bt_parse_cli_cmd(arg: str) -> Option<BtCliCmd> {
+    match arg {
+        "+list-themes" => .Some(BtCliCmd.ListThemes),
+        "+list-keybinds" => .Some(BtCliCmd.ListKeybinds),
+        "+list-actions" => .Some(BtCliCmd.ListActions),
+        "+list-colors" => .Some(BtCliCmd.ListColors),
+        "+show-config" => .Some(BtCliCmd.ShowConfig),
+        "+version" => .Some(BtCliCmd.Version),
+        "+help" => .Some(BtCliCmd.Help),
+        "+validate-config" => .Some(BtCliCmd.ValidateConfig),
+        "+explain-config" => .Some(BtCliCmd.ExplainConfig),
+        "+list-fonts" => .Some(BtCliCmd.ListFonts),
+        "+show-face" => .Some(BtCliCmd.ShowFace),
+        "+edit-config" => .Some(BtCliCmd.EditConfig),
+        "+crash-report" => .Some(BtCliCmd.CrashReport),
+        "+boo" => .Some(BtCliCmd.Boo),
+        "+new-window" => .Some(BtCliCmd.NewWindow),
+        "+new-tab" => .Some(BtCliCmd.NewTab),
+        "+toggle-quick-terminal" => .Some(BtCliCmd.ToggleQuickTerminal),
+        "+ssh" => .Some(BtCliCmd.Ssh),
+        "+ssh-cache" => .Some(BtCliCmd.SshCache),
+        _ => .None,
+    }
+}
+
+priv fn bt_fmt_cli_version() -> str {
+    "Bloodtty (bloodtty) ${VERSION_TRIPLE}\n"
+}
+
+priv fn bt_fmt_cli_themes(plain: bool, only_dark: Option<bool>) -> str {
+    let n: u64 = BT_THEME_NAMES.len()
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(n * 24u64)
+    let i: u64 = 0u64
+    while i < n {
+        let is_dark: bool = BT_THEME_IS_DARK[i]
+        let keep: bool = match only_dark {
+            .Some(want) => is_dark == want,
+            .None => true,
+        }
+        if keep {
+            out.push_str(BT_THEME_NAMES[i])
+            if !plain {
+                out.push_str(if is_dark { " (dark)" } else { " (light)" })
+            }
+            out.push_byte('\n')
+        }
+        i += 1u64
+    }
+    out.into_str_lossy()
+}
+
+priv fn bt_fmt_cli_themes_disk(only_dark: Option<bool>, show_path: bool) -> str needs { std.sys.Env, std.sys.Fs } {
+    let entries: Vec<BtThemeListEntry> = bt_theme_list_all()
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(entries.len() * 32u64)
+    for e in move entries {
+        let keep: bool = match only_dark {
+            .Some(want) => e.is_dark == want,
+            .None => true,
+        }
+        if keep {
+            out.push_str(e.name)
+            out.push_str(" (")
+            out.push_str(e.source)
+            out.push_byte(')')
+            if show_path && e.path.len() > 0u64 {
+                out.push_byte(' ')
+                out.push_str(e.path)
+            }
+            out.push_byte('\n')
+        }
+    }
+    out.into_str_lossy()
+}
+
+priv const BT_LIST_FONTS_JS: str = "ObjC.import('AppKit'); function run(argv) { var family = '', style = '', wantBold = false, wantItalic = false; for (var i = 0; i < argv.length; i++) { var a = argv[i]; if (a === '--bold') wantBold = true; else if (a === '--italic') wantItalic = true; else if (a.indexOf('--family=') === 0) family = a.slice(9); else if (a.indexOf('--style=') === 0) style = a.slice(8).toLowerCase(); } var fm = $.NSFontManager.sharedFontManager; var families = family.length ? [family] : ObjC.deepUnwrap(fm.availableFontFamilies); var out = []; for (var fi = 0; fi < families.length; fi++) { var fam = families[fi]; var members = ObjC.deepUnwrap(fm.availableMembersOfFontFamily(fam)) || []; var rows = []; var mono = false; for (var mi = 0; mi < members.length; mi++) { var font = $.NSFont.fontWithNameSize(members[mi][0], 12); if (!font) continue; if (mi === 0 && (font.fontDescriptor.symbolicTraits & 1024) !== 0) mono = true; var face = members[mi][1]; var lf = face.toLowerCase(); var full = ObjC.unwrap(font.displayName); var isBold = (members[mi][3] & 2) !== 0 || lf.indexOf('bold') >= 0 || lf.indexOf('heavy') >= 0 || lf.indexOf('black') >= 0; var isItalic = (members[mi][3] & 1) !== 0 || lf.indexOf('italic') >= 0 || lf.indexOf('oblique') >= 0; if (style.length && lf !== style) continue; if (wantBold && !isBold) continue; if (wantItalic && !isItalic) continue; var isReg = lf === 'regular' || lf === 'book' || lf === 'plain'; var rank = isReg ? 0 : (isBold && isItalic ? 3 : isBold ? 1 : isItalic ? 2 : 4); rows.push({ display: full, rank: rank }); } if (!family.length && !mono) continue; if (!rows.length) continue; if (family.length) rows.sort(function(a, b) { return a.rank - b.rank || (a.display < b.display ? -1 : a.display > b.display ? 1 : 0); }); else rows.sort(function(a, b) { return a.display < b.display ? -1 : a.display > b.display ? 1 : 0; }); out.push(fam); for (var ri = 0; ri < rows.length; ri++) out.push('  ' + rows[ri].display); out.push(''); } return out.join('\\n'); }"
+
+priv fn bt_fmt_cli_fonts(parsed: DmArgs) -> Result<str, str> needs { std.sys.Process } {
+    let args: Vec<str> = Vec.with_capacity<str>(12u64)
+    args.push("-l")
+    args.push("JavaScript")
+    args.push("-e")
+    args.push(BT_LIST_FONTS_JS.clone())
+    args.push("--")
+    if parsed.cli_font_bold {
+        args.push("--bold")
+    }
+    if parsed.cli_font_italic {
+        args.push("--italic")
+    }
+    if parsed.cli_font_family is .Some(fam) {
+        args.push(std.text.concat("--family=", fam))
+    }
+    if parsed.cli_font_style is .Some(st) {
+        args.push(std.text.concat("--style=", st))
+    }
+    let cmd: std.sys.Command = std.sys.Command {
+        program: "/usr/bin/osascript",
+        args,
+        cwd: "",
+        stdout: std.sys.Stream.Capture,
+        stderr: std.sys.Stream.Capture,
+        timeout_ns: 10_000_000_000u64,
+    }
+    try {
+        let out: std.sys.Output = std.sys.Process.run(cmd)?
+        .Ok(out.stdout)
+    } catch {
+        std.sys.IoError { .. } => .Err("failed to enumerate fonts"),
+        std.sys.Nonzero { output } => .Err(if output.stderr.trim().len() > 0u64 {
+            output.stderr.clone()
+        } else {
+            "failed to enumerate fonts"
+        }),
+    }
+}
+
+priv fn bt_parse_cp(raw: str) -> Option<u32> {
+    let s: str = raw.trim()
+    let n: u64 = s.len()
+    if n == 0u64 {
+        return .None
+    }
+    let base: u32 = 10u32
+    let start: u64 = 0u64
+    if n > 2u64 && s.byte(0u64) == '0' {
+        let p: u8 = s.byte(1u64)
+        if p == 'x' || p == 'X' {
+            base = 16u32
+            start = 2u64
+        } else if p == 'o' || p == 'O' {
+            base = 8u32
+            start = 2u64
+        } else if p == 'b' || p == 'B' {
+            base = 2u32
+            start = 2u64
+        }
+    }
+    if start >= n {
+        return .None
+    }
+    let value: u64 = 0u64
+    let i: u64 = start
+    while i < n {
+        let b: u8 = s.byte(i)
+        let digit: Option<u32> = if base == 16u32 {
+            match std.enc.hex_nibble(b) {
+                .Some(v) => .Some(v.to_u32()),
+                .None => .None,
+            }
+        } else if b >= '0' && b <= '9' {
+            let d: u32 = (b - '0').to_u32()
+            if d < base { .Some(d) } else { .None }
+        } else {
+            .None
+        }
+        let .Some(dv) = digit else { return .None }
+        value = value * base.to_u64() + dv.to_u64()
+        if value > 0x10FFFFu64 {
+            return .None
+        }
+        i += 1u64
+    }
+    let cp: u32 = value.to_u32()
+    if cp >= 0xD800u32 && cp <= 0xDFFFu32 {
+        return .None
+    }
+    .Some(cp)
+}
+
+priv fn bt_face_family(cfg: BtConfig) -> str {
+    let fam: str = cfg.font_family.trim()
+    if fam.len() > 0u64 {
+        fam.clone()
+    } else {
+        "SF Mono"
+    }
+}
+
+priv fn bt_fmt_face_line(mut out: std.bytes.Bytes, cp: u32, family: str) {
+    out.push_str("U+")
+    out.push_str(std.text.fmt_hex_u64_upper(cp.to_u64(), 2u64))
+    out.push_str(" \u{00AB} ")
+    if cp >= 0x20u32 && cp != 0x7Fu32 && cp != 0xADu32 && !(cp >= 0x200Bu32 && cp <= 0x200Fu32) && !(cp >= 0x2028u32 && cp <= 0x202Eu32) && !(cp >= 0x2060u32 && cp <= 0x2069u32) && cp != 0xFEFFu32 {
+        let _ = out.push_scalar(cp)
+    } else {
+        out.push_str("\u{FFFD}")
+    }
+    out.push_str(" \u{00BB} found in face \u{201C}")
+    out.push_str(family)
+    out.push_str("\u{201D}.\n")
+}
+
+priv fn bt_cp_is_emoji(cp: u32) -> bool {
+    (cp >= 0x1F000u32 && cp <= 0x1FAFFu32)
+        || (cp >= 0x2600u32 && cp <= 0x27BFu32)
+        || (cp >= 0x1F1E6u32 && cp <= 0x1F1FFu32)
+}
+
+priv fn bt_face_for_cp(cp: u32, family: str, presentation: Option<str>) -> str {
+    let emoji: bool = match presentation {
+        .Some(p) => p.eq_ignore_ascii_case("emoji"),
+        .None => bt_cp_is_emoji(cp),
+    }
+    if emoji {
+        "Apple Color Emoji"
+    } else {
+        family.clone()
+    }
+}
+
+priv fn bt_fmt_cli_show_face(parsed: DmArgs, cfg: BtConfig) -> Result<str, str> {
+    let family: str = bt_face_family(cfg)
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(128u64)
+    if parsed.cli_cp is .Some(raw_cp) {
+        match bt_parse_cp(raw_cp) {
+            .Some(cp) => {
+                let face: str = bt_face_for_cp(cp, family, parsed.cli_presentation)
+                bt_fmt_face_line(mut out, cp, face)
+                .Ok(out.into_str_lossy())
+            },
+            .None => .Err(std.text.concat("invalid codepoint: ", std.text.concat(raw_cp, "\n"))),
+        }
+    } else if parsed.cli_string is .Some(text) {
+        let i: u64 = 0u64
+        let s: str = text.clone()
+        while i < s.len() {
+            let d = std.text.decode_char(s, i)
+            if d.len == 0u64 {
+                break
+            }
+            let emoji: bool = match parsed.cli_presentation {
+                .Some(p) => p.eq_ignore_ascii_case("emoji"),
+                .None => bt_cp_is_emoji(d.c),
+            }
+            if emoji {
+                bt_fmt_face_line(mut out, d.c, "Apple Color Emoji")
+            } else {
+                bt_fmt_face_line(mut out, d.c, family)
+            }
+            i += d.len
+        }
+        .Ok(out.into_str_lossy())
+    } else {
+        .Err("You must specify a codepoint with --cp or a string with --string\n")
+    }
+}
+
+priv fn bt_cli_edit_config(parsed: DmArgs) -> Result<(), str> needs { std.sys.Env, std.sys.Process } {
+    let cfg_path: str = match parsed.config_path {
+        .Some(p) => p.clone(),
+        .None => match cio_default_config_path() {
+            .Some(p) => p,
+            .None => return .Err("no config file path available\n"),
+        },
+    }
+    let editor: Option<str> = match std.sys.Env.var_non_empty("VISUAL") {
+        .Some(v) => .Some(v),
+        .None => std.sys.Env.var_non_empty("EDITOR"),
+    }
+    let .Some(ed) = editor else {
+        return .Err("The $$EDITOR or $$VISUAL environment variable is not set or is empty.\nThis environment variable is required to edit the bloodtty configuration\nvia this CLI command.\n\nPlease set the environment variable to your preferred terminal\ntext editor and try again.\n")
+    }
+    let script_buf: std.bytes.Bytes = std.bytes.Bytes.with_capacity(ed.len() + 16u64)
+    script_buf.push_str("exec ")
+    script_buf.push_str(ed)
+    script_buf.push_str(" \"$1\"")
+    let script: str = script_buf.into_str_lossy()
+    let args: Vec<str> = [ "-c", script, "sh", cfg_path ]
+    let cmd: std.sys.Command = std.sys.Command {
+        program: "/bin/sh",
+        args,
+        cwd: "",
+        stdout: std.sys.Stream.Inherit,
+        stderr: std.sys.Stream.Inherit,
+        timeout_ns: 0u64,
+    }
+    try {
+        let _ = std.sys.Process.run(cmd)?
+        .Ok(())
+    } catch {
+        std.sys.IoError { .. } => .Err("failed to launch editor\n"),
+        std.sys.Nonzero { .. } => .Err("editor exited with an error\n"),
+    }
+}
+
+priv fn bt_fmt_cli_named_colors(with_ansi: bool) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(BT_NAMED_COLOR_COUNT * 30u64)
+    let i: u64 = 0u64
+    while i < BT_NAMED_COLOR_COUNT {
+        let name: str = BT_NAMED_COLORS[i].0
+        let hex: str = BT_NAMED_COLORS[i].1
+        out.push_str(name)
+        out.push_str(" = ")
+        if with_ansi {
+            match bt_parse_hex_color(hex) {
+                .Some(c) => cli_push_srgb(mut out, c, true),
+                .None => out.push_str(hex),
+            }
+        } else {
+            out.push_str(hex)
+        }
+        out.push_byte('\n')
+        i += 1u64
+    }
+    out.into_str_lossy()
+}
+
+priv fn bt_explain_option_text(name: str) -> Option<str> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    match name {
+        "theme" => .Some("The color theme to use. Supports the built-in themes, Ghostty theme files found in\n~/.config/ghostty/themes and the Ghostty resources themes directory, and\nlight:NAME,dark:NAME pairs for appearance-aware selection."),
+        "font-family" | "font_family" => .Some("The primary monospace font family. Leave empty to use the system monospace font."),
+        "font-size" | "font_size" => .Some("Font size in points. Values are clamped to 6.0..72.0."),
+        "line-height" | "line_height" => .Some("Line height multiplier applied to the measured cell height (0.8..2.5)."),
+        "cell-width" | "cell_width" => .Some("Cell width multiplier applied to the measured advance (0.7..1.8)."),
+        "font-feature" | "font_features" => .Some("OpenType font feature settings passed to the font shaper, such as \"-calt\" or \"ss01\"."),
+        "window-padding-x" | "padding_x" => .Some("Horizontal padding in points applied around the terminal grid."),
+        "window-padding-y" | "padding_y" => .Some("Vertical padding in points applied around the terminal grid."),
+        "background-opacity" | "background_opacity" => .Some("Background opacity from 0.1 to 1.0. Lower values make the terminal background translucent."),
+        "unfocused-split-opacity" | "unfocused_split_opacity" => .Some("Opacity of unfocused split panes (0.1..1.0)."),
+        "macos-option-as-alt" | "option_as_alt" => .Some("Treat the macOS Option key as Alt: none, left, right, or both."),
+        "scrollback-limit" | "scrollback_lines" => .Some("Maximum number of scrollback lines retained per pane."),
+        "shell-integration" | "shell_integration" => .Some("Enable shell integration hooks (OSC 133 prompt marks and OSC 7 / 9;9 CWD tracking)."),
+        "confirm-close-surface" | "confirm_close" => .Some("Ask for confirmation before closing a surface with a running command."),
+        "copy-on-select" | "copy_on_select" => .Some("Copy selected text to the clipboard automatically when the selection finishes."),
+        "clipboard-write" | "clipboard_write" => .Some("Policy for terminal-initiated clipboard writes: allow, deny, or ask."),
+        "cursor-style-blink" | "cursor_blink" => .Some("Blink the cursor when the terminal has focus."),
+        "quick-terminal-hotkey" | "quick_terminal_hotkey" => .Some("Global hotkey used to toggle the drop-down quick terminal window."),
+        "keybind" => .Some("Bind a key chord to an action, in the form chord=action. Use \"clear\" to reset bindings."),
+        _ => bt_explain_ghostty_option(name),
+    }
+}
+
+priv fn bt_explain_ghostty_option(name: str) -> Option<str> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let key: str = std.text.ascii_lower_str(name.trim())
+    let docs_opt: Option<BtGhosttyDocs> = bt_ghostty_docs_load()
+    if docs_opt is .Some(docs) {
+        if bt_ghostty_docs_option(docs, key) is .Some(doc) {
+            return .Some(doc)
+        }
+        let hyph: std.bytes.Bytes = std.bytes.Bytes.with_capacity(key.len())
+        let j: u64 = 0u64
+        while j < key.len() {
+            let b: u8 = key.byte(j)
+            hyph.push_byte(if b == '_' { '-' } else { b })
+            j += 1u64
+        }
+        let alt: str = hyph.into_str_lossy()
+        if bt_ghostty_docs_option(docs, alt) is .Some(doc) {
+            return .Some(doc)
+        }
+    }
+    .None
+}
+
+priv fn bt_explain_config(parsed: DmArgs) -> (str, str, u8) needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    if parsed.cli_explain_option is .Some(opt) {
+        match bt_explain_option_text(opt.trim()) {
+            .Some(doc) => (std.text.concat(doc, "\n"), "", 0u8),
+            .None => (std.text.concat("Unknown: '", std.text.concat(opt.trim(), "'.\n")), "", 1u8),
+        }
+    } else if parsed.cli_explain_keybind is .Some(act) {
+        let colon: u64 = std.text.find_byte_in(act, 0u64, act.len(), ':')
+        let base: str = std.text.ascii_lower_str(if colon < act.len() { act[0u64..colon].trim() } else { act.trim() })
+        let doc: Option<str> = match bt_ghostty_docs_load() {
+            .Some(docs) => bt_ghostty_docs_action(docs, base),
+            .None => .None,
+        }
+        match doc {
+            .Some(doc_text) => (std.text.concat(doc_text, "\n"), "", 0u8),
+            .None => (std.text.concat("Unknown: '", std.text.concat(act.trim(), "'.\n")), "", 1u8),
+        }
+    } else {
+        ("", "Usage: bloodtty +explain-config <option>\n       bloodtty +explain-config --option=<option>\n       bloodtty +explain-config --keybind=<action>\n", 1u8)
+    }
+}
+
+priv fn bt_cli_action_help(cmd: BtCliCmd) -> str {
+    match cmd {
+        .Version => "The version command displays version and build information.\n",
+        .Help => dm_help_text(),
+        .ListThemes => "The list-themes command lists built-in and Ghostty-compatible themes.\n\nFlags:\n  --path                 Append the absolute theme file path\n  --plain                Force a plain listing\n  --color=dark|light|all Filter themes by color scheme\n",
+        .ListKeybinds => "The list-keybinds command lists the effective keybindings.\n\nFlags:\n  --default              Use default keybindings\n  --docs                 Include action documentation\n  --plain                Force plain output\n",
+        .ListActions => "The list-actions command lists all keybind actions.\n\nFlags:\n  --docs                 Include action documentation\n",
+        .ListColors => "The list-colors command lists the named CSS/X11 RGB colors.\n\nFlags:\n  --plain                Forces plain output\n  --theme <name>         Show a theme's colors instead\n  --ansi                 Include ANSI color swatches\n",
+        .ListFonts => "The list-fonts command lists available fonts grouped by family.\n\nFlags:\n  --bold                 Filter to bold styles\n  --italic               Filter to italic styles\n  --style <style>        Filter by style name\n  --family <name>        Filter to a font family\n",
+        .ShowConfig => "The show-config command prints the current configuration.\n\nFlags:\n  --default              Show default configuration\n  --changes-only         Only show values changed from defaults\n  --docs                 Include option documentation\n  --no-pager             Disable paging\n",
+        .ValidateConfig => "The validate-config command validates a configuration file.\n\nFlags:\n  --config-file <path>   Validate the given config file\n",
+        .ExplainConfig => "The explain-config command prints documentation for a config option or keybind action.\n\nFlags:\n  --option <name>        Option to explain\n  --keybind <action>     Keybind action to explain\n  --no-pager             Disable paging\n",
+        .ShowFace => "The show-face command shows the font face chosen for a codepoint.\n\nFlags:\n  --cp <num>             Codepoint (decimal, 0x, 0o, or 0b)\n  --string <utf8>        String of codepoints\n  --style <style>        regular, bold, italic, or bold_italic\n  --presentation <p>     text or emoji\n",
+        .EditConfig => "The edit-config command opens the configuration in $$VISUAL or $$EDITOR.\n",
+        .CrashReport => "The crash-report command lists existing crash reports.\n",
+        .Boo => "The boo command shows a terminal ghost animation.\n",
+        .NewWindow => "The new-window command is not supported on this platform.\n",
+        .NewTab => "The new-tab command is not supported on this platform.\n",
+        .ToggleQuickTerminal => "The toggle-quick-terminal command is not supported on this platform.\n",
+        .Ssh => "Wrap ssh with bloodtty terminal integration.\n\nFlags:\n  --forward-env=<bool>   Forward COLORTERM and TERM_PROGRAM variables (default true)\n  --terminfo=<bool>      Install xterm-bloodtty terminfo remotely and cache it (default true)\n  --cache=<bool>         Use the terminfo cache (default true)\n  --ssh=<path>           Path to the ssh binary (default first ssh on PATH)\n  --mux                  Opt-in OpenSSH ControlMaster multiplexing\n  --no-mux               Disable multiplexing\n  --persist=<duration>   ControlPersist duration for --mux (default 10m)\n  --mux-exit             Send ssh -O exit to the mux master for the destination\n  --remote-env           Opt-in remote env injection for safe interactive sessions\n  --title                Emit an OSC 2 host title on interactive terminals\n  --check, --doctor      Show local ssh/terminfo/cache/mux diagnostics\n  --verbose              Print status messages to stderr\n\nOther ssh arguments pass through unchanged after +ssh flags or --.\n",
+        .SshCache => "Manage the SSH terminfo cache.\n\nFlags:\n  --add=<dest>           Add or refresh a destination\n  --remove=<dest>        Remove a destination\n  --prune=<duration>     Remove entries older than the duration\n  --clear                Clear the cache\n\nA positional destination queries the cache. Invalid or empty destinations are rejected.\n",
+    }
+}
+
+priv fn cli_push_hex_byte(mut out: std.bytes.Bytes, b: u8) {
+    out.push_byte(std.enc.hex_digit_lower((b >> 4u8).to_u64()))
+    out.push_byte(std.enc.hex_digit_lower((b & 0x0Fu8).to_u64()))
+}
+
+priv fn cli_push_hex_scalar(mut out: std.bytes.Bytes, cp: u32) {
+    if cp > 0xFFFFFu32 {
+        out.push_byte(std.enc.hex_digit_lower(((cp >> 20u32) & 0xFu32).to_u64()))
+    }
+    if cp > 0xFFFFu32 {
+        out.push_byte(std.enc.hex_digit_lower(((cp >> 16u32) & 0xFu32).to_u64()))
+    }
+    cli_push_hex_byte(mut out, ((cp >> 8u32) & 0xFFu32).to_u8())
+    cli_push_hex_byte(mut out, (cp & 0xFFu32).to_u8())
+}
+
+priv fn cli_push_escaped_bytes(mut out: std.bytes.Bytes, text: str, mode: CliEscapeMode) {
+    match mode {
+        .KeybindText => {
+            let n: u64 = text.len()
+            let i: u64 = 0u64
+            while i < n {
+                let b: u8 = text.byte(i)
+                if b < 0x80u8 {
+                    if b == '\\' {
+                        out.push_str("\\\\")
+                    } else if b == 0x0Au8 {
+                        out.push_str("\\n")
+                    } else if b == 0x0Du8 {
+                        out.push_str("\\r")
+                    } else if b == 0x09u8 {
+                        out.push_str("\\t")
+                    } else if b < 0x20u8 || b == 0x7Fu8 {
+                        out.push_str("\\x")
+                        cli_push_hex_byte(mut out, b)
+                    } else if b == ' ' && i + 1u64 == n {
+                        out.push_str("\\x20")
+                    } else {
+                        out.push_byte(b)
+                    }
+                    i += 1u64
+                } else {
+                    let d = std.text.decode_char(text, i)
+                    if d.len == 0u64 {
+                        break
+                    }
+                    if dm_is_line_control(d.c) || dm_is_bidi_control(d.c) {
+                        out.push_str("\\u{")
+                        cli_push_hex_scalar(mut out, d.c)
+                        out.push_byte('}')
+                    } else {
+                        out.push_str_range(text, i, d.len)
+                    }
+                    i += d.len
+                }
+            }
+        },
+        .LineValue => {
+            out.push_str(dm_sanitize_line_bounded(text, text.len(), false))
+        },
+    }
+}
+
+priv fn cli_push_srgb(mut out: std.bytes.Bytes, c: BtSrgb, with_ansi: bool) {
+    out.push_byte('#')
+    cli_push_hex_byte(mut out, c.r)
+    cli_push_hex_byte(mut out, c.g)
+    cli_push_hex_byte(mut out, c.b)
+    if with_ansi {
+        out.push_str("  \x1b[48;2;")
+        out.push_u64(c.r.to_u64())
+        out.push_byte(';')
+        out.push_u64(c.g.to_u64())
+        out.push_byte(';')
+        out.push_u64(c.b.to_u64())
+        out.push_str("m    \x1b[0m")
+    }
+}
+
+priv fn cli_push_color_line(mut out: std.bytes.Bytes, key: str, c: BtSrgb, with_ansi: bool) {
+    out.push_str(key)
+    out.push_str(" = ")
+    cli_push_srgb(mut out, c, with_ansi)
+    out.push_byte('\n')
+}
+
+priv fn bt_fmt_cli_colors(theme: BtTheme, name: str, with_ansi: bool) -> str {
+    let cap: u64 = if with_ansi { 1280u64 } else { 640u64 }
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(cap)
+    out.push_str("theme = ")
+    cli_push_escaped_bytes(mut out, name, CliEscapeMode.LineValue)
+    out.push_byte('\n')
+    cli_push_color_line(mut out, "foreground", theme.fg, with_ansi)
+    cli_push_color_line(mut out, "background", theme.bg, with_ansi)
+    cli_push_color_line(mut out, "cursor-color", theme.cursor, with_ansi)
+    cli_push_color_line(mut out, "cursor-text", theme.cursor_text, with_ansi)
+    cli_push_color_line(mut out, "selection-background", theme.selection_bg, with_ansi)
+    cli_push_color_line(mut out, "link", theme.link_color, with_ansi)
+    let i: u64 = 0u64
+    while i < 16u64 {
+        out.push_str("palette = ")
+        out.push_u64(i)
+        out.push_byte('=')
+        cli_push_srgb(mut out, theme.ansi[i], with_ansi)
+        out.push_byte('\n')
+        i += 1u64
+    }
+    out.into_str_lossy()
+}
+
+priv fn bt_fmt_chord(chord: BtChord) -> Option<str> {
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(32u64)
+    if chord.super_key {
+        out.push_str("super+")
+    }
+    if chord.ctrl {
+        out.push_str("ctrl+")
+    }
+    if chord.alt {
+        out.push_str("alt+")
+    }
+    if chord.shift {
+        out.push_str("shift+")
+    }
+    if !km_push_key_name(mut out, chord.key) {
+        return .None
+    }
+    .Some(out.into_str_lossy())
+}
+
+priv fn cli_pow10(e: u64) -> u64 {
+    let v: u64 = 1u64
+    let i: u64 = 0u64
+    while i < e {
+        v *= 10u64
+        i += 1u64
+    }
+    v
+}
+
+priv fn cli_push_decimal(mut out: std.bytes.Bytes, val: i64, scale: u64) {
+    let neg: bool = val < 0i64
+    let mag: u64 = if neg { (0i64 - val).to_u64() } else { val.to_u64() }
+    let div: u64 = cli_pow10(scale)
+    let whole: u64 = mag / div
+    let frac: u64 = mag % div
+    if neg && mag > 0u64 {
+        out.push_byte('-')
+    }
+    out.push_u64(whole)
+    if scale == 0u64 || frac == 0u64 {
+        return
+    }
+    let keep: u64 = scale
+    let trimming: bool = true
+    while trimming && keep > 1u64 {
+        if frac % cli_pow10(scale - keep + 1u64) == 0u64 {
+            keep -= 1u64
+        } else {
+            trimming = false
+        }
+    }
+    out.push_byte('.')
+    let pos: u64 = 0u64
+    while pos < keep {
+        let d: u64 = (frac / cli_pow10(scale - 1u64 - pos)) % 10u64
+        out.push_byte((48u64 + d).to_u8())
+        pos += 1u64
+    }
+}
+
+priv fn cli_push_i32(mut out: std.bytes.Bytes, val: i32) {
+    if val < 0i32 {
+        out.push_byte('-')
+        out.push_u64((0i32 - val).to_u64())
+    } else {
+        out.push_u64(val.to_u64())
+    }
+}
+
+priv fn bt_action_name(action: BtAction) -> Option<str> {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    match action {
+        .Unbound => out.push_str("unbind"),
+        .Ignore => out.push_str("ignore"),
+        .NewTab => out.push_str("new_tab"),
+        .CloseTab => out.push_str("close_tab:this"),
+        .CloseOtherTabs => out.push_str("close_tab:other"),
+        .CloseTabsRight => out.push_str("close_tab:right"),
+        .ClosePane => out.push_str("close_surface"),
+        .CloseWindow => out.push_str("close_window"),
+        .CloseAllWindows => out.push_str("close_all_windows"),
+        .QuitApp => out.push_str("quit"),
+        .NextTab => out.push_str("next_tab"),
+        .PrevTab => out.push_str("previous_tab"),
+        .LastTab => out.push_str("last_tab"),
+        .SelectTab(idx) => {
+            if idx == std.u64.MAX {
+                return .None
+            }
+            out.push_str("goto_tab:")
+            out.push_u64(idx + 1u64)
+        },
+        .MoveTabLeft => out.push_str("move_tab:-1"),
+        .MoveTabRight => out.push_str("move_tab:1"),
+        .MoveTabBy(v) => {
+            out.push_str("move_tab:")
+            cli_push_i32(mut out, v)
+        },
+        .MoveTabToNewWindow => out.push_str("move_tab_to_new_window"),
+        .ToggleTabOverview => out.push_str("toggle_tab_overview"),
+        .SplitRight => out.push_str("new_split:right"),
+        .SplitDown => out.push_str("new_split:down"),
+        .SplitLeft => out.push_str("new_split:left"),
+        .SplitUp => out.push_str("new_split:up"),
+        .SplitAuto => out.push_str("new_split:auto"),
+        .FocusLeft => out.push_str("goto_split:left"),
+        .FocusRight => out.push_str("goto_split:right"),
+        .FocusUp => out.push_str("goto_split:up"),
+        .FocusDown => out.push_str("goto_split:down"),
+        .FocusPrevPane => out.push_str("goto_split:previous"),
+        .FocusNextPane => out.push_str("goto_split:next"),
+        .GotoWindowPrev => out.push_str("goto_window:previous"),
+        .GotoWindowNext => out.push_str("goto_window:next"),
+        .EqualizeSplits => out.push_str("equalize_splits"),
+        .ToggleZoom => out.push_str("toggle_split_zoom"),
+        .ToggleReadonly => out.push_str("toggle_readonly"),
+        .ResizeLeft => out.push_str("resize_split:left"),
+        .ResizeRight => out.push_str("resize_split:right"),
+        .ResizeUp => out.push_str("resize_split:up"),
+        .ResizeDown => out.push_str("resize_split:down"),
+        .ResizeSplitBy(amount, code) => {
+            out.push_str("resize_split:")
+            match code {
+                0u8 => out.push_str("left"),
+                1u8 => out.push_str("right"),
+                2u8 => out.push_str("up"),
+                _ => out.push_str("down"),
+            }
+            out.push_byte(',')
+            out.push_u64(amount.to_u64())
+        },
+        .ResetWindowSize => out.push_str("reset_window_size"),
+        .NewWindow => out.push_str("new_window"),
+        .ToggleQuickTerminal => out.push_str("toggle_quick_terminal"),
+        .ToggleMaximize => out.push_str("toggle_maximize"),
+        .ToggleFullscreen => out.push_str("toggle_fullscreen"),
+        .ToggleWindowDecorations => out.push_str("toggle_window_decorations"),
+        .ToggleWindowFloatOnTop => out.push_str("toggle_window_float_on_top"),
+        .ToggleSecureInput => out.push_str("toggle_secure_input"),
+        .ToggleMouseReporting => out.push_str("toggle_mouse_reporting"),
+        .ToggleVisibility => out.push_str("toggle_visibility"),
+        .ToggleBackgroundOpacity => out.push_str("toggle_background_opacity"),
+        .OpenSettings => out.push_str("open_config:os_open"),
+        .OpenPalette => out.push_str("toggle_command_palette"),
+        .OpenFind => out.push_str("start_search"),
+        .EndSearch => out.push_str("end_search"),
+        .SearchSelection => out.push_str("search_selection"),
+        .NavigateSearchPrev => out.push_str("navigate_search:previous"),
+        .NavigateSearchNext => out.push_str("navigate_search:next"),
+        .Copy => out.push_str("copy_to_clipboard:mixed"),
+        .Paste => out.push_str("paste_from_clipboard"),
+        .PasteFromSelection => out.push_str("paste_from_selection"),
+        .CopyUrl => out.push_str("copy_url_to_clipboard"),
+        .CopyTitle => out.push_str("copy_title_to_clipboard"),
+        .FontIncrease => out.push_str("increase_font_size"),
+        .FontDecrease => out.push_str("decrease_font_size"),
+        .FontReset => out.push_str("reset_font_size"),
+        .FontIncreaseBy(v) => {
+            out.push_str("increase_font_size:")
+            cli_push_decimal(mut out, v.to_i64(), 2u64)
+        },
+        .FontDecreaseBy(v) => {
+            out.push_str("decrease_font_size:")
+            cli_push_decimal(mut out, v.to_i64(), 2u64)
+        },
+        .SetFontSize(v) => {
+            out.push_str("set_font_size:")
+            cli_push_decimal(mut out, v.to_i64(), 2u64)
+        },
+        .ReloadConfig => out.push_str("reload_config"),
+        .JumpPrevPrompt => out.push_str("jump_to_prompt:-1"),
+        .JumpNextPrompt => out.push_str("jump_to_prompt:1"),
+        .JumpPromptBy(v) => {
+            out.push_str("jump_to_prompt:")
+            cli_push_i32(mut out, v)
+        },
+        .ClearScrollback => out.push_str("clear_screen"),
+        .SelectAll => out.push_str("select_all"),
+        .ScrollToTop => out.push_str("scroll_to_top"),
+        .ScrollToBottom => out.push_str("scroll_to_bottom"),
+        .ScrollToSelection => out.push_str("scroll_to_selection"),
+        .ScrollToRow(r) => {
+            out.push_str("scroll_to_row:")
+            out.push_u64(r)
+        },
+        .ScrollPageUp => out.push_str("scroll_page_up"),
+        .ScrollPageDown => out.push_str("scroll_page_down"),
+        .ScrollPageFractional(v) => {
+            out.push_str("scroll_page_fractional:")
+            cli_push_decimal(mut out, v.to_i64(), 3u64)
+        },
+        .ScrollPageLines(v) => {
+            out.push_str("scroll_page_lines:")
+            cli_push_i32(mut out, v)
+        },
+        .PromptSurfaceTitle => out.push_str("prompt_surface_title"),
+        .PromptTabTitle => out.push_str("prompt_tab_title"),
+        .PromptWindowTitle => out.push_str("prompt_window_title"),
+        .Inspector(code) => match code {
+            1u8 => out.push_str("inspector:show"),
+            2u8 => out.push_str("inspector:hide"),
+            _ => out.push_str("inspector:toggle"),
+        },
+        .ShowGtkInspector => out.push_str("show_gtk_inspector"),
+        .ShowOnScreenKeyboard => out.push_str("show_on_screen_keyboard"),
+        .Reset => out.push_str("reset"),
+        .CheckForUpdates => out.push_str("check_for_updates"),
+        .Undo => out.push_str("undo"),
+        .Redo => out.push_str("redo"),
+        .EndKeySequence => out.push_str("end_key_sequence"),
+        .DeactivateKeyTable => out.push_str("deactivate_key_table"),
+        .DeactivateAllKeyTables => out.push_str("deactivate_all_key_tables"),
+        .Crash => out.push_str("crash"),
+        .SendText(_)
+        | .SendCsi(_)
+        | .SendEsc(_)
+        | .SendCursorKey(_)
+        | .SearchText(_)
+        | .AdjustSelection(_)
+        | .WriteScrollbackFile(_)
+        | .WriteScreenFile(_)
+        | .WriteSelectionFile(_)
+        | .SetSurfaceTitle(_)
+        | .SetTabTitle(_)
+        | .SetWindowTitle(_)
+        | .ActivateKeyTable(_)
+        | .ActivateKeyTableOnce(_) => return .None,
+    }
+    .Some(out.into_str_lossy())
+}
+
+priv fn bt_action_with_params(action: BtAction, send_texts: [str]) -> Option<str> {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    match action {
+        .SendText(idx) => {
+            if idx >= send_texts.len() {
+                return .None
+            }
+            out.push_str("text:")
+            cli_push_escaped_bytes(mut out, send_texts[idx], CliEscapeMode.KeybindText)
+            return .Some(out.into_str_lossy())
+        },
+        .SendCsi(idx) | .SendEsc(idx) | .SendCursorKey(idx) => {
+            if idx >= send_texts.len() {
+                return .None
+            }
+            if action is .SendCsi(_) {
+                out.push_str("csi:")
+            } else if action is .SendEsc(_) {
+                out.push_str("esc:")
+            } else {
+                out.push_str("cursor_key:")
+            }
+            cli_push_escaped_bytes(mut out, send_texts[idx], CliEscapeMode.KeybindText)
+            return .Some(out.into_str_lossy())
+        },
+        .SearchText(idx) | .SetSurfaceTitle(idx) | .SetTabTitle(idx) | .SetWindowTitle(idx) => {
+            if idx >= send_texts.len() {
+                return .None
+            }
+            if action is .SearchText(_) {
+                out.push_str("search:")
+            } else if action is .SetSurfaceTitle(_) {
+                out.push_str("set_surface_title:")
+            } else if action is .SetTabTitle(_) {
+                out.push_str("set_tab_title:")
+            } else {
+                out.push_str("set_window_title:")
+            }
+            cli_push_escaped_bytes(mut out, send_texts[idx], CliEscapeMode.KeybindText)
+            return .Some(out.into_str_lossy())
+        },
+        .AdjustSelection(idx) | .WriteScrollbackFile(idx) | .WriteScreenFile(idx) | .WriteSelectionFile(idx) => {
+            if idx >= send_texts.len() {
+                return .None
+            }
+            if action is .AdjustSelection(_) {
+                out.push_str("adjust_selection:")
+            } else if action is .WriteScrollbackFile(_) {
+                out.push_str("write_scrollback_file:")
+            } else if action is .WriteScreenFile(_) {
+                out.push_str("write_screen_file:")
+            } else {
+                out.push_str("write_selection_file:")
+            }
+            out.push_str(send_texts[idx])
+            return .Some(out.into_str_lossy())
+        },
+        .ActivateKeyTable(idx) | .ActivateKeyTableOnce(idx) => {
+            if idx >= send_texts.len() {
+                return .None
+            }
+            if action is .ActivateKeyTable(_) {
+                out.push_str("activate_key_table:")
+            } else {
+                out.push_str("activate_key_table_once:")
+            }
+            out.push_str(send_texts[idx])
+            return .Some(out.into_str_lossy())
+        },
+        _ => {},
+    }
+    bt_action_name(action)
+}
+
+priv fn bt_fmt_cli_actions_mode(with_docs: bool) -> str needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    let docs_opt: Option<BtGhosttyDocs> = if with_docs { bt_ghostty_docs_load() } else { .None }
+    bt_fmt_cli_actions_build(with_docs, docs_opt)
+}
+
+priv fn bt_fmt_cli_actions_build(with_docs: bool, docs_opt: Option<BtGhosttyDocs>) -> str {
+    let n: u64 = BT_GHOSTTY_ACTIONS.len()
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(n * (if with_docs { 160u64 } else { 24u64 }))
+    let i: u64 = 0u64
+    while i < n {
+        let name: str = BT_GHOSTTY_ACTIONS[i]
+        out.push_str(name)
+        if with_docs {
+            out.push_str(":\n")
+            if docs_opt is .Some(docs) {
+                match bt_ghostty_docs_action(docs, name) {
+                    .Some(doc) => {
+                        let j: u64 = 0u64
+                        while j < doc.len() {
+                            let next: u64 = std.text.find_byte_in(doc, j, doc.len(), '\n')
+                            let line: str = doc[j..next]
+                            if line.len() > 0u64 {
+                                out.push_str("  ")
+                                out.push_str(line)
+                            }
+                            out.push_byte('\n')
+                            if next >= doc.len() {
+                                break
+                            }
+                            j = next + 1u64
+                        }
+                    },
+                    .None => {},
+                }
+            }
+            out.push_byte('\n')
+        } else {
+            out.push_byte('\n')
+        }
+        i += 1u64
+    }
+    out.into_str_lossy()
+}
+
+priv fn bt_fmt_cli_actions() -> str {
+    bt_fmt_cli_actions_build(false, .None)
+}
+
+priv fn bt_fmt_cli_keybinds_mode(km: BtKeymap, with_docs: bool) -> str {
+    let n: u64 = km.bindings.len()
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(n * 44u64)
+    let i: u64 = 0u64
+    while i < n {
+        let chord: BtChord = km.bindings[i].chord
+        let action: BtAction = km.bindings[i].action
+        if bt_fmt_chord(chord) is .Some(chord_str) {
+            if bt_action_with_params(action, km.send_texts.view_of()) is .Some(name) {
+                out.push_str("keybind = ")
+                out.push_str(chord_str)
+                out.push_byte('=')
+                out.push_str(name)
+                out.push_byte('\n')
+                if with_docs {
+                    out.push_byte('\n')
+                }
+            }
+        }
+        i += 1u64
+    }
+    out.into_str_lossy()
+}
+
+priv fn bt_fmt_cli_keybinds(km: BtKeymap) -> str {
+    bt_fmt_cli_keybinds_mode(km, false)
+}
+
+priv fn bt_fmt_cli_show_config(cfg: BtConfig, include_defaults: bool, defaults: BtConfig) -> str {
+    cfg_render_toml_filtered(cfg, include_defaults, defaults)
+}
+
+pub fn bt_cli_load_cfg(parsed: DmArgs) -> BtConfig needs { std.sys.Env, std.sys.Fs } {
+    let cfg_path: str = match parsed.config_path {
+        .Some(p) => p.clone(),
+        .None => match cio_default_config_path() {
+            .Some(p) => p,
+            .None => "",
+        },
+    }
+    if cfg_path.is_empty() || !cio_path_exists(cfg_path) {
+        let cfg: BtConfig = cfg_default()
+        let warnings: Vec<str> = Vec.new<str>()
+        let i: u64 = 0u64
+        while i < parsed.cli_overrides.len() {
+            cfg_cli_override(mut cfg, parsed.cli_overrides[i].0, parsed.cli_overrides[i].1, mut warnings)
+            i += 1u64
+        }
+        return cfg
+    }
+    let (loaded, _) = cio_load(cfg_path)
+    let cfg: BtConfig = loaded
+    let warnings: Vec<str> = Vec.new<str>()
+    let i: u64 = 0u64
+    while i < parsed.cli_overrides.len() {
+        cfg_cli_override(mut cfg, parsed.cli_overrides[i].0, parsed.cli_overrides[i].1, mut warnings)
+        i += 1u64
+    }
+    cfg
+}
+
+priv fn bt_u64_str(v: u64) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(20u64)
+    out.push_u64(v)
+    out.into_str_lossy()
+}
+
+priv fn bt_ssh_cache_path() -> Option<str> needs { std.sys.Env } {
+    if std.sys.Env.var_non_empty("XDG_CACHE_HOME") is .Some(x) {
+        return .Some(cio_join_rel(x, "bloodtty/ssh-cache", '/'))
+    }
+    if std.sys.Env.var_non_empty("HOME") is .Some(h) {
+        if std.os.target() is .MacOs {
+            return .Some(cio_join_rel(h, "Library/Caches/bloodtty/ssh-cache", '/'))
+        }
+        return .Some(cio_join_rel(h, ".cache/bloodtty/ssh-cache", '/'))
+    }
+    .None
+}
+
+priv fn bt_ssh_cache_load(path: str) -> Vec<BtSshCacheEntry> needs { std.sys.Fs } {
+    let out: Vec<BtSshCacheEntry> = Vec.new<BtSshCacheEntry>()
+    let loaded: Option<std.bytes.Bytes> = try {
+        .Some(std.sys.Fs.read_regular_bounded(path, 65_536u64)?)
+    } catch {
+        std.sys.IoError { .. } => .None,
+    }
+    match loaded {
+        .Some(bytes) => {
+            let text: str = bytes.into_str_lossy()
+            let lines: Vec<str> = std.text.lines(text)
+            let i: u64 = 0u64
+            while i < lines.len() {
+                let line: str = lines[i]
+                let tab: u64 = std.text.find_byte_in(line, 0u64, line.len(), '\t')
+                if tab > 0u64 && tab < line.len() {
+                    let dest: str = line[0u64..tab].trim()
+                    let rest: str = line[(tab + 1u64)..line.len()].trim()
+                    let tab2: u64 = std.text.find_byte_in(rest, 0u64, rest.len(), '\t')
+                    let ts: str = if tab2 < rest.len() {
+                        rest[0u64..tab2].trim()
+                    } else {
+                        rest
+                    }
+                    let ver_raw: str = if tab2 < rest.len() {
+                        rest[(tab2 + 1u64)..rest.len()].trim()
+                    } else {
+                        ""
+                    }
+                    let parsed: Option<i64> = try {
+                        .Some(std.text.parse_i64(ts)?)
+                    } catch {
+                        std.Malformed { .. } => .None,
+                        std.Overflow { .. } => .None,
+                    }
+                    let parsed_ver: Option<i64> = if ver_raw.len() == 0u64 {
+                        .Some(0i64)
+                    } else {
+                        try {
+                            .Some(std.text.parse_i64(ver_raw)?)
+                        } catch {
+                            std.Malformed { .. } => .None,
+                            std.Overflow { .. } => .None,
+                        }
+                    }
+                    if parsed is .Some(added) && parsed_ver is .Some(version) && version >= 0i64 {
+                        out.push(BtSshCacheEntry { dest: dest.clone(), added, version })
+                    }
+                }
+                i += 1u64
+            }
+        },
+        .None => {},
+    }
+    out
+}
+
+priv fn bt_ssh_cache_save(path: str, entries: Vec<BtSshCacheEntry>) -> bool needs { std.sys.Fs } {
+    let last_slash: u64 = path.len()
+    let scanning: bool = true
+    while scanning && last_slash > 0u64 {
+        if path.byte(last_slash - 1u64) == '/' {
+            scanning = false
+        } else {
+            last_slash = last_slash - 1u64
+        }
+    }
+    if last_slash > 1u64 && last_slash <= path.len() {
+        let _ = try {
+            std.sys.Fs.make_dir_all(path[0u64..(last_slash - 1u64)])?
+            true
+        } catch {
+            std.sys.IoError { .. } => false,
+        }
+    }
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(entries.len() * 40u64)
+    let i: u64 = 0u64
+    while i < entries.len() {
+        out.push_str(entries[i].dest)
+        out.push_byte('\t')
+        out.push_u64(entries[i].added.to_u64())
+        out.push_byte('\t')
+        out.push_u64(entries[i].version.to_u64())
+        out.push_byte('\n')
+        i += 1u64
+    }
+    try {
+        std.sys.Fs.write_atomic(path, out.view_of())?
+        true
+    } catch {
+        std.sys.IoError { .. } => false,
+    }
+}
+
+priv fn bt_now_epoch() -> i64 needs { std.sys.Clock } {
+    std.time.wall_ns() / 1_000_000_000i64
+}
+
+priv fn bt_fmt_epoch_iso(epoch: i64) -> str {
+    if epoch < -9_223_372_036i64 || epoch > 9_223_372_036i64 {
+        return bt_u64_str(epoch.to_u64())
+    }
+    std.time.format_rfc3339(std.time.Timestamp { ns: epoch * 1_000_000_000i64 })
+}
+
+priv fn bt_parse_ssh_duration(raw: str) -> Option<i64> {
+    let s: str = raw.trim()
+    let n: u64 = s.len()
+    if n == 0u64 {
+        return .None
+    }
+    let last: u8 = std.text.ascii_lower(s.byte(n - 1u64))
+    let num_len: u64 = if last == 's' || last == 'm' || last == 'h' || last == 'd' || last == 'w' || last == 'y' {
+        n - 1u64
+    } else {
+        n
+    }
+    if num_len == 0u64 {
+        return .None
+    }
+    let mult: i64 = if last == 'm' {
+        60i64
+    } else if last == 'h' {
+        3600i64
+    } else if last == 'd' {
+        86_400i64
+    } else if last == 'w' {
+        604_800i64
+    } else if last == 'y' {
+        31_536_000i64
+    } else {
+        1i64
+    }
+    match km_parse_scaled(s[0u64..num_len], 0u64) {
+        .Some(v) => if v > 0i64 { .Some(v * mult) } else { .None },
+        .None => .None,
+    }
+}
+
+priv fn bt_ssh_split_dest(dest: str) -> (str, Option<str>) {
+    let at: u64 = std.text.find_byte_in(dest, 0u64, dest.len(), '@')
+    let hostport: str = if at < dest.len() {
+        dest[(at + 1u64)..dest.len()]
+    } else {
+        dest
+    }
+    let n: u64 = hostport.len()
+    if n > 0u64 && hostport.byte(0u64) == '[' {
+        let close: u64 = std.text.find_byte_in(hostport, 0u64, n, ']')
+        if close < n {
+            let host: str = hostport[0u64..(close + 1u64)].clone()
+            if close + 2u64 < n && hostport.byte(close + 1u64) == ':' {
+                return (host, .Some(hostport[(close + 2u64)..n].clone()))
+            }
+            return (host, .None)
+        }
+    }
+    let colon: u64 = std.text.find_byte_in(hostport, 0u64, n, ':')
+    if colon < n {
+        return (hostport[0u64..colon].clone(), .Some(hostport[(colon + 1u64)..n].clone()))
+    }
+    (hostport.clone(), .None)
+}
+
+priv fn bt_ssh_cache_matches(entry_dest: str, query: str) -> bool {
+    if entry_dest == query {
+        return true
+    }
+    let at: u64 = std.text.find_byte_in(query, 0u64, query.len(), '@')
+    if at < query.len() {
+        return false
+    }
+    let (qh, qp): (str, Option<str>) = bt_ssh_split_dest(query)
+    let (eh, ep): (str, Option<str>) = bt_ssh_split_dest(entry_dest)
+    if qp is .Some(qport) {
+        if ep is .Some(eport) {
+            return qh.eq_ignore_ascii_case(eh) && qport == eport
+        }
+        return false
+    }
+    qh.eq_ignore_ascii_case(eh)
+}
+
+priv fn bt_ssh_cache_print(entries: Vec<BtSshCacheEntry>) -> str needs { std.sys.Clock } {
+    let now: i64 = bt_now_epoch()
+    let width: u64 = 0u64
+    let i: u64 = 0u64
+    while i < entries.len() {
+        if entries[i].dest.len() > width {
+            width = entries[i].dest.len()
+        }
+        i += 1u64
+    }
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(entries.len() * 64u64)
+    i = 0u64
+    while i < entries.len() {
+        out.push_str(entries[i].dest)
+        let pad: u64 = width - entries[i].dest.len() + 2u64
+        let k: u64 = 0u64
+        while k < pad {
+            out.push_byte(' ')
+            k += 1u64
+        }
+        out.push_str(bt_fmt_epoch_iso(entries[i].added))
+        if entries[i].added > 0i64 && now >= entries[i].added && (now - entries[i].added) < 120i64 {
+            out.push_str(" (now)")
+        }
+        out.push_byte('\n')
+        i += 1u64
+    }
+    out.into_str_lossy()
+}
+
+priv fn bt_run_ssh_cache(parsed: DmArgs) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Clock } {
+    let .Some(path) = bt_ssh_cache_path() else {
+        dm_write_stderr("bloodtty: no cache directory available\n")
+        return 1u8
+    }
+    let action: u8 = 0u8
+    let target: Option<str> = .None
+    let positional: Option<str> = .None
+    let i: u64 = 0u64
+    while i < parsed.cli_tail.len() {
+        let arg: str = parsed.cli_tail[i]
+        if arg == "--help" {
+            return if dm_write_stdout(bt_cli_action_help(BtCliCmd.SshCache)) { 0u8 } else { 1u8 }
+        } else if arg == "--clear" {
+            if action != 0u8 {
+                dm_write_stderr("bloodtty: ssh-cache accepts at most one action\n")
+                return 2u8
+            }
+            action = 4u8
+        } else if arg.starts_with("--add=") || arg == "--add" || arg.starts_with("--remove=") || arg == "--remove" || arg.starts_with("--prune=") || arg == "--prune" {
+            let want: u8 = if arg.starts_with("--add") {
+                1u8
+            } else if arg.starts_with("--remove") {
+                2u8
+            } else {
+                3u8
+            }
+            if action != 0u8 {
+                dm_write_stderr("bloodtty: ssh-cache accepts at most one action\n")
+                return 2u8
+            }
+            let eq: u64 = std.text.find_byte_in(arg, 0u64, arg.len(), '=')
+            if eq < arg.len() {
+                action = want
+                target = .Some(arg[(eq + 1u64)..arg.len()].clone())
+            } else if i + 1u64 < parsed.cli_tail.len() {
+                action = want
+                target = .Some(parsed.cli_tail[i + 1u64].clone())
+                i += 1u64
+            } else {
+                dm_write_stderr(std.text.concat("bloodtty: missing value for ", std.text.concat(arg, "\n")))
+                return 2u8
+            }
+        } else if arg.len() > 0u64 && arg.byte(0u64) == '-' {
+            dm_write_stderr(std.text.concat("bloodtty: unknown ssh-cache option: ", std.text.concat(arg, "\n")))
+            return 2u8
+        } else {
+            if positional is .Some(_) {
+                dm_write_stderr("bloodtty: ssh-cache accepts at most one destination\n")
+                return 2u8
+            }
+            positional = .Some(arg.clone())
+        }
+        i += 1u64
+    }
+    if action != 0u8 && positional is .Some(_) {
+        dm_write_stderr("bloodtty: cannot combine an ssh-cache action with a destination query\n")
+        return 2u8
+    }
+    let entries: Vec<BtSshCacheEntry> = bt_ssh_cache_load(path)
+    if action == 4u8 {
+        let empty: Vec<BtSshCacheEntry> = Vec.new<BtSshCacheEntry>()
+        if !bt_ssh_cache_save(path, empty) {
+            dm_write_stderr("bloodtty: failed to write ssh cache\n")
+            return 1u8
+        }
+        return 0u8
+    }
+    if action == 1u8 || action == 2u8 {
+        let .Some(dest) = target else {
+            dm_write_stderr("bloodtty: ssh-cache action requires a destination\n")
+            return 2u8
+        }
+        if !bt_ssh_valid_dest(dest) {
+            dm_write_stderr("bloodtty: invalid ssh-cache destination\n")
+            return 2u8
+        }
+        let next: Vec<BtSshCacheEntry> = Vec.new<BtSshCacheEntry>()
+        if action == 1u8 {
+            let replaced: bool = false
+            let j: u64 = 0u64
+            while j < entries.len() {
+                if entries[j].dest == dest {
+                    next.push(BtSshCacheEntry { dest: dest.clone(), added: bt_now_epoch(), version: BT_SSH_CACHE_VERSION })
+                    replaced = true
+                } else {
+                    next.push(BtSshCacheEntry { dest: entries[j].dest.clone(), added: entries[j].added, version: entries[j].version })
+                }
+                j += 1u64
+            }
+            if !replaced {
+                next.push(BtSshCacheEntry { dest: dest.clone(), added: bt_now_epoch(), version: BT_SSH_CACHE_VERSION })
+            }
+        } else {
+            let j: u64 = 0u64
+            while j < entries.len() {
+                if entries[j].dest != dest {
+                    next.push(BtSshCacheEntry { dest: entries[j].dest.clone(), added: entries[j].added, version: entries[j].version })
+                }
+                j += 1u64
+            }
+        }
+        if !bt_ssh_cache_save(path, next) {
+            dm_write_stderr("bloodtty: failed to write ssh cache\n")
+            return 1u8
+        }
+        return 0u8
+    }
+    if action == 3u8 {
+        let .Some(dur_raw) = target else {
+            dm_write_stderr("bloodtty: --prune requires a duration\n")
+            return 2u8
+        }
+        let .Some(dur) = bt_parse_ssh_duration(dur_raw) else {
+            dm_write_stderr(std.text.concat("bloodtty: invalid duration: ", std.text.concat(dur_raw, "\n")))
+            return 2u8
+        }
+        let now: i64 = bt_now_epoch()
+        let next: Vec<BtSshCacheEntry> = Vec.new<BtSshCacheEntry>()
+        let pruned: u64 = 0u64
+        let j: u64 = 0u64
+        while j < entries.len() {
+            let cutoff: i64 = now - dur
+            if entries[j].added > 0i64 && entries[j].added < cutoff {
+                pruned += 1u64
+            } else {
+                next.push(BtSshCacheEntry { dest: entries[j].dest.clone(), added: entries[j].added, version: entries[j].version })
+            }
+            j += 1u64
+        }
+        if !bt_ssh_cache_save(path, next) {
+            dm_write_stderr("bloodtty: failed to write ssh cache\n")
+            return 1u8
+        }
+        let msg: str = "Pruned cache entries: ${pruned}\n"
+        let _ = dm_write_stdout(msg)
+        return 0u8
+    }
+    let filtered: Vec<BtSshCacheEntry> = Vec.new<BtSshCacheEntry>()
+    let j: u64 = 0u64
+    while j < entries.len() {
+        let keep: bool = match positional {
+            .Some(q) => bt_ssh_cache_matches(entries[j].dest, q),
+            .None => true,
+        }
+        if keep {
+            filtered.push(BtSshCacheEntry { dest: entries[j].dest.clone(), added: entries[j].added, version: entries[j].version })
+        }
+        j += 1u64
+    }
+    if positional is .Some(_) && filtered.len() == 0u64 {
+        return 1u8
+    }
+    let out: str = bt_ssh_cache_print(filtered)
+    if dm_write_stdout(out) { 0u8 } else { 1u8 }
+}
+
+priv fn bt_ssh_parse_bool(raw: str) -> Option<bool> {
+    if raw.eq_ignore_ascii_case("true") || raw == "1" || raw.eq_ignore_ascii_case("yes") {
+        .Some(true)
+    } else if raw.eq_ignore_ascii_case("false") || raw == "0" || raw.eq_ignore_ascii_case("no") {
+        .Some(false)
+    } else {
+        .None
+    }
+}
+
+priv fn bt_ssh_valid_dest(dest: str) -> bool {
+    if dest.len() == 0u64 {
+        return false
+    }
+    let i: u64 = 0u64
+    while i < dest.len() {
+        let b: u8 = dest.byte(i)
+        if b <= 0x20u8 || b >= 0x7Fu8 {
+            return false
+        }
+        i += 1u64
+    }
+    true
+}
+
+priv fn bt_ssh_opt_takes_arg(c: u8) -> bool {
+    std.text.find_byte_in(BT_SSH_ARG_OPTS, 0u64, BT_SSH_ARG_OPTS.len(), c) < BT_SSH_ARG_OPTS.len()
+}
+
+priv fn bt_ssh_dest_index(args: [str]) -> Option<u64> {
+    let n: u64 = args.len()
+    let i: u64 = 0u64
+    while i < n {
+        let a: str = args[i]
+        if a.len() == 0u64 || a.byte(0u64) != '-' || a == "-" {
+            return .Some(i)
+        }
+        if a == "--" {
+            if i + 1u64 < n {
+                return .Some(i + 1u64)
+            }
+            return .None
+        }
+        let next_i: u64 = i + 1u64
+        if a.len() > 1u64 && a.byte(1u64) != '-' {
+            let j: u64 = 1u64
+            while j < a.len() {
+                let c: u8 = a.byte(j)
+                if bt_ssh_opt_takes_arg(c) {
+                    if j + 1u64 == a.len() {
+                        next_i = i + 2u64
+                    }
+                    break
+                }
+                j += 1u64
+            }
+        }
+        i = next_i
+    }
+    .None
+}
+
+priv fn bt_ssh_prefix_has_flag(args: [str], end: u64, flags: str) -> bool {
+    let limit: u64 = if end > args.len() { args.len() } else { end }
+    let i: u64 = 0u64
+    while i < limit {
+        let a: str = args[i]
+        if a == "--" {
+            break
+        }
+        if a.len() > 1u64 && a.byte(0u64) == '-' && a.byte(1u64) != '-' {
+            let j: u64 = 1u64
+            while j < a.len() {
+                let c: u8 = a.byte(j)
+                if std.text.find_byte_in(flags, 0u64, flags.len(), c) < flags.len() {
+                    return true
+                }
+                if bt_ssh_opt_takes_arg(c) {
+                    if j + 1u64 == a.len() {
+                        i += 1u64
+                    }
+                    break
+                }
+                j += 1u64
+            }
+        }
+        i += 1u64
+    }
+    false
+}
+
+priv fn bt_ssh_opt_is_control(opt: str) -> bool {
+    let low: str = std.text.ascii_lower_str(opt.trim())
+    low.starts_with("controlmaster") || low.starts_with("controlpath") || low.starts_with("controlpersist")
+}
+
+priv fn bt_ssh_explicit_control(args: [str], end: u64) -> bool {
+    if bt_ssh_prefix_has_flag(args, end, "MOSG") {
+        return true
+    }
+    let limit: u64 = if end > args.len() { args.len() } else { end }
+    let i: u64 = 0u64
+    while i < limit {
+        let a: str = args[i]
+        if a == "--" {
+            break
+        }
+        if a == "-o" {
+            if i + 1u64 < limit && bt_ssh_opt_is_control(args[i + 1u64]) {
+                return true
+            }
+            i += 2u64
+        } else if a.starts_with("-o") && a.len() > 2u64 {
+            if bt_ssh_opt_is_control(a[2u64..a.len()]) {
+                return true
+            }
+            i += 1u64
+        } else if a.len() > 1u64 && a.byte(0u64) == '-' && a.byte(1u64) != '-' {
+            let jump: u64 = 1u64
+            let j: u64 = 1u64
+            while j < a.len() {
+                let c: u8 = a.byte(j)
+                if bt_ssh_opt_takes_arg(c) {
+                    if j + 1u64 == a.len() {
+                        jump = 2u64
+                    }
+                    break
+                }
+                j += 1u64
+            }
+            i += jump
+        } else {
+            i += 1u64
+        }
+    }
+    false
+}
+
+priv fn bt_ssh_remote_env_blocked(args: [str], limit_in: u64) -> bool {
+    let limit: u64 = if limit_in > args.len() { args.len() } else { limit_in }
+    let i: u64 = 0u64
+    while i < limit {
+        let a: str = args[i]
+        let opt: str = if a == "-o" && i + 1u64 < limit {
+            i += 1u64
+            args[i].clone()
+        } else if a.starts_with("-o") && a.len() > 2u64 {
+            a[2u64..a.len()].clone()
+        } else {
+            ""
+        }
+        if opt.len() > 0u64 {
+            let low: str = std.text.ascii_lower_str(opt.trim())
+            if low.starts_with("remotecommand") || low.starts_with("requesttty") {
+                return true
+            }
+        }
+        i += 1u64
+    }
+    false
+}
+
+priv fn bt_ssh_parse_g_lines(text: str) -> BtSshGConfig {
+    let g: BtSshGConfig = BtSshGConfig {}
+    let lines: Vec<str> = std.text.lines(text)
+    let i: u64 = 0u64
+    while i < lines.len() {
+        let line: str = lines[i]
+        let sp: u64 = std.text.find_byte_in(line, 0u64, line.len(), ' ')
+        if sp > 0u64 && sp < line.len() {
+            let key: str = line[0u64..sp].trim()
+            let val: str = line[(sp + 1u64)..line.len()].trim()
+            if key == "hostname" {
+                g.host = val.clone()
+            } else if key == "user" {
+                g.user = val.clone()
+            } else if key == "port" {
+                g.port = val.clone()
+            } else if key == "controlmaster" {
+                g.controlmaster = std.text.ascii_lower_str(val)
+            } else if key == "controlpath" {
+                g.controlpath = val.clone()
+            } else if key == "controlpersist" {
+                g.controlpersist = std.text.ascii_lower_str(val)
+            } else if key == "serveraliveinterval" {
+                g.serveraliveinterval = val.clone()
+            } else if key == "serveralivecountmax" {
+                g.serveralivecountmax = val.clone()
+            }
+        }
+        i += 1u64
+    }
+    g
+}
+
+priv fn bt_ssh_g_config(ssh_path: str, args: [str], dest_idx: u64) -> Option<BtSshGConfig> needs { std.sys.Process } {
+    if dest_idx >= args.len() {
+        return .None
+    }
+    let cmd_args: Vec<str> = Vec.new<str>()
+    cmd_args.push("-G")
+    let j: u64 = 0u64
+    while j < dest_idx {
+        cmd_args.push(args[j].clone())
+        j += 1u64
+    }
+    cmd_args.push(args[dest_idx].clone())
+    let cmd: std.sys.Command = std.sys.Command {
+        program: ssh_path.clone(),
+        args: cmd_args,
+        cwd: "",
+        stdout: std.sys.Stream.Capture,
+        stderr: std.sys.Stream.Capture,
+        timeout_ns: 5_000_000_000u64,
+    }
+    let out_opt: Option<std.sys.Output> = try {
+        .Some(std.sys.Process.run_status(cmd)?)
+    } catch {
+        std.sys.IoError { .. } => .None,
+    }
+    let .Some(out) = out_opt else { return .None }
+    let ok: bool = match out.status {
+        std.sys.Exit.Code { code } => code == 0u8,
+        _ => false,
+    }
+    if !ok {
+        return .None
+    }
+    .Some(bt_ssh_parse_g_lines(out.stdout))
+}
+
+priv fn bt_ssh_default_binary() -> str needs { std.sys.Env, std.sys.Fs } {
+    match std.sys.which("ssh", std.sys.WhichMode.BinaryOnly) {
+        .Some(p) => p,
+        .None => BT_SSH_DEFAULT_BINARY,
+    }
+}
+
+priv fn bt_ssh_cache_entry_current(entry: BtSshCacheEntry) -> bool {
+    entry.version == BT_SSH_CACHE_VERSION
+}
+
+priv fn bt_ssh_cache_hit(enabled: bool, dest: str) -> bool needs { std.sys.Env, std.sys.Fs } {
+    if !enabled || !bt_ssh_valid_dest(dest) {
+        return false
+    }
+    let .Some(path) = bt_ssh_cache_path() else { return false }
+    let entries: Vec<BtSshCacheEntry> = bt_ssh_cache_load(path)
+    let i: u64 = 0u64
+    while i < entries.len() {
+        if entries[i].dest == dest && bt_ssh_cache_entry_current(entries[i]) {
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+priv fn bt_ssh_cache_commit(enabled: bool, dest: str) -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Clock } {
+    if !enabled || !bt_ssh_valid_dest(dest) {
+        return false
+    }
+    let .Some(path) = bt_ssh_cache_path() else { return false }
+    let entries: Vec<BtSshCacheEntry> = bt_ssh_cache_load(path)
+    let now: i64 = bt_now_epoch()
+    let next: Vec<BtSshCacheEntry> = Vec.new<BtSshCacheEntry>()
+    let replaced: bool = false
+    let j: u64 = 0u64
+    while j < entries.len() {
+        if entries[j].dest == dest {
+            next.push(BtSshCacheEntry { dest: dest.clone(), added: now, version: BT_SSH_CACHE_VERSION })
+            replaced = true
+        } else {
+            next.push(BtSshCacheEntry { dest: entries[j].dest.clone(), added: entries[j].added, version: entries[j].version })
+        }
+        j += 1u64
+    }
+    if !replaced {
+        next.push(BtSshCacheEntry { dest: dest.clone(), added: now, version: BT_SSH_CACHE_VERSION })
+    }
+    bt_ssh_cache_save(path, next)
+}
+
+priv fn bt_ssh_raw_from_strs(words: Vec<str>) -> std.sys.RawCommand {
+    let argv: Vec<std.bytes.Bytes> = Vec.with_capacity<std.bytes.Bytes>(words.len())
+    let i: u64 = 0u64
+    while i < words.len() {
+        let b: std.bytes.Bytes = std.bytes.Bytes.with_capacity(words[i].len())
+        b.push_str(words[i].clone())
+        argv.push(move b)
+        i += 1u64
+    }
+    std.sys.RawCommand.new(move argv)
+}
+
+priv fn bt_ssh_exit_u8(exit: std.sys.Exit) -> u8 {
+    match exit {
+        std.sys.Exit.Code { code } => code,
+        std.sys.Exit.Signal { number } => if number <= 127u8 { 128u8 + number } else { 255u8 },
+        std.sys.Exit.Unknown => 1u8,
+    }
+}
+
+priv fn bt_ssh_run_inherit(argv_words: Vec<str>) -> u8 needs { std.sys.Process, std.sys.Stdio } {
+    let raw: std.sys.RawCommand = bt_ssh_raw_from_strs(argv_words)
+    let opts: std.sys.SpawnOptions = std.sys.SpawnOptions {
+        stdin: std.sys.StdinMode.Inherit,
+        stdout: std.sys.Stream.Inherit,
+        stderr: std.sys.Stream.Inherit,
+        own_group: false,
+        reset_sigpipe: false,
+    }
+    let exit_opt: Option<std.sys.Exit> = try {
+        .Some(std.sys.run_raw_inherit(raw, opts)?)
+    } catch {
+        std.sys.IoError { .. } => .None,
+    }
+    let .Some(exit) = exit_opt else {
+        dm_write_stderr("bloodtty: failed to run ssh\n")
+        return 1u8
+    }
+    bt_ssh_exit_u8(exit)
+}
+
+priv fn bt_ssh_is_tty_arg(raw: str) -> bool {
+    let n: u64 = raw.len()
+    if n < 2u64 || raw.byte(0u64) != '-' {
+        return false
+    }
+    let i: u64 = 1u64
+    while i < n {
+        let b: u8 = raw.byte(i)
+        if b != 't' && b != 'T' {
+            return false
+        }
+        i += 1u64
+    }
+    true
+}
+
+priv fn bt_ssh_is_request_tty_opt(raw: str) -> bool {
+    let t: str = std.text.ascii_lower_str(raw.trim())
+    t.starts_with("requesttty=")
+}
+
+priv fn bt_ssh_preflight_args(args: [str], dest_idx: u64) -> Vec<str> {
+    let out: Vec<str> = Vec.with_capacity(args.len())
+    let j: u64 = 0u64
+    while j < dest_idx && j < args.len() {
+        let a: str = args[j]
+        if a == "-o" && j + 1u64 < dest_idx && j + 1u64 < args.len() {
+            if bt_ssh_is_request_tty_opt(args[j + 1u64]) {
+                j += 2u64
+                continue
+            }
+        }
+        if a.len() > 2u64 && a.starts_with("-o") && bt_ssh_is_request_tty_opt(a[2u64..a.len()]) {
+            j += 1u64
+            continue
+        }
+        if bt_ssh_is_tty_arg(a) {
+            j += 1u64
+            continue
+        }
+        out.push(a.clone())
+        j += 1u64
+    }
+    out
+}
+
+priv fn bt_ssh_install_terminfo(ssh_path: str, args: [str], dest_idx: u64, dest: str) -> bool needs { std.sys.Process } {
+    if dest_idx >= args.len() {
+        return false
+    }
+    let cmd_args: Vec<str> = Vec.new<str>()
+    cmd_args.push("-o")
+    cmd_args.push("BatchMode=yes")
+    cmd_args.push("-o")
+    cmd_args.push("ConnectTimeout=5")
+    let kept: Vec<str> = bt_ssh_preflight_args(args, dest_idx)
+    let j: u64 = 0u64
+    while j < kept.len() {
+        cmd_args.push(kept[j].clone())
+        j += 1u64
+    }
+    cmd_args.push(dest.clone())
+    cmd_args.push(BT_SSH_INSTALL_SCRIPT.clone())
+    let cmd: std.sys.Command = std.sys.Command {
+        program: ssh_path.clone(),
+        args: cmd_args,
+        cwd: "",
+        stdout: std.sys.Stream.Capture,
+        stderr: std.sys.Stream.Capture,
+        timeout_ns: 15_000_000_000u64,
+    }
+    let opts: std.sys.SpawnOptions = std.sys.SpawnOptions {
+        stdin: std.sys.StdinMode.Pipe,
+        stdout: std.sys.Stream.Capture,
+        stderr: std.sys.Stream.Capture,
+        own_group: false,
+        reset_sigpipe: false,
+    }
+    let spawn_opt: Option<std.sys.IoChild> = try {
+        .Some(std.sys.spawn_io(cmd, opts)?)
+    } catch {
+        std.sys.IoError { .. } => .None,
+    }
+    let .Some(child) = spawn_opt else { return false }
+    let src: std.bytes.Bytes = std.bytes.Bytes.with_capacity(BT_SSH_TERMINFO_SOURCE.len())
+    src.push_str(BT_SSH_TERMINFO_SOURCE.clone())
+    let wrote: bool = try {
+        child.write_all(src.view_of())?
+        true
+    } catch {
+        std.sys.IoError { .. } => false,
+    }
+    if !wrote {
+        std.sys.IoChild.abort(move child)
+        return false
+    }
+    let out_opt: Option<std.sys.Output> = try {
+        .Some(child.close()?)
+    } catch {
+        std.sys.IoError { .. } => .None,
+    }
+    let .Some(out) = out_opt else { return false }
+    match out.status {
+        std.sys.Exit.Code { code } => code == 0u8,
+        _ => false,
+    }
+}
+
+priv fn bt_ssh_mux_dir() -> str {
+    let id: str = match std.os.current_euid() {
+        .Some(u) => bt_u64_str(u.to_u64()),
+        .None => bt_u64_str(std.os.current_pid().to_u64()),
+    }
+    std.text.concat("/tmp/bt-ssh-", id)
+}
+
+priv fn bt_ssh_mux_path() -> Option<str> needs { std.sys.Fs } {
+    if std.os.target() is .Windows {
+        return .None
+    }
+    let dir: str = bt_ssh_mux_dir()
+    let path: str = std.text.concat(dir, "/%C")
+    if path.len() + 38u64 >= 104u64 {
+        return .None
+    }
+    let made: bool = try {
+        std.sys.Fs.create_dir_mode(dir, 448u32)?
+        true
+    } catch {
+        std.sys.IoError { kind, .. } => kind is std.sys.IoKind.Exists,
+    }
+    if !made {
+        return .None
+    }
+    let st_opt: Option<std.sys.Stat> = try {
+        .Some(std.sys.Fs.stat(dir)?)
+    } catch {
+        std.sys.IoError { .. } => .None,
+    }
+    let .Some(st) = st_opt else { return .None }
+    if !(st.kind is std.sys.FileKind.Dir) {
+        return .None
+    }
+    if st.mode != 0u16 && (st.mode & 511u16) != 448u16 {
+        return .None
+    }
+    .Some(path)
+}
+
+priv fn bt_ssh_mux_inject(ssh_path: str, args: [str], dest_idx: u64, persist: str, verbose: bool) -> Vec<str> needs { std.sys.Process, std.sys.Fs, std.sys.Stdio } {
+    let out: Vec<str> = Vec.new<str>()
+    if bt_ssh_explicit_control(args, dest_idx) {
+        if verbose {
+            dm_write_stderr("bloodtty: ssh multiplexing skipped: user Control* options present\n")
+        }
+        return out
+    }
+    let g_opt: Option<BtSshGConfig> = bt_ssh_g_config(ssh_path, args, dest_idx)
+    let .Some(g) = g_opt else {
+        if verbose {
+            dm_write_stderr("bloodtty: ssh multiplexing skipped: could not read ssh -G configuration\n")
+        }
+        return out
+    }
+    if !(g.controlmaster == "false" && (g.controlpath == "none" || g.controlpath.len() == 0u64) && g.controlpersist == "no") {
+        if verbose {
+            dm_write_stderr("bloodtty: ssh multiplexing skipped: ssh config already sets Control*\n")
+        }
+        return out
+    }
+    let path_opt: Option<str> = bt_ssh_mux_path()
+    let .Some(cpath) = path_opt else {
+        if verbose {
+            dm_write_stderr("bloodtty: ssh multiplexing unavailable: cannot prepare short private control path\n")
+        }
+        return out
+    }
+    out.push("-o")
+    out.push("ControlMaster=auto")
+    out.push("-o")
+    out.push(std.text.concat("ControlPath=", cpath))
+    let persist_val: str = if persist == "0" || persist.eq_ignore_ascii_case("no") { "no" } else { persist.clone() }
+    out.push("-o")
+    out.push(std.text.concat("ControlPersist=", persist_val))
+    if g.serveraliveinterval == "0" && g.serveralivecountmax == "3" {
+        out.push("-o")
+        out.push("ServerAliveInterval=30")
+        out.push("-o")
+        out.push("ServerAliveCountMax=3")
+    }
+    out
+}
+
+priv fn bt_ssh_run_mux_exit(ssh_path: str, pass: Vec<str>, dest_idx: u64, verbose: bool) -> u8 needs { std.sys.Process, std.sys.Fs, std.sys.Stdio } {
+    let words: Vec<str> = Vec.new<str>()
+    words.push(ssh_path.clone())
+    let j: u64 = 0u64
+    while j < dest_idx {
+        words.push(pass[j].clone())
+        j += 1u64
+    }
+    let g_opt: Option<BtSshGConfig> = bt_ssh_g_config(ssh_path, pass.view_of(), dest_idx)
+    let have_path: bool = false
+    match g_opt {
+        .Some(g) => {
+            if g.controlpath.len() > 0u64 && g.controlpath != "none" {
+                have_path = true
+            }
+        },
+        .None => {},
+    }
+    if !have_path {
+        let path_opt: Option<str> = bt_ssh_mux_path()
+        let .Some(cpath) = path_opt else {
+            dm_write_stderr("bloodtty: cannot prepare ssh control path\n")
+            return 1u8
+        }
+        words.push("-o")
+        words.push(std.text.concat("ControlPath=", cpath))
+    }
+    words.push("-o")
+    words.push("BatchMode=yes")
+    words.push("-O")
+    words.push("exit")
+    words.push(pass[dest_idx].clone())
+    if verbose {
+        dm_write_stderr("bloodtty: requesting ssh multiplexing master exit\n")
+    }
+    bt_ssh_run_inherit(words)
+}
+
+priv fn bt_ssh_remote_env_eligible(pass: [str], dest_idx_opt: Option<u64>) -> bool needs { std.sys.Stdio } {
+    if !(std.sys.Stdio.is_tty(0i32) && std.sys.Stdio.is_tty(1i32)) {
+        return false
+    }
+    let .Some(di) = dest_idx_opt else { return false }
+    if di + 1u64 < pass.len() {
+        return false
+    }
+    if bt_ssh_prefix_has_flag(pass, di, "NWOGTnfsMS") {
+        return false
+    }
+    if bt_ssh_remote_env_blocked(pass, di) {
+        return false
+    }
+    true
+}
+
+priv fn bt_ssh_check(ssh_path: str, pass: Vec<str>, dest_idx_opt: Option<u64>, terminfo: bool, cache: bool, mux: bool, persist: str) -> u8 needs { std.sys.Process, std.sys.Stdio, std.sys.Env, std.sys.Fs } {
+    let dest: str = match dest_idx_opt {
+        .Some(di) => pass[di].clone(),
+        .None => "",
+    }
+    let g_opt: Option<BtSshGConfig> = match dest_idx_opt {
+        .Some(di) => bt_ssh_g_config(ssh_path, pass.view_of(), di),
+        .None => .None,
+    }
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(768u64)
+    out.push_str("bloodtty ssh check\n")
+    out.push_str("ssh: ")
+    out.push_str(ssh_path)
+    out.push_byte('\n')
+    out.push_str("destination: ")
+    if dest.len() > 0u64 {
+        out.push_str(dest)
+    } else {
+        out.push_str("(none)")
+    }
+    out.push_byte('\n')
+    match g_opt {
+        .Some(g) => {
+            out.push_str("resolved: user=")
+            out.push_str(g.user)
+            out.push_str(" host=")
+            out.push_str(g.host)
+            out.push_str(" port=")
+            out.push_str(g.port)
+            out.push_byte('\n')
+        },
+        .None => {
+            out.push_str("resolved: unavailable\n")
+        },
+    }
+    out.push_str("terminfo: ")
+    if terminfo {
+        out.push_str("xterm-bloodtty source ready (fallback xterm-256color)\n")
+    } else {
+        out.push_str("disabled\n")
+    }
+    out.push_str("cache: ")
+    if !cache {
+        out.push_str("disabled\n")
+    } else {
+        match bt_ssh_cache_path() {
+            .Some(path) => {
+                out.push_str(path)
+                if dest.len() > 0u64 && bt_ssh_cache_hit(true, dest) {
+                    out.push_str(" (hit)\n")
+                } else {
+                    out.push_str(" (miss)\n")
+                }
+            },
+            .None => {
+                out.push_str("unavailable\n")
+            },
+        }
+    }
+    out.push_str("mux: ")
+    if mux {
+        out.push_str("opt-in enabled; persist=")
+        out.push_str(persist)
+        out.push_byte(' ')
+        match bt_ssh_mux_path() {
+            .Some(path) => {
+                out.push_str("control_path=")
+                out.push_str(path)
+            },
+            .None => {
+                out.push_str("unavailable (long path or unsafe /tmp dir)")
+            },
+        }
+        out.push_byte('\n')
+    } else {
+        out.push_str("disabled (pass --mux to opt in)\n")
+    }
+    if dm_write_stdout(out.into_str_lossy()) { 0u8 } else { 1u8 }
+}
+
+priv fn bt_ssh_args_skip_preflight(args: [str], dest_idx: u64) -> bool {
+    bt_ssh_prefix_has_flag(args, dest_idx, "GONWMSQVf")
+}
+
+priv fn bt_run_ssh(parsed: DmArgs) -> u8 needs { std.sys.Process, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock } {
+    let forward_env: bool = true
+    let terminfo: bool = true
+    let cache: bool = true
+    let verbose: bool = false
+    let mux: bool = false
+    let persist: str = "10m"
+    let mux_exit: bool = false
+    let remote_env: bool = false
+    let title: bool = false
+    let check: bool = false
+    let ssh_path: str = ""
+    let pass: Vec<str> = Vec.new<str>()
+    let stop: bool = false
+    let i: u64 = 0u64
+    while i < parsed.cli_tail.len() {
+        let arg: str = parsed.cli_tail[i]
+        if stop || arg.len() == 0u64 || arg.byte(0u64) != '-' {
+            pass.push(arg.clone())
+            stop = true
+        } else if arg == "--" {
+            stop = true
+        } else if arg == "--help" {
+            return if dm_write_stdout(bt_cli_action_help(BtCliCmd.Ssh)) { 0u8 } else { 1u8 }
+        } else if arg == "--verbose" {
+            verbose = true
+        } else if arg == "--forward-env" {
+            forward_env = true
+        } else if arg.starts_with("--forward-env=") {
+            let raw: str = arg[14u64..arg.len()]
+            let parsed_bool: Option<bool> = bt_ssh_parse_bool(raw)
+            let .Some(v) = parsed_bool else {
+                dm_write_stderr(std.text.concat("bloodtty: invalid value for --forward-env: ", std.text.concat(raw, " (expected true/false/1/0/yes/no)\n")))
+                return 2u8
+            }
+            forward_env = v
+        } else if arg == "--terminfo" {
+            terminfo = true
+        } else if arg.starts_with("--terminfo=") {
+            let raw: str = arg[11u64..arg.len()]
+            let parsed_bool: Option<bool> = bt_ssh_parse_bool(raw)
+            let .Some(v) = parsed_bool else {
+                dm_write_stderr(std.text.concat("bloodtty: invalid value for --terminfo: ", std.text.concat(raw, " (expected true/false/1/0/yes/no)\n")))
+                return 2u8
+            }
+            terminfo = v
+        } else if arg == "--cache" {
+            cache = true
+        } else if arg.starts_with("--cache=") {
+            let raw: str = arg[8u64..arg.len()]
+            let parsed_bool: Option<bool> = bt_ssh_parse_bool(raw)
+            let .Some(v) = parsed_bool else {
+                dm_write_stderr(std.text.concat("bloodtty: invalid value for --cache: ", std.text.concat(raw, " (expected true/false/1/0/yes/no)\n")))
+                return 2u8
+            }
+            cache = v
+        } else if arg == "--ssh" {
+            if i + 1u64 >= parsed.cli_tail.len() || parsed.cli_tail[i + 1u64].len() == 0u64 || parsed.cli_tail[i + 1u64].byte(0u64) == '-' {
+                dm_write_stderr("bloodtty: missing value for --ssh\n")
+                return 2u8
+            }
+            ssh_path = parsed.cli_tail[i + 1u64].clone()
+            i += 1u64
+        } else if arg.starts_with("--ssh=") {
+            let raw: str = arg[6u64..arg.len()]
+            if raw.len() == 0u64 {
+                dm_write_stderr("bloodtty: invalid value for --ssh: empty path\n")
+                return 2u8
+            }
+            ssh_path = raw.clone()
+        } else if arg == "--mux" {
+            mux = true
+        } else if arg == "--no-mux" {
+            mux = false
+        } else if arg.starts_with("--mux=") {
+            let raw: str = arg[6u64..arg.len()]
+            let parsed_bool: Option<bool> = bt_ssh_parse_bool(raw)
+            let .Some(v) = parsed_bool else {
+                dm_write_stderr(std.text.concat("bloodtty: invalid value for --mux: ", std.text.concat(raw, " (expected true/false/1/0/yes/no)\n")))
+                return 2u8
+            }
+            mux = v
+        } else if arg == "--persist" {
+            dm_write_stderr("bloodtty: missing value for --persist\n")
+            return 2u8
+        } else if arg.starts_with("--persist=") {
+            let raw: str = arg[10u64..arg.len()]
+            if raw.len() == 0u64 {
+                dm_write_stderr("bloodtty: missing value for --persist\n")
+                return 2u8
+            }
+            if raw == "0" || raw.eq_ignore_ascii_case("no") {
+                persist = "no"
+            } else if bt_parse_ssh_duration(raw) is .Some(_) {
+                persist = raw.clone()
+            } else {
+                dm_write_stderr(std.text.concat("bloodtty: invalid duration for --persist: ", std.text.concat(raw, "\n")))
+                return 2u8
+            }
+        } else if arg == "--mux-exit" {
+            mux_exit = true
+        } else if arg == "--remote-env" {
+            remote_env = true
+        } else if arg == "--no-remote-env" {
+            remote_env = false
+        } else if arg.starts_with("--remote-env=") {
+            let raw: str = arg[13u64..arg.len()]
+            let parsed_bool: Option<bool> = bt_ssh_parse_bool(raw)
+            let .Some(v) = parsed_bool else {
+                dm_write_stderr(std.text.concat("bloodtty: invalid value for --remote-env: ", std.text.concat(raw, " (expected true/false/1/0/yes/no)\n")))
+                return 2u8
+            }
+            remote_env = v
+        } else if arg == "--title" {
+            title = true
+        } else if arg.starts_with("--title=") {
+            let raw: str = arg[8u64..arg.len()]
+            let parsed_bool: Option<bool> = bt_ssh_parse_bool(raw)
+            let .Some(v) = parsed_bool else {
+                dm_write_stderr(std.text.concat("bloodtty: invalid value for --title: ", std.text.concat(raw, " (expected true/false/1/0/yes/no)\n")))
+                return 2u8
+            }
+            title = v
+        } else if arg == "--check" || arg == "--doctor" {
+            check = true
+        } else {
+            pass.push(arg.clone())
+            stop = true
+        }
+        i += 1u64
+    }
+    if ssh_path.len() == 0u64 {
+        ssh_path = bt_ssh_default_binary()
+    }
+    let dest_index_opt: Option<u64> = bt_ssh_dest_index(pass.view_of())
+    if check {
+        return bt_ssh_check(ssh_path, pass, dest_index_opt, terminfo, cache, mux, persist)
+    }
+    if mux_exit {
+        let .Some(di) = dest_index_opt else {
+            dm_write_stderr("bloodtty: --mux-exit requires a destination\n")
+            return 2u8
+        }
+        return bt_ssh_run_mux_exit(ssh_path, pass, di, verbose)
+    }
+    let target_term: str = "xterm-256color"
+    if terminfo {
+        match dest_index_opt {
+            .Some(di) => {
+                let dest: str = pass[di].clone()
+                if cache && bt_ssh_cache_hit(true, dest) {
+                    target_term = BT_SSH_TERMINFO_NAME
+                    if verbose {
+                        dm_write_stderr("bloodtty: terminfo cache hit for ${dest} (cached; skipping install)\n")
+                    }
+                } else if !bt_ssh_args_skip_preflight(pass.view_of(), di) {
+                    if verbose {
+                        dm_write_stderr("bloodtty: installing xterm-bloodtty terminfo on ${dest}\n")
+                    }
+                    if bt_ssh_install_terminfo(ssh_path, pass.view_of(), di, dest) {
+                        target_term = BT_SSH_TERMINFO_NAME
+                        if cache {
+                            let _ = bt_ssh_cache_commit(true, dest)
+                        }
+                        if verbose {
+                            dm_write_stderr("bloodtty: installed terminfo; using TERM=xterm-bloodtty\n")
+                        }
+                    } else if verbose {
+                        dm_write_stderr("bloodtty: warning: failed to install xterm-bloodtty terminfo on ${dest}; falling back to TERM=xterm-256color\n")
+                    }
+                } else if verbose {
+                    dm_write_stderr("bloodtty: skipping terminfo preflight for this ssh invocation; using TERM=xterm-256color\n")
+                }
+            },
+            .None => {
+                if verbose {
+                    dm_write_stderr("bloodtty: no ssh destination found; skipping terminfo install and using TERM=xterm-256color\n")
+                }
+            },
+        }
+    }
+    let mux_opts: Vec<str> = Vec.new<str>()
+    if mux {
+        match dest_index_opt {
+            .Some(di) => {
+                let injected: Vec<str> = bt_ssh_mux_inject(ssh_path, pass.view_of(), di, persist, verbose)
+                let k: u64 = 0u64
+                while k < injected.len() {
+                    mux_opts.push(injected[k].clone())
+                    k += 1u64
+                }
+            },
+            .None => {
+                if verbose {
+                    dm_write_stderr("bloodtty: ssh multiplexing skipped: no destination\n")
+                }
+            },
+        }
+    }
+    let final_pass: Vec<str> = Vec.new<str>()
+    if remote_env && bt_ssh_remote_env_eligible(pass.view_of(), dest_index_opt) {
+        let .Some(di) = dest_index_opt else { return 1u8 }
+        let j: u64 = 0u64
+        while j < di {
+            final_pass.push(pass[j].clone())
+            j += 1u64
+        }
+        final_pass.push("-t")
+        final_pass.push(pass[di].clone())
+        let env_cmd: str = std.text.concat("exec env COLORTERM=truecolor TERM_PROGRAM=bloodtty TERM_PROGRAM_VERSION=", std.text.concat(VERSION_TRIPLE, r##" "${SHELL:-/bin/sh}" -l"##))
+        final_pass.push(env_cmd)
+    } else {
+        let j: u64 = 0u64
+        while j < pass.len() {
+            final_pass.push(pass[j].clone())
+            j += 1u64
+        }
+    }
+    if title && std.sys.Stdio.is_tty(1i32) {
+        match dest_index_opt {
+            .Some(di) => {
+                let dest: str = pass[di].clone()
+                let title_seq: str = std.text.concat("\x1b]2;ssh ", std.text.concat(dest, "\x07"))
+                let _ = dm_write_stdout(title_seq)
+            },
+            .None => {},
+        }
+    }
+    let argv_words: Vec<str> = Vec.new<str>()
+    argv_words.push("/usr/bin/env")
+    if forward_env || terminfo {
+        argv_words.push(std.text.concat("TERM=", target_term))
+    }
+    if forward_env {
+        argv_words.push("COLORTERM=truecolor")
+        argv_words.push("TERM_PROGRAM=bloodtty")
+        argv_words.push(std.text.concat("TERM_PROGRAM_VERSION=", VERSION_TRIPLE))
+    }
+    argv_words.push(ssh_path.clone())
+    if forward_env {
+        argv_words.push("-o")
+        argv_words.push("SendEnv=COLORTERM")
+        argv_words.push("-o")
+        argv_words.push("SendEnv=TERM_PROGRAM")
+        argv_words.push("-o")
+        argv_words.push("SendEnv=TERM_PROGRAM_VERSION")
+    }
+    let j: u64 = 0u64
+    while j < mux_opts.len() {
+        argv_words.push(mux_opts[j].clone())
+        j += 1u64
+    }
+    j = 0u64
+    while j < final_pass.len() {
+        argv_words.push(final_pass[j].clone())
+        j += 1u64
+    }
+    if verbose {
+        dm_write_stderr("bloodtty: running ${ssh_path} with terminal environment forwarding\n")
+    }
+    let raw: std.sys.RawCommand = bt_ssh_raw_from_strs(argv_words)
+    let opts: std.sys.SpawnOptions = std.sys.SpawnOptions {
+        stdin: std.sys.StdinMode.Inherit,
+        stdout: std.sys.Stream.Inherit,
+        stderr: std.sys.Stream.Inherit,
+        own_group: false,
+        reset_sigpipe: false,
+    }
+    let exit_opt: Option<std.sys.Exit> = try {
+        .Some(std.sys.run_raw_inherit(raw, opts)?)
+    } catch {
+        std.sys.IoError { .. } => .None,
+    }
+    let .Some(exit) = exit_opt else {
+        dm_write_stderr("bloodtty: failed to run ssh\n")
+        return 1u8
+    }
+    bt_ssh_exit_u8(exit)
+}
+
+pub fn bt_run_cli_cmd(parsed: DmArgs) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock } {
+    let .Some(cmd) = parsed.cli_cmd else { return 0u8 }
+    match cmd {
+        .Ssh => return bt_run_ssh(parsed),
+        .SshCache => return bt_run_ssh_cache(parsed),
+        .CrashReport => return 0u8,
+        .Boo => return 0u8,
+        .NewWindow | .NewTab | .ToggleQuickTerminal => {
+            dm_write_stderr("bloodtty: this action is not supported on this platform\n")
+            return 1u8
+        },
+        _ => {},
+    }
+    if parsed.show_help {
+        return if dm_write_stdout(bt_cli_action_help(cmd)) { 0u8 } else { 1u8 }
+    }
+    if parsed.cli_overrides.len() > 0u64 {
+        let probe: BtConfig = cfg_default()
+        let probe_warnings: Vec<str> = Vec.new<str>()
+        let pi: u64 = 0u64
+        while pi < parsed.cli_overrides.len() {
+            cfg_cli_override(mut probe, parsed.cli_overrides[pi].0, parsed.cli_overrides[pi].1, mut probe_warnings)
+            pi += 1u64
+        }
+        for pw in probe_warnings {
+            if pw.starts_with("unknown config key") {
+                dm_write_stderr(std.text.concat("bloodtty: ", std.text.concat(pw, "\n")))
+                return 2u8
+            }
+        }
+    }
+    let out: str = match cmd {
+        .ListThemes => {
+            let only_dark: Option<bool> = match parsed.cli_color {
+                .Some(d) => .Some(d),
+                .None => if parsed.theme_override {
+                    .Some(parsed.theme is BtThemeKind.Dark)
+                } else {
+                    .None
+                },
+            }
+            bt_fmt_cli_themes_disk(only_dark, parsed.cli_path)
+        },
+        .ListKeybinds => {
+            let platform: BtPlatform = BtPlatform.current()
+            let km: BtKeymap = if parsed.cli_default {
+                km_default(platform)
+            } else {
+                let cfg: BtConfig = bt_cli_load_cfg(parsed)
+                km_build(platform, cfg.keys.view_of())
+            }
+            bt_fmt_cli_keybinds_mode(km, parsed.cli_docs)
+        },
+        .ListActions => bt_fmt_cli_actions_mode(parsed.cli_docs),
+        .ListColors => match parsed.cli_theme {
+            .None => bt_fmt_cli_named_colors(parsed.cli_ansi),
+            .Some(want) => match bt_theme_lookup_disk(want) {
+                .Some(theme) => bt_fmt_cli_colors(theme, want, parsed.cli_ansi),
+                .None => {
+                    dm_write_stderr(std.text.concat("bloodtty: unknown theme: ", std.text.concat(want, "\n")))
+                    return 2u8
+                },
+            },
+        },
+        .ShowConfig => {
+            let cfg: BtConfig = bt_cli_load_cfg(parsed)
+            bt_fmt_cli_show_config(cfg, parsed.cli_default, cfg_default())
+        },
+        .Version => bt_fmt_cli_version(),
+        .Help => dm_help_text(),
+        .ListFonts => match bt_fmt_cli_fonts(parsed) {
+            .Ok(text) => text,
+            .Err(msg) => {
+                dm_write_stderr(std.text.concat("bloodtty: ", msg))
+                return 1u8
+            },
+        },
+        .ShowFace => {
+            let cfg: BtConfig = bt_cli_load_cfg(parsed)
+            match bt_fmt_cli_show_face(parsed, cfg) {
+                .Ok(text) => text,
+                .Err(msg) => {
+                    let _ = dm_write_stdout(msg)
+                    return 1u8
+                },
+            }
+        },
+        .EditConfig => match bt_cli_edit_config(parsed) {
+            .Ok(()) => return 0u8,
+            .Err(msg) => {
+                dm_write_stderr(msg)
+                return 1u8
+            },
+        },
+        .CrashReport | .Boo | .NewWindow | .NewTab | .ToggleQuickTerminal | .Ssh | .SshCache => "",
+        .ExplainConfig => {
+            let (text, err_text, code) = bt_explain_config(parsed)
+            if err_text.len() > 0u64 {
+                dm_write_stderr(err_text)
+            }
+            if code == 0u8 {
+                text
+            } else {
+                if text.len() > 0u64 {
+                    let _ = dm_write_stdout(text)
+                }
+                return code
+            }
+        },
+        .ValidateConfig => {
+            let cfg_path: str = match parsed.config_path {
+                .Some(p) => p.clone(),
+                .None => match cio_default_config_path() {
+                    .Some(p) => p,
+                    .None => "",
+                },
+            }
+            if cfg_path.is_empty() || !cio_path_exists(cfg_path) {
+                return 1u8
+            }
+            let (_, loaded_store) = cio_load(cfg_path)
+            let BtConfigStore { status, warnings, .. } = move loaded_store
+            match status {
+                .Error(msg) => {
+                    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(cfg_path.len() + msg.len() + 3u64)
+                    out.push_str(cfg_path)
+                    out.push_str(": ")
+                    out.push_str(msg)
+                    out.push_byte('\n')
+                    let _ = dm_write_stdout(out.into_str_lossy())
+                    return 1u8
+                },
+                .Default | .Loaded => {
+                    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(warnings.len() * (cfg_path.len() + 24u64) + 16u64)
+                    let wi: u64 = 0u64
+                    while wi < warnings.len() {
+                        out.push_str(cfg_path)
+                        out.push_str(": ")
+                        out.push_str(warnings[wi])
+                        out.push_byte('\n')
+                        wi += 1u64
+                    }
+                    if warnings.len() > 0u64 {
+                        let _ = dm_write_stdout(out.into_str_lossy())
+                    }
+                    return 0u8
+                },
+            }
+        },
+    }
+    if dm_write_stdout(out) { 0u8 } else { 1u8 }
+}

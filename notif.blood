@@ -1,0 +1,427 @@
+namespace bloodtty
+
+priv const dm_NOTIF_MAX_PENDING: u64 = 16u64
+priv const dm_NOTIF_MAX_BYTES: u64 = 4096u64
+priv const dm_NOTIF_MAX_B64_BYTES: u64 = 5464u64
+
+priv struct DmNotifPending {
+    id: str,
+    title: Vec<u8>,
+    title_truncated: bool,
+    body: Vec<u8>,
+    body_truncated: bool,
+    app_name: str,
+    urgency: vt.KittyNotifUrgency = .Normal,
+    sound: str = "",
+    icon_name: str = "",
+    group: str = "",
+    occasion: str = "",
+    actions: str = "",
+    timeout_ms: i32 = -1i32,
+    close_event: bool = false,
+}
+
+@derive(Eq, Show)
+priv struct DmReadyNotif {
+    title: str = "",
+    body: str = "",
+    identifier: Option<str> = .None,
+    urgency: vt.KittyNotifUrgency = .Normal,
+    sound: str = "",
+    icon_name: str = "",
+    group: str = "",
+    occasion: str = "",
+    actions: str = "",
+    timeout_ms: i32 = -1i32,
+    close_event: bool = false,
+}
+
+priv const dm_NOTIF_CLICK_MAX: u64 = 128u64
+
+@derive(Eq, Show)
+priv struct DmNotifClickTarget {
+    id: str,
+    win_id: u64,
+    pane_id: u64,
+}
+
+priv struct DmNotifClickMap {
+    entries: Vec<DmNotifClickTarget>,
+}
+
+@derive(Eq, Show)
+priv enum DmNotifAction {
+    None,
+    Post(DmReadyNotif),
+    Dismiss(str),
+}
+
+priv fn dm_push_bytes_capped(mut dst: Vec<u8>, src: [u8], max_bytes: u64) -> bool {
+    if src.len() == 0u64 {
+        return false
+    }
+    if dst.len() >= max_bytes {
+        return true
+    }
+    let avail: u64 = max_bytes - dst.len()
+    let take: u64 = if src.len() <= avail { src.len() } else { avail }
+    let i: u64 = 0u64
+    while i < take {
+        dst.push_byte(src[i])
+        i += 1u64
+    }
+    src.len() > avail
+}
+
+priv fn dm_append_notif_payload(mut dst: Vec<u8>, mut truncated: bool, payload: str, encoding_base64: bool) {
+    if payload.len() == 0u64 {
+        return
+    }
+    let raw_bytes: Vec<u8> = std.bytes.of_str(payload)
+    let raw: [u8] = raw_bytes.view_of()
+    if !encoding_base64 {
+        if dm_push_bytes_capped(mut dst, raw, dm_NOTIF_MAX_BYTES) {
+            truncated = true
+        }
+        return
+    }
+    let b64_slice: [u8] = if raw.len() > dm_NOTIF_MAX_B64_BYTES {
+        truncated = true
+        let cut: u64 = (dm_NOTIF_MAX_B64_BYTES / 4u64) * 4u64
+        raw[0u64..cut]
+    } else {
+        raw
+    }
+    let decoded: Option<Vec<u8>> = try {
+        .Some(std.enc.base64_decode_vec_with(
+            b64_slice,
+            std.enc.Base64.Standard,
+            std.enc.Base64Mode.Lenient,
+        )?)
+    } catch {
+        std.Malformed { .. } => .None
+    }
+    if move decoded is .Some(bytes) {
+        if dm_push_bytes_capped(mut dst, bytes.view_of(), dm_NOTIF_MAX_BYTES) {
+            truncated = true
+        }
+    }
+}
+
+priv fn dm_push_str_capped(mut dst: str, src: str, max_bytes: u64) {
+    if src.len() == 0u64 || dst.len() >= max_bytes {
+        return
+    }
+    let avail: u64 = max_bytes - dst.len()
+    if src.len() <= avail {
+        dst.push(src)
+        return
+    }
+    let take: u64 = avail
+    while take > 0u64 && (src.byte(take) & 0xC0u8) == 0x80u8 {
+        take -= 1u64
+    }
+    if take > 0u64 {
+        dst.push(src[0u64..take])
+    }
+}
+
+priv fn dm_try_utf8(raw: [u8]) -> Option<str> {
+    try {
+        .Some(std.bytes.to_str(raw)?)
+    } catch {
+        std.Malformed { .. } => .None
+    }
+}
+
+priv fn dm_bytes_to_utf8(raw: [u8], truncated: bool) -> str {
+    if raw.len() == 0u64 {
+        return ""
+    }
+    if dm_try_utf8(raw) is .Some(s) {
+        return s
+    }
+    if !truncated {
+        return ""
+    }
+    let end: u64 = raw.len()
+    let dropped: u64 = 0u64
+    while end > 0u64 && dropped < 4u64 {
+        end -= 1u64
+        dropped += 1u64
+        if dm_try_utf8(raw[0u64..end]) is .Some(s) {
+            return s
+        }
+    }
+    ""
+}
+
+priv fn dm_notif_copy_str(raw: str) -> str {
+    let out: str = ""
+    dm_push_str_capped(mut out, raw, dm_NOTIF_MAX_BYTES)
+    out
+}
+
+priv fn dm_notif_pending_from(notification: vt.KittyNotification) -> DmNotifPending {
+    DmNotifPending {
+        id: notification.id.clone(),
+        title: Vec.new<u8>(),
+        title_truncated: false,
+        body: Vec.new<u8>(),
+        body_truncated: false,
+        app_name: dm_notif_copy_str(notification.app_name),
+        urgency: notification.urgency,
+        sound: dm_notif_copy_str(notification.sound),
+        icon_name: dm_notif_copy_str(notification.icon_name),
+        group: dm_notif_copy_str(notification.group),
+        occasion: dm_notif_copy_str(notification.occasion),
+        actions: dm_notif_copy_str(notification.actions),
+        timeout_ms: if notification.timeout_ms >= 0i32 { notification.timeout_ms } else { -1i32 },
+        close_event: notification.close_event,
+    }
+}
+
+priv fn dm_notif_merge_pending(mut pending: DmNotifPending, notification: vt.KittyNotification) {
+    if !(notification.urgency is .Normal) {
+        pending.urgency = notification.urgency
+    }
+    if pending.sound.len() == 0u64 && notification.sound.len() > 0u64 {
+        dm_push_str_capped(mut pending.sound, notification.sound, dm_NOTIF_MAX_BYTES)
+    }
+    if pending.icon_name.len() == 0u64 && notification.icon_name.len() > 0u64 {
+        dm_push_str_capped(mut pending.icon_name, notification.icon_name, dm_NOTIF_MAX_BYTES)
+    }
+    if pending.group.len() == 0u64 && notification.group.len() > 0u64 {
+        dm_push_str_capped(mut pending.group, notification.group, dm_NOTIF_MAX_BYTES)
+    }
+    if pending.occasion.len() == 0u64 && notification.occasion.len() > 0u64 {
+        dm_push_str_capped(mut pending.occasion, notification.occasion, dm_NOTIF_MAX_BYTES)
+    }
+    if pending.actions.len() == 0u64 && notification.actions.len() > 0u64 {
+        dm_push_str_capped(mut pending.actions, notification.actions, dm_NOTIF_MAX_BYTES)
+    }
+    if pending.app_name.len() == 0u64 && notification.app_name.len() > 0u64 {
+        dm_push_str_capped(mut pending.app_name, notification.app_name, dm_NOTIF_MAX_BYTES)
+    }
+    if notification.timeout_ms >= 0i32 {
+        pending.timeout_ms = notification.timeout_ms
+    }
+    if notification.close_event {
+        pending.close_event = true
+    }
+}
+
+priv fn dm_find_notif(buf: [DmNotifPending], id: str) -> Option<u64> {
+    let i: u64 = 0u64
+    while i < buf.len() {
+        if buf[i].id == id {
+            return .Some(i)
+        }
+        i += 1u64
+    }
+    .None
+}
+
+priv fn dm_notif_ingest(
+    notification: vt.KittyNotification,
+    mut notif_buf: Vec<DmNotifPending>,
+) -> DmNotifAction {
+    if notification.id.len() > dm_NOTIF_MAX_BYTES {
+        return .None
+    }
+    if notification.payload_type == "close" {
+        if notification.id.len() > 0u64 {
+            if dm_find_notif(notif_buf.view_of(), notification.id) is .Some(idx) {
+                let _ = notif_buf.try_remove(idx)
+            }
+            return DmNotifAction.Dismiss(notification.id.clone())
+        }
+        return .None
+    }
+    let is_body: bool = notification.payload_type == "body"
+    let is_title: bool = notification.payload_type.len() == 0u64 || notification.payload_type == "title"
+    if !notification.done {
+        if notification.id.len() == 0u64 {
+            return .None
+        }
+        if dm_find_notif(notif_buf.view_of(), notification.id) is .Some(idx) {
+            dm_notif_merge_pending(mut notif_buf[idx], notification)
+            if is_body {
+                dm_append_notif_payload(mut notif_buf[idx].body, mut notif_buf[idx].body_truncated, notification.payload, notification.encoding_base64)
+            } else if is_title {
+                dm_append_notif_payload(mut notif_buf[idx].title, mut notif_buf[idx].title_truncated, notification.payload, notification.encoding_base64)
+            }
+        } else {
+            if notif_buf.len() >= dm_NOTIF_MAX_PENDING {
+                notif_buf.drop_front(notif_buf.len() - dm_NOTIF_MAX_PENDING + 1u64)
+            }
+            let fresh: DmNotifPending = dm_notif_pending_from(notification)
+            notif_buf.push(move fresh)
+            let idx: u64 = notif_buf.len() - 1u64
+            if is_body {
+                dm_append_notif_payload(mut notif_buf[idx].body, mut notif_buf[idx].body_truncated, notification.payload, notification.encoding_base64)
+            } else if is_title {
+                dm_append_notif_payload(mut notif_buf[idx].title, mut notif_buf[idx].title_truncated, notification.payload, notification.encoding_base64)
+            }
+        }
+        return .None
+    }
+    let pending: DmNotifPending = if notification.id.len() > 0u64
+        && dm_find_notif(notif_buf.view_of(), notification.id) is .Some(idx) {
+        let existing: Option<DmNotifPending> = notif_buf.try_remove(idx)
+        match existing {
+            .Some(p) => {
+                dm_notif_merge_pending(mut p, notification)
+                move p
+            }
+            .None => dm_notif_pending_from(notification),
+        }
+    } else {
+        dm_notif_pending_from(notification)
+    }
+    let DmNotifPending {
+        title: title_b,
+        title_truncated: title_trunc,
+        body: body_b,
+        body_truncated: body_trunc,
+        app_name,
+        urgency,
+        sound,
+        icon_name,
+        group,
+        occasion,
+        actions,
+        timeout_ms,
+        close_event,
+        ..
+    } = move pending
+    if is_body {
+        dm_append_notif_payload(mut body_b, mut body_trunc, notification.payload, notification.encoding_base64)
+    } else if is_title {
+        dm_append_notif_payload(mut title_b, mut title_trunc, notification.payload, notification.encoding_base64)
+    }
+    let title: str = dm_bytes_to_utf8(title_b.view_of(), title_trunc)
+    let body: str = dm_bytes_to_utf8(body_b.view_of(), body_trunc)
+    if title.len() == 0u64 && body.len() == 0u64 {
+        return .None
+    }
+    if title.len() == 0u64 {
+        title = if app_name.len() > 0u64 { move app_name } else { "bloodtty" }
+    }
+    let identifier: Option<str> = if notification.id.len() > 0u64 { .Some(notification.id.clone()) } else { .None }
+    DmNotifAction.Post(DmReadyNotif {
+        title,
+        body,
+        identifier,
+        urgency,
+        sound,
+        icon_name,
+        group,
+        occasion,
+        actions,
+        timeout_ms,
+        close_event,
+    })
+}
+
+priv fn dm_notif_click_map_new() -> DmNotifClickMap {
+    DmNotifClickMap { entries: Vec.new<DmNotifClickTarget>() }
+}
+
+priv fn dm_notif_click_map_record(mut map: DmNotifClickMap, id: str, win_id: u64, pane_id: u64) {
+    if id.len() == 0u64 {
+        return
+    }
+    let i: u64 = 0u64
+    while i < map.entries.len() {
+        if map.entries[i].id == id {
+            let _ = map.entries.try_remove(i)
+            break
+        }
+        i += 1u64
+    }
+    if map.entries.len() >= dm_NOTIF_CLICK_MAX {
+        map.entries.drop_front(map.entries.len() - dm_NOTIF_CLICK_MAX + 1u64)
+    }
+    map.entries.push(DmNotifClickTarget { id: id.clone(), win_id, pane_id })
+}
+
+priv fn dm_notif_click_map_remove(mut map: DmNotifClickMap, id: str) {
+    let i: u64 = 0u64
+    while i < map.entries.len() {
+        if map.entries[i].id == id {
+            let _ = map.entries.try_remove(i)
+            return
+        }
+        i += 1u64
+    }
+}
+
+priv fn dm_notif_click_map_take(mut map: DmNotifClickMap, id: str) -> Option<DmNotifClickTarget> {
+    let i: u64 = 0u64
+    while i < map.entries.len() {
+        if map.entries[i].id == id {
+            return map.entries.try_remove(i)
+        }
+        i += 1u64
+    }
+    .None
+}
+
+priv fn dm_notif_click_map_len(map: DmNotifClickMap) -> u64 {
+    map.entries.len()
+}
+
+priv fn dm_notif_ingest_tracked(
+    notification: vt.KittyNotification,
+    mut notif_buf: Vec<DmNotifPending>,
+    mut click_map: DmNotifClickMap,
+    win_id: u64,
+    pane_id: u64,
+) -> DmNotifAction {
+    let action: DmNotifAction = dm_notif_ingest(notification, mut notif_buf)
+    match action {
+        .Post(ready) => {
+            if ready.identifier is .Some(id) {
+                dm_notif_click_map_record(mut click_map, id, win_id, pane_id)
+            }
+        }
+        .Dismiss(id) => dm_notif_click_map_remove(mut click_map, id),
+        .None => {}
+    }
+    action
+}
+
+priv fn dm_notif_click_poll(mut map: DmNotifClickMap) -> Option<DmNotifClickTarget> needs { ui.desktop.Host } {
+    let clicked: Option<str> = try {
+        ui.desktop.poll_notification_click()?
+    } catch {
+        ui.desktop.Error.Unsupported | ui.desktop.Error.InvalidInput { .. } | ui.desktop.Error.InvalidUrl { .. } | ui.desktop.Error.Failed { .. } => .None,
+    }
+    match clicked {
+        .Some(id) => dm_notif_click_map_take(mut map, id),
+        .None => .None,
+    }
+}
+
+priv fn dm_notif_timeout_deadline_ns(ready: DmReadyNotif, now_ns: u64) -> Option<u64> {
+    if ready.timeout_ms > 0i32 {
+        .Some(now_ns.saturating_add(ready.timeout_ms.to_u64().saturating_mul(1_000_000u64)))
+    } else {
+        .None
+    }
+}
+
+priv fn dm_notif_desktop_note(move ready: DmReadyNotif) -> ui.desktop.Notification {
+    let subtitle: Option<str> = if ready.urgency is .Critical {
+        .Some("Urgent")
+    } else {
+        .None
+    }
+    ui.desktop.Notification {
+        title: ready.title,
+        body: ready.body,
+        subtitle,
+        identifier: ready.identifier,
+    }
+}

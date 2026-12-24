@@ -1,0 +1,2068 @@
+namespace bloodtty
+
+pub const BT_THEME_NAMES: [str; 42] = [
+    "Blood Dark",
+    "Blood Light",
+    "Catppuccin Mocha",
+    "Catppuccin Latte",
+    "Tokyo Night",
+    "Rose Pine",
+    "Gruvbox Dark",
+    "Gruvbox Light",
+    "Dracula",
+    "Nord",
+    "One Dark",
+    "Solarized Dark",
+    "Solarized Light",
+    "GitHub Dark",
+    "GitHub Light",
+    "Catppuccin Frappe",
+    "Catppuccin Macchiato",
+    "Tokyo Night Storm",
+    "Tokyo Night Moon",
+    "Tokyo Night Day",
+    "Rose Pine Moon",
+    "Rose Pine Dawn",
+    "Nord Light",
+    "One Light",
+    "Everforest Dark",
+    "Everforest Light",
+    "Kanagawa Wave",
+    "Kanagawa Dragon",
+    "Kanagawa Lotus",
+    "Ayu Dark",
+    "Ayu Mirage",
+    "Ayu Light",
+    "Monokai Pro",
+    "Nightfox",
+    "Dayfox",
+    "Dawnfox",
+    "Flexoki Dark",
+    "Flexoki Light",
+    "Vesper",
+    "Poimandres",
+    "Oxocarbon Dark",
+    "Oxocarbon Light",
+]
+
+pub const BT_THEME_IS_DARK: [bool; 42] = [
+    true,
+    false,
+    true,
+    false,
+    true,
+    true,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    false,
+    true,
+    false,
+    true,
+    true,
+    true,
+    true,
+    false,
+    true,
+    false,
+    false,
+    false,
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    true,
+    false,
+    true,
+    true,
+    false,
+    false,
+    true,
+    false,
+    true,
+    true,
+    true,
+    false,
+]
+
+priv const BT_THEME_SORTED_INDICES: [u64; 42] = [
+    29u64, 31u64, 30u64, 0u64, 1u64, 15u64, 3u64, 16u64, 2u64, 35u64,
+    34u64, 8u64, 24u64, 25u64, 36u64, 37u64, 13u64, 14u64, 6u64, 7u64,
+    27u64, 28u64, 26u64, 32u64, 33u64, 9u64, 22u64, 10u64, 23u64, 40u64,
+    41u64, 39u64, 5u64, 21u64, 20u64, 11u64, 12u64, 4u64, 19u64, 18u64,
+    17u64, 38u64,
+]
+
+priv fn bt_ascii_lower_byte(b: u8) -> u8 {
+    if b >= 'A' && b <= 'Z' {
+        b + 32u8
+    } else {
+        b
+    }
+}
+
+priv fn bt_ascii_cmp_ci(a: str, b: str) -> std.Ordering {
+    let la: u64 = a.len()
+    let lb: u64 = b.len()
+    let n: u64 = if la < lb { la } else { lb }
+    let i: u64 = 0u64
+    while i < n {
+        let ca: u8 = bt_ascii_lower_byte(a.byte(i))
+        let cb: u8 = bt_ascii_lower_byte(b.byte(i))
+        if ca < cb {
+            return .Less
+        }
+        if ca > cb {
+            return .Greater
+        }
+        i += 1u64
+    }
+    if la < lb {
+        .Less
+    } else if la > lb {
+        .Greater
+    } else {
+        .Equal
+    }
+}
+
+pub fn bt_hex(v: u32) -> BtSrgb {
+    BtSrgb {
+        r: ((v >> 16u32) & 0xFFu32).to_u8(),
+        g: ((v >> 8u32) & 0xFFu32).to_u8(),
+        b: (v & 0xFFu32).to_u8(),
+    }
+}
+
+pub fn bt_parse_hex_color(raw: str) -> Option<BtSrgb> {
+    let trimmed: str = raw.trim()
+    let n: u64 = trimmed.len()
+    let off: u64 = if n > 0u64 && trimmed.byte(0u64) == '#' { 1u64 } else { 0u64 }
+    if n - off != 6u64 {
+        return .None
+    }
+    let d0: u8 = std.enc.HEX_VALUES[trimmed.byte(off).to_u64()]
+    let d1: u8 = std.enc.HEX_VALUES[trimmed.byte(off + 1u64).to_u64()]
+    let d2: u8 = std.enc.HEX_VALUES[trimmed.byte(off + 2u64).to_u64()]
+    let d3: u8 = std.enc.HEX_VALUES[trimmed.byte(off + 3u64).to_u64()]
+    let d4: u8 = std.enc.HEX_VALUES[trimmed.byte(off + 4u64).to_u64()]
+    let d5: u8 = std.enc.HEX_VALUES[trimmed.byte(off + 5u64).to_u64()]
+    if (d0 | d1 | d2 | d3 | d4 | d5) >= 16u8 {
+        return .None
+    }
+    .Some(BtSrgb {
+        r: (d0 << 4u8) | d1,
+        g: (d2 << 4u8) | d3,
+        b: (d4 << 4u8) | d5,
+    })
+}
+
+priv fn bt_make_theme(
+    fg: u32,
+    bg: u32,
+    cursor: u32,
+    cursor_text: u32,
+    sel_bg: u32,
+    sel_alpha: f32,
+    match_bg: u32,
+    active_match: u32,
+    link: u32,
+    ansi: [u32; 16],
+) -> BtTheme {
+    BtTheme {
+        fg: bt_hex(fg),
+        bg: bt_hex(bg),
+        cursor: bt_hex(cursor),
+        cursor_text: bt_hex(cursor_text),
+        selection_bg: bt_hex(sel_bg),
+        selection_alpha: sel_alpha,
+        match_bg: bt_hex(match_bg),
+        active_match_bg: bt_hex(active_match),
+        link_color: bt_hex(link),
+        ansi: [
+            bt_hex(ansi[0u64]),
+            bt_hex(ansi[1u64]),
+            bt_hex(ansi[2u64]),
+            bt_hex(ansi[3u64]),
+            bt_hex(ansi[4u64]),
+            bt_hex(ansi[5u64]),
+            bt_hex(ansi[6u64]),
+            bt_hex(ansi[7u64]),
+            bt_hex(ansi[8u64]),
+            bt_hex(ansi[9u64]),
+            bt_hex(ansi[10u64]),
+            bt_hex(ansi[11u64]),
+            bt_hex(ansi[12u64]),
+            bt_hex(ansi[13u64]),
+            bt_hex(ansi[14u64]),
+            bt_hex(ansi[15u64]),
+        ],
+    }
+}
+
+pub fn bt_theme_index(name: str) -> Option<u64> {
+    let trimmed: str = name.trim()
+    if trimmed.len() == 0u64 {
+        return .None
+    }
+    let lo: u64 = 0u64
+    let hi: u64 = BT_THEME_SORTED_INDICES.len()
+    while lo < hi {
+        let mid: u64 = lo + (hi - lo) / 2u64
+        let idx: u64 = BT_THEME_SORTED_INDICES[mid]
+        let candidate: str = BT_THEME_NAMES[idx]
+        match bt_ascii_cmp_ci(candidate, trimmed) {
+            .Less => lo = mid + 1u64,
+            .Greater => hi = mid,
+            .Equal => return .Some(idx),
+        }
+    }
+    .None
+}
+
+priv fn bt_theme_is_dark(name: str) -> Option<bool> {
+    let .Some(idx) = bt_theme_index(name) else { return .None }
+    .Some(BT_THEME_IS_DARK[idx])
+}
+
+pub fn bt_theme_by_name(name: str) -> Option<BtTheme> {
+    let .Some(idx) = bt_theme_index(name) else { return .None }
+    match idx {
+        0u64 => .Some(bt_make_theme(
+            0xe0e4ebu32, 0x0a0c10u32, 0xe6ecf5u32, 0x0a0c10u32,
+            0x2e4670u32, 0.42, 0x4a3c14u32, 0x8a6a20u32, 0x63a9ffu32,
+            [
+                0x161820u32, 0xe06c75u32, 0x98c379u32, 0xe5c07bu32,
+                0x61afefu32, 0xc678ddu32, 0x56b6c2u32, 0xabb2bfu32,
+                0x4a5261u32, 0xff7f89u32, 0xbae29au32, 0xf7d690u32,
+                0x82c6ffu32, 0xdc94f2u32, 0x74d2deu32, 0xeef2f8u32,
+            ],
+        )),
+        1u64 => .Some(BtTheme.light()),
+        2u64 => .Some(bt_make_theme(
+            0xcdd6f4u32, 0x1e1e2eu32, 0xf5e0dcu32, 0x1e1e2eu32,
+            0x585b70u32, 0.50, 0x584c32u32, 0x8f7438u32, 0x89b4fau32,
+            [
+                0x45475au32, 0xf38ba8u32, 0xa6e3a1u32, 0xf9e2afu32,
+                0x89b4fau32, 0xf5c2e7u32, 0x94e2d5u32, 0xa6adc8u32,
+                0x585b70u32, 0xf38ba8u32, 0xa6e3a1u32, 0xf9e2afu32,
+                0x89b4fau32, 0xf5c2e7u32, 0x94e2d5u32, 0xbac2deu32,
+            ],
+        )),
+        3u64 => .Some(bt_make_theme(
+            0x4c4f69u32, 0xeff1f5u32, 0xdc8a78u32, 0xeff1f5u32,
+            0xacb0beu32, 0.50, 0xf5e0a3u32, 0xf2c252u32, 0x1e66f5u32,
+            [
+                0x5c5f77u32, 0xd20f39u32, 0x40a02bu32, 0xdf8e1du32,
+                0x1e66f5u32, 0xea76cbu32, 0x179299u32, 0xacb0beu32,
+                0x6c6f85u32, 0xd20f39u32, 0x40a02bu32, 0xdf8e1du32,
+                0x1e66f5u32, 0xea76cbu32, 0x179299u32, 0xbcc0ccu32,
+            ],
+        )),
+        4u64 => .Some(bt_make_theme(
+            0xc0caf5u32, 0x1a1b26u32, 0xc0caf5u32, 0x1a1b26u32,
+            0x33467cu32, 0.60, 0x3d59a1u32, 0x9a6b2fu32, 0x7aa2f7u32,
+            [
+                0x15161eu32, 0xf7768eu32, 0x9ece6au32, 0xe0af68u32,
+                0x7aa2f7u32, 0xbb9af7u32, 0x7dcfffu32, 0xa9b1d6u32,
+                0x414868u32, 0xf7768eu32, 0x9ece6au32, 0xe0af68u32,
+                0x7aa2f7u32, 0xbb9af7u32, 0x7dcfffu32, 0xc0caf5u32,
+            ],
+        )),
+        5u64 => .Some(bt_make_theme(
+            0xe0def4u32, 0x191724u32, 0x524f67u32, 0xe0def4u32,
+            0x403d52u32, 0.60, 0x52463au32, 0x8c6d3fu32, 0x9ccfd8u32,
+            [
+                0x26233au32, 0xeb6f92u32, 0x31748fu32, 0xf6c177u32,
+                0x9ccfd8u32, 0xc4a7e7u32, 0xebbcbau32, 0xe0def4u32,
+                0x6e6a86u32, 0xeb6f92u32, 0x31748fu32, 0xf6c177u32,
+                0x9ccfd8u32, 0xc4a7e7u32, 0xebbcbau32, 0xe0def4u32,
+            ],
+        )),
+        6u64 => .Some(bt_make_theme(
+            0xebdbb2u32, 0x282828u32, 0xebdbb2u32, 0x282828u32,
+            0x665c54u32, 0.50, 0x5c4b23u32, 0x9d6b18u32, 0x83a598u32,
+            [
+                0x282828u32, 0xcc241du32, 0x98971au32, 0xd79921u32,
+                0x458588u32, 0xb16286u32, 0x689d6au32, 0xa89984u32,
+                0x928374u32, 0xfb4934u32, 0xb8bb26u32, 0xfabd2fu32,
+                0x83a598u32, 0xd3869bu32, 0x8ec07cu32, 0xebdbb2u32,
+            ],
+        )),
+        7u64 => .Some(bt_make_theme(
+            0x3c3836u32, 0xfbf1c7u32, 0x3c3836u32, 0xfbf1c7u32,
+            0xd5c4a1u32, 0.60, 0xf2d98du32, 0xfabd2fu32, 0x076678u32,
+            [
+                0xfbf1c7u32, 0xcc241du32, 0x98971au32, 0xd79921u32,
+                0x458588u32, 0xb16286u32, 0x689d6au32, 0x7c6f64u32,
+                0x928374u32, 0x9d0006u32, 0x79740eu32, 0xb57614u32,
+                0x076678u32, 0x8f3f71u32, 0x427b58u32, 0x3c3836u32,
+            ],
+        )),
+        8u64 => .Some(bt_make_theme(
+            0xf8f8f2u32, 0x282a36u32, 0xf8f8f2u32, 0x282a36u32,
+            0x44475au32, 0.65, 0x5c5328u32, 0x9c862au32, 0x8be9fdu32,
+            [
+                0x21222cu32, 0xff5555u32, 0x50fa7bu32, 0xf1fa8cu32,
+                0xbd93f9u32, 0xff79c6u32, 0x8be9fdu32, 0xf8f8f2u32,
+                0x6272a4u32, 0xff6e6eu32, 0x69ff94u32, 0xffffa5u32,
+                0xd6acffu32, 0xff92dfu32, 0xa4ffffu32, 0xffffffu32,
+            ],
+        )),
+        9u64 => .Some(bt_make_theme(
+            0xd8dee9u32, 0x2e3440u32, 0xd8dee9u32, 0x2e3440u32,
+            0x4c566au32, 0.55, 0x5b5239u32, 0x967e43u32, 0x88c0d0u32,
+            [
+                0x3b4252u32, 0xbf616au32, 0xa3be8cu32, 0xebcb8bu32,
+                0x81a1c1u32, 0xb48eadu32, 0x88c0d0u32, 0xe5e9f0u32,
+                0x4c566au32, 0xbf616au32, 0xa3be8cu32, 0xebcb8bu32,
+                0x81a1c1u32, 0xb48eadu32, 0x8fbcbbu32, 0xeceff4u32,
+            ],
+        )),
+        10u64 => .Some(bt_make_theme(
+            0xabb2bfu32, 0x282c34u32, 0x528bffu32, 0x282c34u32,
+            0x3e4451u32, 0.65, 0x5c4f2bu32, 0x967b36u32, 0x61afefu32,
+            [
+                0x282c34u32, 0xe06c75u32, 0x98c379u32, 0xe5c07bu32,
+                0x61afefu32, 0xc678ddu32, 0x56b6c2u32, 0xabb2bfu32,
+                0x5c6370u32, 0xe06c75u32, 0x98c379u32, 0xe5c07bu32,
+                0x61afefu32, 0xc678ddu32, 0x56b6c2u32, 0xdcdfe4u32,
+            ],
+        )),
+        11u64 => .Some(bt_make_theme(
+            0x839496u32, 0x002b36u32, 0x839496u32, 0x002b36u32,
+            0x586e75u32, 0.35, 0x4d4108u32, 0x856f00u32, 0x268bd2u32,
+            [
+                0x073642u32, 0xdc322fu32, 0x859900u32, 0xb58900u32,
+                0x268bd2u32, 0xd33682u32, 0x2aa198u32, 0xeee8d5u32,
+                0x002b36u32, 0xcb4b16u32, 0x586e75u32, 0x657b83u32,
+                0x839496u32, 0x6c71c4u32, 0x93a1a1u32, 0xfdf6e3u32,
+            ],
+        )),
+        12u64 => .Some(bt_make_theme(
+            0x657b83u32, 0xfdf6e3u32, 0x657b83u32, 0xfdf6e3u32,
+            0x93a1a1u32, 0.28, 0xf2e3a4u32, 0xe5c14du32, 0x268bd2u32,
+            [
+                0x073642u32, 0xdc322fu32, 0x859900u32, 0xb58900u32,
+                0x268bd2u32, 0xd33682u32, 0x2aa198u32, 0xeee8d5u32,
+                0x002b36u32, 0xcb4b16u32, 0x586e75u32, 0x657b83u32,
+                0x839496u32, 0x6c71c4u32, 0x93a1a1u32, 0xfdf6e3u32,
+            ],
+        )),
+        13u64 => .Some(bt_make_theme(
+            0xe6edf3u32, 0x0d1117u32, 0x58a6ffu32, 0x0d1117u32,
+            0x388bfdu32, 0.35, 0x5c4716u32, 0x9e6a03u32, 0x58a6ffu32,
+            [
+                0x484f58u32, 0xff7b72u32, 0x3fb950u32, 0xd29922u32,
+                0x58a6ffu32, 0xbc8cffu32, 0x39c5cfu32, 0xb1bac4u32,
+                0x6e7681u32, 0xffa198u32, 0x56d364u32, 0xe3b341u32,
+                0x79c0ffu32, 0xd2a8ffu32, 0x56d4ddu32, 0xf0f6fcu32,
+            ],
+        )),
+        14u64 => .Some(bt_make_theme(
+            0x1f2328u32, 0xffffffu32, 0x0969dau32, 0xffffffu32,
+            0x0969dau32, 0.22, 0xffeb96u32, 0xfac832u32, 0x0969dau32,
+            [
+                0x24292fu32, 0xcf222eu32, 0x116329u32, 0x4d2d00u32,
+                0x0969dau32, 0x8250dfu32, 0x1b7c83u32, 0x6e7781u32,
+                0x57606au32, 0xa40e26u32, 0x1a7f37u32, 0x633c01u32,
+                0x218bffu32, 0xa475f9u32, 0x3192aau32, 0x8c959fu32,
+            ],
+        )),
+        15u64 => .Some(bt_make_theme(
+            0xc6d0f5u32, 0x303446u32, 0xc6d0f5u32, 0x303446u32,
+            0x626880u32, 0.50, 0x554a2eu32, 0x85713au32, 0x8caaeeu32,
+            [
+                0x51576du32, 0xe78284u32, 0xa6d189u32, 0xe5c890u32,
+                0x8caaeeu32, 0xf4b8e4u32, 0x81c8beu32, 0xb5bfe2u32,
+                0x626880u32, 0xe78284u32, 0xa6d189u32, 0xe5c890u32,
+                0x8caaeeu32, 0xf4b8e4u32, 0x81c8beu32, 0xa5adceu32,
+            ],
+        )),
+        16u64 => .Some(bt_make_theme(
+            0xcad3f5u32, 0x24273au32, 0xcad3f5u32, 0x24273au32,
+            0x5b6078u32, 0.50, 0x554a2eu32, 0x85713au32, 0x8aadf4u32,
+            [
+                0x494d64u32, 0xed8796u32, 0xa6da95u32, 0xeed49fu32,
+                0x8aadf4u32, 0xf5bde6u32, 0x8bd5cau32, 0xb8c0e0u32,
+                0x5b6078u32, 0xed8796u32, 0xa6da95u32, 0xeed49fu32,
+                0x8aadf4u32, 0xf5bde6u32, 0x8bd5cau32, 0xa5adcbu32,
+            ],
+        )),
+        17u64 => .Some(bt_make_theme(
+            0xc0caf5u32, 0x24283bu32, 0xc0caf5u32, 0x24283bu32,
+            0x364a82u32, 0.60, 0x3d59a1u32, 0x9a6b2fu32, 0x7aa2f7u32,
+            [
+                0x1d202fu32, 0xf7768eu32, 0x9ece6au32, 0xe0af68u32,
+                0x7aa2f7u32, 0xbb9af7u32, 0x7dcfffu32, 0xa9b1d6u32,
+                0x414868u32, 0xf7768eu32, 0x9ece6au32, 0xe0af68u32,
+                0x7aa2f7u32, 0xbb9af7u32, 0x7dcfffu32, 0xc0caf5u32,
+            ],
+        )),
+        18u64 => .Some(bt_make_theme(
+            0xc8d3f5u32, 0x222436u32, 0xc8d3f5u32, 0x222436u32,
+            0x2d3f76u32, 0.60, 0x3d59a1u32, 0x9a6b2fu32, 0x82aaffu32,
+            [
+                0x1b1d2bu32, 0xff757fu32, 0xc3e88du32, 0xffc777u32,
+                0x82aaffu32, 0xc099ffu32, 0x86e1fcu32, 0xc8d3f5u32,
+                0x444a73u32, 0xff757fu32, 0xc3e88du32, 0xffc777u32,
+                0x82aaffu32, 0xc099ffu32, 0x86e1fcu32, 0xc8d3f5u32,
+            ],
+        )),
+        19u64 => .Some(bt_make_theme(
+            0x3760bfu32, 0xe1e2e7u32, 0x3760bfu32, 0xe1e2e7u32,
+            0xb6bce0u32, 0.45, 0xf3e2a8u32, 0xe8bd62u32, 0x2e7de9u32,
+            [
+                0x3760bfu32, 0xf52a65u32, 0x587539u32, 0x8c6c3eu32,
+                0x2e7de9u32, 0x9854f1u32, 0x007197u32, 0x6172b0u32,
+                0xa1a6c5u32, 0xf52a65u32, 0x587539u32, 0x8c6c3eu32,
+                0x2e7de9u32, 0x9854f1u32, 0x007197u32, 0x6172b0u32,
+            ],
+        )),
+        20u64 => .Some(bt_make_theme(
+            0xe0def4u32, 0x232136u32, 0xe0def4u32, 0x232136u32,
+            0x44415au32, 0.60, 0x52463au32, 0x8c6d3fu32, 0x9ccfd8u32,
+            [
+                0x393552u32, 0xeb6f92u32, 0x3e8fb0u32, 0xf6c177u32,
+                0x9ccfd8u32, 0xc4a7e7u32, 0xea9a97u32, 0xe0def4u32,
+                0x6e6a86u32, 0xeb6f92u32, 0x3e8fb0u32, 0xf6c177u32,
+                0x9ccfd8u32, 0xc4a7e7u32, 0xea9a97u32, 0xe0def4u32,
+            ],
+        )),
+        21u64 => .Some(bt_make_theme(
+            0x575279u32, 0xfaf4edu32, 0x575279u32, 0xfaf4edu32,
+            0xdfdad9u32, 0.90, 0xf2e3a4u32, 0xe6c46au32, 0x286983u32,
+            [
+                0xf2e9e1u32, 0xb4637au32, 0x286983u32, 0xea9d34u32,
+                0x56949fu32, 0x907aa9u32, 0xd7827eu32, 0x575279u32,
+                0x9893a5u32, 0xb4637au32, 0x286983u32, 0xea9d34u32,
+                0x56949fu32, 0x907aa9u32, 0xd7827eu32, 0x575279u32,
+            ],
+        )),
+        22u64 => .Some(bt_make_theme(
+            0x414858u32, 0xe5e9f0u32, 0x3b4252u32, 0xe5e9f0u32,
+            0x81a1c1u32, 0.35, 0xf3e2a8u32, 0xeac26au32, 0x5e81acu32,
+            [
+                0x3b4252u32, 0xbf616au32, 0x96b17fu32, 0xc5a565u32,
+                0x81a1c1u32, 0xb48eadu32, 0x7bb3c3u32, 0xa5abb6u32,
+                0x4c566au32, 0xbf616au32, 0x96b17fu32, 0xc5a565u32,
+                0x81a1c1u32, 0xb48eadu32, 0x82afaeu32, 0xeceff4u32,
+            ],
+        )),
+        23u64 => .Some(bt_make_theme(
+            0x383a42u32, 0xfafafau32, 0x526fffu32, 0xfafafau32,
+            0xd3d6dau32, 0.70, 0xf5e6a8u32, 0xe6c44fu32, 0x4078f2u32,
+            [
+                0x383a42u32, 0xe45649u32, 0x50a14fu32, 0xc18401u32,
+                0x4078f2u32, 0xa626a4u32, 0x0184bcu32, 0xa0a1a7u32,
+                0x4f525eu32, 0xe45649u32, 0x50a14fu32, 0xc18401u32,
+                0x4078f2u32, 0xa626a4u32, 0x0184bcu32, 0xe5e5e6u32,
+            ],
+        )),
+        24u64 => .Some(bt_make_theme(
+            0xd3c6aau32, 0x2d353bu32, 0xd3c6aau32, 0x2d353bu32,
+            0x475258u32, 0.55, 0x4d4a2bu32, 0x7d783au32, 0x7fbbb3u32,
+            [
+                0x475258u32, 0xe67e80u32, 0xa7c080u32, 0xdbbc7fu32,
+                0x7fbbb3u32, 0xd699b6u32, 0x83c092u32, 0xd3c6aau32,
+                0x859289u32, 0xe67e80u32, 0xa7c080u32, 0xdbbc7fu32,
+                0x7fbbb3u32, 0xd699b6u32, 0x83c092u32, 0xe8e2c8u32,
+            ],
+        )),
+        25u64 => .Some(bt_make_theme(
+            0x5c6a72u32, 0xfdf6e3u32, 0x5c6a72u32, 0xfdf6e3u32,
+            0xdfddc8u32, 0.75, 0xf2e3a4u32, 0xe5c14du32, 0x3a94c5u32,
+            [
+                0x5c6a72u32, 0xf85552u32, 0x8da101u32, 0xdfa000u32,
+                0x3a94c5u32, 0xdf69bau32, 0x35a77cu32, 0xdfddc8u32,
+                0xa6b0a0u32, 0xf85552u32, 0x8da101u32, 0xdfa000u32,
+                0x3a94c5u32, 0xdf69bau32, 0x35a77cu32, 0xe5dfc5u32,
+            ],
+        )),
+        26u64 => .Some(bt_make_theme(
+            0xdcd7bau32, 0x1f1f28u32, 0xc8c093u32, 0x1f1f28u32,
+            0x363646u32, 0.60, 0x4a4530u32, 0x7d6c3au32, 0x7e9cd8u32,
+            [
+                0x16161du32, 0xc34043u32, 0x76946au32, 0xc0a36eu32,
+                0x7e9cd8u32, 0x957fb8u32, 0x6a9589u32, 0xc8c093u32,
+                0x727169u32, 0xe82424u32, 0x98bb6cu32, 0xe6c384u32,
+                0x7fb4cau32, 0x938aa9u32, 0x7aa89fu32, 0xdcd7bau32,
+            ],
+        )),
+        27u64 => .Some(bt_make_theme(
+            0xc5c9c5u32, 0x181616u32, 0xc8c093u32, 0x181616u32,
+            0x2d2b29u32, 0.60, 0x45402cu32, 0x74653au32, 0x8ba4b0u32,
+            [
+                0x0d0c0cu32, 0xc4746eu32, 0x8a9a7bu32, 0xc4b28au32,
+                0x8ba4b0u32, 0xa292a3u32, 0x8ea4a2u32, 0xc8c093u32,
+                0xa6a69cu32, 0xe46876u32, 0x87a987u32, 0xe6c384u32,
+                0x7fb4cau32, 0x938aa9u32, 0x7aa89fu32, 0xc5c9c5u32,
+            ],
+        )),
+        28u64 => .Some(bt_make_theme(
+            0x545464u32, 0xf2ecbcu32, 0x43436cu32, 0xf2ecbcu32,
+            0xdcd5a8u32, 0.70, 0xf0e2a0u32, 0xdcbf58u32, 0x4d699bu32,
+            [
+                0x1f1f28u32, 0xc84053u32, 0x6f894eu32, 0x77713fu32,
+                0x4d699bu32, 0xb35b79u32, 0x597b75u32, 0x545464u32,
+                0x8a8980u32, 0xd7474bu32, 0x6e915fu32, 0x836f4au32,
+                0x6693bfu32, 0x624c83u32, 0x5e857au32, 0x43436cu32,
+            ],
+        )),
+        29u64 => .Some(bt_make_theme(
+            0xbfbdb6u32, 0x0b0e14u32, 0xe6b450u32, 0x0b0e14u32,
+            0x273747u32, 0.65, 0x564a1fu32, 0x8c742bu32, 0x53bdfau32,
+            [
+                0x11151cu32, 0xea6c73u32, 0x7fd962u32, 0xf9af4fu32,
+                0x53bdfau32, 0xcda1fau32, 0x90e1c6u32, 0xc7c7c7u32,
+                0x686868u32, 0xf07178u32, 0xaad94cu32, 0xffb454u32,
+                0x59c2ffu32, 0xd2a6ffu32, 0x95e6cbu32, 0xffffffu32,
+            ],
+        )),
+        30u64 => .Some(bt_make_theme(
+            0xcccac2u32, 0x1f2430u32, 0xffcc66u32, 0x1f2430u32,
+            0x3d4a66u32, 0.60, 0x554a2au32, 0x8c742eu32, 0x6dcbfau32,
+            [
+                0x171b24u32, 0xed8274u32, 0x87d96cu32, 0xfacc6eu32,
+                0x6dcbfau32, 0xdabafau32, 0x90e1c6u32, 0xc7c7c7u32,
+                0x686868u32, 0xf28779u32, 0xd5ff80u32, 0xffd173u32,
+                0x73d0ffu32, 0xdfbfffu32, 0x95e6cbu32, 0xffffffu32,
+            ],
+        )),
+        31u64 => .Some(bt_make_theme(
+            0x5c6166u32, 0xf8f9fau32, 0xffaa33u32, 0x1f2430u32,
+            0x035bd6u32, 0.22, 0xf5e6a8u32, 0xe6c44fu32, 0x399ee6u32,
+            [
+                0x000000u32, 0xea6c6du32, 0x6cbf43u32, 0xeca944u32,
+                0x3199e1u32, 0x9e75c7u32, 0x46ba94u32, 0x8a9199u32,
+                0x686868u32, 0xf07171u32, 0x86b300u32, 0xf2ae49u32,
+                0x399ee6u32, 0xa37accu32, 0x4cbf99u32, 0xd1d1d1u32,
+            ],
+        )),
+        32u64 => .Some(bt_make_theme(
+            0xfcfcfau32, 0x2d2a2eu32, 0xfcfcfau32, 0x2d2a2eu32,
+            0x5b595cu32, 0.65, 0x5c4f2bu32, 0x967b36u32, 0x78dce8u32,
+            [
+                0x403e41u32, 0xff6188u32, 0xa9dc76u32, 0xffd866u32,
+                0xfc9867u32, 0xab9df2u32, 0x78dce8u32, 0xfcfcfau32,
+                0x727072u32, 0xff6188u32, 0xa9dc76u32, 0xffd866u32,
+                0xfc9867u32, 0xab9df2u32, 0x78dce8u32, 0xfcfcfau32,
+            ],
+        )),
+        33u64 => .Some(bt_make_theme(
+            0xcdcfdau32, 0x192330u32, 0xcdcfdau32, 0x192330u32,
+            0x2b3b51u32, 0.60, 0x4d432au32, 0x7f6e3cu32, 0x63cdcfu32,
+            [
+                0x393b44u32, 0xc94f6du32, 0x81b29au32, 0xdbc074u32,
+                0x719cd6u32, 0x9d79d6u32, 0x63cdcfu32, 0xcdcfdau32,
+                0x575860u32, 0xd16983u32, 0x8ebaa4u32, 0xe0c989u32,
+                0x86abdcu32, 0xbaa1e2u32, 0x7ad5d6u32, 0xe4e4e5u32,
+            ],
+        )),
+        34u64 => .Some(bt_make_theme(
+            0x3d2b5au32, 0xf6f2eeu32, 0x3d2b5au32, 0xf6f2eeu32,
+            0xe2d5d1u32, 0.70, 0xf3e2a8u32, 0xe6c46au32, 0x2848a9u32,
+            [
+                0x352c3au32, 0xa5222fu32, 0x396847u32, 0xa17a3au32,
+                0x2848a9u32, 0x6e33c4u32, 0x287980u32, 0xb2a1a8u32,
+                0x836f96u32, 0xbf4a55u32, 0x4f7a59u32, 0xc08a45u32,
+                0x3a5faeu32, 0x8656c9u32, 0x3c9097u32, 0xe7dcd8u32,
+            ],
+        )),
+        35u64 => .Some(bt_make_theme(
+            0x575279u32, 0xfaf4edu32, 0x575279u32, 0xfaf4edu32,
+            0xd0d8d8u32, 0.90, 0xf2e3a4u32, 0xe6c46au32, 0x286983u32,
+            [
+                0x6e6a86u32, 0xb4637au32, 0x618774u32, 0xea9d34u32,
+                0x286983u32, 0x907aa9u32, 0x56949fu32, 0xaca4b8u32,
+                0x9893a5u32, 0xc26d85u32, 0x6d9b83u32, 0xf0b35au32,
+                0x3a8198u32, 0xa98bc0u32, 0x6ba7b0u32, 0xe5dcd3u32,
+            ],
+        )),
+        36u64 => .Some(bt_make_theme(
+            0xcecdc3u32, 0x100f0fu32, 0xcecdc3u32, 0x100f0fu32,
+            0x282726u32, 0.65, 0x4a3320u32, 0x7a542fu32, 0x4385beu32,
+            [
+                0x1c1b1au32, 0xd14d41u32, 0x879a39u32, 0xd0a215u32,
+                0x4385beu32, 0xce5d97u32, 0x3aa99fu32, 0x878580u32,
+                0x575653u32, 0xe8705fu32, 0xa0b143u32, 0xe5b52eu32,
+                0x6c9ed1u32, 0xe07aa8u32, 0x56b8aeu32, 0xcecdc3u32,
+            ],
+        )),
+        37u64 => .Some(bt_make_theme(
+            0x100f0fu32, 0xfffcf0u32, 0x100f0fu32, 0xfffcf0u32,
+            0xcecdc3u32, 0.75, 0xf2e3a4u32, 0xe6c46au32, 0x205ea6u32,
+            [
+                0x100f0fu32, 0xaf3029u32, 0x66800bu32, 0xad8301u32,
+                0x205ea6u32, 0xa02f6fu32, 0x24837bu32, 0x6f6e69u32,
+                0x575653u32, 0xd14d41u32, 0x879a39u32, 0xd0a215u32,
+                0x4385beu32, 0xce5d97u32, 0x3aa99fu32, 0xcecdc3u32,
+            ],
+        )),
+        38u64 => .Some(bt_make_theme(
+            0xffffffu32, 0x101010u32, 0xacb1abu32, 0x101010u32,
+            0x2e2e2eu32, 0.75, 0x45391fu32, 0x786332u32, 0x99ffe4u32,
+            [
+                0x1c1c1cu32, 0xf5a191u32, 0x90b99fu32, 0xe6b99du32,
+                0xaca1cfu32, 0xe29ecau32, 0xea83a5u32, 0xa0a0a0u32,
+                0x7e7e7eu32, 0xff8080u32, 0x99ffe4u32, 0xffc799u32,
+                0xb9aedau32, 0xecaad6u32, 0xf591b2u32, 0xffffffu32,
+            ],
+        )),
+        39u64 => .Some(bt_make_theme(
+            0xa6accdu32, 0x1a1e28u32, 0xffffffu32, 0x1a1e28u32,
+            0x303340u32, 0.75, 0x4a4022u32, 0x7a6b2au32, 0x89ddffu32,
+            [
+                0x252b37u32, 0xd0679du32, 0x5de4c7u32, 0xfffac2u32,
+                0x89ddffu32, 0xfcc5e9u32, 0xadd7ffu32, 0xffffffu32,
+                0x767c9du32, 0xd0679du32, 0x5de4c7u32, 0xfffac2u32,
+                0xadd7ffu32, 0xfae4fcu32, 0x89ddffu32, 0xffffffu32,
+            ],
+        )),
+        40u64 => .Some(bt_make_theme(
+            0xf2f4f8u32, 0x161616u32, 0xf2f4f8u32, 0x161616u32,
+            0x393939u32, 0.65, 0x4a4022u32, 0x7a6b2au32, 0x33b1ffu32,
+            [
+                0x262626u32, 0xee5396u32, 0x42be65u32, 0xffe97eu32,
+                0x33b1ffu32, 0xbe95ffu32, 0x3ddbd9u32, 0xdde1e6u32,
+                0x525252u32, 0xff7eb6u32, 0x42be65u32, 0xffe97eu32,
+                0x33b1ffu32, 0xbe95ffu32, 0x3ddbd9u32, 0xf2f4f8u32,
+            ],
+        )),
+        41u64 => .Some(bt_make_theme(
+            0x161616u32, 0xf2f4f8u32, 0x161616u32, 0xf2f4f8u32,
+            0xd0d4dcu32, 0.70, 0xf2e3a4u32, 0xe6c46au32, 0x0f62feu32,
+            [
+                0x161616u32, 0xd02670u32, 0x198038u32, 0x8a6a00u32,
+                0x0f62feu32, 0x8a3ffcu32, 0x007d79u32, 0x525252u32,
+                0x6f6f6fu32, 0xee5396u32, 0x24a148u32, 0xb28600u32,
+                0x4589ffu32, 0xbe95ffu32, 0x08bdbau32, 0x262626u32,
+            ],
+        )),
+        _ => .None,
+    }
+}
+
+priv fn bt_resolve_theme(spec: str, kind: BtThemeKind) -> BtTheme {
+    let trimmed: str = spec.trim()
+    let n: u64 = trimmed.len()
+    if n == 0u64 {
+        return BtTheme.for_kind(kind)
+    }
+    let want_dark: bool = kind is BtThemeKind.Dark
+    let has_mode: bool = false
+    let has_other: bool = false
+    let picked: Option<str> = .None
+    let pos: u64 = 0u64
+    while pos < n {
+        let comma: u64 = std.text.find_byte_in(trimmed, pos, n, ',')
+        let seg: str = trimmed[pos..comma].trim()
+        let seg_len: u64 = seg.len()
+        if seg_len > 0u64 {
+            let colon: u64 = std.text.find_byte_in(seg, 0u64, seg_len, ':')
+            if colon < seg_len {
+                let key: str = seg[0u64..colon].trim()
+                if key.eq_ignore_ascii_case("light") {
+                    has_mode = true
+                    if !want_dark {
+                        picked = .Some(seg[colon + 1u64..seg_len].trim())
+                    }
+                } else if key.eq_ignore_ascii_case("dark") {
+                    has_mode = true
+                    if want_dark {
+                        picked = .Some(seg[colon + 1u64..seg_len].trim())
+                    }
+                } else {
+                    has_other = true
+                }
+            } else {
+                has_other = true
+            }
+        }
+        if comma == n {
+            break
+        }
+        pos = comma + 1u64
+    }
+    if has_mode {
+        if has_other {
+            return BtTheme.for_kind(kind)
+        }
+        let .Some(name) = picked else {
+            return BtTheme.for_kind(kind)
+        }
+        return bt_theme_or_default(name, kind)
+    }
+    bt_theme_or_default(trimmed, kind)
+}
+
+pub fn bt_theme_or_default(name: str, kind: BtThemeKind) -> BtTheme {
+    match bt_theme_by_name(name) {
+        .Some(theme) => theme,
+        .None => BtTheme.for_kind(kind),
+    }
+}
+
+priv const BT_THEME_FILE_MAX_BYTES: u64 = 262_144u64
+
+priv struct BtThemeFile {
+    name: str,
+    path: str,
+    source: str,
+}
+
+priv struct BtThemeSearchDir {
+    path: str,
+    is_user: bool,
+    cacheable: bool,
+    volatile: bool = false,
+}
+
+pub struct BtThemeListEntry {
+    name: str,
+    is_dark: bool,
+    path: str,
+    source: str,
+    mtime_ns: i64 = 0i64,
+    ctime_ns: i64 = 0i64,
+    file_len: u64 = 0u64,
+}
+
+priv struct BtThemeDirStamp {
+    path: str,
+    present: bool,
+    dev: u64,
+    inode: u64,
+    len: u64,
+    modified_ns: i64,
+    changed_ns: i64,
+}
+
+priv fn bt_theme_str_in(xs: Vec<str>, want: str) -> bool {
+    let i: u64 = 0u64
+    while i < xs.len() {
+        if xs[i] == want {
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
+priv fn bt_theme_push_unique(mut dirs: Vec<str>, dir: str) {
+    if !bt_theme_str_in(dirs, dir) {
+        dirs.push(dir.clone())
+    }
+}
+
+priv fn bt_theme_push_dir(
+    mut dirs: Vec<BtThemeSearchDir>,
+    dir: str,
+    user_dirs: Vec<str>,
+    cacheable: bool,
+    volatile: bool,
+) {
+    let i: u64 = 0u64
+    while i < dirs.len() {
+        if dirs[i].path == dir {
+            return
+        }
+        i += 1u64
+    }
+    dirs.push(BtThemeSearchDir {
+        path: dir.clone(),
+        is_user: bt_theme_str_in(user_dirs, dir),
+        cacheable,
+        volatile,
+    })
+}
+
+priv fn bt_theme_search_dirs() -> Vec<BtThemeSearchDir> needs { std.sys.Env } {
+    let dirs: Vec<BtThemeSearchDir> = Vec.new<BtThemeSearchDir>()
+    let user_dirs: Vec<str> = Vec.new<str>()
+    let xdg: Option<str> = std.sys.Env.var_non_empty("XDG_CONFIG_HOME")
+    let home: Option<str> = std.sys.Env.var_non_empty("HOME")
+    if xdg is .Some(x) {
+        bt_theme_push_unique(mut user_dirs, cio_join_rel(x, "bloodtty/themes", '/'))
+        bt_theme_push_unique(mut user_dirs, cio_join_rel(x, "ghostty/themes", '/'))
+    }
+    if home is .Some(h) {
+        bt_theme_push_unique(mut user_dirs, cio_join_rel(h, ".config/bloodtty/themes", '/'))
+        bt_theme_push_unique(mut user_dirs, cio_join_rel(h, ".config/ghostty/themes", '/'))
+        bt_theme_push_unique(mut user_dirs, cio_join_rel(h, "Library/Application Support/com.mitchellh.ghostty/themes", '/'))
+        bt_theme_push_unique(mut user_dirs, cio_join_rel(h, "Library/Application Support/com.anomaly.bloodtty/themes", '/'))
+    }
+    if xdg is .Some(x) {
+        bt_theme_push_dir(mut dirs, cio_join_rel(x, "bloodtty/themes", '/'), user_dirs, true, true)
+        bt_theme_push_dir(mut dirs, cio_join_rel(x, "ghostty/themes", '/'), user_dirs, true, true)
+    } else if home is .Some(h) {
+        bt_theme_push_dir(mut dirs, cio_join_rel(h, ".config/bloodtty/themes", '/'), user_dirs, true, true)
+        bt_theme_push_dir(mut dirs, cio_join_rel(h, ".config/ghostty/themes", '/'), user_dirs, true, true)
+    }
+    if std.os.target() is .MacOs {
+        if home is .Some(h2) {
+            bt_theme_push_dir(mut dirs, cio_join_rel(h2, "Library/Application Support/com.mitchellh.ghostty/themes", '/'), user_dirs, true, true)
+            bt_theme_push_dir(mut dirs, cio_join_rel(h2, "Library/Application Support/com.anomaly.bloodtty/themes", '/'), user_dirs, true, true)
+        }
+    }
+    if std.sys.Env.var_non_empty("BLOODTTY_RESOURCES_DIR") is .Some(bres) {
+        bt_theme_push_dir(mut dirs, cio_join_rel(bres, "themes", '/'), user_dirs, true, true)
+    }
+    if std.sys.Env.var_non_empty("GHOSTTY_RESOURCES_DIR") is .Some(gres) {
+        bt_theme_push_dir(mut dirs, cio_join_rel(gres, "themes", '/'), user_dirs, true, true)
+    }
+    if std.os.target() is .MacOs {
+        bt_theme_push_dir(mut dirs, "/Applications/Ghostty.app/Contents/Resources/ghostty/themes", user_dirs, true, false)
+        if home is .Some(h3) {
+            bt_theme_push_dir(mut dirs, cio_join_rel(h3, "Applications/Ghostty.app/Contents/Resources/ghostty/themes", '/'), user_dirs, true, false)
+        }
+    }
+    bt_theme_push_dir(mut dirs, "/opt/homebrew/share/ghostty/themes", user_dirs, true, false)
+    bt_theme_push_dir(mut dirs, "/usr/local/share/ghostty/themes", user_dirs, true, false)
+    bt_theme_push_dir(mut dirs, "/usr/share/ghostty/themes", user_dirs, true, false)
+    dirs
+}
+
+priv fn bt_theme_list_dir_files(dir: str, source: str) -> Vec<BtThemeFile> needs { std.sys.Fs } {
+    let out: Vec<BtThemeFile> = Vec.new<BtThemeFile>()
+    let listed: Option<Vec<std.sys.DirEntry>> = try {
+        .Some(std.sys.Fs.list(dir)?)
+    } catch {
+        std.sys.IoError { .. } => .None,
+    }
+    match listed {
+        .Some(entries) => {
+            let ei: u64 = 0u64
+            while ei < entries.len() {
+                let ename: str = entries[ei].name.clone()
+                let ekind: std.sys.FileKind = entries[ei].kind
+                if !(ekind is std.sys.FileKind.Dir) && !ename.starts_with(".") {
+                    out.push(BtThemeFile {
+                        name: ename.clone(),
+                        path: cio_join_rel(dir, ename, '/'),
+                        source: source.clone(),
+                    })
+                }
+                ei += 1u64
+            }
+        },
+        .None => {},
+    }
+    out
+}
+
+priv fn bt_discover_theme_files() -> Vec<BtThemeFile> needs { std.sys.Env, std.sys.Fs } {
+    let out: Vec<BtThemeFile> = Vec.with_capacity<BtThemeFile>(64u64)
+    let seen: Set<str> = Set.new<str>()
+    let dirs: Vec<BtThemeSearchDir> = bt_theme_search_dirs()
+    let di: u64 = 0u64
+    while di < dirs.len() {
+        let source: str = if dirs[di].is_user { "user" } else { "resources" }
+        let files: Vec<BtThemeFile> = bt_theme_list_dir_files(dirs[di].path, source)
+        for f in move files {
+            let key: str = std.text.ascii_lower_str(f.name)
+            if seen.insert(key) {
+                out.push(move f)
+            }
+        }
+        di += 1u64
+    }
+    out
+}
+
+pub fn bt_srgb_dark(c: BtSrgb) -> bool {
+    let luma: u32 = c.r.to_u32() * 299u32 + c.g.to_u32() * 587u32 + c.b.to_u32() * 114u32
+    luma < 128_000u32
+}
+
+priv fn bt_theme_ansi_at(
+    mask: u16,
+    vals: [BtSrgb; 16],
+    base: [BtSrgb; 16],
+    idx: u64,
+) -> BtSrgb {
+    let bit: u16 = (1u64 << idx).to_u16()
+    if (mask & bit) != 0u16 {
+        vals[idx]
+    } else {
+        base[idx]
+    }
+}
+
+priv fn bt_theme_unquote(raw: str) -> str {
+    let t: str = raw.trim()
+    let n: u64 = t.len()
+    if n < 2u64 || t.byte(0u64) != '"' || t.byte(n - 1u64) != '"' {
+        return t.clone()
+    }
+    let inner: str = t[1u64..(n - 1u64)]
+    let in_len: u64 = inner.len()
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(in_len)
+    let i: u64 = 0u64
+    while i < in_len {
+        let b: u8 = inner.byte(i)
+        if b == '\\' && i + 1u64 < in_len {
+            let next: u8 = inner.byte(i + 1u64)
+            if next == '"' || next == '\\' {
+                out.push_byte(next)
+                i += 2u64
+                continue
+            }
+        }
+        out.push_byte(b)
+        i += 1u64
+    }
+    out.into_str_lossy()
+}
+
+pub fn bt_theme_token_kind(raw: str) -> u8 {
+    let t: str = raw.trim()
+    if t.eq_ignore_ascii_case("cell-foreground") {
+        1u8
+    } else if t.eq_ignore_ascii_case("cell-background") {
+        2u8
+    } else {
+        0u8
+    }
+}
+
+priv fn bt_theme_color(raw: str) -> Option<BtSrgb> {
+    let t: str = bt_theme_unquote(raw)
+    let n: u64 = t.len()
+    if n == 0u64 {
+        return .None
+    }
+    match bt_parse_hex_color(t) {
+        .Some(c) => return .Some(c),
+        .None => {},
+    }
+    let i: u64 = 0u64
+    while i < BT_NAMED_COLOR_COUNT {
+        let pair: (str, str) = BT_NAMED_COLORS[i]
+        let name: str = pair.0
+        if name.len() == n && name.eq_ignore_ascii_case(t) {
+            let hex: str = pair.1
+            return bt_parse_hex_color(hex)
+        }
+        i += 1u64
+    }
+    let j: u64 = 0u64
+    while j < CFG_NAMED_COLOR_FALLBACK.len() {
+        let pair: (str, str) = CFG_NAMED_COLOR_FALLBACK[j]
+        let name: str = pair.0
+        if name.len() == n && name.eq_ignore_ascii_case(t) {
+            let hex: str = pair.1
+            return bt_parse_hex_color(hex)
+        }
+        j += 1u64
+    }
+    .None
+}
+
+priv fn bt_theme_token_color(token: u8, fg: BtSrgb, bg: BtSrgb, fallback: BtSrgb) -> BtSrgb {
+    if token == 1u8 {
+        fg
+    } else if token == 2u8 {
+        bg
+    } else {
+        fallback
+    }
+}
+
+priv fn bt_parse_theme_source(src: str) -> Option<BtTheme> {
+    let dark: BtTheme = BtTheme.dark()
+    let light: BtTheme = BtTheme.light()
+    let p_bg: Option<BtSrgb> = .None
+    let p_fg: Option<BtSrgb> = .None
+    let p_cursor: Option<BtSrgb> = .None
+    let p_cursor_text: Option<BtSrgb> = .None
+    let p_sel_bg: Option<BtSrgb> = .None
+    let p_match_bg: Option<BtSrgb> = .None
+    let p_active_match_bg: Option<BtSrgb> = .None
+    let p_link: Option<BtSrgb> = .None
+    let cursor_tok: u8 = 0u8
+    let cursor_text_tok: u8 = 0u8
+    let sel_tok: u8 = 0u8
+    let match_tok: u8 = 0u8
+    let active_tok: u8 = 0u8
+    let link_tok: u8 = 0u8
+    let ansi_vals: [BtSrgb; 16] = dark.ansi
+    let ansi_mask: u16 = 0u16
+    let any: bool = false
+    let lines: Vec<str> = std.text.lines(src)
+    let li: u64 = 0u64
+    while li < lines.len() {
+        let line: str = lines[li].trim()
+        let ln: u64 = line.len()
+        if ln > 0u64 && line.byte(0u64) != '#' {
+            let eq: u64 = std.text.find_byte_in(line, 0u64, ln, '=')
+            if eq < ln {
+                let key: str = line[0u64..eq].trim()
+                let val: str = bt_theme_unquote(line[(eq + 1u64)..ln].trim())
+                if key.eq_ignore_ascii_case("palette") {
+                    let vl: u64 = val.len()
+                    let veq: u64 = std.text.find_byte_in(val, 0u64, vl, '=')
+                    if veq < vl {
+                        let idx_s: str = val[0u64..veq].trim()
+                        let col_s: str = val[(veq + 1u64)..vl].trim()
+                        match cfg_palette_index(idx_s) {
+                            .Some(idx) => if idx < 16u64 {
+                                match bt_theme_color(col_s) {
+                                    .Some(c) => {
+                                        ansi_vals[idx] = c
+                                        ansi_mask = ansi_mask | (1u64 << idx).to_u16()
+                                        any = true
+                                    },
+                                    .None => {},
+                                }
+                            },
+                            .None => {},
+                        }
+                    }
+                } else if key.eq_ignore_ascii_case("background") {
+                    match bt_theme_color(val) {
+                        .Some(c) => {
+                            p_bg = .Some(c)
+                            any = true
+                        },
+                        .None => {},
+                    }
+                } else if key.eq_ignore_ascii_case("foreground") {
+                    match bt_theme_color(val) {
+                        .Some(c) => {
+                            p_fg = .Some(c)
+                            any = true
+                        },
+                        .None => {},
+                    }
+                } else if key.eq_ignore_ascii_case("cursor-color") {
+                    let tok: u8 = bt_theme_token_kind(val)
+                    match bt_theme_color(val) {
+                        .Some(c) => {
+                            p_cursor = .Some(c)
+                            cursor_tok = 0u8
+                            any = true
+                        },
+                        .None => if tok != 0u8 {
+                            cursor_tok = tok
+                            p_cursor = .None
+                            any = true
+                        },
+                    }
+                } else if key.eq_ignore_ascii_case("cursor-text") {
+                    let tok: u8 = bt_theme_token_kind(val)
+                    match bt_theme_color(val) {
+                        .Some(c) => {
+                            p_cursor_text = .Some(c)
+                            cursor_text_tok = 0u8
+                            any = true
+                        },
+                        .None => if tok != 0u8 {
+                            cursor_text_tok = tok
+                            p_cursor_text = .None
+                            any = true
+                        },
+                    }
+                } else if key.eq_ignore_ascii_case("selection-background") {
+                    let tok: u8 = bt_theme_token_kind(val)
+                    match bt_theme_color(val) {
+                        .Some(c) => {
+                            p_sel_bg = .Some(c)
+                            sel_tok = 0u8
+                            any = true
+                        },
+                        .None => if tok != 0u8 {
+                            sel_tok = tok
+                            p_sel_bg = .None
+                            any = true
+                        },
+                    }
+                } else if key.eq_ignore_ascii_case("selection-foreground") {
+                    if bt_theme_token_kind(val) != 0u8 || (bt_theme_color(val) is .Some(_)) {
+                        any = true
+                    }
+                } else if key.eq_ignore_ascii_case("search-background") {
+                    let tok: u8 = bt_theme_token_kind(val)
+                    match bt_theme_color(val) {
+                        .Some(c) => {
+                            p_match_bg = .Some(c)
+                            match_tok = 0u8
+                            any = true
+                        },
+                        .None => if tok != 0u8 {
+                            match_tok = tok
+                            p_match_bg = .None
+                            any = true
+                        },
+                    }
+                } else if key.eq_ignore_ascii_case("search-selected-background") {
+                    let tok: u8 = bt_theme_token_kind(val)
+                    match bt_theme_color(val) {
+                        .Some(c) => {
+                            p_active_match_bg = .Some(c)
+                            active_tok = 0u8
+                            any = true
+                        },
+                        .None => if tok != 0u8 {
+                            active_tok = tok
+                            p_active_match_bg = .None
+                            any = true
+                        },
+                    }
+                } else if key.eq_ignore_ascii_case("search-foreground")
+                    || key.eq_ignore_ascii_case("search-selected-foreground")
+                {
+                    if bt_theme_token_kind(val) != 0u8 || (bt_theme_color(val) is .Some(_)) {
+                        any = true
+                    }
+                } else if key.eq_ignore_ascii_case("link-color") || key.eq_ignore_ascii_case("link_color") {
+                    let tok: u8 = bt_theme_token_kind(val)
+                    match bt_theme_color(val) {
+                        .Some(c) => {
+                            p_link = .Some(c)
+                            link_tok = 0u8
+                            any = true
+                        },
+                        .None => if tok != 0u8 {
+                            link_tok = tok
+                            p_link = .None
+                            any = true
+                        },
+                    }
+                }
+            }
+        }
+        li += 1u64
+    }
+    if !any {
+        return .None
+    }
+    let dark_theme: bool = match p_bg {
+        .Some(b) => bt_srgb_dark(b),
+        .None => match p_fg {
+            .Some(f) => !bt_srgb_dark(f),
+            .None => true,
+        },
+    }
+    let base: BtTheme = if dark_theme { dark } else { light }
+    let bg_c: BtSrgb = match p_bg {
+        .Some(v) => v,
+        .None => base.bg,
+    }
+    let fg_c: BtSrgb = match p_fg {
+        .Some(v) => v,
+        .None => base.fg,
+    }
+    let cursor_c: BtSrgb = match p_cursor {
+        .Some(v) => v,
+        .None => bt_theme_token_color(cursor_tok, fg_c, bg_c, fg_c),
+    }
+    let cursor_text_c: BtSrgb = match p_cursor_text {
+        .Some(v) => v,
+        .None => bt_theme_token_color(cursor_text_tok, fg_c, bg_c, bg_c),
+    }
+    let sel_bg_c: BtSrgb = match p_sel_bg {
+        .Some(v) => v,
+        .None => bt_theme_token_color(sel_tok, fg_c, bg_c, base.selection_bg),
+    }
+    let sel_set: bool = p_sel_bg is .Some(_) || sel_tok != 0u8
+    let sel_alpha: f32 = if sel_set { 1.0 } else { base.selection_alpha }
+    let match_c: BtSrgb = match p_match_bg {
+        .Some(v) => v,
+        .None => bt_theme_token_color(match_tok, fg_c, bg_c, base.match_bg),
+    }
+    let active_c: BtSrgb = match p_active_match_bg {
+        .Some(v) => v,
+        .None => bt_theme_token_color(active_tok, fg_c, bg_c, base.active_match_bg),
+    }
+    let link_c: BtSrgb = match p_link {
+        .Some(v) => v,
+        .None => bt_theme_token_color(link_tok, fg_c, bg_c, base.link_color),
+    }
+    let ansi_out: [BtSrgb; 16] = [
+        bt_theme_ansi_at(ansi_mask, ansi_vals, base.ansi, 0u64),
+        bt_theme_ansi_at(ansi_mask, ansi_vals, base.ansi, 1u64),
+        bt_theme_ansi_at(ansi_mask, ansi_vals, base.ansi, 2u64),
+        bt_theme_ansi_at(ansi_mask, ansi_vals, base.ansi, 3u64),
+        bt_theme_ansi_at(ansi_mask, ansi_vals, base.ansi, 4u64),
+        bt_theme_ansi_at(ansi_mask, ansi_vals, base.ansi, 5u64),
+        bt_theme_ansi_at(ansi_mask, ansi_vals, base.ansi, 6u64),
+        bt_theme_ansi_at(ansi_mask, ansi_vals, base.ansi, 7u64),
+        bt_theme_ansi_at(ansi_mask, ansi_vals, base.ansi, 8u64),
+        bt_theme_ansi_at(ansi_mask, ansi_vals, base.ansi, 9u64),
+        bt_theme_ansi_at(ansi_mask, ansi_vals, base.ansi, 10u64),
+        bt_theme_ansi_at(ansi_mask, ansi_vals, base.ansi, 11u64),
+        bt_theme_ansi_at(ansi_mask, ansi_vals, base.ansi, 12u64),
+        bt_theme_ansi_at(ansi_mask, ansi_vals, base.ansi, 13u64),
+        bt_theme_ansi_at(ansi_mask, ansi_vals, base.ansi, 14u64),
+        bt_theme_ansi_at(ansi_mask, ansi_vals, base.ansi, 15u64),
+    ]
+    .Some(BtTheme {
+        fg: fg_c,
+        bg: bg_c,
+        cursor: cursor_c,
+        cursor_text: cursor_text_c,
+        selection_bg: sel_bg_c,
+        selection_alpha: sel_alpha,
+        match_bg: match_c,
+        active_match_bg: active_c,
+        link_color: link_c,
+        ansi: ansi_out,
+    })
+}
+
+priv fn bt_theme_file_load(file: BtThemeFile) -> Option<BtTheme> needs { std.sys.Fs } {
+    let loaded: Option<std.bytes.Bytes> = try {
+        .Some(std.sys.Fs.read_regular_bounded(file.path, BT_THEME_FILE_MAX_BYTES)?)
+    } catch {
+        std.sys.IoError { .. } => .None,
+    }
+    match loaded {
+        .Some(bytes) => bt_parse_theme_source(bytes.into_str_lossy()),
+        .None => .None,
+    }
+}
+
+priv fn bt_theme_dark_from_source(src: str) -> Option<bool> {
+    let n: u64 = src.len()
+    let bg_dark: Option<bool> = .None
+    let fg_dark: Option<bool> = .None
+    let done: bool = false
+    let cursor: u64 = if n > 0u64 && src.byte(n - 1u64) == '\n' { n - 1u64 } else { n }
+    while !done {
+        let start: u64 = cursor
+        while start > 0u64 && src.byte(start - 1u64) != '\n' {
+            start -= 1u64
+        }
+        let line: str = src[start..cursor].trim()
+        let ln: u64 = line.len()
+        if ln > 0u64 && line.byte(0u64) != '#' {
+            let eq: u64 = std.text.find_byte_in(line, 0u64, ln, '=')
+            if eq < ln {
+                let key: str = line[0u64..eq].trim()
+                let val: str = line[(eq + 1u64)..ln].trim()
+                if key.eq_ignore_ascii_case("background") {
+                    match bt_theme_color(val) {
+                        .Some(c) => {
+                            bg_dark = .Some(bt_srgb_dark(c))
+                            done = true
+                        },
+                        .None => {},
+                    }
+                } else if key.eq_ignore_ascii_case("foreground") {
+                    if fg_dark is .None {
+                        match bt_theme_color(val) {
+                            .Some(c) => fg_dark = .Some(bt_srgb_dark(c)),
+                            .None => {},
+                        }
+                    }
+                }
+            }
+        }
+        if start == 0u64 {
+            break
+        }
+        cursor = start - 1u64
+    }
+    if bg_dark is .Some(bg) {
+        return .Some(bg)
+    }
+    if fg_dark is .Some(fg) {
+        return .Some(!fg)
+    }
+    match bt_parse_theme_source(src) {
+        .Some(t) => .Some(bt_srgb_dark(t.bg)),
+        .None => .None,
+    }
+}
+
+priv fn bt_theme_read_small(path: str) -> Option<str> needs { std.sys.Fs } {
+    let fd: std.os.Fd = try {
+        std.sys.Fs.open(path, std.sys.OpenHow.ReadNonBlock)?
+    } catch {
+        std.sys.IoError { .. } => return .None,
+    }
+    defer std.sys.Fs.close_quiet(move fd)
+    let loaded: Option<str> = try {
+        let st: std.sys.Stat = std.sys.Fs.stat_fd(fd)?
+        if !(st.kind is std.sys.FileKind.File) {
+            .None
+        } else if st.len > BT_THEME_FILE_MAX_BYTES {
+            .None
+        } else if st.len == 0u64 {
+            .Some("")
+        } else {
+            let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(st.len)
+            let total: u64 = 0u64
+            let done: bool = false
+            while !done && total < st.len {
+                let got: u64 = std.sys.Fs.read_at(fd, total, st.len - total, mut out)?
+                if got == 0u64 {
+                    done = true
+                } else {
+                    total += got
+                }
+            }
+            .Some(out.into_str_lossy())
+        }
+    } catch {
+        std.sys.IoError { .. } => .None,
+    }
+    loaded
+}
+
+priv fn bt_theme_file_is_dark(path: str) -> Option<bool> needs { std.sys.Fs } {
+    match bt_theme_read_small(path) {
+        .Some(src) => bt_theme_dark_from_source(src),
+        .None => .None,
+    }
+}
+
+priv fn bt_theme_spec_split(spec: str) -> (bool, bool, Option<str>, Option<str>) {
+    let trimmed: str = spec.trim()
+    let n: u64 = trimmed.len()
+    let has_mode: bool = false
+    let has_other: bool = false
+    let light: Option<str> = .None
+    let dark: Option<str> = .None
+    let pos: u64 = 0u64
+    while pos < n {
+        let comma: u64 = std.text.find_byte_in(trimmed, pos, n, ',')
+        let seg: str = trimmed[pos..comma].trim()
+        let seg_len: u64 = seg.len()
+        if seg_len > 0u64 {
+            let colon: u64 = std.text.find_byte_in(seg, 0u64, seg_len, ':')
+            if colon < seg_len {
+                let key: str = seg[0u64..colon].trim()
+                let val: str = seg[(colon + 1u64)..seg_len].trim()
+                if key.eq_ignore_ascii_case("light") {
+                    has_mode = true
+                    light = .Some(val)
+                } else if key.eq_ignore_ascii_case("dark") {
+                    has_mode = true
+                    dark = .Some(val)
+                } else {
+                    has_other = true
+                }
+            } else {
+                has_other = true
+            }
+        }
+        if comma == n {
+            break
+        }
+        pos = comma + 1u64
+    }
+    (has_mode, has_other, light, dark)
+}
+
+priv fn bt_theme_spec_lookup_name(spec: str) -> Option<str> {
+    let trimmed: str = spec.trim()
+    if trimmed.len() == 0u64 {
+        return .None
+    }
+    let (has_mode, has_other, light, dark) = bt_theme_spec_split(trimmed)
+    if has_mode {
+        if has_other {
+            return .None
+        }
+        if dark is .Some(d) {
+            if d.len() > 0u64 {
+                return .Some(d.clone())
+            }
+        }
+        if light is .Some(l) {
+            if l.len() > 0u64 {
+                return .Some(l.clone())
+            }
+        }
+        .None
+    } else {
+        .Some(trimmed.clone())
+    }
+}
+
+priv fn bt_theme_find_named_file(name: str) -> Option<BtThemeFile> needs { std.sys.Env, std.sys.Fs } {
+    let dirs: Vec<BtThemeSearchDir> = bt_theme_search_dirs()
+    let di: u64 = 0u64
+    while di < dirs.len() {
+        let listed: Option<Vec<std.sys.DirEntry>> = try {
+            .Some(std.sys.Fs.list(dirs[di].path)?)
+        } catch {
+            std.sys.IoError { .. } => .None,
+        }
+        match listed {
+            .Some(entries) => {
+                let source: str = if dirs[di].is_user { "user" } else { "resources" }
+                let ei: u64 = 0u64
+                while ei < entries.len() {
+                    let ename: str = entries[ei].name
+                    let ekind: std.sys.FileKind = entries[ei].kind
+                    if !(ekind is std.sys.FileKind.Dir) && !ename.starts_with(".") && ename.eq_ignore_ascii_case(name) {
+                        return .Some(BtThemeFile {
+                            name: ename.clone(),
+                            path: cio_join_rel(dirs[di].path, ename, '/'),
+                            source: source.clone(),
+                        })
+                    }
+                    ei += 1u64
+                }
+            },
+            .None => {},
+        }
+        di += 1u64
+    }
+    .None
+}
+
+priv fn bt_theme_lookup_disk(name: str) -> Option<BtTheme> needs { std.sys.Env, std.sys.Fs } {
+    let trimmed: str = name.trim()
+    if trimmed.len() == 0u64 {
+        return .None
+    }
+    if bt_theme_by_name(trimmed) is .Some(t) {
+        return .Some(t)
+    }
+    let .Some(want_raw) = bt_theme_spec_lookup_name(trimmed) else {
+        return .None
+    }
+    let want: str = want_raw.trim()
+    if want.len() == 0u64 {
+        return .None
+    }
+    if bt_theme_by_name(want) is .Some(t) {
+        return .Some(t)
+    }
+    if want.byte(0u64) == '/' {
+        return bt_theme_file_load(BtThemeFile {
+            name: want.clone(),
+            path: want.clone(),
+            source: "user",
+        })
+    }
+    if want.contains("/") || want.contains("\\") {
+        return .None
+    }
+    match bt_theme_find_named_file(want) {
+        .Some(file) => bt_theme_file_load(file),
+        .None => .None,
+    }
+}
+
+priv fn bt_theme_is_dark_disk(name: str) -> Option<bool> needs { std.sys.Env, std.sys.Fs } {
+    if bt_theme_is_dark(name) is .Some(d) {
+        return .Some(d)
+    }
+    match bt_theme_lookup_disk(name) {
+        .Some(t) => .Some(bt_srgb_dark(t.bg)),
+        .None => .None,
+    }
+}
+
+priv fn bt_theme_or_default_disk(name: str, kind: BtThemeKind) -> BtTheme needs { std.sys.Env, std.sys.Fs } {
+    match bt_theme_lookup_disk(name) {
+        .Some(theme) => theme,
+        .None => BtTheme.for_kind(kind),
+    }
+}
+
+pub fn bt_resolve_theme_disk(spec: str, kind: BtThemeKind) -> BtTheme needs { std.sys.Env, std.sys.Fs } {
+    let trimmed: str = spec.trim()
+    if trimmed.len() == 0u64 {
+        return BtTheme.for_kind(kind)
+    }
+    let (has_mode, has_other, light, dark) = bt_theme_spec_split(trimmed)
+    if has_mode {
+        if has_other {
+            return BtTheme.for_kind(kind)
+        }
+        let picked: Option<str> = if kind is BtThemeKind.Dark { dark } else { light }
+        let .Some(name) = picked else {
+            return BtTheme.for_kind(kind)
+        }
+        if name.len() == 0u64 {
+            return BtTheme.for_kind(kind)
+        }
+        return bt_theme_or_default_disk(name, kind)
+    }
+    bt_theme_or_default_disk(trimmed, kind)
+}
+
+pub fn bt_resolve_theme_disk_active(
+    spec: str,
+    preferred: BtThemeKind,
+) -> (BtTheme, BtThemeKind, bool) needs { std.sys.Env, std.sys.Fs } {
+    let trimmed: str = spec.trim()
+    let want_dark: bool = preferred is BtThemeKind.Dark
+    let prefer_kind: BtThemeKind = if want_dark { BtThemeKind.Dark } else { BtThemeKind.Light }
+    let (has_mode, has_other, light, dark) = bt_theme_spec_split(trimmed)
+    if has_mode {
+        if has_other {
+            return (BtTheme.for_kind(preferred), prefer_kind, want_dark)
+        }
+        let picked: Option<str> = if want_dark { dark } else { light }
+        match picked {
+            .Some(name) => {
+                if name.len() == 0u64 {
+                    return (BtTheme.for_kind(preferred), prefer_kind, want_dark)
+                }
+                let theme: BtTheme = bt_theme_or_default_disk(name, preferred)
+                (theme, prefer_kind, want_dark)
+            },
+            .None => (BtTheme.for_kind(preferred), prefer_kind, want_dark),
+        }
+    } else {
+        let theme: BtTheme = bt_theme_or_default_disk(trimmed, preferred)
+        let is_dark: bool = bt_srgb_dark(theme.bg)
+        let kind: BtThemeKind = if is_dark { BtThemeKind.Dark } else { BtThemeKind.Light }
+        (theme, kind, is_dark)
+    }
+}
+
+priv const BT_THEME_CACHE_MAGIC: str = "bloodtty-theme-list-cache-3"
+priv const BT_THEME_CACHE_MAX_BYTES: u64 = 4_194_304u64
+
+priv fn bt_theme_cache_hex_digit(v: u8) -> u8 {
+    if v < 10u8 {
+        48u8 + v
+    } else {
+        97u8 + (v - 10u8)
+    }
+}
+
+priv fn bt_theme_cache_hex_value(c: u8) -> Option<u8> {
+    if c >= '0' && c <= '9' {
+        .Some(c - '0')
+    } else if c >= 'a' && c <= 'f' {
+        .Some(c - 'a' + 10u8)
+    } else if c >= 'A' && c <= 'F' {
+        .Some(c - 'A' + 10u8)
+    } else {
+        .None
+    }
+}
+
+priv fn bt_theme_cache_push_escaped(mut out: std.bytes.Bytes, s: str) {
+    let n: u64 = s.len()
+    let i: u64 = 0u64
+    while i < n {
+        let c: u8 = s.byte(i)
+        if c == '\\' {
+            out.push_str("\\\\")
+        } else if c == '\n' {
+            out.push_str("\\n")
+        } else if c == '\r' {
+            out.push_str("\\r")
+        } else if c == '\t' {
+            out.push_str("\\t")
+        } else if c < 0x20u8 || c == 0x7Fu8 {
+            out.push_str("\\x")
+            out.push_byte(bt_theme_cache_hex_digit(c >> 4u8))
+            out.push_byte(bt_theme_cache_hex_digit(c & 0x0Fu8))
+        } else {
+            out.push_byte(c)
+        }
+        i += 1u64
+    }
+}
+
+priv fn bt_theme_cache_unescape(raw: str) -> Option<str> {
+    let n: u64 = raw.len()
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(n)
+    let bad: bool = false
+    let i: u64 = 0u64
+    while !bad && i < n {
+        let c: u8 = raw.byte(i)
+        if c != '\\' {
+            out.push_byte(c)
+            i += 1u64
+        } else if i + 1u64 >= n {
+            bad = true
+        } else {
+            let e: u8 = raw.byte(i + 1u64)
+            if e == '\\' {
+                out.push_byte('\\')
+                i += 2u64
+            } else if e == 'n' {
+                out.push_byte('\n')
+                i += 2u64
+            } else if e == 'r' {
+                out.push_byte('\r')
+                i += 2u64
+            } else if e == 't' {
+                out.push_byte('\t')
+                i += 2u64
+            } else if e == 'x' {
+                if i + 3u64 >= n {
+                    bad = true
+                } else {
+                    let hi: Option<u8> = bt_theme_cache_hex_value(raw.byte(i + 2u64))
+                    let lo: Option<u8> = bt_theme_cache_hex_value(raw.byte(i + 3u64))
+                    if hi is .Some(h) {
+                        if lo is .Some(l) {
+                            out.push_byte((h << 4u8) | l)
+                            i += 4u64
+                        } else {
+                            bad = true
+                        }
+                    } else {
+                        bad = true
+                    }
+                }
+            } else {
+                bad = true
+            }
+        }
+    }
+    if bad {
+        return .None
+    }
+    try {
+        .Some(out.into_str()?)
+    } catch {
+        std.Malformed { .. } => .None,
+    }
+}
+
+priv fn bt_theme_cache_path() -> Option<str> needs { std.sys.Env } {
+    match std.sys.cache_dir() {
+        .Some(base) => {
+            let dir: str = cio_join_rel(base, "bloodtty", '/')
+            .Some(cio_join_rel(dir, "themes-list.cache", '/'))
+        },
+        .None => .None,
+    }
+}
+
+priv fn bt_theme_cache_plan(dirs: Vec<BtThemeSearchDir>) -> (str, bool) needs { std.sys.Fs } {
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(2048u64)
+    out.push_str(BT_THEME_CACHE_MAGIC)
+    out.push_byte('\n')
+    out.push_str("B\t")
+    let bi: u64 = 0u64
+    while bi < BT_THEME_NAMES.len() {
+        let builtin_name: str = BT_THEME_NAMES[bi]
+        bt_theme_cache_push_escaped(mut out, builtin_name)
+        out.push_byte('\t')
+        bi += 1u64
+    }
+    out.push_byte('\n')
+    let any_present: bool = false
+    let i: u64 = 0u64
+    while i < dirs.len() {
+        if dirs[i].cacheable {
+            let st: Option<std.sys.Stat> = try {
+                .Some(std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(dirs[i].path))?)
+            } catch {
+                std.sys.IoError { .. } => .None,
+            }
+            out.push_str("D\t")
+            bt_theme_cache_push_escaped(mut out, dirs[i].path)
+            match st {
+                .Some(s) => {
+                    if s.kind is std.sys.FileKind.Dir {
+                        any_present = true
+                        out.push_str("\t1\t")
+                        out.push_u64(s.dev)
+                        out.push_byte('\t')
+                        out.push_u64(s.inode)
+                        out.push_byte('\t')
+                        out.push_u64(s.len)
+                        out.push_byte('\t')
+                        out.push_i64(s.modified.ns)
+                        out.push_byte('\t')
+                        out.push_i64(s.changed.ns)
+                    } else {
+                        out.push_str("\t0")
+                    }
+                },
+                .None => out.push_str("\t0"),
+            }
+            out.push_byte('\n')
+        }
+        i += 1u64
+    }
+    (out.into_str_lossy(), any_present)
+}
+
+priv fn bt_theme_cache_encode(header: str, entries: Vec<BtThemeListEntry>) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(header.len() + entries.len() * 160u64 + 64u64)
+    out.push_str("BTTC2 ")
+    out.push_u64(header.len())
+    out.push_byte('\n')
+    out.push_str(header)
+    let i: u64 = 0u64
+    while i < entries.len() {
+        out.push_str("E\t")
+        if entries[i].is_dark {
+            out.push_str("1\t")
+        } else {
+            out.push_str("0\t")
+        }
+        bt_theme_cache_push_escaped(mut out, entries[i].name)
+        out.push_byte('\t')
+        bt_theme_cache_push_escaped(mut out, entries[i].path)
+        if entries[i].source != "resources" || entries[i].mtime_ns != 0i64 || entries[i].ctime_ns != 0i64 || entries[i].file_len != 0u64 {
+            out.push_byte('\t')
+            bt_theme_cache_push_escaped(mut out, entries[i].source)
+            out.push_byte('\t')
+            out.push_i64(entries[i].mtime_ns)
+            out.push_byte('\t')
+            out.push_i64(entries[i].ctime_ns)
+            out.push_byte('\t')
+            out.push_u64(entries[i].file_len)
+        }
+        out.push_byte('\n')
+        i += 1u64
+    }
+    out.into_str_lossy()
+}
+
+priv fn bt_theme_cache_decode(data: str, header: str) -> Option<Vec<BtThemeListEntry>> {
+    let n: u64 = data.len()
+    let nl: u64 = std.text.find_byte_in(data, 0u64, n, '\n')
+    if nl >= n {
+        return .None
+    }
+    let magic: str = data[0u64..nl]
+    let v2: bool = magic.starts_with("BTTC2 ")
+    if !v2 && !magic.starts_with("BTTC1 ") {
+        return .None
+    }
+    let hlen: u64 = match dm_parse_u64(magic[6u64..magic.len()]) {
+        .Some(v) => v,
+        .None => return .None,
+    }
+    let hstart: u64 = nl + 1u64
+    if hlen > n - hstart {
+        return .None
+    }
+    let hend: u64 = hstart + hlen
+    if !data.is_char_boundary(hend) {
+        return .None
+    }
+    if data[hstart..hend] != header {
+        return .None
+    }
+    let out: Vec<BtThemeListEntry> = Vec.new<BtThemeListEntry>()
+    let pos: u64 = hend
+    while pos < n {
+        let line_nl: u64 = std.text.find_byte_in(data, pos, n, '\n')
+        if line_nl >= n {
+            return .None
+        }
+        let line: str = data[pos..line_nl]
+        let ll: u64 = line.len()
+        let l1: u64 = std.text.find_byte_in(line, 0u64, ll, '\t')
+        if l1 >= ll || line[0u64..l1] != "E" {
+            return .None
+        }
+        let l2: u64 = std.text.find_byte_in(line, l1 + 1u64, ll, '\t')
+        if l2 >= ll {
+            return .None
+        }
+        let dark_s: str = line[(l1 + 1u64)..l2]
+        let is_dark: bool = if dark_s == "1" {
+            true
+        } else if dark_s == "0" {
+            false
+        } else {
+            return .None
+        }
+        let l3: u64 = std.text.find_byte_in(line, l2 + 1u64, ll, '\t')
+        if l3 >= ll {
+            return .None
+        }
+        let .Some(name) = bt_theme_cache_unescape(line[(l2 + 1u64)..l3]) else {
+            return .None
+        }
+        if v2 {
+            let l4: u64 = std.text.find_byte_in(line, l3 + 1u64, ll, '\t')
+            if l4 >= ll {
+                let .Some(path) = bt_theme_cache_unescape(line[(l3 + 1u64)..ll]) else {
+                    return .None
+                }
+                out.push(BtThemeListEntry {
+                    name: name,
+                    is_dark: is_dark,
+                    path: path,
+                    source: "resources",
+                })
+            } else {
+                let .Some(path) = bt_theme_cache_unescape(line[(l3 + 1u64)..l4]) else {
+                    return .None
+                }
+                let l5: u64 = std.text.find_byte_in(line, l4 + 1u64, ll, '\t')
+                if l5 >= ll {
+                    return .None
+                }
+                let source_raw: str = line[(l4 + 1u64)..l5]
+                let source_opt: Option<str> = if source_raw == "resources" {
+                    .Some("resources")
+                } else if source_raw == "user" {
+                    .Some("user")
+                } else {
+                    bt_theme_cache_unescape(source_raw)
+                }
+                let .Some(source) = source_opt else {
+                    return .None
+                }
+                let l6: u64 = std.text.find_byte_in(line, l5 + 1u64, ll, '\t')
+                if l6 >= ll {
+                    return .None
+                }
+                let mtime_raw: str = line[(l5 + 1u64)..l6]
+                let mtime_opt: Option<i64> = if mtime_raw == "0" {
+                    .Some(0i64)
+                } else {
+                    cfg_parse_i64_opt(mtime_raw)
+                }
+                let .Some(mtime_ns) = mtime_opt else {
+                    return .None
+                }
+                let l7: u64 = std.text.find_byte_in(line, l6 + 1u64, ll, '\t')
+                if l7 >= ll {
+                    return .None
+                }
+                let ctime_raw: str = line[(l6 + 1u64)..l7]
+                let ctime_opt: Option<i64> = if ctime_raw == "0" {
+                    .Some(0i64)
+                } else {
+                    cfg_parse_i64_opt(ctime_raw)
+                }
+                let .Some(ctime_ns) = ctime_opt else {
+                    return .None
+                }
+                let len_raw: str = line[(l7 + 1u64)..ll]
+                let len_opt: Option<u64> = if len_raw == "0" {
+                    .Some(0u64)
+                } else {
+                    cfg_parse_u64_opt(len_raw)
+                }
+                let .Some(file_len) = len_opt else {
+                    return .None
+                }
+                out.push(BtThemeListEntry {
+                    name: name,
+                    is_dark: is_dark,
+                    path: path,
+                    source: source,
+                    mtime_ns: mtime_ns,
+                    ctime_ns: ctime_ns,
+                    file_len: file_len,
+                })
+            }
+        } else {
+            let .Some(path) = bt_theme_cache_unescape(line[(l3 + 1u64)..ll]) else {
+                return .None
+            }
+            out.push(BtThemeListEntry {
+                name: name,
+                is_dark: is_dark,
+                path: path,
+                source: "resources",
+            })
+        }
+        pos = line_nl + 1u64
+    }
+    .Some(out)
+}
+
+priv fn bt_theme_cache_entry_fresh(e: BtThemeListEntry) -> bool needs { std.sys.Fs } {
+    if e.mtime_ns == 0i64 && e.ctime_ns == 0i64 && e.file_len == 0u64 {
+        return true
+    }
+    let st_opt: Option<std.sys.Stat> = try {
+        .Some(std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(e.path))?)
+    } catch {
+        std.sys.IoError { .. } => .None,
+    }
+    match st_opt {
+        .Some(st) => st.modified.ns == e.mtime_ns && st.changed.ns == e.ctime_ns && st.len == e.file_len,
+        .None => false,
+    }
+}
+
+priv fn bt_theme_cache_read(path: str, header: str) -> Option<Vec<BtThemeListEntry>> needs { std.sys.Fs } {
+    let loaded: Option<std.bytes.Bytes> = try {
+        .Some(std.sys.Fs.read_regular_bounded(path, BT_THEME_CACHE_MAX_BYTES)?)
+    } catch {
+        std.sys.IoError { .. } => .None,
+    }
+    match loaded {
+        .Some(bytes) => match bt_theme_cache_decode(bytes.into_str_lossy(), header) {
+            .Some(entries) => {
+                let i: u64 = 0u64
+                while i < entries.len() {
+                    if !bt_theme_cache_entry_fresh(entries[i]) {
+                        return .None
+                    }
+                    i += 1u64
+                }
+                .Some(entries)
+            },
+            .None => .None,
+        },
+        .None => .None,
+    }
+}
+
+priv fn bt_theme_cache_write(path: str, data: str) -> bool needs { std.sys.Fs } {
+    let parent: Option<str> = match std.path.parent_view_in(std.path.host_flavor(), path) {
+        .Some(v) => .Some(v.to_owned()),
+        .None => .None,
+    }
+    let .Some(parent_path) = parent else { return false }
+    let _ = try {
+        std.sys.Fs.make_dir_all(parent_path)?
+        true
+    } catch {
+        std.sys.IoError { .. } => false,
+    }
+    try {
+        std.sys.Fs.write_atomic(path, data)?
+        true
+    } catch {
+        std.sys.IoError { .. } => false,
+    }
+}
+
+priv fn bt_theme_file_stamps(path: str) -> (i64, i64, u64) needs { std.sys.Fs } {
+    let st_opt: Option<std.sys.Stat> = try {
+        .Some(std.sys.Fs.stat_follow_os(std.path.OsPath.from_str(path))?)
+    } catch {
+        std.sys.IoError { .. } => .None,
+    }
+    match st_opt {
+        .Some(st) => (st.modified.ns, st.changed.ns, st.len),
+        .None => (0i64, 0i64, 0u64),
+    }
+}
+
+priv fn bt_theme_resource_entries(dirs: Vec<BtThemeSearchDir>) -> Vec<BtThemeListEntry> needs { std.sys.Env, std.sys.Fs } {
+    let plan: (str, bool) = bt_theme_cache_plan(dirs)
+    let header: str = plan.0
+    let any_present: bool = plan.1
+    if !any_present {
+        return Vec.new<BtThemeListEntry>()
+    }
+    let cache_path: Option<str> = bt_theme_cache_path()
+    if cache_path is .Some(cp) {
+        match bt_theme_cache_read(cp, header) {
+            .Some(entries) => return entries,
+            .None => {},
+        }
+    }
+    let entries: Vec<BtThemeListEntry> = Vec.new<BtThemeListEntry>()
+    let seen: Set<str> = Set.new<str>()
+    let i: u64 = 0u64
+    while i < dirs.len() {
+        if dirs[i].cacheable {
+            let source: str = if dirs[i].is_user { "user" } else { "resources" }
+            let files: Vec<BtThemeFile> = bt_theme_list_dir_files(dirs[i].path, source)
+            for f in move files {
+                let key: str = std.text.ascii_lower_str(f.name)
+                if seen.insert(key) {
+                    if bt_theme_index(f.name) is .None {
+                        match bt_theme_file_is_dark(f.path) {
+                            .Some(dark) => {
+                                if dirs[i].volatile {
+                                    let stamps: (i64, i64, u64) = bt_theme_file_stamps(f.path)
+                                    entries.push(BtThemeListEntry {
+                                        name: f.name,
+                                        is_dark: dark,
+                                        path: f.path,
+                                        source: source.clone(),
+                                        mtime_ns: stamps.0,
+                                        ctime_ns: stamps.1,
+                                        file_len: stamps.2,
+                                    })
+                                } else {
+                                    entries.push(BtThemeListEntry {
+                                        name: f.name,
+                                        is_dark: dark,
+                                        path: f.path,
+                                        source: source.clone(),
+                                    })
+                                }
+                            },
+                            .None => {},
+                        }
+                    }
+                }
+            }
+        }
+        i += 1u64
+    }
+    entries.sort_by(|a: BtThemeListEntry, b: BtThemeListEntry| -> std.Ordering { bt_ascii_cmp_ci(a.name, b.name) })
+    if cache_path is .Some(cp) {
+        let data: str = bt_theme_cache_encode(header, entries)
+        let _ = bt_theme_cache_write(cp, data)
+    }
+    entries
+}
+
+priv fn bt_builtin_theme_entry(idx: u64) -> BtThemeListEntry {
+    let builtin_name: str = BT_THEME_NAMES[idx]
+    let builtin_dark: bool = BT_THEME_IS_DARK[idx]
+    BtThemeListEntry {
+        name: builtin_name.clone(),
+        is_dark: builtin_dark,
+        path: "",
+        source: "resources",
+    }
+}
+
+priv fn bt_theme_take_entry(mut entries: Vec<BtThemeListEntry>, i: u64) -> BtThemeListEntry {
+    std.mem.replace(mut entries[i], BtThemeListEntry {
+        name: "",
+        is_dark: false,
+        path: "",
+        source: "",
+    })
+}
+
+pub fn bt_theme_list_all() -> Vec<BtThemeListEntry> needs { std.sys.Env, std.sys.Fs } {
+    let dirs: Vec<BtThemeSearchDir> = bt_theme_search_dirs()
+    let entries: Vec<BtThemeListEntry> = bt_theme_resource_entries(dirs)
+    let out: Vec<BtThemeListEntry> = Vec.with_capacity<BtThemeListEntry>(BT_THEME_NAMES.len() + entries.len())
+    let bi: u64 = 0u64
+    let ei: u64 = 0u64
+    while bi < BT_THEME_SORTED_INDICES.len() && ei < entries.len() {
+        let idx: u64 = BT_THEME_SORTED_INDICES[bi]
+        let b_name: str = BT_THEME_NAMES[idx]
+        let e_name: str = entries[ei].name
+        match bt_ascii_cmp_ci(b_name, e_name) {
+            .Less => {
+                out.push(bt_builtin_theme_entry(idx))
+                bi += 1u64
+            },
+            .Greater => {
+                let e: BtThemeListEntry = bt_theme_take_entry(mut entries, ei)
+                out.push(move e)
+                ei += 1u64
+            },
+            .Equal => {
+                out.push(bt_builtin_theme_entry(idx))
+                bi += 1u64
+                ei += 1u64
+            },
+        }
+    }
+    while bi < BT_THEME_SORTED_INDICES.len() {
+        let idx: u64 = BT_THEME_SORTED_INDICES[bi]
+        out.push(bt_builtin_theme_entry(idx))
+        bi += 1u64
+    }
+    while ei < entries.len() {
+        let e: BtThemeListEntry = bt_theme_take_entry(mut entries, ei)
+        out.push(move e)
+        ei += 1u64
+    }
+    out
+}

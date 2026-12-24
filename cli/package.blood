@@ -1,0 +1,13 @@
+Package {
+    name: "cli"
+    version: "0.1.0"
+    src: "."
+    entry: "bloodtty.cli.main"
+    deps: [
+        Dep { name: "core", caps: [.Clock, .Env, .Fs, .Process] }
+    ]
+    ffi: Ffi { symbols: [] }
+    batches: [
+        Batch { name: "cli", marks: [.Leaf], include: ["cli/main.blood"] }
+    ]
+}

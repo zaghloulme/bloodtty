@@ -1,0 +1,898 @@
+namespace bloodtty
+
+pub const VERSION_TRIPLE: str = "0.1.0"
+pub const VERSION: str = "bloodtty 0.1.0"
+
+priv const dm_DEFAULT_COLS: u64 = 100u64
+priv const dm_DEFAULT_ROWS: u64 = 30u64
+
+@derive(Eq, Show)
+pub enum DmMode {
+    Demo,
+    Local { command: str },
+    Remote {
+        url: str,
+        allow_insecure: bool,
+        allow_private_ips: bool,
+        auth_env: Option<str>,
+    },
+}
+
+@derive(Copy, Eq, Show)
+priv enum DmHeadlessMode {
+    Terminal,
+    Settings,
+    Palette,
+    Splits,
+}
+
+pub struct DmArgs {
+    mode: DmMode,
+    theme: BtThemeKind,
+    theme_override: bool = false,
+    cols: u64,
+    rows: u64,
+    config_path: Option<str> = .None,
+    cwd: Option<str> = .None,
+    screenshot: Option<str>,
+    headless_mode: DmHeadlessMode = .Terminal,
+    show_help: bool,
+    show_version: bool = false,
+    error: Option<str>,
+    cli_cmd: Option<BtCliCmd> = .None,
+    cli_plain: bool = false,
+    cli_ansi: bool = false,
+    cli_default: bool = false,
+    cli_theme: Option<str> = .None,
+    cli_path: bool = false,
+    cli_color: Option<bool> = .None,
+    cli_explain_option: Option<str> = .None,
+    cli_explain_keybind: Option<str> = .None,
+    cli_font_family: Option<str> = .None,
+    cli_font_style: Option<str> = .None,
+    cli_font_bold: bool = false,
+    cli_font_italic: bool = false,
+    cli_cp: Option<str> = .None,
+    cli_string: Option<str> = .None,
+    cli_face_style: Option<str> = .None,
+    cli_presentation: Option<str> = .None,
+    cli_docs: bool = false,
+    cli_no_pager: bool = false,
+    cli_tail: Vec<str>,
+    cli_overrides: Vec<(str, str)>,
+}
+
+pub fn dm_help_text() -> str {
+    "usage: bloodtty [OPTIONS]\n       bloodtty +<command> [ARGS]\n\n  --demo                Show static ANSI/Unicode/vector showcase\n  --ws <url>            Attach to a remote /api/pty WebSocket URL\n  --auth-env <var>      Read the HTTP Authorization header value from env var <var> (for --ws)\n  --allow-insecure      Allow cleartext ws:// (and http:// resize) with --ws\n  --allow-private-ips   Allow loopback/private IP addresses with --ws\n  --cmd <command>       Run a shell command instead of the login shell\n  --dir <path>          Start the shell in the given working directory\n  --config <path>       Load and save TOML configuration at <path> (interactive and --demo;\n                        ignored by --ws and non-demo --screenshot)\n  --config-file <path>  Alias for --config\n  --light               Override the configured theme with Blood Light\n  --dark                Override the configured theme with Blood Dark\n  --cols <n>            Target column count (window resizes after font measurement; default 100)\n  --rows <n>            Target row count (window resizes after font measurement; default 30)\n  --screenshot <path>   Render one headless 2x PNG and exit (immediate for --demo; polls up to\n                        500 ms (2 s on Windows) until visible output settles for 80 ms or exits)\n  --headless-mode <m>   Initial view for --demo --screenshot: terminal, settings, palette, or splits\n  -V, --version         Print version and exit\n  -h, --help            Print this help text\n\nInfo commands:\n  +help                                     Show this help text\n  +version                                  Print version\n  +list-themes [--path] [--color <dark|light|all>] [--dark|--light]\n                                            List built-in and Ghostty-compatible themes\n  +list-keybinds [--default] [--config <path>]\n                                            List effective keybindings\n  +list-actions                             List action names\n  +list-fonts [--family <name>] [--style <style>] [--bold] [--italic]\n                                            List available fonts\n  +list-colors [--theme <name>] [--ansi]    List CSS named colors, or a theme's colors with --theme\n  +show-config [--default] [--config <path>]\n                                            Show the effective TOML config\n  +validate-config [--config-file <path>]   Validate a config file\n  +explain-config [--option <name>] [--keybind <action>]\n                                            Explain a config option or keybind action\n  +show-face [--cp <cp>] [--string <text>]  Show the font face used for a codepoint\n  +edit-config                              Open the configuration in $$VISUAL or $$EDITOR\n  +ssh [flags] [--] <ssh args...>           Wrap ssh with xterm-bloodtty terminfo/cache, env forwarding,\n                                            opt-in --mux/--persist/--mux-exit/--remote-env/--check\n  +ssh-cache [--add=dest|--remove=dest|--prune=dur|--clear] [dest]\n                                            Manage the SSH terminfo cache\n"
+}
+
+priv fn dm_parse_color_filter(raw: str) -> Option<Option<bool>> {
+    if raw.eq_ignore_ascii_case("dark") {
+        .Some(.Some(true))
+    } else if raw.eq_ignore_ascii_case("light") {
+        .Some(.Some(false))
+    } else if raw.eq_ignore_ascii_case("all") {
+        .Some(.None)
+    } else {
+        .None
+    }
+}
+
+priv fn dm_parse_headless_mode(raw: str) -> Option<DmHeadlessMode> {
+    if raw == "terminal" {
+        .Some(.Terminal)
+    } else if raw == "settings" {
+        .Some(.Settings)
+    } else if raw == "palette" {
+        .Some(.Palette)
+    } else if raw == "splits" {
+        .Some(.Splits)
+    } else {
+        .None
+    }
+}
+
+pub fn dm_parse_u64(text: str) -> Option<u64> {
+    if text.len() == 0u64 || text.byte(0u64) == 43u8 {
+        return .None
+    }
+    try {
+        .Some(std.text.parse_u64(text)?)
+    } catch {
+        std.Malformed { .. } => .None,
+        std.Overflow { .. } => .None,
+    }
+}
+
+priv fn dm_is_valid_env_var_name(name: str) -> bool {
+    let n: u64 = name.len()
+    if n == 0u64 {
+        return false
+    }
+    let i: u64 = 0u64
+    while i < n {
+        let b: u8 = name.byte(i)
+        if b <= 0x20u8 || b == 0x3Du8 || b >= 0x7Fu8 {
+            return false
+        }
+        i += 1u64
+    }
+    true
+}
+
+priv fn dm_prescan_cli_cmd(words: Vec<str>) -> Option<BtCliCmd> {
+    let n: u64 = words.len()
+    let i: u64 = 0u64
+    while i < n {
+        let arg: str = words[i]
+        if arg == "-e" {
+            return .None
+        }
+        if arg.starts_with("+") {
+            if bt_parse_cli_cmd(arg) is .Some(cmd) {
+                return .Some(cmd)
+            }
+            i += 1u64
+        } else if arg == "--ws" || arg == "--auth-env" || arg == "--cmd" || arg == "--initial-command"
+            || arg == "--command" || arg == "--cols" || arg == "--rows" || arg == "--dir"
+            || arg == "--working-directory" || arg == "--config" || arg == "--config-file"
+            || arg == "--screenshot" || arg == "--headless-mode" || arg == "--theme" || arg == "--color"
+            || arg == "--option" || arg == "--keybind" || arg == "--family" || arg == "--style"
+            || arg == "--cp" || arg == "--string" || arg == "--presentation"
+        {
+            i += 2u64
+        } else {
+            i += 1u64
+        }
+    }
+    .None
+}
+
+pub fn dm_parse_args(words: Vec<str>) -> DmArgs {
+    let preset_cmd: Option<BtCliCmd> = dm_prescan_cli_cmd(words)
+    let is_demo: bool = false
+    let ws_url: Option<str> = .None
+    let auth_env: Option<str> = .None
+    let allow_insecure: bool = false
+    let allow_private_ips: bool = false
+    let command: str = ""
+    let theme: BtThemeKind = BtThemeKind.Dark
+    let theme_override: bool = false
+    let cols: u64 = dm_DEFAULT_COLS
+    let rows: u64 = dm_DEFAULT_ROWS
+    let config_path: Option<str> = .None
+    let cwd: Option<str> = .None
+    let screenshot: Option<str> = .None
+    let headless_mode: DmHeadlessMode = .Terminal
+    let show_help: bool = false
+    let show_version: bool = false
+    let error: Option<str> = .None
+    let cli_cmd: Option<BtCliCmd> = .None
+    let cli_plain: bool = false
+    let cli_ansi: bool = false
+    let cli_default: bool = false
+    let cli_theme: Option<str> = .None
+    let cli_path: bool = false
+    let cli_color: Option<bool> = .None
+    let cli_explain_option: Option<str> = .None
+    let cli_explain_keybind: Option<str> = .None
+    let cli_font_family: Option<str> = .None
+    let cli_font_style: Option<str> = .None
+    let cli_font_bold: bool = false
+    let cli_font_italic: bool = false
+    let cli_cp: Option<str> = .None
+    let cli_string: Option<str> = .None
+    let cli_face_style: Option<str> = .None
+    let cli_presentation: Option<str> = .None
+    let cli_docs: bool = false
+    let cli_no_pager: bool = false
+    let cli_tail: Vec<str> = Vec.new<str>()
+    let cli_overrides: Vec<(str, str)> = Vec.new<(str, str)>()
+
+    let n: u64 = words.len()
+    let i: u64 = 0u64
+    while i < n && (error is .None) {
+        let arg: str = words[i]
+        if arg == "--help" || arg == "-h" {
+            show_help = true
+            i += 1u64
+        } else if arg == "--version" || arg == "-V" {
+            show_version = true
+            i += 1u64
+        } else if arg == "--demo" {
+            is_demo = true
+            i += 1u64
+        } else if arg == "--light" {
+            theme = BtThemeKind.Light
+            theme_override = true
+            i += 1u64
+        } else if arg == "--dark" {
+            theme = BtThemeKind.Dark
+            theme_override = true
+            i += 1u64
+        } else if arg == "--allow-insecure" {
+            allow_insecure = true
+            i += 1u64
+        } else if arg == "--allow-private-ips" {
+            allow_private_ips = true
+            i += 1u64
+        } else if arg == "--ws" {
+            if i + 1u64 >= n {
+                error = .Some("missing value for --ws")
+            } else {
+                ws_url = .Some(words[i + 1u64].clone())
+                i += 2u64
+            }
+        } else if arg.starts_with("--ws=") {
+            ws_url = .Some(arg[5u64..arg.len()].clone())
+            i += 1u64
+        } else if arg == "--auth-env" {
+            if i + 1u64 >= n {
+                error = .Some("missing value for --auth-env")
+            } else if !dm_is_valid_env_var_name(words[i + 1u64]) {
+                error = .Some("invalid environment variable name for --auth-env")
+            } else {
+                auth_env = .Some(words[i + 1u64].clone())
+                i += 2u64
+            }
+        } else if arg.starts_with("--auth-env=") {
+            let env_name: str = arg[11u64..arg.len()]
+            if !dm_is_valid_env_var_name(env_name) {
+                error = .Some("invalid environment variable name for --auth-env")
+            } else {
+                auth_env = .Some(env_name.clone())
+                i += 1u64
+            }
+        } else if arg == "--cmd" || arg == "--initial-command" || arg == "--command" {
+            if i + 1u64 >= n {
+                error = .Some(std.text.concat("missing value for ", arg))
+            } else if words[i + 1u64].is_empty() {
+                error = .Some(std.text.concat("empty value for ", arg))
+            } else {
+                command = words[i + 1u64].clone()
+                i += 2u64
+            }
+        } else if arg.starts_with("--cmd=") || arg.starts_with("--initial-command=") || arg.starts_with("--command=") {
+            let eq: u64 = std.text.find_byte_in(arg, 0u64, arg.len(), '=')
+            let val: str = arg[(eq + 1u64)..arg.len()]
+            if val.is_empty() {
+                error = .Some("empty value for --cmd")
+            } else {
+                command = val.clone()
+                i += 1u64
+            }
+        } else if arg == "-e" {
+            if i + 1u64 >= n {
+                error = .Some("missing value for -e")
+            } else {
+                let out: std.bytes.Bytes = std.bytes.Bytes.new()
+                let j: u64 = i + 1u64
+                while j < n {
+                    if j > i + 1u64 {
+                        out.push_byte(' ')
+                    }
+                    out.push_str(words[j])
+                    j += 1u64
+                }
+                command = out.into_str_lossy()
+                i = n
+            }
+        } else if arg == "--cols" {
+            if i + 1u64 >= n {
+                error = .Some("missing value for --cols")
+            } else if dm_parse_u64(words[i + 1u64]) is .Some(v) && v >= 1u64 && v <= 1000u64 {
+                cols = v
+                i += 2u64
+            } else {
+                error = .Some("invalid value for --cols")
+            }
+        } else if arg.starts_with("--cols=") {
+            if dm_parse_u64(arg[7u64..arg.len()]) is .Some(v) && v >= 1u64 && v <= 1000u64 {
+                cols = v
+                i += 1u64
+            } else {
+                error = .Some("invalid value for --cols")
+            }
+        } else if arg == "--rows" {
+            if i + 1u64 >= n {
+                error = .Some("missing value for --rows")
+            } else if dm_parse_u64(words[i + 1u64]) is .Some(v) && v >= 1u64 && v <= 500u64 {
+                rows = v
+                i += 2u64
+            } else {
+                error = .Some("invalid value for --rows")
+            }
+        } else if arg.starts_with("--rows=") {
+            if dm_parse_u64(arg[7u64..arg.len()]) is .Some(v) && v >= 1u64 && v <= 500u64 {
+                rows = v
+                i += 1u64
+            } else {
+                error = .Some("invalid value for --rows")
+            }
+        } else if arg == "--dir" || arg == "--working-directory" {
+            if i + 1u64 >= n {
+                error = .Some(std.text.concat("missing value for ", arg))
+            } else {
+                cwd = .Some(words[i + 1u64].clone())
+                i += 2u64
+            }
+        } else if arg.starts_with("--dir=") {
+            cwd = .Some(arg[6u64..arg.len()].clone())
+            i += 1u64
+        } else if arg.starts_with("--working-directory=") {
+            cwd = .Some(arg[20u64..arg.len()].clone())
+            i += 1u64
+        } else if arg.starts_with("--screenshot=") {
+            screenshot = .Some(arg[13u64..arg.len()].clone())
+            i += 1u64
+        } else if arg.starts_with("--headless-mode=") {
+            let raw_mode: str = arg[16u64..arg.len()]
+            if dm_parse_headless_mode(raw_mode) is .Some(m) {
+                headless_mode = m
+                i += 1u64
+            } else {
+                error = .Some("invalid value for --headless-mode (expected terminal, settings, palette, or splits)")
+            }
+        } else if arg == "--config" || arg == "--config-file" {
+            if i + 1u64 >= n {
+                error = .Some(std.text.concat("missing value for ", arg))
+            } else {
+                config_path = .Some(words[i + 1u64].clone())
+                i += 2u64
+            }
+        } else if arg.starts_with("--config=") {
+            if arg.len() <= 9u64 || arg.len() == 9u64 {
+                error = .Some("missing value for --config")
+            } else {
+                config_path = .Some(arg[9u64..arg.len()].clone())
+                i += 1u64
+            }
+        } else if arg.starts_with("--config-file=") {
+            if arg.len() <= 14u64 || arg.len() == 14u64 {
+                error = .Some("missing value for --config-file")
+            } else {
+                config_path = .Some(arg[14u64..arg.len()].clone())
+                i += 1u64
+            }
+        } else if arg == "--screenshot" {
+            if i + 1u64 >= n {
+                error = .Some("missing value for --screenshot")
+            } else {
+                screenshot = .Some(words[i + 1u64].clone())
+                i += 2u64
+            }
+        } else if arg == "--headless-mode" {
+            if i + 1u64 >= n {
+                error = .Some("missing value for --headless-mode")
+            } else if dm_parse_headless_mode(words[i + 1u64]) is .Some(m) {
+                headless_mode = m
+                i += 2u64
+            } else {
+                error = .Some("invalid value for --headless-mode (expected terminal, settings, palette, or splits)")
+            }
+        } else if arg == "+ssh" || arg == "+ssh-cache" {
+            if cli_cmd is .Some(_) {
+                error = .Some(std.text.concat("unexpected argument: ", arg))
+            } else {
+                cli_cmd = .Some(if arg == "+ssh" { BtCliCmd.Ssh } else { BtCliCmd.SshCache })
+                let j: u64 = i + 1u64
+                while j < n {
+                    cli_tail.push(words[j].clone())
+                    j += 1u64
+                }
+                i = n
+            }
+        } else if arg.starts_with("+") {
+            if cli_cmd is .Some(_) {
+                error = .Some(std.text.concat("unexpected argument: ", arg))
+            } else if bt_parse_cli_cmd(arg) is .Some(cmd) {
+                cli_cmd = .Some(cmd)
+                i += 1u64
+            } else {
+                error = .Some(std.text.concat("unknown command: ", arg))
+            }
+        } else if arg == "--plain" {
+            if preset_cmd == .Some(BtCliCmd.ListThemes) || preset_cmd == .Some(BtCliCmd.ListColors) || preset_cmd == .Some(BtCliCmd.ListKeybinds) {
+                cli_plain = true
+                i += 1u64
+            } else {
+                error = .Some("--plain requires +list-themes, +list-colors, or +list-keybinds")
+            }
+        } else if arg == "--docs" {
+            if preset_cmd == .Some(BtCliCmd.ListKeybinds) || preset_cmd == .Some(BtCliCmd.ListActions) || preset_cmd == .Some(BtCliCmd.ShowConfig) {
+                cli_docs = true
+                i += 1u64
+            } else {
+                error = .Some("--docs requires +list-keybinds, +list-actions, or +show-config")
+            }
+        } else if arg == "--changes-only" {
+            if preset_cmd == .Some(BtCliCmd.ShowConfig) {
+                i += 1u64
+            } else {
+                error = .Some("--changes-only requires +show-config")
+            }
+        } else if arg == "--no-pager" {
+            if preset_cmd == .Some(BtCliCmd.ShowConfig) || preset_cmd == .Some(BtCliCmd.ExplainConfig) {
+                cli_no_pager = true
+                i += 1u64
+            } else {
+                error = .Some("--no-pager requires +show-config or +explain-config")
+            }
+        } else if arg == "--ansi" {
+            if preset_cmd == .Some(BtCliCmd.ListColors) {
+                cli_ansi = true
+                i += 1u64
+            } else {
+                error = .Some("--ansi requires +list-colors")
+            }
+        } else if arg == "--default" {
+            if preset_cmd == .Some(BtCliCmd.ShowConfig) || preset_cmd == .Some(BtCliCmd.ListKeybinds) {
+                cli_default = true
+                i += 1u64
+            } else {
+                error = .Some("--default requires +show-config or +list-keybinds")
+            }
+        } else if arg == "--theme" {
+            if preset_cmd != .Some(BtCliCmd.ListColors) {
+                error = .Some("--theme requires +list-colors")
+            } else if i + 1u64 >= n {
+                error = .Some("missing value for --theme")
+            } else {
+                cli_theme = .Some(words[i + 1u64].clone())
+                i += 2u64
+            }
+        } else if arg.starts_with("--theme=") {
+            if arg.len() <= 8u64 {
+                error = .Some("missing value for --theme")
+            } else if preset_cmd == .Some(BtCliCmd.ListColors) {
+                cli_theme = .Some(arg[8u64..arg.len()].clone())
+                i += 1u64
+            } else {
+                cli_overrides.push(("theme", arg[8u64..arg.len()].clone()))
+                i += 1u64
+            }
+        } else if arg == "--path" {
+            if preset_cmd == .Some(BtCliCmd.ListThemes) {
+                cli_path = true
+                i += 1u64
+            } else {
+                error = .Some("--path requires +list-themes")
+            }
+        } else if arg == "--color" {
+            if preset_cmd != .Some(BtCliCmd.ListThemes) {
+                error = .Some("--color requires +list-themes")
+            } else if i + 1u64 >= n {
+                error = .Some("missing value for --color")
+            } else {
+                match dm_parse_color_filter(words[i + 1u64]) {
+                    .Some(f) => {
+                        cli_color = f
+                        i += 2u64
+                    },
+                    .None => error = .Some("invalid value for --color (expected dark, light, or all)"),
+                }
+            }
+        } else if arg.starts_with("--color=") {
+            if preset_cmd != .Some(BtCliCmd.ListThemes) {
+                error = .Some("--color requires +list-themes")
+            } else {
+                let raw: str = arg[8u64..arg.len()]
+                match dm_parse_color_filter(raw) {
+                    .Some(f) => {
+                        cli_color = f
+                        i += 1u64
+                    },
+                    .None => error = .Some("invalid value for --color (expected dark, light, or all)"),
+                }
+            }
+        } else if arg == "--option" || arg == "--keybind" {
+            if preset_cmd != .Some(BtCliCmd.ExplainConfig) {
+                error = .Some(std.text.concat(arg, " requires +explain-config"))
+            } else if i + 1u64 >= n {
+                error = .Some(std.text.concat("missing value for ", arg))
+            } else if arg == "--option" {
+                cli_explain_option = .Some(words[i + 1u64].clone())
+                i += 2u64
+            } else {
+                cli_explain_keybind = .Some(words[i + 1u64].clone())
+                i += 2u64
+            }
+        } else if arg.starts_with("--option=") || arg.starts_with("--keybind=") {
+            if preset_cmd != .Some(BtCliCmd.ExplainConfig) {
+                error = .Some("--option/--keybind require +explain-config")
+            } else if arg.starts_with("--option=") {
+                cli_explain_option = .Some(arg[9u64..arg.len()].clone())
+                i += 1u64
+            } else {
+                cli_explain_keybind = .Some(arg[10u64..arg.len()].clone())
+                i += 1u64
+            }
+        } else if arg == "--bold" || arg == "--italic" {
+            if preset_cmd == .Some(BtCliCmd.ListFonts) {
+                if arg == "--bold" {
+                    cli_font_bold = true
+                } else {
+                    cli_font_italic = true
+                }
+                i += 1u64
+            } else {
+                error = .Some(std.text.concat(arg, " requires +list-fonts"))
+            }
+        } else if arg == "--family" || arg.starts_with("--family=") {
+            if preset_cmd != .Some(BtCliCmd.ListFonts) {
+                error = .Some("--family requires +list-fonts")
+            } else if arg == "--family" && i + 1u64 >= n {
+                error = .Some("missing value for --family")
+            } else if arg == "--family" {
+                cli_font_family = .Some(words[i + 1u64].clone())
+                i += 2u64
+            } else {
+                cli_font_family = .Some(arg[9u64..arg.len()].clone())
+                i += 1u64
+            }
+        } else if arg == "--style" || arg.starts_with("--style=") {
+            if preset_cmd != .Some(BtCliCmd.ListFonts) && preset_cmd != .Some(BtCliCmd.ShowFace) {
+                error = .Some("--style requires +list-fonts or +show-face")
+            } else if arg == "--style" && i + 1u64 >= n {
+                error = .Some("missing value for --style")
+            } else if arg == "--style" {
+                if preset_cmd == .Some(BtCliCmd.ListFonts) {
+                    cli_font_style = .Some(words[i + 1u64].clone())
+                } else {
+                    cli_face_style = .Some(words[i + 1u64].clone())
+                }
+                i += 2u64
+            } else {
+                let raw: str = arg[8u64..arg.len()].clone()
+                if preset_cmd == .Some(BtCliCmd.ListFonts) {
+                    cli_font_style = .Some(raw)
+                } else {
+                    cli_face_style = .Some(raw)
+                }
+                i += 1u64
+            }
+        } else if arg == "--cp" || arg.starts_with("--cp=") {
+            if preset_cmd != .Some(BtCliCmd.ShowFace) {
+                error = .Some("--cp requires +show-face")
+            } else if arg == "--cp" && i + 1u64 >= n {
+                error = .Some("missing value for --cp")
+            } else if arg == "--cp" {
+                cli_cp = .Some(words[i + 1u64].clone())
+                i += 2u64
+            } else {
+                cli_cp = .Some(arg[5u64..arg.len()].clone())
+                i += 1u64
+            }
+        } else if arg == "--string" || arg.starts_with("--string=") {
+            if preset_cmd != .Some(BtCliCmd.ShowFace) {
+                error = .Some("--string requires +show-face")
+            } else if arg == "--string" && i + 1u64 >= n {
+                error = .Some("missing value for --string")
+            } else if arg == "--string" {
+                cli_string = .Some(words[i + 1u64].clone())
+                i += 2u64
+            } else {
+                cli_string = .Some(arg[9u64..arg.len()].clone())
+                i += 1u64
+            }
+        } else if arg == "--presentation" || arg.starts_with("--presentation=") {
+            if preset_cmd != .Some(BtCliCmd.ShowFace) {
+                error = .Some("--presentation requires +show-face")
+            } else {
+                let raw: str = if arg == "--presentation" {
+                    if i + 1u64 >= n {
+                        error = .Some("missing value for --presentation")
+                        ""
+                    } else {
+                        i += 2u64
+                        words[i - 1u64]
+                    }
+                } else {
+                    i += 1u64
+                    arg[15u64..arg.len()]
+                }
+                if raw.len() > 0u64 {
+                    if raw.eq_ignore_ascii_case("text") || raw.eq_ignore_ascii_case("emoji") {
+                        cli_presentation = .Some(raw.clone())
+                    } else {
+                        error = .Some("invalid value for --presentation (expected text or emoji)")
+                    }
+                }
+            }
+        } else if arg.starts_with("-psn_") {
+            i += 1u64
+        } else if arg.starts_with("--") && std.text.find_byte_in(arg, 0u64, arg.len(), '=') > 2u64 && std.text.find_byte_in(arg, 0u64, arg.len(), '=') < arg.len() {
+            let eq: u64 = std.text.find_byte_in(arg, 0u64, arg.len(), '=')
+            cli_overrides.push((arg[2u64..eq].clone(), arg[(eq + 1u64)..arg.len()].clone()))
+            i += 1u64
+        } else {
+            error = .Some(std.text.concat("unknown option: ", arg))
+        }
+    }
+
+    let has_cli_cmd: bool = cli_cmd is .Some(_)
+    if (error is .None) && has_cli_cmd && (is_demo || ws_url is .Some(_) || command.len() > 0u64 || screenshot is .Some(_) || cwd is .Some(_)) {
+        error = .Some("info commands cannot be combined with --demo, --ws, --cmd, --dir, or --screenshot")
+    }
+    let has_auth_env: bool = auth_env is .Some(_)
+    let mode: DmMode = if is_demo {
+        DmMode.Demo
+    } else if ws_url is .Some(url) {
+        DmMode.Remote { url, allow_insecure, allow_private_ips, auth_env }
+    } else {
+        DmMode.Local { command }
+    }
+    if (error is .None) && has_auth_env && !(mode is DmMode.Remote { .. }) {
+        error = .Some("--auth-env requires --ws")
+    }
+    if error is .Some(_) {
+        show_help = false
+        show_version = false
+    }
+    DmArgs {
+        mode,
+        theme,
+        theme_override,
+        cols,
+        rows,
+        config_path,
+        cwd,
+        screenshot,
+        headless_mode,
+        show_help,
+        show_version,
+        error,
+        cli_cmd,
+        cli_plain,
+        cli_ansi,
+        cli_default,
+        cli_theme,
+        cli_path,
+        cli_color,
+        cli_explain_option,
+        cli_explain_keybind,
+        cli_font_family,
+        cli_font_style,
+        cli_font_bold,
+        cli_font_italic,
+        cli_cp,
+        cli_string,
+        cli_face_style,
+        cli_presentation,
+        cli_docs,
+        cli_no_pager,
+        cli_tail,
+        cli_overrides,
+    }
+}
+
+pub fn dm_resolve_auth_header(auth_env: Option<str>) -> Result<Option<str>, str> needs { std.sys.Env } {
+    let .Some(var_name) = auth_env else { return .Ok(.None) }
+    let .Some(val) = std.sys.Env.var(var_name) else {
+        return .Err("environment variable for --auth-env is unset")
+    }
+    if val.len() == 0u64 {
+        return .Err("environment variable for --auth-env is empty")
+    }
+    try {
+        bt_validate_auth_header(val)?
+        .Ok(.Some(val))
+    } catch {
+        std.sys.IoError { .. } => {
+            std.text.zeroize(mut val)
+            .Err("environment variable for --auth-env contains invalid header value")
+        }
+    }
+}
+
+pub fn dm_allows_local_reveal(args: DmArgs) -> bool {
+    !(args.mode is DmMode.Remote { .. })
+}
+
+pub fn dm_normalize_reveal_path(path: str, is_windows: bool) -> str {
+    let has_win_uri_drive: bool = is_windows
+        && path.len() >= 4u64
+        && path.byte(0u64) == '/'
+        && std.text.is_ascii_alpha(path.byte(1u64))
+        && path.byte(2u64) == ':'
+        && (path.byte(3u64) == '/' || path.byte(3u64) == '\\')
+    if has_win_uri_drive {
+        return path[1u64..path.len()].clone()
+    }
+    path.clone()
+}
+
+pub const dm_DEFAULT_TITLE: str = "Bloodtty"
+priv const dm_MAC_TITLEBAR_PT: f32 = 32.0
+priv const dm_MAC_TITLEBAR_FX: i32 = 512i32
+pub const dm_MAC_TRAFFIC_LIGHT_PAD_PT: f32 = 80.0
+pub const dm_TITLE_MAX_BYTES: u64 = 255u64
+priv const dm_TITLE_MIN_WIDTH_PT: f32 = 192.0
+priv const dm_TITLE_CHAR_EST_PT: f32 = 7.5
+
+pub fn dm_top_inset_pt(platform: BtPlatform, is_headless: bool) -> f32 {
+    if !is_headless && (platform is BtPlatform.MacOs) {
+        dm_MAC_TITLEBAR_PT
+    } else {
+        0.0
+    }
+}
+
+pub fn dm_top_inset_fx(platform: BtPlatform, is_headless: bool) -> i32 {
+    if !is_headless && (platform is BtPlatform.MacOs) {
+        dm_MAC_TITLEBAR_FX
+    } else {
+        0i32
+    }
+}
+
+pub fn dm_pane_height(win_h: f32, top_inset: f32) -> f32 {
+    if !std.f32.is_finite(win_h) || !std.f32.is_finite(top_inset) || win_h <= top_inset {
+        return 0.0
+    }
+    win_h - top_inset
+}
+
+pub fn dm_shift_y_fx(raw_y_fx: i32, inset_fx: i32) -> i32 {
+    if inset_fx <= 0i32 {
+        return raw_y_fx
+    }
+    let min_safe: i32 = -2_147_483_647i32 + inset_fx
+    if raw_y_fx < min_safe {
+        -2_147_483_647i32 - 1i32
+    } else {
+        raw_y_fx - inset_fx
+    }
+}
+
+pub fn dm_pane_height_fx(raw_h_fx: i32, inset_fx: i32) -> i32 {
+    if raw_h_fx <= inset_fx { 0i32 } else { raw_h_fx - inset_fx }
+}
+
+priv fn dm_is_bidi_control(c: u32) -> bool {
+    c == 0x061Cu32 || c == 0x200Eu32 || c == 0x200Fu32
+        || (c >= 0x202Au32 && c <= 0x202Eu32)
+        || (c >= 0x2066u32 && c <= 0x2069u32)
+}
+
+priv fn dm_is_line_control(c: u32) -> bool {
+    c <= 0x1Fu32 || (c >= 0x7Fu32 && c <= 0x9Fu32) || c == 0x2028u32 || c == 0x2029u32
+}
+
+pub fn dm_sanitize_line_bounded(raw: str, max_bytes: u64, trim: bool) -> str {
+    let out: str = std.text.with_capacity(std.num.min<u64>(raw.len(), max_bytes))
+    let i: u64 = 0u64
+    while i < raw.len() && out.len() < max_bytes {
+        let d = std.text.decode_char(raw, i)
+        if d.len == 0u64 {
+            break
+        }
+        let c: u32 = d.c
+        i += d.len
+        if dm_is_bidi_control(c) {
+            continue
+        }
+        if dm_is_line_control(c) || (trim && c == 0x20u32) {
+            if !trim || !out.is_empty() {
+                out.push(" ")
+            }
+        } else if out.len() + d.len <= max_bytes {
+            std.text.push_char(mut out, d.c)
+        } else {
+            break
+        }
+    }
+    if trim { out.trim() } else { out }
+}
+
+pub fn dm_sanitize_title(raw: str) -> str {
+    let clean: str = dm_sanitize_line_bounded(raw, dm_TITLE_MAX_BYTES, true)
+    if clean.is_empty() { dm_DEFAULT_TITLE.clone() } else { clean }
+}
+
+pub fn dm_fit_titlebar_label(title: str, win_w: f32) -> str {
+    if !std.f32.is_finite(win_w) || win_w < dm_TITLE_MIN_WIDTH_PT {
+        return ""
+    }
+    let avail: f32 = win_w - dm_MAC_TRAFFIC_LIGHT_PAD_PT * 2.0
+    if avail < dm_TITLE_CHAR_EST_PT * 4.0 {
+        return ""
+    }
+    let max_chars: u64 = (avail / dm_TITLE_CHAR_EST_PT).to_u64()
+    if max_chars < 4u64 {
+        return ""
+    }
+    let scalars: u64 = 0u64
+    let cut_byte: u64 = 0u64
+    let keep_chars: u64 = max_chars - 1u64
+    let i: u64 = 0u64
+    let n: u64 = title.len()
+    while i < n {
+        if (title.byte(i) & 0xC0u8) != 0x80u8 {
+            if scalars == keep_chars {
+                cut_byte = i
+            }
+            scalars += 1u64
+            if scalars > max_chars {
+                return std.text.concat(title[0u64..cut_byte].clone(), "\u{2026}")
+            }
+        }
+        i += 1u64
+    }
+    title.clone()
+}
+
+priv const dm_TRACE_DEFAULT_INTERVAL: u64 = 60u64
+priv const dm_TRACE_MAX_INTERVAL: u64 = 1000u64
+
+pub fn dm_parse_trace_interval(raw: Option<str>) -> u64 {
+    let .Some(text) = raw else { return 0u64 }
+    let .Some(n) = dm_parse_u64(text) else { return 0u64 }
+    if n == 0u64 {
+        0u64
+    } else if n == 1u64 {
+        dm_TRACE_DEFAULT_INTERVAL
+    } else if n > dm_TRACE_MAX_INTERVAL {
+        dm_TRACE_MAX_INTERVAL
+    } else {
+        n
+    }
+}
+
+pub fn dm_resolve_local_shell(is_windows: bool) -> str needs { std.sys.Env } {
+    if std.sys.Env.var("SHELL") is .Some(sv)
+        && std.text.trim_view(sv).len() > 0u64
+        && (!is_windows || std.path.is_fully_qualified_win(sv))
+    {
+        return sv
+    }
+    let flavor: std.path.PathFlavor = if is_windows {
+        std.path.PathFlavor.Windows
+    } else {
+        std.path.PathFlavor.Posix
+    }
+    std.sys.shell_command_for(flavor, "").program
+}
+
+pub fn dm_shell_basename(shell: str) -> str {
+    let i: u64 = shell.len()
+    while i > 0u64 {
+        let b: u8 = shell.byte(i - 1u64)
+        if b == '/' || b == '\\' {
+            return shell[i..shell.len()].clone()
+        }
+        i -= 1u64
+    }
+    shell.clone()
+}
+
+pub fn dm_local_shell_command(shell: str, command: str, is_windows: bool) -> std.sys.Command {
+    let base: str = dm_shell_basename(shell)
+    let is_cmd: bool = is_windows
+        && (std.text.eq_ignore_ascii_case(base, "cmd")
+            || std.text.eq_ignore_ascii_case(base, "cmd.exe"))
+    if is_cmd {
+        return if command.len() > 0u64 {
+            std.sys.Command.win_shell(shell, command)
+        } else {
+            std.sys.command(shell)
+        }
+    }
+    let cmd: std.sys.Command = std.sys.command(shell)
+    let is_ps: bool = std.text.eq_ignore_ascii_case(base, "powershell")
+        || std.text.eq_ignore_ascii_case(base, "powershell.exe")
+        || std.text.eq_ignore_ascii_case(base, "pwsh")
+        || std.text.eq_ignore_ascii_case(base, "pwsh.exe")
+    if is_ps {
+        cmd.args = if command.len() > 0u64 {
+            ["-NoLogo", "-Command", command.clone()]
+        } else {
+            ["-NoLogo"]
+        }
+    } else if command.len() > 0u64 {
+        cmd.args = ["-c", command.clone()]
+    } else {
+        cmd.args = ["-i"]
+    }
+    cmd
+}

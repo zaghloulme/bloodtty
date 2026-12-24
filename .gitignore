@@ -1,0 +1,7 @@
+.blood/
+target/
+build/
+.DS_Store
+*.stage
+*.app/
+dist/

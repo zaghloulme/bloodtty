@@ -1,0 +1,119 @@
+namespace bloodtty
+
+priv fn bt_gui_srgb_from_bt(c: BtSrgb) -> ui.terminal.Srgb {
+    ui.terminal.Srgb { r: c.r, g: c.g, b: c.b }
+}
+
+priv fn bt_gui_theme_from_bt(t: BtTheme) -> ui.terminal.Theme {
+    ui.terminal.Theme {
+        fg: bt_gui_srgb_from_bt(t.fg),
+        bg: bt_gui_srgb_from_bt(t.bg),
+        cursor: bt_gui_srgb_from_bt(t.cursor),
+        cursor_text: bt_gui_srgb_from_bt(t.cursor_text),
+        selection_bg: bt_gui_srgb_from_bt(t.selection_bg),
+        selection_alpha: t.selection_alpha,
+        match_bg: bt_gui_srgb_from_bt(t.match_bg),
+        active_match_bg: bt_gui_srgb_from_bt(t.active_match_bg),
+        link_color: bt_gui_srgb_from_bt(t.link_color),
+        ansi: [
+            bt_gui_srgb_from_bt(t.ansi[0u64]),
+            bt_gui_srgb_from_bt(t.ansi[1u64]),
+            bt_gui_srgb_from_bt(t.ansi[2u64]),
+            bt_gui_srgb_from_bt(t.ansi[3u64]),
+            bt_gui_srgb_from_bt(t.ansi[4u64]),
+            bt_gui_srgb_from_bt(t.ansi[5u64]),
+            bt_gui_srgb_from_bt(t.ansi[6u64]),
+            bt_gui_srgb_from_bt(t.ansi[7u64]),
+            bt_gui_srgb_from_bt(t.ansi[8u64]),
+            bt_gui_srgb_from_bt(t.ansi[9u64]),
+            bt_gui_srgb_from_bt(t.ansi[10u64]),
+            bt_gui_srgb_from_bt(t.ansi[11u64]),
+            bt_gui_srgb_from_bt(t.ansi[12u64]),
+            bt_gui_srgb_from_bt(t.ansi[13u64]),
+            bt_gui_srgb_from_bt(t.ansi[14u64]),
+            bt_gui_srgb_from_bt(t.ansi[15u64]),
+        ],
+    }
+}
+
+priv fn bt_gui_theme_kind_from_bt(k: BtThemeKind) -> ui.terminal.ThemeKind {
+    match k {
+        BtThemeKind.Dark => ui.terminal.ThemeKind.Dark,
+        BtThemeKind.Light => ui.terminal.ThemeKind.Light,
+    }
+}
+
+priv fn bt_gui_theme_kind_to_bt(k: ui.terminal.ThemeKind) -> BtThemeKind {
+    match k {
+        ui.terminal.ThemeKind.Dark => BtThemeKind.Dark,
+        ui.terminal.ThemeKind.Light => BtThemeKind.Light,
+    }
+}
+
+priv fn bt_gui_host_platform_from_bt(p: BtPlatform) -> ui.terminal.HostPlatform {
+    match p {
+        BtPlatform.MacOs => ui.terminal.HostPlatform.MacOs,
+        BtPlatform.Other => ui.terminal.HostPlatform.Other,
+    }
+}
+
+priv fn bt_gui_parse_hex_color(raw: str) -> Option<ui.terminal.Srgb> {
+    match bt_parse_hex_color(raw) {
+        .Some(c) => .Some(bt_gui_srgb_from_bt(c)),
+        .None => .None,
+    }
+}
+
+priv fn bt_gui_bt_hex(v: u32) -> ui.terminal.Srgb {
+    bt_gui_srgb_from_bt(bt_hex(v))
+}
+
+priv fn bt_gui_bt_srgb_dark(c: ui.terminal.Srgb) -> bool {
+    bt_srgb_dark(BtSrgb { r: c.r, g: c.g, b: c.b })
+}
+
+priv fn bt_gui_bt_theme_by_name(name: str) -> Option<ui.terminal.Theme> {
+    match bt_theme_by_name(name) {
+        .Some(t) => .Some(bt_gui_theme_from_bt(t)),
+        .None => .None,
+    }
+}
+
+priv fn bt_gui_bt_theme_or_default(name: str, kind: ui.terminal.ThemeKind) -> ui.terminal.Theme {
+    bt_gui_theme_from_bt(bt_theme_or_default(name, bt_gui_theme_kind_to_bt(kind)))
+}
+
+priv fn bt_gui_bt_resolve_theme_disk(spec: str, kind: ui.terminal.ThemeKind) -> ui.terminal.Theme needs { std.sys.Env, std.sys.Fs } {
+    bt_gui_theme_from_bt(bt_resolve_theme_disk(spec, bt_gui_theme_kind_to_bt(kind)))
+}
+
+priv fn bt_gui_bt_resolve_theme_disk_active(
+    spec: str,
+    preferred: ui.terminal.ThemeKind,
+) -> (ui.terminal.Theme, ui.terminal.ThemeKind, bool) needs { std.sys.Env, std.sys.Fs } {
+    let (theme, kind, is_dark) = bt_resolve_theme_disk_active(spec, bt_gui_theme_kind_to_bt(preferred))
+    (bt_gui_theme_from_bt(theme), bt_gui_theme_kind_from_bt(kind), is_dark)
+}
+
+priv fn bt_gui_km_to_macos_hotkey(raw: str) -> Option<(u32, ui.Mods)> {
+    match km_to_macos_hotkey(raw) {
+        .Some((vk, mods)) => .Some((vk, ui.Mods {
+            cmd: mods.cmd,
+            shift: mods.shift,
+            opt: mods.opt,
+            ctrl: mods.ctrl,
+        })),
+        .None => .None,
+    }
+}
+
+priv fn bt_gui_km_match_event_full(keymap: BtKeymap, ev: ui.engine.HostEvent, platform: BtPlatform) -> BtKeyMatch {
+    let bt_ev: BtHostEvent = BtHostEvent {
+        kind: ev.kind,
+        mods: ev.mods,
+        a: ev.a,
+        b: ev.b,
+        t_ns: ev.t_ns,
+    }
+    km_match_event_full(keymap, bt_ev, platform)
+}
