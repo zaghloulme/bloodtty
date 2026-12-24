@@ -211,7 +211,7 @@ jobs:
             file xz-utils
           if [[ -n "${LINUX_GPG_PRIVATE_KEY:-}" ]]; then
             sudo apt-get install -y --no-install-recommends \
-              rpm rpm-build rpm-sign createrepo-c \
+              rpm createrepo-c \
               flatpak flatpak-builder ostree
             sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
             sudo flatpak install -y flathub org.freedesktop.Platform//24.08 org.freedesktop.Sdk//24.08
