@@ -5,3 +5,5 @@ build/
 *.stage
 *.app/
 dist/
+.sparkle-keys/
+sparkle-keys/

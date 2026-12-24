@@ -1,0 +1,48 @@
+---
+import DocsLayout from '../../components/DocsLayout.astro';
+import Icon from '../../components/Icon.astro';
+import { RELEASES, SITE } from '../../data/site';
+
+const toc = RELEASES.map((r) => ({ id: `v${r.version.replace(/\./g, '-')}`, label: `v${r.version} — ${r.label}` }));
+---
+
+<DocsLayout title="Release Notes" description="Bloodtty release notes: what is coming in Bloodtty 1.0.0 and what shipped in the initial 0.1.0 public release." section="Install" toc={toc} editPath="/docs/install/release-notes.astro">
+  <p>Bloodtty follows semantic versioning. Release notes are mirrored from the <a href="/releases/">releases page</a> and published with each <a href={SITE.releases} target="_blank" rel="noopener noreferrer">GitHub Release</a>.</p>
+
+  {RELEASES.map((release) => (
+    <>
+      <h2 id={`v${release.version.replace(/\./g, '-')}`}>v{release.version} — {release.label}</h2>
+      <p>
+        <span class:list={['badge', release.status === 'upcoming' ? 'badge-accent' : 'badge-green']}>{release.date}</span>
+        {' '}<span class="badge">tag {release.tag}</span>
+      </p>
+      <p>{release.summary}</p>
+      {release.sections.map((section) => (
+        <>
+          <h3>{section.title}</h3>
+          <ul>
+            {section.items.map((item) => <li set:html={item} />)}
+          </ul>
+        </>
+      ))}
+      {release.links && (
+        <p>
+          {release.links.map((link) => (
+            <a href={link.href} class="btn btn-secondary btn-sm" style="margin-right:8px;" target={link.href.startsWith('http') ? '_blank' : undefined} rel={link.href.startsWith('http') ? 'noopener noreferrer' : undefined}>
+              <Icon name="arrow-up-right" size={14} /> {link.label}
+            </a>
+          ))}
+        </p>
+      )}
+    </>
+  ))}
+
+  <h2>Staying up to date</h2>
+  <ul>
+    <li>Watch <a href={`${SITE.github}/releases`} target="_blank" rel="noopener noreferrer">GitHub Releases</a> for tagged builds and <code>SHA256SUMS.txt</code>.</li>
+    <li>Subscribe to the <a href="/rss.xml">RSS feed</a> for release notes.</li>
+    <li>Read the <a href="/roadmap/">roadmap</a> for what comes after 1.0.</li>
+    <li>macOS builds update through Sparkle 2; Linux packages update through apt, Flatpak, AppImage metadata or your AUR helper. Update checks are opt-out in Settings.</li>
+  </ul>
+  <p>Bloodtty 1.0 officially targets macOS 15+ (universal) and Linux x86_64.</p>
+</DocsLayout>

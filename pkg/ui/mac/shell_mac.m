@@ -44,6 +44,8 @@
 #include "../ui_ime.h"
 #include "../ui_inbox.h"
 
+extern int32_t bt_mac_check_for_updates(void) __attribute__((weak));
+
 #define INBOX_CAP 256
 #define BENCH_MAX 512
 #define MAX_HOTKEYS 32
@@ -2061,6 +2063,7 @@ static void register_apple_event_handlers(UiAppDelegate *del) {
 @interface UiAppDelegate : NSObject <NSApplicationDelegate>
 - (void)cmdQuit:(id)sender;
 - (void)btMenuAction:(id)sender;
+- (void)cmdCheckForUpdates:(id)sender;
 - (void)appleNewWindow:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)replyEvent;
 - (void)appleNewTab:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)replyEvent;
 - (void)appleSendText:(NSAppleEventDescriptor *)event withReplyEvent:(NSAppleEventDescriptor *)replyEvent;
@@ -2135,6 +2138,12 @@ static void register_apple_event_handlers(UiAppDelegate *del) {
     (void)replyEvent;
     if (apple_commands_allowed()) {
         [[NSApplication sharedApplication] activateIgnoringOtherApps:YES];
+    }
+}
+- (void)cmdCheckForUpdates:(id)sender {
+    (void)sender;
+    if (bt_mac_check_for_updates) {
+        (void)bt_mac_check_for_updates();
     }
 }
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)sender hasVisibleWindows:(BOOL)flag {
@@ -2352,6 +2361,8 @@ static void build_native_menus(UiAppDelegate *del, NSString *title) {
     NSMenuItem *hideOthers = [appMenu addItemWithTitle:@"Hide Others" action:@selector(hideOtherApplications:) keyEquivalent:@"h"];
     hideOthers.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
     [appMenu addItemWithTitle:@"Show All" action:@selector(unhideAllApplications:) keyEquivalent:@""];
+    NSMenuItem *checkUpdates = [appMenu addItemWithTitle:@"Check for Updates…" action:@selector(cmdCheckForUpdates:) keyEquivalent:@""];
+    checkUpdates.target = del;
     [appMenu addItem:[NSMenuItem separatorItem]];
     (void)bt_menu_action_item(appMenu, del, @"Settings…", BT_MENU_SETTINGS, @",", NSEventModifierFlagCommand);
     g_secure_menu_item = [appMenu addItemWithTitle:@"Secure Keyboard Entry" action:@selector(btMenuAction:) keyEquivalent:@""];

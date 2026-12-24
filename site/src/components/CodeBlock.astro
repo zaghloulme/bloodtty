@@ -1,0 +1,35 @@
+---
+import Icon from './Icon.astro';
+
+export interface Props {
+  title?: string;
+  lang?: string;
+  code?: string;
+  copy?: boolean;
+}
+
+const { title, lang, code = '', copy = true } = Astro.props;
+const source = code.trim();
+---
+
+<div class="codeblock">
+  <div class="code-head">
+    <span class="code-title">
+      {title ? (
+        title
+      ) : (
+        <>
+          <span class="prompt">$</span> <span class="tok-dim">bloodtty</span>
+        </>
+      )}
+    </span>
+    {lang && <span class="code-lang">{lang}</span>}
+    {copy && (
+      <button type="button" class="copy-btn" data-copy={source} aria-label="Copy code">
+        <Icon name="copy" size={12} />
+        <span>Copy</span>
+      </button>
+    )}
+  </div>
+  <pre><code>{source}</code></pre>
+</div>

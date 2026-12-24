@@ -1,0 +1,279 @@
+---
+import Icon from './Icon.astro';
+
+export interface Theme {
+  name: string;
+  slug: string;
+  fg: string;
+  bg: string;
+  cursor: string;
+  cursorText: string;
+  selection: string;
+  selectionAlpha: number;
+  link: string;
+  match: string;
+  activeMatch: string;
+  ansi: string[];
+  dark: boolean;
+  builtin: boolean;
+}
+
+export interface Props {
+  themes: Theme[];
+  allCount?: number;
+  tall?: boolean;
+}
+
+const { themes, allCount = themes.length, tall = false } = Astro.props;
+const first = themes[0];
+const ansiVars = first.ansi.map((c, i) => `--t-a${i + 1}:${c};`).join('');
+const previewStyle = `--t-bg:${first.bg};--t-fg:${first.fg};--t-cursor:${first.cursor};--t-sel:${first.selection};${ansiVars}`;
+const initialList = themes.map((t, i) => `--a:${t.bg};--b:${t.ansi[1]};--c:${t.ansi[4]}`);
+
+function swatches(t: Theme) {
+  return t.ansi;
+}
+---
+
+<div class="studio" data-studio data-all-count={allCount}>
+  <aside class="studio-side" aria-label="Theme picker">
+    <div class="studio-controls">
+      <div class="studio-search">
+        <Icon name="search" size={15} />
+        <label class="sr-only" for="theme-filter">Filter themes</label>
+        <input id="theme-filter" type="search" placeholder={`Filter ${allCount} themes…`} autocomplete="off" spellcheck="false" data-theme-filter />
+      </div>
+      <div class="seg" role="group" aria-label="Filter by appearance">
+        <button type="button" class="is-active" data-theme-kind="all" aria-pressed="true">All</button>
+        <button type="button" data-theme-kind="dark" aria-pressed="false">Dark</button>
+        <button type="button" data-theme-kind="light" aria-pressed="false">Light</button>
+      </div>
+    </div>
+    <div class:list={['theme-list', { 'is-tall': tall }]} data-theme-list role="listbox" aria-label="Built-in themes">
+      {themes.map((t, i) => (
+        <button
+          type="button"
+          role="option"
+          aria-selected={i === 0 ? 'true' : 'false'}
+          class:list={['theme-pick', { 'is-active': i === 0 }]}
+          data-theme-pick={t.slug}
+          data-kind={t.dark ? 'dark' : 'light'}
+          data-search={`${t.name.toLowerCase()} ${t.dark ? 'dark' : 'light'}`}
+        >
+          <span class="tp-dot" style={initialList[i]} aria-hidden="true"></span>
+          <span class="tp-name">{t.name}</span>
+          <span class="tp-mode">{t.dark ? 'Dark' : 'Light'}</span>
+        </button>
+      ))}
+    </div>
+    <p class="studio-count" data-theme-count>Showing {themes.length} of {allCount} built-in themes</p>
+  </aside>
+
+  <div class="studio-stage">
+    <div class="theme-window" data-theme-preview style={previewStyle} aria-label={`Live preview of the ${first.name} theme`}>
+      <div class="tw-bar" aria-hidden="true">
+        <span class="tw-dots"><i></i><i></i><i></i></span>
+        <span class="tw-title">zsh — bloodtty preview</span>
+        <span class="tw-live">Live palette</span>
+      </div>
+      <div class="tw-body" aria-hidden="true">
+        <div class="tw-line"><span class="tw-a1 tw-bold">~</span> <span class="tw-a1">❯</span> bloodtty +list-themes</div>
+        <div class="tw-gap"></div>
+        <div class="tw-line"><span class="tw-a6">■</span> <span class="tw-bold" data-tw-name>{first.name}</span>  <span class="tw-dim">· 16 ANSI colors · truecolor · styled underlines</span></div>
+        <div class="tw-line"><span class="tw-a1">■</span> red <span class="tw-a2">■</span> green <span class="tw-a3">■</span> yellow <span class="tw-a4">■</span> blue <span class="tw-a5">■</span> magenta <span class="tw-a6">■</span> cyan</div>
+        <div class="tw-gap"></div>
+        <div class="tw-line"><span class="tw-a1 tw-bold">pub fn</span> <span class="tw-a4">greet</span>(name: <span class="tw-a5">str</span>) -&gt; <span class="tw-a5">str</span> {</div>
+        <div class="tw-line">    <span class="tw-a2">"hello, "</span> + name  <span class="tw-dim">// truecolor, ligatures &amp; curly underlines</span></div>
+        <div class="tw-line">}</div>
+        <div class="tw-gap"></div>
+        <div class="tw-line"><span class="tw-a3 tw-underline">underline</span> <span class="tw-a5 tw-italic">italic</span> <span class="tw-a1 tw-curly">curly error</span> <span class="tw-sel">selection</span> <span class="tw-dim">dimmed</span></div>
+        <div class="tw-line"><span class="tw-a12">bloodtty.org</span> <span class="tw-dim">·</span> 日本語 <span class="tw-dim">·</span> 한국어 <span class="tw-dim">·</span> 🚀 ✦</div>
+        <div class="tw-gap"></div>
+        <div class="tw-line"><span class="tw-a1 tw-bold">~</span> <span class="tw-a1">❯</span> <span class="tw-cursor"></span></div>
+      </div>
+      <div class="tw-foot">
+        <div class="tw-swatches" data-theme-swatches aria-label="Theme color palette">
+          {swatches(first).map((c, i) => (
+            <span class="tw-swatch" data-swatch={i} style={`background:${c}`} title={`ANSI ${i}: ${c}`}></span>
+          ))}
+        </div>
+        <span class="tw-config">
+          <code data-theme-config>theme = "{first.name}"</code>
+          <button type="button" class="copy-btn" data-copy-theme aria-label="Copy theme configuration">
+            <Icon name="copy" size={12} />
+            <span>Copy</span>
+          </button>
+        </span>
+      </div>
+    </div>
+    <div class="studio-meta">
+      <strong data-theme-meta-name>{first.name}</strong>
+      <span class="sep">/</span>
+      <span data-theme-meta-mode>{first.dark ? 'Dark' : 'Light'}</span>
+      <span class="sep">·</span>
+      <span>Built-in palette</span>
+      <span class="sep">·</span>
+      <span class="mono">background <span data-theme-meta-bg>{first.bg}</span> · foreground <span data-theme-meta-fg>{first.fg}</span></span>
+    </div>
+  </div>
+</div>
+
+<script type="application/json" id="theme-studio-data" set:html={JSON.stringify(themes)} />
+
+<script is:inline>
+  (function () {
+    var root = document.querySelector('[data-studio]');
+    if (!root) return;
+    var dataEl = document.getElementById('theme-studio-data');
+    var themes = [];
+    try { themes = JSON.parse(dataEl.textContent); } catch (e) { return; }
+    if (!themes.length) return;
+    var bySlug = {};
+    themes.forEach(function (t) { bySlug[t.slug] = t; });
+
+    var preview = root.querySelector('[data-theme-preview]');
+    var metaName = root.querySelector('[data-theme-meta-name]');
+    var metaMode = root.querySelector('[data-theme-meta-mode]');
+    var metaBg = root.querySelector('[data-theme-meta-bg]');
+    var metaFg = root.querySelector('[data-theme-meta-fg]');
+    var configEl = root.querySelector('[data-theme-config]');
+    var copyThemeBtn = root.querySelector('[data-copy-theme]');
+    var twName = root.querySelector('[data-tw-name]');
+    var swatches = Array.prototype.slice.call(root.querySelectorAll('[data-swatch]'));
+    var list = root.querySelector('[data-theme-list]');
+    var filterInput = root.querySelector('[data-theme-filter]');
+    var kindBtns = Array.prototype.slice.call(root.querySelectorAll('[data-theme-kind]'));
+    var countEl = root.querySelector('[data-theme-count]');
+    var allCount = Number(root.getAttribute('data-all-count')) || themes.length;
+    var currentSlug = themes[0].slug;
+    var filterKind = 'all';
+    var filterQuery = '';
+
+    function applyTheme(slug, opts) {
+      opts = opts || {};
+      var t = bySlug[slug];
+      if (!t) return;
+      currentSlug = slug;
+      preview.style.setProperty('--t-bg', t.bg);
+      preview.style.setProperty('--t-fg', t.fg);
+      preview.style.setProperty('--t-cursor', t.cursor);
+      preview.style.setProperty('--t-sel', t.selection);
+      t.ansi.forEach(function (c, i) { preview.style.setProperty('--t-a' + (i + 1), c); });
+      preview.setAttribute('aria-label', 'Live preview of the ' + t.name + ' theme');
+      if (metaName) metaName.textContent = t.name;
+      if (metaMode) metaMode.textContent = t.dark ? 'Dark' : 'Light';
+      if (metaBg) metaBg.textContent = t.bg;
+      if (metaFg) metaFg.textContent = t.fg;
+      if (configEl) configEl.textContent = 'theme = "' + t.name + '"';
+      if (twName) twName.textContent = t.name;
+      swatches.forEach(function (sw, i) {
+        var c = t.ansi[i];
+        sw.style.background = c;
+        sw.title = 'ANSI ' + i + ': ' + c;
+      });
+      document.querySelectorAll('[data-theme-pick]').forEach(function (btn) {
+        var on = btn.getAttribute('data-theme-pick') === slug;
+        btn.classList.toggle('is-active', on);
+        if (btn.getAttribute('role') === 'option') btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      if (opts.scroll && window.innerWidth <= 960) {
+        root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    function filterList() {
+      var picks = Array.prototype.slice.call(list.querySelectorAll('.theme-pick'));
+      var shown = 0;
+      picks.forEach(function (btn) {
+        var matchKind = filterKind === 'all' || btn.getAttribute('data-kind') === filterKind;
+        var matchQuery = !filterQuery || btn.getAttribute('data-search').indexOf(filterQuery) !== -1;
+        var show = matchKind && matchQuery;
+        btn.hidden = !show;
+        if (show) shown++;
+      });
+      if (countEl) countEl.textContent = 'Showing ' + shown + ' of ' + allCount + ' built-in themes';
+    }
+
+    document.addEventListener('click', function (e) {
+      var pick = e.target.closest('[data-theme-pick]');
+      if (!pick) return;
+      var inGallery = !root.contains(pick);
+      // When a gallery card is clicked, resync the list filter so the selected item is visible.
+      if (inGallery) {
+        filterKind = 'all';
+        filterQuery = '';
+        if (filterInput) filterInput.value = '';
+        kindBtns.forEach(function (b) {
+          var on = b.getAttribute('data-theme-kind') === 'all';
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        filterList();
+      }
+      applyTheme(pick.getAttribute('data-theme-pick'), { scroll: inGallery });
+      if (history.replaceState) {
+        history.replaceState(null, '', '#theme-' + pick.getAttribute('data-theme-pick'));
+      }
+    });
+
+    if (copyThemeBtn) {
+      copyThemeBtn.addEventListener('click', function () {
+        var t = bySlug[currentSlug];
+        if (!t) return;
+        var text = 'theme = "' + t.name + '"';
+        var label = copyThemeBtn.querySelector('span');
+        function done(ok) {
+          copyThemeBtn.classList.toggle('is-copied', ok);
+          if (label) label.textContent = ok ? 'Copied' : 'Press ⌘C';
+          setTimeout(function () {
+            copyThemeBtn.classList.remove('is-copied');
+            if (label) label.textContent = 'Copy';
+          }, 1600);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+        } else { done(false); }
+      });
+    }
+
+    if (filterInput) {
+      filterInput.addEventListener('input', function () {
+        filterQuery = filterInput.value.trim().toLowerCase();
+        filterList();
+      });
+    }
+
+    kindBtns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        filterKind = btn.getAttribute('data-theme-kind');
+        kindBtns.forEach(function (b) {
+          var on = b === btn;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        filterList();
+      });
+    });
+
+    // Deep link support: #theme-<slug>
+    function fromHash() {
+      var m = /^#theme-([a-z0-9-]+)$/.exec(location.hash || '');
+      if (m && bySlug[m[1]]) {
+        filterKind = 'all';
+        filterQuery = '';
+        if (filterInput) filterInput.value = '';
+        kindBtns.forEach(function (b) {
+          var on = b.getAttribute('data-theme-kind') === 'all';
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        filterList();
+        applyTheme(m[1]);
+        var card = document.getElementById('theme-' + m[1]);
+        if (card) card.scrollIntoView({ block: 'center' });
+      }
+    }
+    window.addEventListener('hashchange', fromHash);
+    fromHash();
+  })();
+</script>

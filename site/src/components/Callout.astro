@@ -1,0 +1,19 @@
+---
+import Icon from './Icon.astro';
+
+export interface Props {
+  type?: 'note' | 'tip' | 'warn' | 'success';
+  title?: string;
+}
+const { type = 'note', title } = Astro.props;
+const icon = type === 'tip' ? 'lightbulb' : type === 'warn' ? 'alert' : type === 'success' ? 'check' : 'info';
+const fallbackTitle = type === 'tip' ? 'Tip' : type === 'warn' ? 'Heads up' : type === 'success' ? 'Good to know' : 'Note';
+---
+
+<div class:list={['doc-callout', type]}>
+  <Icon name={icon} size={20} class="callout-icon" />
+  <div class="callout-body">
+    <span class="callout-title">{title ?? fallbackTitle}</span>
+    <slot />
+  </div>
+</div>

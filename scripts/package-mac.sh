@@ -22,6 +22,9 @@ Build, bundle, sign, verify, and optionally install Bloodtty.app on macOS.
   --version <ver>        Override CFBundleShortVersionString (default: 0.1.0; BLOODTTY_VERSION)
   --build-number <n>     Override CFBundleVersion (default: 1; BLOODTTY_BUILD_NUMBER)
   --sign-id <identity>   Override codesign identity (also reads BLOODTTY_SIGN_ID)
+  --feed-url <url>       SUFeedURL for appcast updates (also reads BLOODTTY_FEED_URL)
+  --public-ed-key <key>  Sparkle Ed25519 public key for SUPublicEDKey (SPARKLE_PUBLIC_ED_KEY)
+  --update-channel <ch>  Sparkle update channel for SUUpdateChannel (default: stable)
   -h, --help             Print this usage message
 EOF
 }
@@ -87,6 +90,9 @@ APP_VERSION="${BLOODTTY_VERSION:-0.1.0}"
 BUILD_NUMBER="${BLOODTTY_BUILD_NUMBER:-1}"
 SIGN_ID="${BLOODTTY_SIGN_ID:-}"
 MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-15.0}"
+FEED_URL="${BLOODTTY_FEED_URL:-https://github.com/zaghloulme/bloodtty/releases/latest/download/appcast.xml}"
+PUBLIC_ED_KEY="${SPARKLE_PUBLIC_ED_KEY:-}"
+UPDATE_CHANNEL="${BLOODTTY_UPDATE_CHANNEL:-stable}"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -146,6 +152,18 @@ while [[ $# -gt 0 ]]; do
       [[ $# -ge 2 ]] || die_usage "missing value for --sign-id"
       require_nonempty "--sign-id" "$2"
       SIGN_ID="$2"; shift 2 ;;
+    --feed-url)
+      [[ $# -ge 2 ]] || die_usage "missing value for --feed-url"
+      require_nonempty "--feed-url" "$2"
+      FEED_URL="$2"; shift 2 ;;
+    --public-ed-key)
+      [[ $# -ge 2 ]] || die_usage "missing value for --public-ed-key"
+      require_nonempty "--public-ed-key" "$2"
+      PUBLIC_ED_KEY="$2"; shift 2 ;;
+    --update-channel)
+      [[ $# -ge 2 ]] || die_usage "missing value for --update-channel"
+      require_nonempty "--update-channel" "$2"
+      UPDATE_CHANNEL="$2"; shift 2 ;;
     -h|--help)
       usage; exit 0 ;;
     *)
@@ -565,6 +583,11 @@ plutil -replace CFBundleIdentifier -string "$BUNDLE_ID" "$PLIST"
 plutil -replace CFBundleShortVersionString -string "$APP_VERSION" "$PLIST"
 plutil -replace CFBundleVersion -string "$BUILD_NUMBER" "$PLIST"
 plutil -replace LSMinimumSystemVersion -string "$MACOSX_DEPLOYMENT_TARGET" "$PLIST"
+plutil -replace SUFeedURL -string "$FEED_URL" "$PLIST"
+plutil -replace SUUpdateChannel -string "$UPDATE_CHANNEL" "$PLIST"
+if [[ -n "$PUBLIC_ED_KEY" ]]; then
+  plutil -replace SUPublicEDKey -string "$PUBLIC_ED_KEY" "$PLIST"
+fi
 plutil -lint -s "$PLIST"
 
 if [[ -n "$GUI_STAGE" ]]; then

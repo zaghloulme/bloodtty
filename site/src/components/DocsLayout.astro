@@ -1,0 +1,155 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import Icon from './Icon.astro';
+import { DOCS_NAV, SITE, getDocNeighbors, normalizePath } from '../data/site';
+
+export interface TocEntry {
+  id: string;
+  label: string;
+  sub?: boolean;
+}
+
+export interface Props {
+  title: string;
+  description: string;
+  section: string;
+  toc?: TocEntry[];
+  editPath?: string;
+}
+
+const { title, description, section, toc = [], editPath } = Astro.props;
+const path = normalizePath(Astro.url.pathname);
+const { prev, next } = getDocNeighbors(path);
+const githubEdit = `${SITE.github}/edit/main/site/src/pages${editPath ?? path.replace(/^\/docs\//, '/docs/')}index.astro`;
+---
+
+<BaseLayout title={`${title} — Bloodtty Docs`} description={description} bodyClass="docs-page">
+  <div class="wrap-wide docs-shell">
+    <aside class="docs-sidebar" id="docs-sidebar" data-docs-sidebar aria-label="Documentation navigation">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <a href="/docs/" class:list={['docs-nav-home', { 'is-active': path === '/docs/' }]}>
+          <Icon name="book" size={16} /> Bloodtty Docs
+        </a>
+        <button type="button" class="icon-btn docs-sidebar-close" data-docs-close aria-label="Close docs navigation" style="display:none;">
+          <Icon name="close" size={17} />
+        </button>
+      </div>
+      <button type="button" class="docs-search-btn" data-search-open>
+        <Icon name="search" size={14} />
+        <span>Search docs…</span>
+        <kbd>⌘K</kbd>
+      </button>
+      <nav aria-label="Docs">
+        {DOCS_NAV.map((group) => (
+          <div class="docs-nav-section">
+            <h3>{group.title}</h3>
+            <ul>
+              {group.items.map((item) => {
+                const active = normalizePath(item.href) === path;
+                return (
+                  <li>
+                    <a href={item.href} class:list={[{ 'is-active': active }]} aria-current={active ? 'page' : undefined}>
+                      <span>{item.title}</span>
+                      {item.badge && <span class="nav-badge">{item.badge}</span>}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </nav>
+      <div class="docs-sponsor">
+        <p><strong>Bloodtty is free and MIT licensed.</strong> Sponsorships fund the $99/year Apple Developer Program membership for macOS notarization.</p>
+        <a href="/sponsor/" class="sponsor-link"><Icon name="heart" size={14} /> Sponsor Bloodtty <Icon name="arrow-right" size={13} /></a>
+      </div>
+    </aside>
+    <div class="docs-backdrop" data-docs-backdrop></div>
+
+    <div class="docs-main-wrap" style="min-width:0;">
+      <div class="docs-mobile-bar">
+        <button type="button" data-docs-menu-toggle aria-controls="docs-sidebar" aria-expanded="false">
+          <Icon name="menu" size={15} /> Docs menu
+        </button>
+        <button type="button" data-search-open>
+          <Icon name="search" size={14} /> Search
+        </button>
+      </div>
+      <div class="docs-main">
+        <nav class="docs-breadcrumb" aria-label="Breadcrumb">
+          <a href="/docs/">Docs</a>
+          <span aria-hidden="true">/</span>
+          <span>{section}</span>
+          <span aria-hidden="true">/</span>
+          <span aria-current="page" style="color:var(--text-2)">{title}</span>
+        </nav>
+        <header class="docs-header">
+          <p class="eyebrow no-rule">{section}</p>
+          <h1>{title}</h1>
+          <p class="lead">{description}</p>
+        </header>
+        <article class="prose">
+          <slot />
+        </article>
+
+        {(prev || next) && (
+          <nav class="docs-pager" aria-label="Documentation pagination">
+            {prev && (
+              <a class="pager-link prev" href={prev.href}>
+                <span class="pager-dir">← Previous</span>
+                <span class="pager-title">{prev.title}</span>
+              </a>
+            )}
+            {next && (
+              <a class="pager-link next" href={next.href}>
+                <span class="pager-dir">Next →</span>
+                <span class="pager-title">{next.title}</span>
+              </a>
+            )}
+          </nav>
+        )}
+        <div class="docs-edit">
+          <Icon name="code" size={13} />
+          <span>Found an error or missing detail? <a href={githubEdit} target="_blank" rel="noopener noreferrer">Edit this page on GitHub</a> or <a href={`${SITE.github}/issues/new`} target="_blank" rel="noopener noreferrer">open an issue</a>.</span>
+        </div>
+      </div>
+    </div>
+
+    {toc.length > 0 && (
+      <aside class="docs-toc" aria-label="On this page">
+        <p>On this page</p>
+        <ul>
+          {toc.map((item) => (
+            <li class={item.sub ? 'toc-sub' : ''}>
+              <a href={`#${item.id}`}>{item.label}</a>
+            </li>
+          ))}
+        </ul>
+      </aside>
+    )}
+
+    {toc.length === 0 && <div aria-hidden="true"></div>}
+  </div>
+</BaseLayout>
+
+<script is:inline>
+  (function () {
+    var sidebar = document.querySelector('[data-docs-sidebar]');
+    var backdrop = document.querySelector('[data-docs-backdrop]');
+    var openBtn = document.querySelector('[data-docs-menu-toggle]');
+    var closeBtn = document.querySelector('[data-docs-close]');
+    if (!sidebar) return;
+    function setOpen(open) {
+      sidebar.classList.toggle('is-open', open);
+      if (backdrop) backdrop.classList.toggle('is-open', open);
+      if (openBtn) openBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      document.body.style.overflow = open && window.innerWidth <= 960 ? 'hidden' : '';
+    }
+    if (openBtn) openBtn.addEventListener('click', function () { setOpen(!sidebar.classList.contains('is-open')); });
+    if (closeBtn) closeBtn.addEventListener('click', function () { setOpen(false); });
+    if (backdrop) backdrop.addEventListener('click', function () { setOpen(false); });
+    sidebar.addEventListener('click', function (e) { if (e.target.closest('a')) setOpen(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
+    window.addEventListener('resize', function () { if (window.innerWidth > 960) setOpen(false); });
+  })();
+</script>

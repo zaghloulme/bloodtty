@@ -1,0 +1,259 @@
+---
+import Icon from './Icon.astro';
+---
+
+<div class="search-modal" id="search-modal" hidden>
+  <div class="search-backdrop" data-search-close></div>
+  <div class="search-panel" role="dialog" aria-modal="true" aria-label="Search documentation">
+    <div class="search-input-row">
+      <Icon name="search" size={19} />
+      <input
+        id="search-input"
+        type="search"
+        placeholder="Search docs, 211 options, 88 actions, themes…"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        aria-label="Search documentation"
+        aria-controls="search-results"
+        role="combobox"
+        aria-expanded="true"
+        aria-autocomplete="list"
+      />
+      <kbd>Esc</kbd>
+    </div>
+    <div class="search-results" id="search-results" role="listbox" aria-label="Search results"></div>
+    <div class="search-foot">
+      <span><kbd>↑</kbd> <kbd>↓</kbd> navigate &nbsp; <kbd>↵</kbd> open &nbsp; <kbd>esc</kbd> close</span>
+      <span>Docs · Options · Actions · Themes</span>
+    </div>
+  </div>
+</div>
+
+<script is:inline>
+  (function () {
+    var modal = document.getElementById('search-modal');
+    if (!modal) return;
+    var input = document.getElementById('search-input');
+    var results = document.getElementById('search-results');
+    var entries = null;
+    var loading = null;
+    var active = -1;
+    var current = [];
+    var lastFocus = null;
+
+    var catLabels = {
+      Doc: 'Documentation',
+      Option: 'Config option',
+      Action: 'Action',
+      Theme: 'Theme',
+      Page: 'Page'
+    };
+    var catIcons = { Doc: 'D', Option: '$', Action: '⌘', Theme: '◐', Page: '↗' };
+
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+
+    function highlight(text, q) {
+      var safe = esc(text);
+      if (!q) return safe;
+      var tokens = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      tokens.forEach(function (tok) {
+        if (tok.length < 2) return;
+        var re = new RegExp('(' + tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig');
+        safe = safe.replace(re, '<mark>$1</mark>');
+      });
+      return safe;
+    }
+
+    function loadIndex() {
+      if (entries) return Promise.resolve(entries);
+      if (!loading) {
+        loading = fetch('/search-index.json')
+          .then(function (r) { return r.json(); })
+          .then(function (data) { entries = data; return data; })
+          .catch(function () { entries = []; return entries; });
+      }
+      return loading;
+    }
+
+    function score(entry, tokens, q) {
+      var title = entry.t.toLowerCase();
+      var desc = (entry.d || '').toLowerCase();
+      var cat = (entry.k || '').toLowerCase();
+      var url = (entry.u || '').toLowerCase();
+      var total = 0;
+      if (q && title === q) total += 120;
+      else if (q && title.indexOf(q) === 0) total += 70;
+      else if (q && title.indexOf(q) !== -1) total += 44;
+      for (var i = 0; i < tokens.length; i++) {
+        var tok = tokens[i];
+        if (title.indexOf(tok) !== -1) total += 22;
+        else if (cat.indexOf(tok) !== -1) total += 9;
+        else if (desc.indexOf(tok) !== -1) total += 6;
+        else if (url.indexOf(tok) !== -1) total += 3;
+        else return -1;
+      }
+      if (entry.k === 'Option' || entry.k === 'Action') total += 2;
+      if (entry.k === 'Doc') total += 4;
+      if (entry.k === 'Theme') total += 1;
+      return total;
+    }
+
+    function render(list, q) {
+      current = list;
+      active = -1;
+      if (!list.length) {
+        results.innerHTML = '<div class="search-empty"><strong>No matches for “' + esc(q) + '”</strong>Try an option like “font-size”, an action like “new_split”, or a theme like “Tokyo”.</div>';
+        input.removeAttribute('aria-activedescendant');
+        return;
+      }
+      var html = '';
+      var shown = 0;
+      var lastKind = '';
+      list.forEach(function (entry, idx) {
+        if (idx >= 40) return;
+        if (entry.k !== lastKind) {
+          html += '<div class="search-group-label">' + esc(catLabels[entry.k] || entry.k) + 's</div>';
+          lastKind = entry.k;
+        }
+        html += '<a class="search-result" role="option" id="search-opt-' + idx + '" aria-selected="false" data-idx="' + idx + '" href="' + esc(entry.u) + '">' +
+          '<span class="sr-icon" aria-hidden="true">' + (catIcons[entry.k] || '›') + '</span>' +
+          '<span class="sr-text"><span class="sr-title">' + highlight(entry.t, q) + '</span>' +
+          '<span class="sr-desc">' + esc(entry.d || '') + '</span></span>' +
+          '<span class="sr-cat">' + esc(entry.k) + '</span></a>';
+        shown++;
+      });
+      results.innerHTML = html;
+      input.removeAttribute('aria-activedescendant');
+    }
+
+    function setActive(idx) {
+      var nodes = results.querySelectorAll('.search-result');
+      if (!nodes.length) return;
+      if (idx < 0) idx = nodes.length - 1;
+      if (idx >= nodes.length) idx = 0;
+      active = idx;
+      nodes.forEach(function (n, i) {
+        var on = i === active;
+        n.classList.toggle('is-active', on);
+        n.setAttribute('aria-selected', on ? 'true' : 'false');
+        if (on) {
+          n.scrollIntoView({ block: 'nearest' });
+          input.setAttribute('aria-activedescendant', n.id);
+        }
+      });
+    }
+
+    function search(q) {
+      var query = q.trim().toLowerCase();
+      if (!entries) return [];
+      if (!query) {
+        // Default: docs and key pages first
+        var defaults = entries.filter(function (e) { return e.k === 'Doc' || e.k === 'Page'; });
+        return defaults.slice(0, 16);
+      }
+      var tokens = query.split(/\s+/).filter(Boolean);
+      var scored = [];
+      entries.forEach(function (entry) {
+        var s = score(entry, tokens, query);
+        if (s >= 0) scored.push({ e: entry, s: s });
+      });
+      scored.sort(function (a, b) { return b.s - a.s || a.e.t.length - b.e.t.length; });
+      return scored.slice(0, 40).map(function (x) { return x.e; });
+    }
+
+    function update() {
+      var q = input.value;
+      loadIndex().then(function () {
+        render(search(q), q);
+      });
+    }
+
+    function open() {
+      lastFocus = document.activeElement;
+      modal.hidden = false;
+      document.body.style.overflow = 'hidden';
+      input.value = '';
+      input.focus();
+      results.innerHTML = '<div class="search-empty">Loading index…</div>';
+      loadIndex().then(function () {
+        render(search(''), '');
+      });
+    }
+
+    function close() {
+      modal.hidden = true;
+      document.body.style.overflow = '';
+      if (lastFocus && typeof lastFocus.focus === 'function') lastFocus.focus();
+    }
+
+    document.addEventListener('click', function (e) {
+      if (e.target.closest('[data-search-open]')) {
+        e.preventDefault();
+        open();
+      }
+      if (e.target.closest('[data-search-close]')) close();
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key === 'k' || e.key === 'K')) {
+        e.preventDefault();
+        if (modal.hidden) open(); else close();
+        return;
+      }
+      if (modal.hidden) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close();
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setActive(active + 1);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setActive(active - 1);
+      } else if (e.key === 'Enter') {
+        var nodes = results.querySelectorAll('.search-result');
+        if (!nodes.length) return;
+        e.preventDefault();
+        var pick = nodes[active >= 0 ? active : 0];
+        if (pick) window.location.href = pick.getAttribute('href');
+      }
+    });
+
+    input.addEventListener('input', function () {
+      var q = input.value;
+      if (!entries) {
+        loadIndex().then(function () { render(search(q), q); });
+      } else {
+        render(search(q), q);
+      }
+    });
+
+    results.addEventListener('mousemove', function (e) {
+      var node = e.target.closest('.search-result');
+      if (!node) return;
+      var idx = Number(node.getAttribute('data-idx'));
+      if (idx !== active) setActive(idx);
+    });
+
+    // Focus trap for Tab
+    modal.addEventListener('keydown', function (e) {
+      if (e.key !== 'Tab') return;
+      var focusables = modal.querySelectorAll('input, a[href], button');
+      if (!focusables.length) return;
+      var first = focusables[0];
+      var last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    });
+  })();
+</script>

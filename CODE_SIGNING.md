@@ -3,20 +3,32 @@
 ## macOS
 
 macOS releases are built in the public GitHub Actions workflow from tagged
-source in this repository. Release builds use a Developer ID Application
-certificate with the hardened runtime, are notarized with Apple's
-`notarytool`, and are stapled before publication once the Apple Developer
-Program membership is active. Development and pre-notarization builds are
-ad-hoc signed and clearly marked as such; when installing an ad-hoc DMG/zip
-from a browser, approve it with **Done → System Settings → Privacy & Security →
-Open Anyway**.
+source in this repository. The release tooling supports Developer ID
+hardened-runtime signing with a secure timestamp, Apple notarization with
+`notarytool`, ticket stapling, a polished DMG, a Sparkle 2-compatible signed
+`appcast.xml`, a native **Check for Updates…** action, and Homebrew cask
+publication. At present the bundles are ad-hoc signed and have not been
+notarized by Apple, because Apple Developer Program membership is funded
+through [sponsorships](SPONSORS.md). Development and pre-notarization builds
+are clearly marked as such; when installing an ad-hoc DMG/zip from a browser,
+approve it with **Done → System Settings → Privacy & Security → Open Anyway**.
+
+The install script downloads over `curl` (which does not add the quarantine
+attribute) after verifying SHA-256 and clears any stale quarantine attribute on
+the installed bundle. Homebrew 7 removed `--no-quarantine` and disables
+unsigned casks that fail Gatekeeper checks, so a Homebrew cask is published
+only for notarized releases.
 
 Auto-updates use Sparkle 2 with an EdDSA-signed `appcast.xml`. The public key
 is distributed in the app and on `bloodtty.org/appcast.xml`; the private key
 is stored only in GitHub Actions secrets.
 
-Homebrew 7 disables unsigned casks that fail Gatekeeper checks, so the
-Homebrew cask is published only for notarized releases.
+Once the Apple Developer Program fee is funded, macOS releases are signed with
+a Developer ID Application certificate, built with the hardened runtime,
+notarized with Apple's `notarytool`, and stapled before publication. See
+[`packaging/README.md`](packaging/README.md) for the required repository
+secrets, Sparkle Ed25519 signing key, appcast generation, and Homebrew tap
+update flow.
 
 ## Linux
 

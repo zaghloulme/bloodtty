@@ -41,11 +41,17 @@ Gatekeeper warning):
 curl -fsSL https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/install.sh | bash
 ```
 
-**Homebrew cask** (for notarized releases):
+**Homebrew cask** (published once macOS notarization is funded):
 
 ```sh
 brew install --cask zaghloulme/tap/bloodtty
 ```
+
+Homebrew 7 removed `--no-quarantine` and disables unsigned casks that fail
+Gatekeeper checks, so a Homebrew tap (`zaghloulme/homebrew-tap`) is published
+only for notarized releases. Use the install script or direct download until
+then. See [`packaging/README.md`](packaging/README.md) for the macOS release,
+notarization, Sparkle appcast/update-check, and cask flow.
 
 **Manual download:** `Bloodtty-<version>-macos-universal.dmg` or `.zip`.
 Official macOS builds are Developer ID signed, hardened-runtime, notarized and

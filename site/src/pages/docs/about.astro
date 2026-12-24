@@ -1,0 +1,83 @@
+---
+import DocsLayout from '../../components/DocsLayout.astro';
+import Callout from '../../components/Callout.astro';
+import Icon from '../../components/Icon.astro';
+import { SITE } from '../../data/site';
+
+const toc = [
+  { id: 'what-is-bloodtty', label: 'What is Bloodtty?' },
+  { id: 'design-principles', label: 'Design principles' },
+  { id: 'how-its-built', label: 'How it is built' },
+  { id: 'platform-support', label: 'Platform support' },
+  { id: 'credits', label: 'Credits & license' },
+];
+---
+
+<DocsLayout title="About Bloodtty" description="What Bloodtty is, the principles it is built on, and how the native macOS and Linux apps share one terminal core." section="About" toc={toc} editPath="/docs/about/">
+  <h2 id="what-is-bloodtty">What is Bloodtty?</h2>
+  <p>Bloodtty is a standalone, native terminal emulator for <strong>macOS and Linux</strong>, written in <a href={SITE.bloodUrl} target="_blank" rel="noopener noreferrer">Blood</a>. It pairs a Ghostty-compatible terminal core with genuinely native desktop UI: AppKit and Metal on macOS, Wayland/X11 and wgpu/Vulkan on Linux.</p>
+  <p>The goal for <strong>1.0.0</strong> is simple: give developers the speed of a modern GPU terminal, the convenience of a feature-rich one, and the feel of a native desktop app — without asking them to rebuild their workflow or give up their existing configuration.</p>
+
+  <div class="doc-cards">
+    <a class="doc-card" href="/download/">
+      <span class="doc-card-icon"><Icon name="download" size={16} /></span>
+      <span class="doc-card-title">Download Bloodtty</span>
+      <span class="doc-card-desc">macOS universal DMG/zip and Linux packages for v1.0.</span>
+    </a>
+    <a class="doc-card" href="/docs/install/">
+      <span class="doc-card-icon"><Icon name="package" size={16} /></span>
+      <span class="doc-card-title">Binaries &amp; Packages</span>
+      <span class="doc-card-desc">Install scripts, Homebrew, apt, AppImage, Flatpak, RPM/COPR, AUR.</span>
+    </a>
+  </div>
+
+  <h2 id="design-principles">Design principles</h2>
+  <ul>
+    <li><strong>Native first.</strong> Menus, shortcuts, window behavior, IME, accessibility and rendering follow each platform instead of forcing one cross-platform toolkit on everyone.</li>
+    <li><strong>Zero configuration.</strong> Defaults are chosen so most people never need to open a config file. Configuration is there for taste, not repair work.</li>
+    <li><strong>Ghostty compatibility.</strong> 211 Ghostty options, 88 actions, default keybindings and theme files are recognized, validated, imported and round-tripped. Switching terminals should not mean rewriting dotfiles.</li>
+    <li><strong>GPU-native rendering.</strong> Metal on macOS and wgpu/Vulkan on Linux, with multithreaded PTY workers, synchronized rendering and idle-efficient frame pacing.</li>
+    <li><strong>No telemetry.</strong> No analytics, no crash reporting, no accounts and no Bloodtty cloud. Update checks run only against official release feeds and can be disabled in Settings.</li>
+    <li><strong>Open source.</strong> MIT licensed, developed in public, built by CI from tagged commits.</li>
+  </ul>
+
+  <h2 id="how-its-built">How it is built</h2>
+  <p>Bloodtty is written in Blood and pinned to toolchain <code>0.0.21</code>. A single platform-neutral core powers both desktop apps:</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Layer</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>core/</code></td><td>CLI parser, TOML config, Ghostty import, themes, keymaps, 88 actions, <code>+</code> information commands and the SSH wrapper.</td></tr>
+        <tr><td><code>pkg/vt</code>, <code>pkg/ui</code></td><td>VT emulation and UI stack (vendored Blood packages, MIT). On Linux the UI layer targets Wayland/X11 with wgpu/Vulkan, FreeType, HarfBuzz and Fontconfig.</td></tr>
+        <tr><td>Session &amp; UI shell</td><td>PTY workers, tabs, splits, chrome, command palette, settings, inspector, notifications and transport.</td></tr>
+        <tr><td><code>embed/</code></td><td>Embeddable terminal/session library and C ABI for other applications.</td></tr>
+        <tr><td><code>site/</code></td><td>This website: Astro static output deployed to Cloudflare Pages.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="platform-support">Platform support</h2>
+  <p>Bloodtty 1.0 officially supports <strong>macOS 15+</strong> (universal Apple Silicon and Intel) and <strong>Linux x86_64</strong> (Wayland or X11 with a working Vulkan driver). Other platforms are not part of the 1.0 release.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Capability</th><th>macOS</th><th>Linux</th></tr></thead>
+      <tbody>
+        <tr><td>Rendering</td><td>AppKit + Metal</td><td>Wayland/X11 + wgpu/Vulkan</td></tr>
+        <tr><td>Tabs, splits, drag reorder</td><td>Yes</td><td>Yes</td></tr>
+        <tr><td>Right-click menu, settings, command palette, inspector</td><td>Yes</td><td>Yes</td></tr>
+        <tr><td>Vibrancy / glass &amp; opacity</td><td>Native vibrancy/glass</td><td>Compositor-dependent transparency</td></tr>
+        <tr><td>Quick Terminal</td><td>Global hotkey</td><td>Wayland compositors with layer-shell + global shortcuts</td></tr>
+        <tr><td>Shell integration</td><td>zsh, bash, fish, Nushell, Elvish</td><td>zsh, bash, fish, Nushell, Elvish</td></tr>
+        <tr><td>SSH <code>+ssh</code> wrapper</td><td>Yes</td><td>Yes</td></tr>
+        <tr><td>AppleScript, Shortcuts, Quick Look, Sparkle</td><td>Yes</td><td>—</td></tr>
+        <tr><td>XDG open/reveal, D-Bus notifications</td><td>Native macOS equivalents</td><td>Yes</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="credits">Credits &amp; license</h2>
+  <p>Bloodtty is MIT licensed and maintained by <a href="https://github.com/zaghloulme" target="_blank" rel="noopener noreferrer">Zaghloul (@zaghloulme)</a>. It is built on <a href={SITE.bloodUrl} target="_blank" rel="noopener noreferrer">Blood</a> and inspired by <a href={SITE.ghosttyUrl} target="_blank" rel="noopener noreferrer">Ghostty</a>; it is not affiliated with or endorsed by either project. Third-party licenses and notices ship with the source in <code>THIRD_PARTY_NOTICES.md</code> and <code>licenses/</code>.</p>
+  <Callout type="tip" title="Help keep Bloodtty independent">
+    <p>Bloodtty has no paid tier. <a href="/sponsor/">Sponsorship</a> funds the Apple Developer Program membership for macOS notarization and release infrastructure.</p>
+  </Callout>
+</DocsLayout>
