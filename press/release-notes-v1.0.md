@@ -404,7 +404,7 @@ Homebrew cask).
   - **RPM:** repository metadata is signed with the same GPG key.
   - **Flatpak:** repository commits are signed with the Bloodtty OSTree key.
   - **AppImage:** releases carry `SHA256SUMS.txt` and AppImageUpdate metadata.
-  - GPG key fingerprint and rotation details are published at
+  - GPG key fingerprint: `2CA9 7FB1 7360 5784 4C72  6095 1E50 C352 5690 6D88`; public keys and rotation details are at
     <https://bloodtty.org/code-signing>.
 - **Updates:** apt, Flatpak, AppImage metadata, COPR, and AUR follow their normal
   update mechanisms.

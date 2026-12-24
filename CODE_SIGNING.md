@@ -48,8 +48,16 @@ source. Packages are signed with the Bloodtty archive GPG key:
 - The bundled `libwgpu_native.so` is the official wgpu-native v29.0.1.1
   release library (see `THIRD_PARTY_NOTICES.md`).
 
-GPG key fingerprint and key rotation details are published at
-`https://bloodtty.org/code-signing`.
+**Release key fingerprint:** `2CA9 7FB1 7360 5784 4C72  6095 1E50 C352 5690 6D88`
+
+Public key downloads:
+- apt keyring: `https://bloodtty.org/bloodtty-archive-keyring.gpg` / `.asc`
+- RPM key: `https://bloodtty.org/RPM-GPG-KEY-bloodtty`
+- Flatpak OSTree key: `https://bloodtty.org/bloodtty-flatpak.asc` / `.gpg`
+
+The key is imported into GitHub Actions from the `LINUX_GPG_PRIVATE_KEY`
+secret; the private key is never committed. The same key signing policy and
+rotation details are published at `https://bloodtty.org/code-signing`.
 
 ## Artifact provenance
 

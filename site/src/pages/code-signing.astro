@@ -35,7 +35,13 @@ import { SITE } from '../data/site';
           <li><strong>AppImage:</strong> releases carry <code>SHA256SUMS.txt</code> and AppImageUpdate metadata.</li>
           <li><strong>Bundled libraries:</strong> the bundled <code>libwgpu_native.so</code> is the official wgpu-native v29.0.1.1 release library (see <code>THIRD_PARTY_NOTICES.md</code>).</li>
         </ul>
-        <p>The GPG key fingerprint and key rotation details will be published on this page and in the repository when the v1.0 repositories go live. <strong>Never trust a repository signing key obtained from an unverified mirror</strong> — fetch it from <code>apt.bloodtty.org</code> or the link published in the Bloodtty repository.</p>
+        <p><strong>Release key fingerprint:</strong> <code>2CA9 7FB1 7360 5784 4C72  6095 1E50 C352 5690 6D88</code></p>
+        <ul>
+          <li><a href="/bloodtty-archive-keyring.gpg">bloodtty-archive-keyring.gpg</a> · <a href="/bloodtty-archive-keyring.asc">.asc</a> — apt keyring and RPM public key</li>
+          <li><a href="/RPM-GPG-KEY-bloodtty">RPM-GPG-KEY-bloodtty</a> — armored RPM signing key</li>
+          <li><a href="/bloodtty-flatpak.asc">bloodtty-flatpak.asc</a> · <a href="/bloodtty-flatpak.gpg">.gpg</a> — Flatpak/OSTree key</li>
+        </ul>
+        <p>The private key is imported into GitHub Actions from the <code>LINUX_GPG_PRIVATE_KEY</code> secret and is never committed. <strong>Never trust a repository signing key obtained from an unverified mirror</strong> — fetch it from <code>bloodtty.org</code>, <code>apt.bloodtty.org</code>, or the link published in the Bloodtty repository.</p>
 
         <h2 id="provenance">Artifact provenance</h2>
         <ul class="check-list">
