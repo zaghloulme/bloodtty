@@ -202,6 +202,7 @@ uint64_t blood_linux_post_next(uint64_t host, UiLinuxPostPass fn, void *ctx);
 
 UiGpu   *ui_gpu_create(const UiSurface *surf, uint32_t width_pt, uint32_t height_pt, float scale);
 void     ui_gpu_resize(UiGpu *g, uint32_t width_pt, uint32_t height_pt, float scale);
+bool     ui_gpu_set_translucent(UiGpu *g, bool translucent);
 // Every slice is copied inside the call; answers the encode and submit time in microseconds.
 uint64_t ui_gpu_render(
     UiGpu *g,

@@ -101,6 +101,7 @@ struct UiGpu {
     WGPUTextureFormat   surface_fmt;
     WGPUTextureFormat   view_fmt;
     WGPUCompositeAlphaMode alpha_mode;
+    bool                translucent;
     bool                surface_ok;
     bool                surface_configured;
     bool                headless;
@@ -274,8 +275,22 @@ static WGPUTextureFormat srgb_of(WGPUTextureFormat f) {
     return f;
 }
 
+static WGPUCompositeAlphaMode pick_alpha_mode(const WGPUSurfaceCapabilities *caps, bool translucent, bool *ok) {
+    *ok = !translucent;
+    if (translucent) {
+        for (size_t i = 0; i < caps->alphaModeCount; i++) {
+            if (caps->alphaModes[i] == WGPUCompositeAlphaMode_Premultiplied) { *ok = true; return caps->alphaModes[i]; }
+        }
+        return WGPUCompositeAlphaMode_Opaque;
+    }
+    for (size_t i = 0; i < caps->alphaModeCount; i++) {
+        if (caps->alphaModes[i] == WGPUCompositeAlphaMode_Opaque) return caps->alphaModes[i];
+    }
+    return WGPUCompositeAlphaMode_Auto;
+}
+
 // Picks the swapchain format (an sRGB one, or an 8-bit one drawn through an sRGB view of it) and
-// an opaque alpha mode, before any pipeline is made for that format.
+// an alpha mode, before any pipeline is made for that format.
 static void choose_surface_format(UiGpu *g) {
     WGPUSurfaceCapabilities caps = WGPU_SURFACE_CAPABILITIES_INIT;
     if (wgpuSurfaceGetCapabilities(g->surface, g->adapter, &caps) != WGPUStatus_Success) return;
@@ -291,10 +306,8 @@ static void choose_surface_format(UiGpu *g) {
         g->surface_fmt = pick;
         g->view_fmt = srgb_of(pick);
     }
-    g->alpha_mode = WGPUCompositeAlphaMode_Auto;
-    for (size_t i = 0; i < caps.alphaModeCount; i++) {
-        if (caps.alphaModes[i] == WGPUCompositeAlphaMode_Opaque) { g->alpha_mode = WGPUCompositeAlphaMode_Opaque; break; }
-    }
+    bool alpha_ok = false;
+    g->alpha_mode = pick_alpha_mode(&caps, g->translucent, &alpha_ok);
     wgpuSurfaceCapabilitiesFreeMembers(caps);
 }
 
@@ -561,6 +574,30 @@ void ui_gpu_resize(UiGpu *g, uint32_t width_pt, uint32_t height_pt, float scale)
     }
     g->surface_ok = false;
     configure_targets(g);
+}
+
+bool ui_gpu_set_translucent(UiGpu *g, bool translucent) {
+    if (!g) return false;
+    if (g->headless) {
+        g->translucent = translucent;
+        return true;
+    }
+    if (!g->surface) return false;
+    if (g->translucent == translucent) return true;
+    WGPUSurfaceCapabilities caps = WGPU_SURFACE_CAPABILITIES_INIT;
+    if (wgpuSurfaceGetCapabilities(g->surface, g->adapter, &caps) != WGPUStatus_Success) return false;
+    bool ok = false;
+    WGPUCompositeAlphaMode mode = pick_alpha_mode(&caps, translucent, &ok);
+    wgpuSurfaceCapabilitiesFreeMembers(caps);
+    if (translucent && !ok) return false;
+    g->alpha_mode = mode;
+    g->translucent = translucent;
+    g->surface_ok = false;
+    if (!configure_targets(g)) {
+        g->translucent = false;
+        return false;
+    }
+    return true;
 }
 
 bool ui_gpu_register_face(UiGpu *g, uint32_t face, const uint8_t *spec, uint64_t spec_len, uint32_t weight) {
@@ -1019,7 +1056,9 @@ uint64_t ui_gpu_render_scene(
     ca.view = view;
     ca.loadOp = WGPULoadOp_Clear;
     ca.storeOp = WGPUStoreOp_Store;
-    ca.clearValue = g->post_next ? (WGPUColor){0} : (WGPUColor){ srgb_to_lin(22), srgb_to_lin(22), srgb_to_lin(24), 1.0 };
+    ca.clearValue = (g->post_next || g->translucent)
+        ? (WGPUColor){0}
+        : (WGPUColor){ srgb_to_lin(22), srgb_to_lin(22), srgb_to_lin(24), 1.0 };
     WGPURenderPassDescriptor rpd = WGPU_RENDER_PASS_DESCRIPTOR_INIT;
     rpd.colorAttachmentCount = 1;
     rpd.colorAttachments = &ca;
