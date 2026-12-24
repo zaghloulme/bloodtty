@@ -1,0 +1,15 @@
+Package {
+    name: "bloodtty.embed"
+    version: "1.0.0"
+    src: "."
+    entry: "bloodtty.embed.main"
+    deps: [
+        Dep { name: "vt", caps: [.Env] }
+        Dep { name: "pty", source: .Blood, allow_ffi: true }
+    ]
+    ffi: Ffi { symbols: ["bt_embed_*", "bt_terminal_*"] }
+    batches: [
+        Batch { name: "embed", include: ["embed/*.blood", "embed/examples/*.blood"], exclude: ["embed/*_tests.blood"] }
+        Batch { name: "tests", marks: [.Test, .Leaf], include: ["embed/*_tests.blood"] }
+    ]
+}

@@ -1,0 +1,47 @@
+namespace bloodtty.embed
+
+priv fn example_line(s: str) -> () needs { std.sys.Stdio } {
+    let _ = try {
+        std.sys.Stdio.write_out(s)?
+        std.sys.Stdio.write_out("\n")?
+        true
+    } catch {
+        std.sys.IoError { .. } => false,
+    }
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    let t: Terminal = Terminal.new(6u64, 42u64)
+    t.feed_str("hello \x1b[1;32mworld\x1b[0m\r\n")
+    t.feed_str("\x1b]0;Embed Demo\x07\x1b]7;file:///tmp/demo\x07")
+    t.feed_str("\x1b]52;c;Y2xpcGJvYXJk\x07")
+    example_line("title: ${t.title()}")
+    example_line("cwd: ${t.cwd()}")
+    example_line("line 0: ${t.line(0u64)}")
+    let snap: vt.Snapshot = t.snapshot()
+    example_line("grid: ${snap.size.rows}x${snap.size.cols} dirty=${snap.dirty}")
+    let clips: Vec<ClipboardEvent> = t.take_clipboard()
+    for clip in clips {
+        match clip {
+            ClipboardEvent.Write { selection, text } => {
+                example_line("clipboard ${selection}: ${text}")
+            },
+            ClipboardEvent.Query { selection } => {
+                example_line("clipboard query ${selection}")
+            },
+            ClipboardEvent.Clear { selection } => {
+                example_line("clipboard clear ${selection}")
+            },
+            ClipboardEvent.Rejected { selection } => {
+                example_line("clipboard rejected ${selection}")
+            },
+        }
+    }
+    let ev: vt.KeyEvent = vt.KeyEvent { key: .Char('c'), mods: vt.KeyMods { ctrl: true, ..vt.KeyMods.none() } }
+    let bytes: std.bytes.Bytes = t.encode_key(ev, .None)
+    example_line("ctrl-c bytes: ${bytes.len()}")
+    t.resize(8u64, 50u64)
+    example_line("resized: ${t.rows()}x${t.cols()}")
+    terminal_free(move t)
+    0u8
+}
