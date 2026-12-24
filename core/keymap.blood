@@ -1663,6 +1663,7 @@ pub fn km_palette_entries_for(
 
     km_push_palette_cmd(mut out, bindings, platform, "Open Settings", "Config", .OpenSettings)
     km_push_palette_cmd(mut out, bindings, platform, "Reload Config", "Config", .ReloadConfig)
+    km_push_palette_cmd(mut out, bindings, platform, "Check for Updates", "Help", .CheckForUpdates)
 
     let i: u64 = 0
     let theme_count = BT_THEME_NAMES.len()

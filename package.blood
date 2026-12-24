@@ -21,11 +21,12 @@ Package {
         Grant { via: ["http", "tls.io"], caps: [.Fs, .Net] }
     ]
     ffi: Ffi {
-        symbols: ["blood_ui_post_event", "bt_quit_requested"]
+        symbols: ["blood_ui_post_event", "bt_quit_requested", "bt_mac_check_for_updates"]
         macos: Link {
-            c_sources: ["mac_launch_opt.m", "bt_quit_posix.c"]
+            c_sources: ["mac_launch_opt.m", "mac_update.m", "bt_quit_posix.c"]
             c_flags: ["-std=c23", "-fobjc-arc"]
             libs: ["objc"]
+            frameworks: ["AppKit", "Foundation"]
         }
         linux: Link {
             c_sources: ["bt_quit_posix.c"]

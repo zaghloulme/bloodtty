@@ -44,6 +44,8 @@
 #include "../ui_ime.h"
 #include "../ui_inbox.h"
 
+extern int32_t bt_mac_check_for_updates(void) __attribute__((weak));
+
 #define INBOX_CAP 256
 #define BENCH_MAX 512
 #define MAX_HOTKEYS 32
@@ -1882,6 +1884,7 @@ static bool visit_pick_reopen_shell(void *ptr, void *ctx_ptr) {
 // Process-wide application delegate initialized once across all open shells.
 @interface UiAppDelegate : NSObject <NSApplicationDelegate>
 - (void)cmdQuit:(id)sender;
+- (void)cmdCheckForUpdates:(id)sender;
 @end
 
 @implementation UiAppDelegate
@@ -1896,6 +1899,12 @@ static bool visit_pick_reopen_shell(void *ptr, void *ctx_ptr) {
 - (void)cmdQuit:(id)sender {
     (void)sender;
     (void)fan_out_quit_app();
+}
+- (void)cmdCheckForUpdates:(id)sender {
+    (void)sender;
+    if (bt_mac_check_for_updates) {
+        (void)bt_mac_check_for_updates();
+    }
 }
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)sender hasVisibleWindows:(BOOL)flag {
     (void)sender;
@@ -2111,6 +2120,8 @@ static void build_native_menus(UiAppDelegate *del, NSString *title) {
     NSMenuItem *hideOthers = [appMenu addItemWithTitle:@"Hide Others" action:@selector(hideOtherApplications:) keyEquivalent:@"h"];
     hideOthers.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
     [appMenu addItemWithTitle:@"Show All" action:@selector(unhideAllApplications:) keyEquivalent:@""];
+    NSMenuItem *checkUpdates = [appMenu addItemWithTitle:@"Check for Updates…" action:@selector(cmdCheckForUpdates:) keyEquivalent:@""];
+    checkUpdates.target = del;
     [appMenu addItem:[NSMenuItem separatorItem]];
     [appMenu addItemWithTitle:[@"Quit " stringByAppendingString:title] action:@selector(cmdQuit:) keyEquivalent:@"q"].target = del;
     [appItem setSubmenu:appMenu];

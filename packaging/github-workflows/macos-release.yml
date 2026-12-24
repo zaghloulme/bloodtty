@@ -1,0 +1,78 @@
+name: macOS release update snippet
+
+# Optional release-job additions for signed/notarized macOS builds,
+# Sparkle-compatible appcast.xml output, and Homebrew cask updates.
+# Copy the env/upload steps into the macos job and the cask step into publish.
+# Required repository secrets/variables are listed in packaging/README.md.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  macos-signed-example:
+    runs-on: macos-15
+    env:
+      BLOODTTY_SIGN_ID: ${{ secrets.BLOODTTY_SIGN_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPSTORE_API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+      APPSTORE_API_ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+      APPSTORE_API_KEY_BASE64: ${{ secrets.APPSTORE_API_KEY_BASE64 }}
+      SPARKLE_ED25519_PRIVATE_KEY: ${{ secrets.SPARKLE_ED25519_PRIVATE_KEY }}
+      SPARKLE_PUBLIC_ED_KEY: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blood 0.0.21
+        run: |
+          curl -fsSL https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh -o "$RUNNER_TEMP/install-blood.sh"
+          sh "$RUNNER_TEMP/install-blood.sh" --version 0.0.21
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - name: Resolve version
+        run: |
+          if [[ "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="$(sed -nE 's/^[[:space:]]*version:[[:space:]]*"([^"]+)".*/\1/p' package.blood | head -n 1)"
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Build, sign, notarize, and generate appcast
+        run: scripts/package-mac-release.sh --version "$VERSION" --build-number "${GITHUB_RUN_NUMBER:-1}" --out "$RUNNER_TEMP/dist" --require-notarize
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: |
+            ${{ runner.temp }}/dist/Bloodtty-*-macos-universal.zip
+            ${{ runner.temp }}/dist/Bloodtty-*-macos-universal.dmg
+            ${{ runner.temp }}/dist/appcast.xml
+            ${{ runner.temp }}/dist/appcast-metadata.json
+          if-no-files-found: error
+
+  publish-cask-example:
+    needs: [macos-signed-example]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Write checksums and publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd dist
+          find . -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' -printf '%f\n' | sort | while read -r f; do
+            sha256sum "$f"
+          done > SHA256SUMS.txt
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Bloodtty ${TAG#v}" --generate-notes
+          gh release upload "$TAG" dist/* --clobber
+      - name: Update Homebrew tap cask
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          BLOODTTY_NOTARIZED: "1"
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          gh auth setup-git
+          scripts/update-homebrew-cask.sh "$VERSION" --notarized --push

@@ -3,7 +3,10 @@
 ## macOS
 
 macOS releases are built in the public GitHub Actions workflow from tagged
-source in this repository. At present the bundles are ad-hoc signed and have
+source in this repository. The release tooling supports Developer ID hardened
+runtime signing, Apple notarization with `notarytool`, ticket stapling, DMG
+layout polish, a Sparkle-compatible signed `appcast.xml`, and a native
+**Check for Updates…** action. At present the bundles are ad-hoc signed and have
 not been notarized by Apple, because Apple Developer Program membership is
 funded through [sponsorships](SPONSORS.md). The install script downloads over
 `curl` (which does not add the quarantine attribute) after verifying SHA-256
@@ -15,7 +18,10 @@ notarization is available.
 
 Once the Apple Developer Program fee is funded, macOS releases will be signed
 with a Developer ID Application certificate, built with the hardened runtime,
-notarized with Apple's `notarytool`, and stapled before publication.
+notarized with Apple's `notarytool`, and stapled before publication. See
+[`packaging/README.md`](packaging/README.md) for the required repository
+secrets, Sparkle Ed25519 signing key, appcast generation, and Homebrew tap
+update flow.
 
 ## Windows
 
