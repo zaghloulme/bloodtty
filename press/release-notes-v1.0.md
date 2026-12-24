@@ -216,7 +216,7 @@ are collected at <https://bloodtty.org/download>.
 | macOS 15+ | `Bloodtty-1.0.0-macos-universal.dmg` | Universal (Apple Silicon + Intel); drag to Applications |
 | macOS 15+ | `Bloodtty-1.0.0-macos-universal.zip` | Universal app archive; used by the install script |
 | macOS 15+ | Homebrew cask | `brew install --cask zaghloulme/tap/bloodtty` (notarized releases) |
-| Linux x86_64 | `Bloodtty-1.0.0-linux-x86_64.AppImage` | Single-file app; checksums and AppImageUpdate metadata |
+| Linux x86_64 | `Bloodtty-1.0.0-x86_64.AppImage` | Single-file app; checksums and AppImageUpdate metadata |
 | Linux x86_64 | `bloodtty_1.0.0_amd64.deb` | Debian/Ubuntu package |
 | Linux x86_64 | `Bloodtty-1.0.0-linux-x86_64.tar.gz` | Portable tree with bundled `libwgpu_native.so` |
 | Linux x86_64 | Signed apt repository, Flatpak (Flathub), signed RPM repository / COPR, AUR (`bloodtty`) | See [Linux installation](#linux) |
@@ -303,9 +303,9 @@ If `~/.local/bin` is not on your `PATH`, add it to your shell profile.
 **Option C — AppImage:**
 
 ```sh
-curl -fLO https://github.com/zaghloulme/bloodtty/releases/download/v1.0.0/Bloodtty-1.0.0-linux-x86_64.AppImage
-chmod +x Bloodtty-1.0.0-linux-x86_64.AppImage
-./Bloodtty-1.0.0-linux-x86_64.AppImage
+curl -fLO https://github.com/zaghloulme/bloodtty/releases/download/v1.0.0/Bloodtty-1.0.0-x86_64.AppImage
+chmod +x Bloodtty-1.0.0-x86_64.AppImage
+./Bloodtty-1.0.0-x86_64.AppImage
 ```
 
 AppImage releases carry `SHA256SUMS.txt` and AppImageUpdate metadata.

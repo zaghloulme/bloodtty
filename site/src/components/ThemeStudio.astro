@@ -26,7 +26,7 @@ export interface Props {
 
 const { themes, allCount = themes.length, tall = false } = Astro.props;
 const first = themes[0];
-const ansiVars = first.ansi.map((c, i) => `--t-a${i + 1}:${c};`).join('');
+const ansiVars = first.ansi.map((c, i) => `--t-a${i}:${c};`).join('');
 const previewStyle = `--t-bg:${first.bg};--t-fg:${first.fg};--t-cursor:${first.cursor};--t-sel:${first.selection};${ansiVars}`;
 const initialList = themes.map((t, i) => `--a:${t.bg};--b:${t.ansi[1]};--c:${t.ansi[4]}`);
 
@@ -158,7 +158,7 @@ function swatches(t: Theme) {
       preview.style.setProperty('--t-fg', t.fg);
       preview.style.setProperty('--t-cursor', t.cursor);
       preview.style.setProperty('--t-sel', t.selection);
-      t.ansi.forEach(function (c, i) { preview.style.setProperty('--t-a' + (i + 1), c); });
+      t.ansi.forEach(function (c, i) { preview.style.setProperty('--t-a' + i, c); });
       preview.setAttribute('aria-label', 'Live preview of the ' + t.name + ' theme');
       if (metaName) metaName.textContent = t.name;
       if (metaMode) metaMode.textContent = t.dark ? 'Dark' : 'Light';

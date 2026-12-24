@@ -32,7 +32,7 @@ export const APT_INSTALL_CMD = 'sudo apt update && sudo apt install bloodtty';
 export const BREW_CMD = 'brew install --cask zaghloulme/tap/bloodtty';
 export const DMG_URL = `${SITE.releases}/download/v${SITE.version}/Bloodtty-${SITE.version}-macos-universal.dmg`;
 export const ZIP_URL = `${SITE.releases}/download/v${SITE.version}/Bloodtty-${SITE.version}-macos-universal.zip`;
-export const APPIMAGE_URL = `${SITE.releases}/download/v${SITE.version}/Bloodtty-${SITE.version}-linux-x86_64.AppImage`;
+export const APPIMAGE_URL = `${SITE.releases}/download/v${SITE.version}/Bloodtty-${SITE.version}-x86_64.AppImage`;
 
 export const STATS = [
   { value: '211', label: 'Ghostty config keys', sub: 'recognized, validated & imported' },

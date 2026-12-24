@@ -258,7 +258,7 @@ Yes, these are part of the 1.0 distribution:
 - **Linux apt repository:** signed repository with published keyring; commands
   are in the [release notes](release-notes-v1.0.md#linux) and at
   <https://bloodtty.org/download>.
-- **Linux AppImage:** `Bloodtty-1.0.0-linux-x86_64.AppImage`, with checksums and
+- **Linux AppImage:** `Bloodtty-1.0.0-x86_64.AppImage`, with checksums and
   AppImageUpdate metadata.
 - **Flatpak:** `flatpak install flathub <app-id>` after checking the Flathub
   listing (or `flatpak search bloodtty`) linked from

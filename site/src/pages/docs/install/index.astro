@@ -25,8 +25,8 @@ const toc = [
 const aptScript = `${APT_KEY_CMD}
 ${APT_REPO_CMD}
 ${APT_INSTALL_CMD}`;
-const appimageCmds = `chmod +x Bloodtty-${SITE.version}-linux-x86_64.AppImage
-./Bloodtty-${SITE.version}-linux-x86_64.AppImage`;
+const appimageCmds = `chmod +x Bloodtty-${SITE.version}-x86_64.AppImage
+./Bloodtty-${SITE.version}-x86_64.AppImage`;
 const flatpakCmds = `flatpak install flathub org.bloodtty.Bloodtty
 flatpak run org.bloodtty.Bloodtty`;
 const coprCmds = `sudo dnf copr enable zaghloulme/bloodtty
@@ -81,7 +81,7 @@ shasum -a 256 -c SHA256SUMS.txt`;
   <h3 id="appimage">AppImage</h3>
   <p>Portable, single-file build for any distribution with a working Vulkan driver. The AppImage channel is part of the v1.0 distribution and ships with <code>SHA256SUMS.txt</code> and AppImageUpdate metadata.</p>
   <CodeBlock title="Run the AppImage" lang="sh" code={appimageCmds} />
-  <p><a href={APPIMAGE_URL} target="_blank" rel="noopener noreferrer">Download Bloodtty-{SITE.version}-linux-x86_64.AppImage</a></p>
+  <p><a href={APPIMAGE_URL} target="_blank" rel="noopener noreferrer">Download Bloodtty-{SITE.version}-x86_64.AppImage</a></p>
 
   <h3 id="flatpak">Flatpak — Flathub</h3>
   <p>The Flathub listing is part of the v1.0 distribution. Repository commits are signed with the Bloodtty OSTree key.</p>

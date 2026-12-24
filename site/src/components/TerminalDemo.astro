@@ -165,7 +165,7 @@ const commands = [
         if (pos <= c.cmd.length) {
           typedEl.textContent = c.cmd.slice(0, pos);
           pos++;
-          later(typeNext, 34 + Math.random() * 46);
+          later(typeNext, 18 + Math.random() * 26);
         } else {
           typing = false;
           renderOutput(c, my);
@@ -189,7 +189,7 @@ const commands = [
           div.innerHTML = c.lines[li];
           output.appendChild(div);
           li++;
-          later(nextLine, 110 + Math.random() * 90);
+          later(nextLine, 70 + Math.random() * 60);
         } else {
           var gap = document.createElement('div');
           gap.className = 'term-line term-gap';
@@ -270,7 +270,7 @@ const commands = [
       }
       var rect = root.getBoundingClientRect();
       if (rect.top < window.innerHeight && rect.bottom > 0) {
-        setTimeout(start, 500);
+        setTimeout(start, 220);
       } else if ('IntersectionObserver' in window) {
         var obs = new IntersectionObserver(function (entries) {
           if (entries.some(function (en) { return en.isIntersecting; })) {

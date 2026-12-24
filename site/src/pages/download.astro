@@ -11,8 +11,8 @@ import {
 const aptFull = `${APT_KEY_CMD}
 ${APT_REPO_CMD}
 ${APT_INSTALL_CMD}`;
-const appimageCmds = `chmod +x Bloodtty-${SITE.version}-linux-x86_64.AppImage
-./Bloodtty-${SITE.version}-linux-x86_64.AppImage`;
+const appimageCmds = `chmod +x Bloodtty-${SITE.version}-x86_64.AppImage
+./Bloodtty-${SITE.version}-x86_64.AppImage`;
 const flatpakCmds = `flatpak install flathub org.bloodtty.Bloodtty
 flatpak run org.bloodtty.Bloodtty`;
 const coprCmds = `sudo dnf copr enable zaghloulme/bloodtty
