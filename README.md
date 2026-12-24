@@ -117,7 +117,7 @@ powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/zag
 | Background opacity / vibrancy / glass | ✅ | — | — |
 | Global quick-terminal hotkey | ✅ | — | — |
 | Native desktop notifications / reveal file | ✅ | ✅ | — |
-| Shell integration (OSC 133 / OSC 7) | zsh, bash, fish | — | zsh, bash, fish |
+| Shell integration (OSC 133 / OSC 7) | zsh, bash, fish, nushell, elvish | — | zsh, bash, fish, nushell, elvish |
 | OSC 52 clipboard read/write with policy | ✅ | ✅ | ✅ |
 | Kitty graphics | ✅ | direct | ✅ |
 | `+ssh` terminfo wrapper | ✅ | partial | ✅ |
@@ -278,6 +278,12 @@ and Windows builds and smoke tests, then publishes the archives and
   context menu and core terminal features work.
 - **Windows shell integration** is not implemented yet; PowerShell/cmd run
   through ConPTY with the normal terminal feature set.
+- **Shell integration staging** writes per-shell hook files under the user cache
+  directory (`~/.cache/bloodtty/shell-integration`, or `~/Library/Caches/bloodtty/shell-integration`
+  on macOS) only when `shell_integration=true` and an interactive detected shell
+  is launched. Nushell loads the hook after the normal config via `--execute`;
+  Elvish uses `-rc` with a private staged copy of the XDG `rc.elv` (if present)
+  plus the hook, so edits to `rc.elv` take effect in new shells.
 - Some Ghostty-only host features (custom shaders, background images,
   `macos-titlebar-style`, AppleScript, native window save/restore,
   `toggle_maximize`, `toggle_secure_input`) are recognized during config
