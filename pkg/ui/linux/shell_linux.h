@@ -95,6 +95,8 @@ typedef struct LinuxShell {
     float         min_h_pt;
     bool          fullscreen;
     bool          animating;
+    bool          translucent;
+    bool          light_theme;
     atomic_bool   dead;
     bool          focused;
     bool          is_panel;
@@ -176,6 +178,10 @@ typedef struct LinuxShell {
     xcb_connection_t *xcb;
     xcb_window_t      xwin;
     xcb_window_t      xroot;
+    xcb_visualid_t    x11_visual;
+    xcb_colormap_t    x11_cmap;
+    uint8_t           x11_depth;
+    bool              x11_argb;
     uint16_t          xscr_w, xscr_h;
     xcb_atom_t        wm_protocols, wm_delete, net_state, net_full, net_above, net_workarea;
     uint32_t          x11_last_rel_time;
@@ -294,6 +300,7 @@ UI_LINUX_INTERNAL void     x11_set_visible(LinuxShell *s);
 UI_LINUX_INTERNAL uint64_t x11_set_window_level(LinuxShell *s, uint64_t level);
 UI_LINUX_INTERNAL uint64_t x11_toggle_fullscreen(LinuxShell *s);
 UI_LINUX_INTERNAL void     x11_set_title(LinuxShell *s);
+UI_LINUX_INTERNAL void     x11_set_theme(LinuxShell *s);
 UI_LINUX_INTERNAL uint64_t fill_x11_display(LinuxShell *s, bool at_pointer, UiDisplayMetrics *out);
 
 #endif // UI_LINUX_HAS_SHELL

@@ -17,8 +17,9 @@ Package {
             frameworks: ["AppKit", "Foundation", "Security", "UniformTypeIdentifiers", "UserNotifications"]
         }
         linux: Link {
-            c_sources: ["desktop_stub.c"]
+            c_sources: ["linux/desktop_linux.c"]
             c_flags: ["-std=c11", "-Wall", "-Wextra"]
+            libs: ["optional=dbus-1"]
         }
         windows: Link {
             c_sources: ["win/desktop_win.c"]

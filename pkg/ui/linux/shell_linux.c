@@ -635,6 +635,7 @@ uint64_t blood_linux_open_kind(uint64_t w, uint64_t h, const uint8_t *title, uin
     s->no_key = (kind & UI_WINDOW_NO_KEY) != 0 || s->is_overlay;
     s->ignores_mouse = (kind & UI_WINDOW_IGNORES_MOUSE) != 0;
     s->activating = (kind & UI_WINDOW_ACTIVATING) != 0 && !s->no_key;
+    s->light_theme = (kind & UI_WINDOW_LIGHT) != 0;
     if ((kind & UI_WINDOW_HEADLESS_DAEMON) != 0) {
         s->headless_daemon = true;
         s->custom_headless = true;
@@ -1265,6 +1266,11 @@ uint64_t blood_ui_set_title(uint64_t host, const uint8_t *title, uint64_t title_
 uint64_t blood_ui_set_theme(uint64_t host, uint64_t light) {
     BORROW_SHELL(s, host);
     if (!s || s->dead || light > 1uLL) return 0u;
+    s->light_theme = light != 0uLL;
+    if (s->kind == UI_SURFACE_XCB) {
+        x11_set_theme(s);
+        return 1u;
+    }
     return s->kind == UI_SURFACE_HEADLESS ? 1u : 0u;
 }
 
@@ -1489,7 +1495,15 @@ uint64_t blood_ui_set_glass(uint64_t host, const GlassKnobs *knobs, uint64_t cou
     (void)host; (void)knobs; (void)count; return 0u;
 }
 uint64_t blood_ui_set_translucent(uint64_t host, uint64_t on) {
-    (void)host; (void)on; return 0u;
+    BORROW_SHELL(s, host);
+    if (!s || s->dead || !s->gpu) return 0u;
+    bool want = on != 0u;
+    if (!ui_gpu_set_translucent(s->gpu, want)) {
+        s->translucent = false;
+        return 0u;
+    }
+    s->translucent = want;
+    return 1u;
 }
 uint64_t blood_ui_upload_external_pixels(
     uint64_t host, uint64_t slot, const uint8_t *pixels, uint64_t pixels_len,

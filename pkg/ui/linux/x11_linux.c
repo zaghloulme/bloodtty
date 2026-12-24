@@ -356,11 +356,59 @@ static void x11_set_identity(LinuxShell *s) {
         const char *base = slash ? slash + 1 : exe_path;
         if (base[0] != '\0') inst = base;
     }
+    if (strncmp(inst, "bloodtty", 8u) == 0) {
+        static const char cls[] = "bloodtty\0bloodtty";
+        xcb_change_property(s->xcb, XCB_PROP_MODE_REPLACE, s->xwin, XCB_ATOM_WM_CLASS, XCB_ATOM_STRING, 8u, (uint32_t)sizeof(cls), cls);
+        return;
+    }
     // ICCCM WM_CLASS: two consecutive NUL-terminated STRINGs (instance\0Class\0) derived from the
     // executable name so multiple windows of the same app share a stable class.
     char buf[512];
     size_t pos = x11_format_wm_class(inst, buf);
     xcb_change_property(s->xcb, XCB_PROP_MODE_REPLACE, s->xwin, XCB_ATOM_WM_CLASS, XCB_ATOM_STRING, 8u, (uint32_t)pos, buf);
+}
+
+UI_LINUX_INTERNAL void x11_set_theme(LinuxShell *s) {
+    if (!s || !s->xcb || !s->xwin) return;
+    xcb_atom_t prop = intern(s->xcb, "_GTK_THEME_VARIANT");
+    xcb_atom_t utf8 = intern(s->xcb, "UTF8_STRING");
+    if (prop == XCB_ATOM_NONE || utf8 == XCB_ATOM_NONE) return;
+    const char *variant = s->light_theme ? "light" : "dark";
+    xcb_change_property(s->xcb, XCB_PROP_MODE_REPLACE, s->xwin, prop, utf8, 8u, (uint32_t)strlen(variant), variant);
+    xcb_flush(s->xcb);
+}
+
+static bool x11_pick_argb_visual(LinuxShell *s, xcb_screen_t *scr, int screen_num, xcb_visualid_t *visual_out, uint8_t *depth_out, xcb_colormap_t *cmap_out) {
+    char sel[64];
+    int sn = snprintf(sel, sizeof(sel), "_NET_WM_CM_S%d", screen_num);
+    if (sn <= 0 || (size_t)sn >= sizeof(sel)) return false;
+    xcb_atom_t atom = intern(s->xcb, sel);
+    if (atom == XCB_ATOM_NONE) return false;
+    xcb_get_selection_owner_cookie_t ck = xcb_get_selection_owner(s->xcb, atom);
+    xcb_get_selection_owner_reply_t *rep = xcb_get_selection_owner_reply(s->xcb, ck, NULL);
+    bool composited = rep != NULL && rep->owner != XCB_NONE;
+    free(rep);
+    if (!composited) return false;
+    xcb_visualtype_t *vt = NULL;
+    xcb_depth_iterator_t di = xcb_screen_allowed_depths_iterator(scr);
+    for (; di.rem; xcb_depth_next(&di)) {
+        if (!di.data || di.data->depth != 32) continue;
+        xcb_visualtype_iterator_t vi = xcb_depth_visuals_iterator(di.data);
+        for (; vi.rem; xcb_visualtype_next(&vi)) {
+            if (vi.data && vi.data->_class == XCB_VISUAL_CLASS_TRUE_COLOR) {
+                vt = vi.data;
+                break;
+            }
+        }
+        if (vt != NULL) break;
+    }
+    if (vt == NULL) return false;
+    xcb_colormap_t cmap = xcb_generate_id(s->xcb);
+    xcb_create_colormap(s->xcb, XCB_COLORMAP_ALLOC_NONE, cmap, scr->root, vt->visual_id);
+    *visual_out = vt->visual_id;
+    *depth_out = 32u;
+    *cmap_out = cmap;
+    return true;
 }
 
 // Pure X11 core keyboard-mapping lookup (X11 protocol section 5 + negotiated XKB group bits in
@@ -1003,20 +1051,37 @@ UI_LINUX_INTERNAL bool open_x11(LinuxShell *s) {
         ev_mask |= XCB_EVENT_MASK_BUTTON_PRESS | XCB_EVENT_MASK_BUTTON_RELEASE | XCB_EVENT_MASK_POINTER_MOTION;
     }
     bool override_redirect = s->no_key || s->is_overlay;
+    xcb_visualid_t visual = scr->root_visual;
+    uint8_t depth = scr->root_depth;
+    xcb_colormap_t cmap = 0;
+    bool argb = x11_pick_argb_visual(s, scr, screen_num, &visual, &depth, &cmap);
+    s->x11_visual = visual;
+    s->x11_cmap = cmap;
+    s->x11_depth = depth;
+    s->x11_argb = argb;
     // XCB value list entries must match ascending numeric order of XCB_CW_* bitmasks:
-    // BACK_PIXEL (1<<1) < OVERRIDE_REDIRECT (1<<9) < EVENT_MASK (1<<11).
+    // BACK_PIXEL (1<<1) < BORDER_PIXEL (1<<3) < OVERRIDE_REDIRECT (1<<9)
+    // < EVENT_MASK (1<<11) < COLORMAP (1<<13).
     uint32_t mask = XCB_CW_BACK_PIXEL | XCB_CW_EVENT_MASK;
-    uint32_t vals[3];
+    uint32_t vals[5];
     uint32_t vi = 0;
-    vals[vi++] = scr->black_pixel;
+    vals[vi++] = argb ? 0u : scr->black_pixel;
+    if (argb) {
+        mask |= XCB_CW_BORDER_PIXEL;
+        vals[vi++] = 0u;
+    }
     if (override_redirect) {
         mask |= XCB_CW_OVERRIDE_REDIRECT;
         vals[vi++] = 1u;
     }
     vals[vi++] = ev_mask;
+    if (argb) {
+        mask |= XCB_CW_COLORMAP;
+        vals[vi++] = s->x11_cmap;
+    }
     s->xwin = xcb_generate_id(s->xcb);
-    xcb_create_window(s->xcb, XCB_COPY_FROM_PARENT, s->xwin, scr->root, 0, 0, (uint16_t)s->w_pt, (uint16_t)s->h_pt, 0,
-                      XCB_WINDOW_CLASS_INPUT_OUTPUT, scr->root_visual, mask, vals);
+    xcb_create_window(s->xcb, depth, s->xwin, scr->root, 0, 0, (uint16_t)s->w_pt, (uint16_t)s->h_pt, 0,
+                      XCB_WINDOW_CLASS_INPUT_OUTPUT, visual, mask, vals);
     uint32_t tlen = (uint32_t)strlen(s->title);
     xcb_change_property(s->xcb, XCB_PROP_MODE_REPLACE, s->xwin, XCB_ATOM_WM_NAME, XCB_ATOM_STRING, 8, tlen, s->title);
     xcb_atom_t net_wm_name = intern(s->xcb, "_NET_WM_NAME");
@@ -1061,6 +1126,7 @@ UI_LINUX_INTERNAL bool open_x11(LinuxShell *s) {
         }
     }
     x11_set_identity(s);
+    x11_set_theme(s);
     if (ui_shell_core_is_visible(&s->core)) xcb_map_window(s->xcb, s->xwin);
     xcb_flush(s->xcb);
     UiSurface sd = { .kind = UI_SURFACE_XCB, .display = s->xcb, .xcb_window = s->xwin };
@@ -1409,6 +1475,10 @@ UI_LINUX_INTERNAL void teardown_x11(LinuxShell *s) {
     if (s->xkb_map) { xkb_keymap_unref(s->xkb_map); s->xkb_map = NULL; }
     if (s->xcb) {
         if (s->xwin) { xcb_destroy_window(s->xcb, s->xwin); s->xwin = 0; }
+        if (s->x11_cmap != 0) { xcb_free_colormap(s->xcb, s->x11_cmap); s->x11_cmap = 0; }
+        s->x11_visual = 0;
+        s->x11_depth = 0;
+        s->x11_argb = false;
         xcb_disconnect(s->xcb);
         s->xcb = NULL;
     }
