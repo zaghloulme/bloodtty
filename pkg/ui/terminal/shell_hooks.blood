@@ -10,6 +10,8 @@ pub enum ShellKind {
     Fish,
     PowerShell,
     Cmd,
+    Nushell,
+    Elvish,
 }
 
 priv fn sh_zsh_script() -> str {
@@ -317,6 +319,88 @@ priv fn sh_cmd_script() -> str {
 "##
 }
 
+priv fn sh_nushell_script() -> str {
+    r##"if '__BLOOD_TERM_INTEGRATION' not-in $env {
+    $env.__BLOOD_TERM_INTEGRATION = { active: true }
+    let __bt_native_osc133 = (try { $env.config.shell_integration.osc133 } catch { false }) | default false
+    let __bt_hooks = ($env.config | get hooks? | default {})
+    let __bt_pre_prompt = ($__bt_hooks | get pre_prompt? | default [])
+    let __bt_pre_execution = ($__bt_hooks | get pre_execution? | default [])
+    let __bt_env_change = ($__bt_hooks | get env_change? | default {})
+    let __bt_pwd_hooks = ($__bt_env_change | get PWD? | default [])
+    let __bt_new_pre_prompt = ($__bt_pre_prompt | append {||
+        if not $__bt_native_osc133 {
+            let __bt_status = ($env.LAST_EXIT_CODE? | default 0)
+            if (($env.__BLOOD_TERM_CMD_RAN?.pending? | default false)) {
+                $env.__BLOOD_TERM_CMD_RAN = { pending: false }
+                print -n $"(char -u '1b')]133;D;($__bt_status)(char bel)"
+            }
+            print -n $"(char -u '1b')]133;A(char bel)"
+            print -n $"(char -u '1b')]133;B(char bel)"
+        }
+    })
+    let __bt_new_pre_execution = ($__bt_pre_execution | append {||
+        $env.__BLOOD_TERM_CMD_RAN = { pending: true }
+        if not $__bt_native_osc133 {
+            print -n $"(char -u '1b')]133;C(char bel)"
+        }
+    })
+    let __bt_new_pwd_hooks = ($__bt_pwd_hooks | append {|before, after|
+        if ($after != null) {
+            print -n $"(char -u '1b')]9;9;($after)(char bel)"
+        }
+    })
+    $env.config.hooks = (
+        $__bt_hooks
+        | upsert pre_prompt $__bt_new_pre_prompt
+        | upsert pre_execution $__bt_new_pre_execution
+        | upsert env_change ($__bt_env_change | upsert PWD $__bt_new_pwd_hooks)
+    )
+}
+"##
+}
+
+priv fn sh_elvish_script() -> str {
+    r##"if (not (and (has-env __BLOOD_TERM_ELVISH_INTEGRATION) (eq $E:__BLOOD_TERM_ELVISH_INTEGRATION (to-string $pid)))) {
+  set-env __BLOOD_TERM_ELVISH_INTEGRATION (to-string $pid)
+  set-env __BLOOD_TERM_CMD_RAN '0'
+  fn __blood_term_report_cwd {
+    printf "\e]9;9;%s\a" $pwd
+  }
+  fn __blood_term_prompt_start {
+    printf "\e]133;A\a"
+  }
+  fn __blood_term_input_start {|line|
+    if (not-eq $line '') {
+      set-env __BLOOD_TERM_CMD_RAN '1'
+      printf "\e]133;B\a"
+      printf "\e]133;C\a"
+    }
+  }
+  fn __blood_term_command_end {|info|
+    if (eq $E:__BLOOD_TERM_CMD_RAN '1') {
+      set-env __BLOOD_TERM_CMD_RAN '0'
+      var exit-status = 0
+      if (not-eq $nil $info[error]) {
+        set exit-status = 1
+        if (has-key $info[error] reason) {
+          if (has-key $info[error][reason] exit-status) {
+            set exit-status = $info[error][reason][exit-status]
+          }
+        }
+      }
+      printf "\e]133;D;"$exit-status"\a"
+    }
+  }
+  set edit:before-readline = (conj $edit:before-readline $__blood_term_prompt_start~)
+  set edit:after-readline = (conj $edit:after-readline $__blood_term_input_start~)
+  set edit:after-command = (conj $edit:after-command $__blood_term_command_end~)
+  set after-chdir = (conj $after-chdir {|_| __blood_term_report_cwd })
+  __blood_term_report_cwd
+}
+"##
+}
+
 /// Returns the opt-in, double-source-safe integration script for `shell`.
 pub fn shell_integration_script(shell: ShellKind) -> str {
     match shell {
@@ -325,5 +409,7 @@ pub fn shell_integration_script(shell: ShellKind) -> str {
         .Fish => sh_fish_script(),
         .PowerShell => sh_powershell_script(),
         .Cmd => sh_cmd_script(),
+        .Nushell => sh_nushell_script(),
+        .Elvish => sh_elvish_script(),
     }
 }

@@ -236,6 +236,13 @@ checksums and repository metadata to GitHub Releases and `bloodtty.org`.
   depends on the Wayland/X11 compositor.
 - **Quick Terminal on Linux** requires a Wayland compositor supporting
   layer-shell/global shortcuts; X11 and GNOME limitations are documented.
+- **Shell integration staging** writes per-shell hook files under the user
+  cache directory (`~/.cache/bloodtty/shell-integration`, or
+  `~/Library/Caches/bloodtty/shell-integration` on macOS) only when
+  `shell_integration=true` and an interactive detected shell is launched.
+  Nushell loads the hook after the normal config via `--execute`; Elvish uses
+  `-rc` with a private staged copy of the XDG `rc.elv` (if present) plus the
+  hook, so edits to `rc.elv` take effect in new shells.
 - Some Ghostty-only host features (custom shaders, background images,
   AppleScript/Shortcuts on non-macOS, GTK-specific settings) are recognized in
   config but not applied.

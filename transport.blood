@@ -351,6 +351,10 @@ priv fn bt_detect_shell_kind(shell: str) -> Option<ui.terminal.ShellKind> {
         .Some(.PowerShell)
     } else if std.text.eq_ignore_ascii_case(base, "cmd") || std.text.eq_ignore_ascii_case(base, "cmd.exe") {
         .Some(.Cmd)
+    } else if std.text.eq_ignore_ascii_case(base, "nu") || std.text.eq_ignore_ascii_case(base, "nu.exe") {
+        .Some(.Nushell)
+    } else if std.text.eq_ignore_ascii_case(base, "elvish") || std.text.eq_ignore_ascii_case(base, "elvish.exe") {
+        .Some(.Elvish)
     } else {
         .None
     }
@@ -431,6 +435,14 @@ priv fn bt_write_str_file(path: str, content: str) -> bool needs { std.sys.Fs, s
         return false
     }
     true
+}
+
+priv fn bt_nu_quote_path(path: str) -> str {
+    let out: str = std.text.with_capacity(path.len() + 2u64)
+    out.push("\"")
+    out.push(path.replace("\\", "\\\\").replace("\"", "\\\""))
+    out.push("\"")
+    out
 }
 
 priv fn bt_shell_integration_root() -> Option<str> needs { std.sys.Env } {
@@ -554,6 +566,59 @@ unset BLOODTTY_LOGIN BLOODTTY_BASH_HOOK
             }
             (move env, .None)
         }
+        .Nushell => {
+            let ndir: str = std.text.concat(root, "/nu")
+            let made: bool = try { std.sys.Fs.make_dir_all(ndir)?; true } catch { std.sys.IoError { .. } => false }
+            if !made { return (move env, .None) }
+            let hook_path: str = std.text.concat(ndir, "/integration.nu")
+            if bt_write_str_file(hook_path, ui.terminal.shell_integration_script(.Nushell)) {
+                (move env, .Some(hook_path))
+            } else {
+                (move env, .None)
+            }
+        }
+        .Elvish => {
+            let edir: str = std.text.concat(root, "/elvish")
+            let made: bool = try { std.sys.Fs.make_dir_all(edir)?; true } catch { std.sys.IoError { .. } => false }
+            if !made { return (move env, .None) }
+            let home: str = match std.sys.Env.var("HOME") {
+                .Some(h) => h,
+                .None => return (move env, .None),
+            }
+            let user_rc: str = match std.sys.Env.var("XDG_CONFIG_HOME") {
+                .Some(x) => if x.len() > 0u64 {
+                    std.text.concat(x, "/elvish/rc.elv")
+                } else {
+                    std.text.concat(home, "/.config/elvish/rc.elv")
+                },
+                .None => std.text.concat(home, "/.config/elvish/rc.elv"),
+            }
+            let exists_res: Option<bool> = try {
+                .Some(std.sys.Fs.exists(user_rc)?)
+            } catch {
+                std.sys.IoError { .. } => .None,
+            }
+            let .Some(has_user_rc) = exists_res else { return (move env, .None) }
+            let hook: str = ui.terminal.shell_integration_script(.Elvish)
+            let rc_content: str = if has_user_rc {
+                let text_res: Option<str> = try {
+                    .Some(std.sys.Fs.read_text(user_rc)?)
+                } catch {
+                    std.sys.IoError { .. } => .None,
+                    std.Malformed { .. } => .None,
+                }
+                let .Some(text) = text_res else { return (move env, .None) }
+                std.text.concat(text, std.text.concat("\n", hook))
+            } else {
+                hook
+            }
+            let rc_path: str = std.text.concat(edir, "/rc.elv")
+            if bt_write_str_file(rc_path, rc_content) {
+                (move env, .Some(rc_path))
+            } else {
+                (move env, .None)
+            }
+        }
         _ => (move env, .None),
     }
 }
@@ -576,13 +641,40 @@ priv fn bt_spawn_local_session(
     let is_win: bool = std.os.target() is .Windows
     let shell: str = dm_resolve_local_shell(is_win)
     let shell_cmd: std.sys.Command = dm_local_shell_command(shell, command, is_win)
-    let (extra_env, bash_rc) = bt_prepare_shell_env(shell, command, enable_shell_integration, login_shell)
+    let (extra_env, staged_path) = bt_prepare_shell_env(shell, command, enable_shell_integration, login_shell)
     if command.is_empty() && !is_win {
         let kind: Option<ui.terminal.ShellKind> = bt_detect_shell_kind(shell)
-        if bash_rc is .Some(rc_path) {
-            shell_cmd.args = ["--rcfile", rc_path, "-i"]
-        } else if login_shell && ((kind is .Some(.Zsh)) || (kind is .Some(.Bash)) || (kind is .Some(.Fish))) {
-            shell_cmd.args = ["-l", "-i"]
+        match kind {
+            .Some(.Bash) => {
+                if staged_path is .Some(rc_path) {
+                    shell_cmd.args = ["--rcfile", rc_path, "-i"]
+                } else if login_shell {
+                    shell_cmd.args = ["-l", "-i"]
+                }
+            }
+            .Some(.Zsh) | .Some(.Fish) => {
+                if login_shell {
+                    shell_cmd.args = ["-l", "-i"]
+                }
+            }
+            .Some(.Nushell) => {
+                if staged_path is .Some(hook_path) {
+                    let source_cmd: str = std.text.concat("source ", bt_nu_quote_path(hook_path))
+                    if login_shell {
+                        shell_cmd.args = ["-l", "-i", "--execute", source_cmd]
+                    } else {
+                        shell_cmd.args = ["-i", "--execute", source_cmd]
+                    }
+                } else if login_shell {
+                    shell_cmd.args = ["-l", "-i"]
+                }
+            }
+            .Some(.Elvish) => {
+                if staged_path is .Some(rc_path) {
+                    shell_cmd.args = ["-rc", rc_path]
+                }
+            }
+            _ => {}
         }
     }
     let spawn_res: Option<ui.terminal.LocalSession> = try {
