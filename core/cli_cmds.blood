@@ -790,6 +790,8 @@ priv fn bt_action_name(action: BtAction) -> Option<str> {
         .PromptSurfaceTitle => out.push_str("prompt_surface_title"),
         .PromptTabTitle => out.push_str("prompt_tab_title"),
         .PromptWindowTitle => out.push_str("prompt_window_title"),
+        .PromptTabColor => out.push_str("prompt_tab_color"),
+        .ClearTabColor => out.push_str("clear_tab_color"),
         .Inspector(code) => match code {
             1u8 => out.push_str("inspector:show"),
             2u8 => out.push_str("inspector:hide"),

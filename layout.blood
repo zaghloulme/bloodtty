@@ -79,6 +79,7 @@ priv struct LyTab {
     title: Option<str>,
     unread: bool,
     mru_seq: u64,
+    color: Option<str> = .None,
 }
 
 priv struct LyWorkspace {
@@ -136,6 +137,7 @@ priv fn ly_make_single_pane_tab(tab_id: TabId, pane: PaneId, mru_seq: u64) -> Ly
         title: .None,
         unread: false,
         mru_seq,
+        color: .None,
     }
 }
 
@@ -627,6 +629,17 @@ priv fn ly_rename_tab(mut ws: LyWorkspace, idx: u64, title: Option<str>) -> bool
     }
     ws.tabs[idx].title = match title {
         .Some(text) => .Some(text.clone()),
+        .None => .None,
+    }
+    true
+}
+
+priv fn ly_set_tab_color(mut ws: LyWorkspace, idx: u64, color: Option<str>) -> bool {
+    if idx >= ws.tabs.len() {
+        return false
+    }
+    ws.tabs[idx].color = match color {
+        .Some(hex) => .Some(hex.clone()),
         .None => .None,
     }
     true

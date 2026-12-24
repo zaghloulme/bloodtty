@@ -30,6 +30,16 @@ priv const CH_ICON_BTN_PT: f32 = 24.0
 priv const CH_BAR_PAD_PT: f32 = 10.0
 priv const CH_BAR_ACTIONS_W_PT: f32 = 2.0 * CH_ICON_BTN_PT + 2.0
 priv const CH_TAB_LABEL_CHARS: u64 = 64u64
+priv const CH_TAB_COLOR_PRESETS: [str; 8] = [
+    "#ef4444",
+    "#f97316",
+    "#eab308",
+    "#22c55e",
+    "#14b8a6",
+    "#3b82f6",
+    "#8b5cf6",
+    "#ec4899",
+]
 
 priv const CH_SETTINGS_TABS: [BtSettingsTab; 5] = [
     BtSettingsTab.Appearance,
@@ -73,6 +83,13 @@ priv enum BtConfirmKind {
     ClipboardRead,
 }
 
+@derive(Copy, Eq, Show)
+priv enum BtTitleTarget {
+    Tab,
+    Surface,
+    Window,
+}
+
 @derive(Eq, Show)
 priv enum BtOverlay {
     None,
@@ -80,6 +97,8 @@ priv enum BtOverlay {
     Settings { tab: BtSettingsTab },
     Confirm { kind: BtConfirmKind, running_count: u64, title: str },
     ContextMenu { x: f32, y: f32 },
+    Prompt { target: BtTitleTarget, value: str },
+    TabColor { value: str },
 }
 
 @derive(Copy, Eq, Show)
@@ -119,6 +138,10 @@ priv enum BtMsg {
     ContextPick(u64),
     ConfirmAccept,
     ConfirmCancel,
+    PromptAccept,
+    TabColorAccept,
+    TabColorPick(u64),
+    TabColorClear,
 }
 
 priv struct BtPaneEntry {
@@ -133,6 +156,7 @@ priv struct BtPaneEntry {
     is_remote: bool,
     notif_buf: Vec<DmNotifPending>,
     a11y_tracker: DmA11yTracker,
+    title_override: Option<str> = .None,
 }
 
 priv struct BtWinModel {
@@ -172,6 +196,7 @@ priv struct BtWinModel {
     resize_overlay_rows: u64 = 0u64,
     resize_overlay_until_ns: u64 = 0u64,
     resize_overlay_seen: bool = false,
+    window_title_override: Option<str> = .None,
 }
 
 @derive(Copy)
@@ -196,9 +221,16 @@ priv fn bt_find_pane_idx(panes: [BtPaneEntry], id: PaneId) -> Option<u64> {
 }
 
 priv fn bt_chrome_bar_height(m: BtWinModel) -> f32 {
+    let tab_count: u64 = m.ws.tabs.len()
+    let tab_bar_cfg: str = match cfg_ghostty_get(m.cfg, "window-show-tab-bar") {
+        .Some(v) => std.text.ascii_lower_str(v.trim()),
+        .None => "auto",
+    }
     if m.is_quick {
-        if m.ws.tabs.len() > 1u64 { CH_QUICK_TABBAR_H_PT } else { 0.0 }
-    } else if m.top_inset > 0.0 || m.ws.tabs.len() > 1u64 {
+        if tab_count > 1u64 || tab_bar_cfg == "always" { CH_QUICK_TABBAR_H_PT } else { 0.0 }
+    } else if m.top_inset > 0.0 {
+        BT_TABBAR_H_PT
+    } else if tab_bar_cfg == "always" || (tab_bar_cfg != "never" && tab_count > 1u64) {
         BT_TABBAR_H_PT
     } else {
         0.0
@@ -236,18 +268,89 @@ priv fn ch_sanitize_title(raw: str) -> str {
     ch_sanitize_title_bounded(raw, dm_TITLE_MAX_BYTES)
 }
 
+priv fn ch_lower_hex_byte(b: u8) -> u8 {
+    if b >= 'A' && b <= 'F' { b + 32u8 } else { b }
+}
+
+priv fn ch_hex_nibble_ok(b: u8) -> bool {
+    std.enc.HEX_VALUES[b.to_u64()] < 16u8
+}
+
+priv fn ch_normalize_hex_color(raw: str) -> Option<str> {
+    let t: str = raw.trim()
+    let n: u64 = t.len()
+    if n == 0u64 {
+        return .None
+    }
+    let off: u64 = if t.byte(0u64) == '#' { 1u64 } else { 0u64 }
+    let digits: u64 = n - off
+    if digits != 3u64 && digits != 6u64 {
+        return .None
+    }
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(7u64)
+    out.push_byte('#')
+    if digits == 3u64 {
+        let i: u64 = 0u64
+        while i < 3u64 {
+            let b: u8 = t.byte(off + i)
+            if !ch_hex_nibble_ok(b) {
+                return .None
+            }
+            let l: u8 = ch_lower_hex_byte(b)
+            out.push_byte(l)
+            out.push_byte(l)
+            i += 1u64
+        }
+    } else {
+        let i: u64 = 0u64
+        while i < 6u64 {
+            let b: u8 = t.byte(off + i)
+            if !ch_hex_nibble_ok(b) {
+                return .None
+            }
+            out.push_byte(ch_lower_hex_byte(b))
+            i += 1u64
+        }
+    }
+    .Some(out.into_str_lossy())
+}
+
+priv fn ch_parse_tab_color(raw: str) -> Option<ui.Color> {
+    match ch_normalize_hex_color(raw) {
+        .Some(hex) => match bt_gui_parse_hex_color(hex) {
+            .Some(c) => .Some(ui.terminal.srgb_to_ui(c, 1.0)),
+            .None => .None,
+        },
+        .None => .None,
+    }
+}
+
+priv fn ch_tab_title_value(raw: str) -> Option<str> {
+    let clean: str = dm_sanitize_line_bounded(raw, dm_TITLE_MAX_BYTES, true)
+    let trimmed: str = clean.trim()
+    if trimmed.is_empty() { .None } else { .Some(trimmed.clone()) }
+}
+
 priv fn bt_tab_label(m: BtWinModel, tab: LyTab, idx: u64) -> str {
     if tab.title is .Some(t) {
-        let custom = ch_sanitize_title(t)
-        if !custom.is_empty() { return ch_truncate_utf8(custom, CH_TAB_LABEL_CHARS) }
+        let custom = ch_sanitize_title_bounded(t, dm_TITLE_MAX_BYTES)
+        let trimmed = custom.trim()
+        if !trimmed.is_empty() { return ch_truncate_utf8(trimmed, CH_TAB_LABEL_CHARS) }
     }
     if bt_find_pane_idx(m.panes.view_of(), tab.focused) is .Some(pi) {
-        let title = ch_sanitize_title(m.panes[pi].title)
-        if !title.is_empty() && title != dm_DEFAULT_TITLE {
-            return ch_truncate_utf8(title, CH_TAB_LABEL_CHARS)
+        if m.panes[pi].title_override is .Some(ov) {
+            let over = ch_sanitize_title_bounded(ov, dm_TITLE_MAX_BYTES)
+            let trimmed = over.trim()
+            if !trimmed.is_empty() { return ch_truncate_utf8(trimmed, CH_TAB_LABEL_CHARS) }
         }
-        let cwd = ch_sanitize_title(bt_short_cwd(m.panes[pi].cwd, m.home))
-        if !cwd.is_empty() { return ch_truncate_utf8(cwd, CH_TAB_LABEL_CHARS) }
+        let title = ch_sanitize_title_bounded(m.panes[pi].title, dm_TITLE_MAX_BYTES)
+        let ttrim = title.trim()
+        if !ttrim.is_empty() && ttrim != dm_DEFAULT_TITLE {
+            return ch_truncate_utf8(ttrim, CH_TAB_LABEL_CHARS)
+        }
+        let cwd = ch_sanitize_title_bounded(bt_short_cwd(m.panes[pi].cwd, m.home), dm_TITLE_MAX_BYTES)
+        let ctrim = cwd.trim()
+        if !ctrim.is_empty() { return ch_truncate_utf8(ctrim, CH_TAB_LABEL_CHARS) }
     }
     if m.ws.tabs.len() <= 1u64 { return dm_DEFAULT_TITLE.clone() }
     "Tab ${idx + 1}"
@@ -996,6 +1099,9 @@ priv fn ch_symbol(
             "arrow.up.left.and.arrow.down.right" => "⤢",
             "macwindow.badge.plus" => "⊞",
             "trash" => "⌫",
+            "checkmark" => "✓",
+            "pencil" => "✎",
+            "paintpalette.fill" => "◉",
             _ => "◇",
         }
         v.text_box("ic", glyph, .Fixed { pt: box_pt }, .Fixed { pt: box_pt }, v.style(ui.Style {
@@ -1090,6 +1196,20 @@ priv fn ch_draw_bar_actions(mut v: ui.View<BtMsg>, pal: ChPalette) {
     }
 }
 
+priv fn ch_tab_tint_bg(pal: ChPalette, base: ui.Color, color: Option<ui.Color>, active: bool) -> ui.Color {
+    match color {
+        .Some(c) => {
+            let alpha: f32 = if active {
+                if pal.is_dark { 0.26 } else { 0.16 }
+            } else {
+                if pal.is_dark { 0.12 } else { 0.08 }
+            }
+            ui.Color.over_srgb(base, c, alpha)
+        },
+        .None => base,
+    }
+}
+
 priv fn bt_draw_tab_bar(m: BtWinModel, pal: ChPalette, bar_h: f32, mut v: ui.View<BtMsg>) {
     let tab_count: u64 = m.ws.tabs.len()
     let left_pad: f32 = if m.top_inset > 0.0 && !m.is_quick {
@@ -1099,11 +1219,23 @@ priv fn bt_draw_tab_bar(m: BtWinModel, pal: ChPalette, bar_h: f32, mut v: ui.Vie
     }
     let right_pad: f32 = CH_BAR_PAD_PT
     let bar_alpha: f32 = bt_effective_bg_alpha(m.cfg)
-    let wrap_bg: ui.Color = ui.Color.over_srgb(
+    let base_wrap_bg: ui.Color = ui.Color.over_srgb(
         ch_bg(pal, bar_alpha),
         ch_fg(pal, 1.0),
         if tab_count > 1u64 { if pal.is_dark { 0.045 } else { 0.03 } } else { 0.0 },
     )
+    let active_color: Option<ui.Color> = if tab_count > 0u64 && m.ws.active < tab_count {
+        match m.ws.tabs[m.ws.active].color {
+            .Some(hex) => ch_parse_tab_color(hex),
+            .None => .None,
+        }
+    } else {
+        .None
+    }
+    let wrap_bg: ui.Color = match active_color {
+        .Some(c) => ui.Color.over_srgb(base_wrap_bg, c, if tab_count > 1u64 { 0.035 } else { 0.06 }),
+        .None => base_wrap_bg,
+    }
     let wrap_st: ui.StyleId = v.style(ui.Style { bg: .Some(wrap_bg), clip_children: true })
     let bar_st: ui.StyleId = v.style(ui.Style {
         pad: ui.Insets { left: left_pad, top: 0.0, right: right_pad, bottom: 0.0 },
@@ -1133,10 +1265,17 @@ priv fn bt_draw_tab_bar(m: BtWinModel, pal: ChPalette, bar_h: f32, mut v: ui.Vie
                     text_align: .Some(.Center),
                     text_trim: .Cap,
                 })
-                if shown.len() > 0u64 {
-                    v.text_box("bt_title", shown, .Fill, .Hug, title_st)
-                } else {
-                    v.spacer("bt_title_gap", .Fill, .Fixed { pt: 1.0 })
+                v.row("bt_title_row", ui.Box {
+                    w: .Fill, h: .Fill, gap: 6.0, align: .Center, justify: .Center,
+                }) { mut v =>
+                    if active_color is .Some(c) {
+                        ch_dot(mut v, "bt_title_dot", 7.0, c)
+                    }
+                    if shown.len() > 0u64 {
+                        v.text_box("bt_title", shown, .Hug, .Hug, title_st)
+                    } else if active_color is .None {
+                        v.spacer("bt_title_gap", .Fill, .Fixed { pt: 1.0 })
+                    }
                 }
                 if wide && left_pad > right_total {
                     v.spacer("bal_r", .Fixed { pt: left_pad - right_total }, .Fixed { pt: 1.0 })
@@ -1164,21 +1303,6 @@ priv fn bt_draw_tab_strip(
         ui.Color.over_srgb(ch_bg(pal, 1.0), ch_white(1.0), 0.82)
     }
     let idle = ui.Color.over_srgb(ch_bg(pal, 1.0), ch_fg(pal, 1.0), if pal.is_dark { 0.06 } else { 0.045 })
-    let tab_active_st = v.style(ui.Style {
-        bg: .Some(active),
-        hover_bg: .Some(ui.Color.over_srgb(active, ch_white(1.0), 0.04)),
-        pressed_bg: .Some(ui.Color.over_srgb(active, ch_muted(pal), 0.12)),
-        border: .Some(ch_line(pal, 0.24)), border_w: 0.75,
-        corners: .Squircle, radius: 7.0, clip_children: true,
-        shadow_blur: 4.0, shadow_dy: 1.0, shadow_alpha: if pal.is_dark { 0.22 } else { 0.12 },
-    })
-    let tab_idle_st = v.style(ui.Style {
-        bg: .Some(idle),
-        hover_bg: .Some(ui.Color.over_srgb(ch_bg(pal, 1.0), ch_fg(pal, 1.0), if pal.is_dark { 0.12 } else { 0.09 })),
-        pressed_bg: .Some(ch_press(pal)),
-        border: .Some(ch_line(pal, 0.08)), border_w: 0.5,
-        corners: .Squircle, radius: 7.0, clip_children: true,
-    })
     let lbl_active_st = ch_text_style(mut v, ch_ink(pal), 12.0, ui.FACE_MEDIUM)
     let lbl_idle_st = v.style(ui.Style {
         color: .Some(ch_quiet(pal)), hover_color: .Some(ch_ink(pal)), inherit_hover: true,
@@ -1193,20 +1317,62 @@ priv fn bt_draw_tab_strip(
             let is_active = i == m.ws.active
             let unread = m.ws.tabs[i].unread && !is_active
             let label = bt_tab_label(m, m.ws.tabs[i], i)
+            let tab_color: Option<ui.Color> = match m.ws.tabs[i].color {
+                .Some(hex) => ch_parse_tab_color(hex),
+                .None => .None,
+            }
+            let has_color: bool = tab_color is .Some(_)
+            let base_bg: ui.Color = if is_active { active } else { idle }
+            let tab_bg: ui.Color = ch_tab_tint_bg(pal, base_bg, tab_color, is_active)
+            let hover_bg: ui.Color = if is_active {
+                ui.Color.over_srgb(tab_bg, ch_white(1.0), 0.04)
+            } else {
+                ui.Color.over_srgb(tab_bg, ch_fg(pal, 1.0), if pal.is_dark { 0.10 } else { 0.06 })
+            }
+            let tab_border: Option<ui.Color> = match tab_color {
+                .Some(c) => .Some(c.with_alpha(if is_active { 0.82 } else { 0.38 })),
+                .None => .Some(ch_line(pal, if is_active { 0.24 } else { 0.08 })),
+            }
+            let tab_st: ui.StyleId = if is_active {
+                v.style(ui.Style {
+                    bg: .Some(tab_bg),
+                    hover_bg: .Some(hover_bg),
+                    pressed_bg: .Some(ui.Color.over_srgb(tab_bg, ch_muted(pal), 0.12)),
+                    border: tab_border, border_w: if has_color { 1.0 } else { 0.75 },
+                    corners: .Squircle, radius: 7.0, clip_children: true,
+                    shadow_blur: 4.0, shadow_dy: 1.0, shadow_alpha: if pal.is_dark { 0.22 } else { 0.12 },
+                })
+            } else {
+                v.style(ui.Style {
+                    bg: .Some(tab_bg),
+                    hover_bg: .Some(hover_bg),
+                    pressed_bg: .Some(ch_press(pal)),
+                    border: tab_border, border_w: if has_color { 0.75 } else { 0.5 },
+                    corners: .Squircle, radius: 7.0, clip_children: true,
+                })
+            }
             let chars = if std.f32.is_finite(m.win_w) && m.win_w > 0.0 {
-                let room = tab_w - (if unread { 54.0 } else { 43.0 })
+                let extra: f32 = if has_color { 9.0 } else { 0.0 }
+                let room = tab_w - (if unread { 54.0 } else { 43.0 }) - extra
                 (ch_clamp_f32(room, 7.0, CH_TAB_MAX_W_PT) / 7.0).to_u64()
             } else {
                 24u64
             }
             v.row_ix(i, ui.Box {
-                style: if is_active { tab_active_st } else { tab_idle_st },
+                style: tab_st,
                 h: .Fixed { pt: CH_TAB_H_PT }, max_w: CH_TAB_MAX_W_PT,
-                pad: ui.Insets { left: 10.0, top: 0.0, right: 5.0, bottom: 0.0 },
+                pad: ui.Insets { left: if has_color { 8.0 } else { 10.0 }, top: 0.0, right: 5.0, bottom: 0.0 },
                 gap: 5.0, align: .Center,
             }) { mut v =>
                 v.on_click(BtMsg.SelectTab(i))
                 v.describe(ch_selection(is_active), label)
+                if tab_color is .Some(c) {
+                    v.rect("tab_color", ui.Box {
+                        w: .Fixed { pt: 3.0 }, h: .Fixed { pt: 14.0 },
+                        style: v.style(ui.Style { bg: .Some(c), corners: .Capsule }),
+                    })
+                    v.decorative()
+                }
                 if unread {
                     ch_dot(mut v, "tab_dot", 6.0, ch_accent(pal, 1.0))
                 }
@@ -1558,6 +1724,9 @@ priv fn ch_command_symbol(action: BtAction) -> str {
         .OpenFind => "magnifyingglass",
         .ClearScrollback => "trash",
         .FontIncrease | .FontDecrease | .FontReset => "textformat.size",
+        .PromptSurfaceTitle | .PromptTabTitle | .PromptWindowTitle => "pencil",
+        .PromptTabColor => "paintpalette.fill",
+        .ClearTabColor => "trash",
         .Unbound | .OpenPalette | .SendText(_) => "command",
         _ => "command",
     }
@@ -2651,12 +2820,218 @@ priv fn bt_draw_confirm(
     }
 }
 
+priv fn bt_draw_prompt(
+    m: BtWinModel,
+    pal: ChPalette,
+    target: BtTitleTarget,
+    value: str,
+    mut v: ui.View<BtMsg>,
+) {
+    let heading: str = match target {
+        .Tab => "Rename Tab",
+        .Surface => "Rename Surface",
+        .Window => "Rename Window",
+    }
+    let detail: str = match target {
+        .Tab => "Set a custom title for this tab. Leave empty to use the terminal title or working directory.",
+        .Surface => "Set a title for the focused surface. Leave empty to clear the override.",
+        .Window => "Set a window title override. Leave empty to use the active tab title.",
+    }
+    let placeholder: str = match target {
+        .Tab => "Tab title",
+        .Surface => "Surface title",
+        .Window => "Window title",
+    }
+    let note: str = "Empty resets to automatic title"
+    let card_w = ch_clamp_dim(m.win_w, 430.0)
+    let cells = (std.f32.max(12.0, card_w - 76.0) / 8.0).to_u64()
+    v.stack("bt_prompt_overlay", ch_scrim_box(mut v, pal)) { mut v =>
+        ch_backdrop(mut v, .CloseOverlay)
+        v.col("anchor", ui.Box {
+            h: .Fill, align: .Center, justify: .Center,
+            pad: ui.Insets { left: 12.0, top: 12.0, right: 12.0, bottom: 12.0 },
+        }) { mut v =>
+            v.col("shadow", ch_shadow_box(mut v, pal, card_w, .Hug)) { mut v =>
+                v.col("card", ui.Box {
+                    style: ch_sheet_style(mut v, pal), pad: ui.Insets.all(22.0), gap: 13.0,
+                }) { mut v =>
+                    v.describe_dialog()
+                    v.describe(0u8, heading)
+                    v.text_box("heading", heading, .Fill, .Hug, v.style(ui.Style {
+                        color: .Some(ch_ink(pal)), font: ui.Font.sized(15.0, ui.FACE_SEMIBOLD),
+                    }))
+                    v.text_box("detail", detail, .Fill, .Hug, v.style(ui.Style {
+                        color: .Some(ch_quiet(pal)), font: ui.Font.sized(12.5, ui.FACE_REGULAR),
+                    }))
+                    v.row("input", ui.Box {
+                        h: .Fixed { pt: 42.0 }, gap: 2.0, align: .Center,
+                        pad: ui.Insets.xy(12.0, 0.0),
+                        style: v.style(ui.Style {
+                            bg: .Some(ch_card(pal)),
+                            border: .Some(ch_accent(pal, 0.55)), border_w: 1.0,
+                            corners: .Squircle, radius: 9.0, clip_children: true,
+                        }),
+                    }) { mut v =>
+                        let caret = ui.Box {
+                            w: .Fixed { pt: 1.5 }, h: .Fixed { pt: 18.0 },
+                            style: v.style(ui.Style { bg: .Some(ch_accent(pal, 1.0)), corners: .Capsule }),
+                        }
+                        if value.is_empty() {
+                            v.rect("caret", caret)
+                            v.decorative()
+                            v.text("placeholder", placeholder, ch_text_style(mut v, ch_muted(pal), 14.0, ui.FACE_REGULAR))
+                        } else {
+                            v.text("value", ui.tokens.fit(value, cells, .Left),
+                                ch_text_style(mut v, ch_ink(pal), 14.0, ui.FACE_REGULAR))
+                            v.rect("caret", caret)
+                            v.decorative()
+                        }
+                    }
+                    v.row("actions", ui.Box { gap: 10.0, h: .Fixed { pt: 32.0 } }) { mut v =>
+                        v.button_box("cancel", "Cancel", .Fill, .Fill, ch_confirm_button(mut v, pal, false), BtMsg.CloseOverlay)
+                        v.button_box("accept", "Save", .Fill, .Fill, ch_confirm_button(mut v, pal, true), BtMsg.PromptAccept)
+                    }
+                    v.row("hint", ui.Box { h: .Fixed { pt: 18.0 }, align: .Center, gap: 12.0 }) { mut v =>
+                        ch_palette_hint(mut v, pal, "↵", "Save")
+                        ch_palette_hint(mut v, pal, "esc", "Cancel")
+                        v.spacer("sp", .Fill, .Fixed { pt: 1.0 })
+                        v.text("note", note, ch_text_style(mut v, ch_muted(pal), 10.5, ui.FACE_REGULAR))
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn bt_draw_tab_color(
+    m: BtWinModel,
+    pal: ChPalette,
+    value: str,
+    mut v: ui.View<BtMsg>,
+) {
+    let card_w = ch_clamp_dim(m.win_w, 400.0)
+    let cells = (std.f32.max(12.0, card_w - 76.0) / 8.0).to_u64()
+    let current_hex: str = if m.ws.tabs.len() > 0u64 && m.ws.active < m.ws.tabs.len() {
+        match m.ws.tabs[m.ws.active].color {
+            .Some(raw) => match ch_normalize_hex_color(raw) {
+                .Some(hex) => hex,
+                .None => "",
+            },
+            .None => "",
+        }
+    } else {
+        ""
+    }
+    let trimmed: str = value.trim()
+    let normalized: Option<str> = ch_normalize_hex_color(trimmed)
+    let invalid: bool = !trimmed.is_empty() && normalized is .None
+    v.stack("bt_color_overlay", ch_scrim_box(mut v, pal)) { mut v =>
+        ch_backdrop(mut v, .CloseOverlay)
+        v.col("anchor", ui.Box {
+            h: .Fill, align: .Center, justify: .Center,
+            pad: ui.Insets { left: 12.0, top: 12.0, right: 12.0, bottom: 12.0 },
+        }) { mut v =>
+            v.col("shadow", ch_shadow_box(mut v, pal, card_w, .Hug)) { mut v =>
+                v.col("card", ui.Box {
+                    style: ch_sheet_style(mut v, pal), pad: ui.Insets.all(22.0), gap: 14.0,
+                }) { mut v =>
+                    v.describe_dialog()
+                    v.describe(0u8, "Set Tab Color")
+                    v.text_box("heading", "Set Tab Color", .Fill, .Hug, v.style(ui.Style {
+                        color: .Some(ch_ink(pal)), font: ui.Font.sized(15.0, ui.FACE_SEMIBOLD),
+                    }))
+                    v.text_box("detail", "Pick a swatch or enter a custom hex color. Empty clears the tab color.", .Fill, .Hug, v.style(ui.Style {
+                        color: .Some(ch_quiet(pal)), font: ui.Font.sized(12.5, ui.FACE_REGULAR),
+                    }))
+                    v.row("swatches", ui.Box {
+                        h: .Fixed { pt: 38.0 }, gap: 10.0, align: .Center, justify: .Center,
+                    }) { mut v =>
+                        for i in 0..CH_TAB_COLOR_PRESETS.len() {
+                            let hex: str = CH_TAB_COLOR_PRESETS[i]
+                            let col: ui.Color = ch_parse_tab_color(hex) ?? ui.Color.clear()
+                            let selected: bool = match normalized {
+                                .Some(hex_val) => hex_val == hex,
+                                .None => current_hex == hex,
+                            }
+                            v.stack_ix(i, ui.Box {
+                                w: .Fixed { pt: 30.0 }, h: .Fixed { pt: 30.0 },
+                            }) { mut v =>
+                                v.on_click(BtMsg.TabColorPick(i))
+                                v.describe(ch_selection(selected), hex)
+                                v.rect("fill", ui.Box {
+                                    w: .Fill, h: .Fill,
+                                    style: v.style(ui.Style {
+                                        bg: .Some(col),
+                                        corners: .Circle,
+                                        border: .Some(if selected { ch_ink(pal) } else { ch_line(pal, 0.38) }),
+                                        border_w: if selected { 2.0 } else { 1.0 },
+                                    }),
+                                })
+                                v.decorative()
+                                if selected {
+                                    ch_symbol(mut v, "checkmark", 15.0, 11.0, ch_white(1.0))
+                                }
+                            }
+                        }
+                    }
+                    v.row("input", ui.Box {
+                        h: .Fixed { pt: 40.0 }, gap: 2.0, align: .Center,
+                        pad: ui.Insets.xy(12.0, 0.0),
+                        style: v.style(ui.Style {
+                            bg: .Some(ch_card(pal)),
+                            border: .Some(if invalid { ch_tone_ink(pal, .Error) } else { ch_accent(pal, 0.55) }),
+                            border_w: 1.0,
+                            corners: .Squircle, radius: 9.0, clip_children: true,
+                        }),
+                    }) { mut v =>
+                        let caret = ui.Box {
+                            w: .Fixed { pt: 1.5 }, h: .Fixed { pt: 17.0 },
+                            style: v.style(ui.Style { bg: .Some(ch_accent(pal, 1.0)), corners: .Capsule }),
+                        }
+                        if value.is_empty() {
+                            v.rect("caret", caret)
+                            v.decorative()
+                            v.text("placeholder", "Custom hex (#rrggbb)", ch_text_style(mut v, ch_muted(pal), 13.5, ui.FACE_REGULAR))
+                        } else {
+                            v.text("value", ui.tokens.fit(value, cells, .Left),
+                                ch_text_style(mut v, ch_ink(pal), 13.5, ui.FACE_REGULAR))
+                            v.rect("caret", caret)
+                            v.decorative()
+                        }
+                    }
+                    if invalid {
+                        v.text_box("error", "Enter a 6-digit hex color like #3b82f6", .Fill, .Hug, v.style(ui.Style {
+                            color: .Some(ch_tone_ink(pal, .Error)), font: ui.Font.sized(11.5, ui.FACE_MEDIUM),
+                        }))
+                    } else {
+                        v.row("hint", ui.Box { h: .Fixed { pt: 16.0 }, align: .Center, gap: 12.0 }) { mut v =>
+                            ch_palette_hint(mut v, pal, "↵", "Apply")
+                            ch_palette_hint(mut v, pal, "esc", "Cancel")
+                            v.spacer("sp", .Fill, .Fixed { pt: 1.0 })
+                            v.text("note", "Empty clears the color", ch_text_style(mut v, ch_muted(pal), 10.5, ui.FACE_REGULAR))
+                        }
+                    }
+                    v.row("actions", ui.Box { gap: 10.0, h: .Fixed { pt: 32.0 } }) { mut v =>
+                        v.button_box("clear", "Clear Color", .Fixed { pt: 96.0 }, .Fill,
+                            ch_confirm_button(mut v, pal, false), BtMsg.TabColorClear)
+                        v.spacer("sp", .Fill, .Fixed { pt: 1.0 })
+                        v.button_box("cancel", "Cancel", .Fixed { pt: 86.0 }, .Fill,
+                            ch_confirm_button(mut v, pal, false), BtMsg.CloseOverlay)
+                        v.button_box("accept", "Apply", .Fixed { pt: 86.0 }, .Fill,
+                            ch_confirm_button(mut v, pal, true), BtMsg.TabColorAccept)
+                    }
+                }
+            }
+        }
+    }
+}
+
 priv const CH_CTX_W: f32 = 236.0;
 priv const CH_CTX_ITEM_H: f32 = 25.0;
 priv const CH_CTX_PAD: f32 = 6.0;
 priv const CH_CTX_SEP_H: f32 = 9.0;
-priv const CH_CTX_COUNT: u64 = 15u64;
-priv const CH_CTX_LABELS: [str; 15] = [
+priv const CH_CTX_COUNT: u64 = 18u64;
+priv const CH_CTX_LABELS: [str; 18] = [
     "Copy",
     "Paste",
     "Select All",
@@ -2672,6 +3047,9 @@ priv const CH_CTX_LABELS: [str; 15] = [
     "Close Tab",
     "Move Tab Left",
     "Move Tab Right",
+    "Rename Tab…",
+    "Set Tab Color…",
+    "Clear Tab Color",
 ];
 
 priv fn ch_context_sep_after(idx: u64) -> bool {
@@ -2690,6 +3068,15 @@ priv fn ch_context_enabled(m: BtWinModel, idx: u64) -> bool {
     }
     if idx == 14u64 {
         return m.ws.tabs.len() > 0u64 && m.ws.active + 1u64 < m.ws.tabs.len()
+    }
+    if idx == 15u64 || idx == 16u64 {
+        return m.ws.tabs.len() > 0u64 && m.ws.active < m.ws.tabs.len()
+    }
+    if idx == 17u64 {
+        if m.ws.tabs.len() == 0u64 || m.ws.active >= m.ws.tabs.len() {
+            return false
+        }
+        return m.ws.tabs[m.ws.active].color is .Some(_)
     }
     true
 }
@@ -2833,6 +3220,8 @@ priv fn bt_draw_window(m: BtWinModel, mut v: ui.View<BtMsg>) {
                 bt_draw_confirm(m, pal, kind, running_count, title, mut v)
             }
             .ContextMenu { x, y } => bt_draw_context_menu(m, pal, x, y, mut v),
+            .Prompt { target, value } => bt_draw_prompt(m, pal, target, value, mut v),
+            .TabColor { value } => bt_draw_tab_color(m, pal, value, mut v),
         }
     }
 }

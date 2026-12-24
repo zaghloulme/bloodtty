@@ -98,6 +98,8 @@ pub enum BtAction {
     PromptSurfaceTitle,
     PromptTabTitle,
     PromptWindowTitle,
+    PromptTabColor,
+    ClearTabColor,
     SetSurfaceTitle(u64),
     SetTabTitle(u64),
     SetWindowTitle(u64),
@@ -211,7 +213,7 @@ priv const BT_GHOSTTY_ACTIONS: [str; 88] = [
     "crash",
 ]
 
-priv const BT_MAC_DEFAULT_KEYBINDS: [(str, str); 93] = [
+priv const BT_MAC_DEFAULT_KEYBINDS: [(str, str); 94] = [
     ("super+shift+,", "reload_config"),
     ("super+,", "open_config:os_open"),
     ("copy", "copy_to_clipboard:mixed"),
@@ -274,6 +276,7 @@ priv const BT_MAC_DEFAULT_KEYBINDS: [(str, str); 93] = [
     ("super+shift+w", "close_window"),
     ("super+alt+shift+w", "close_all_windows"),
     ("super+t", "new_tab"),
+    ("super+shift+r", "prompt_tab_title"),
     ("super+shift+[", "previous_tab"),
     ("super+shift+]", "next_tab"),
     ("super+d", "new_split:right"),
@@ -910,6 +913,8 @@ priv fn km_parse_action(raw: str, mut send_texts: Vec<str>) -> Option<BtAction> 
         "prompt_surface_title" => .Some(BtAction.PromptSurfaceTitle),
         "prompt_tab_title" => .Some(BtAction.PromptTabTitle),
         "prompt_window_title" => .Some(BtAction.PromptWindowTitle),
+        "prompt_tab_color" => .Some(BtAction.PromptTabColor),
+        "clear_tab_color" => .Some(BtAction.ClearTabColor),
         "set_surface_title" | "set_tab_title" | "set_window_title" => {
             if !has_param {
                 return .None
@@ -1114,6 +1119,7 @@ priv fn km_default(platform: BtPlatform) -> BtKeymap {
             km_set_default(mut bindings, "Ctrl+Shift+N", platform, .NewWindow)
             km_set_default(mut bindings, "Ctrl+,", platform, .OpenSettings)
             km_set_default(mut bindings, "Ctrl+Shift+P", platform, .OpenPalette)
+            km_set_default(mut bindings, "Ctrl+Shift+R", platform, .PromptTabTitle)
             km_set_default(mut bindings, "Ctrl+Shift+F", platform, .OpenFind)
             km_set_default(mut bindings, "Ctrl+Shift+C", platform, .Copy)
             km_set_default(mut bindings, "Ctrl+Shift+V", platform, .Paste)
@@ -1307,6 +1313,8 @@ priv fn km_action_allows_repeat(action: BtAction) -> bool {
         | .PromptSurfaceTitle
         | .PromptTabTitle
         | .PromptWindowTitle
+        | .PromptTabColor
+        | .ClearTabColor
         | .SetSurfaceTitle(_)
         | .SetTabTitle(_)
         | .SetWindowTitle(_)
@@ -1608,7 +1616,7 @@ pub fn km_palette_entries_for(
     km: BtKeymap,
 ) -> Vec<BtPaletteEntry> {
     let bindings = km.bindings.view_of()
-    let out: Vec<BtPaletteEntry> = Vec.with_capacity(46 + BT_THEME_NAMES.len())
+    let out: Vec<BtPaletteEntry> = Vec.with_capacity(49 + BT_THEME_NAMES.len())
 
     km_push_palette_cmd(mut out, bindings, platform, "New Tab", "Tabs", .NewTab)
     km_push_palette_cmd(mut out, bindings, platform, "Close Tab", "Tabs", .CloseTab)
@@ -1616,6 +1624,9 @@ pub fn km_palette_entries_for(
     km_push_palette_cmd(mut out, bindings, platform, "Previous Tab", "Tabs", .PrevTab)
     km_push_palette_cmd(mut out, bindings, platform, "Move Tab Left", "Tabs", .MoveTabLeft)
     km_push_palette_cmd(mut out, bindings, platform, "Move Tab Right", "Tabs", .MoveTabRight)
+    km_push_palette_cmd(mut out, bindings, platform, "Rename Tab…", "Tabs", .PromptTabTitle)
+    km_push_palette_cmd(mut out, bindings, platform, "Set Tab Color…", "Tabs", .PromptTabColor)
+    km_push_palette_cmd(mut out, bindings, platform, "Clear Tab Color", "Tabs", .ClearTabColor)
 
     km_push_palette_cmd(mut out, bindings, platform, "Split Right", "Panes", .SplitRight)
     km_push_palette_cmd(mut out, bindings, platform, "Split Down", "Panes", .SplitDown)
