@@ -2,9 +2,19 @@
 set -euo pipefail
 
 DEST="${FLATPAK_DEST:-/app}"
-SRC="$(find . -maxdepth 1 -mindepth 1 -type d -name 'Bloodtty-*-linux-x86_64' | head -n 1)"
-if [[ -z "$SRC" ]]; then
-  SRC="$(find . -maxdepth 1 -mindepth 1 -type d | head -n 1)"
+SRC=""
+if [[ -f ./libexec/bloodtty ]]; then
+  SRC="."
+else
+  SRC="$(find . -maxdepth 1 -mindepth 1 -type d -name 'Bloodtty-*-linux-x86_64' | head -n 1)"
+  if [[ -z "$SRC" ]]; then
+    for d in ./*; do
+      if [[ -d "$d" && -f "$d/libexec/bloodtty" ]]; then
+        SRC="$d"
+        break
+      fi
+    done
+  fi
 fi
 [[ -n "$SRC" && -d "$SRC" ]] || { printf 'build-module.sh: release archive directory not found\n' >&2; exit 1; }
 [[ -f "$SRC/libexec/bloodtty" && -f "$SRC/libexec/bloodtty-gui" ]] || { printf 'build-module.sh: release binaries missing in %s\n' "$SRC" >&2; exit 1; }
