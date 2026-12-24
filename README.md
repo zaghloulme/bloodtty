@@ -135,7 +135,7 @@ from future work. See [Known limitations](#known-limitations).
 - **Home-based sessions:** new tabs, splits, and windows start in `~` by
   default (`*_inherit_cwd = false`).
 - **Ghostty compatibility:** 211 Ghostty config keys recognized, validated,
-  imported and round-tripped; 42 built-in themes plus Ghostty theme files;
+  imported and round-tripped; 350 bundled themes plus Ghostty theme files;
   88 Ghostty actions and default macOS keybindings; `+` info commands.
 - **Config lifecycle:** TOML config with live external reload, comment-
   preserving settings editor, `--option=value` overrides, and Ghostty config
@@ -173,6 +173,14 @@ unfocused_split_opacity = 0.7
 tab_inherit_cwd = false
 split_inherit_cwd = false
 window_inherit_cwd = false
+```
+
+Follow the system light/dark appearance (and update live) with a theme pair:
+
+```toml
+theme = "light:GitHub Light Default,dark:Dracula"
+window_theme = "auto"
+font_features = ["calt", "liga"]
 ```
 
 Common commands:

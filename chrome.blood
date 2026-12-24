@@ -59,8 +59,8 @@ priv struct BtThemeChoice {
 
 priv const CH_RESIZE_DEFAULT_NS: u64 = 750_000_000u64
 priv const CH_RESIZE_MAX_NS: u64 = 60_000_000_000u64
-priv const CH_THEME_CATALOG_BASE: u64 = 42u64
-priv const CH_SETTINGS_THEME_LIMIT: u64 = 72u64
+priv const CH_THEME_CATALOG_BASE: u64 = BT_THEME_NAMES.len()
+priv const CH_SETTINGS_THEME_LIMIT: u64 = BT_THEME_NAMES.len() + 96u64
 
 @derive(Copy, Eq, Show)
 priv enum BtConfirmKind {

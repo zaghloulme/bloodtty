@@ -1739,6 +1739,8 @@ priv const bt_UI_QUIT_APP: u32 = ui.QUIT_APP
 priv const bt_UI_EV_REOPEN: u32 = ui.EV_REOPEN
 priv const bt_QUICK_HOTKEY_ID: u64 = 1u64
 priv const bt_CONFIG_POLL_NS: u64 = 500_000_000u64
+priv const bt_THEME_POLL_NS: u64 = 500_000_000u64
+priv const bt_THEME_PORTAL_POLL_NS: u64 = 2_000_000_000u64
 priv const bt_BELL_FLASH_NS: u64 = 140_000_000u64
 priv const bt_TOAST_NS: u64 = 2_800_000_000u64
 priv const bt_FACE_REG_CUSTOM: u8 = ui.FACE_USER + 3u8
@@ -1862,6 +1864,10 @@ priv struct BtApp {
     hotkey_raw: str,
     hotkey_needs_sync: bool = false,
     last_cfg_poll_ns: u64 = 0u64,
+    last_theme_poll_ns: u64 = 0u64,
+    last_system_probe_ns: u64 = 0u64,
+    system_dark: bool = true,
+    portal_dark: Option<bool> = .None,
     last_quit_token: i32 = 0i32,
     quit_prompted_this_tick: bool = false,
     quitting: bool = false,
@@ -1992,34 +1998,159 @@ priv fn bt_theme_with_config_colors(cfg: BtConfig, theme: ui.terminal.Theme) -> 
 priv fn bt_resolve_active_theme(
     cfg: BtConfig,
     theme_override: Option<ui.terminal.ThemeKind>,
+    system_dark: bool,
 ) -> (ui.terminal.Theme, ui.terminal.ThemeKind, bool) needs { std.sys.Env, std.sys.Fs } {
+    let wt: str = std.text.ascii_lower_str(cfg.window_theme.trim())
+    let forced_dark: Option<bool> = if wt == "light" {
+        .Some(false)
+    } else if wt == "dark" {
+        .Some(true)
+    } else {
+        .None
+    }
+    let theme_pair: bool = bt_theme_spec_is_pair(cfg.theme)
     match theme_override {
         .Some(kind) => {
             let is_dark: bool = kind is ui.terminal.ThemeKind.Dark
             let base: ui.terminal.Theme = ui.terminal.Theme.for_kind(kind)
-            (bt_theme_with_config_colors(cfg, base), kind, is_dark)
+            let window_dark: bool = match forced_dark {
+                .Some(d) => d,
+                .None => is_dark,
+            }
+            (bt_theme_with_config_colors(cfg, base), kind, window_dark)
         }
         .None => {
-            let wt: str = std.text.ascii_lower_str(cfg.window_theme.trim())
-            let preferred: ui.terminal.ThemeKind = if wt == "light" {
-                ui.terminal.ThemeKind.Light
-            } else {
+            let want_theme_dark: bool = match forced_dark {
+                .Some(d) => d,
+                .None => system_dark,
+            }
+            let preferred: ui.terminal.ThemeKind = if want_theme_dark {
                 ui.terminal.ThemeKind.Dark
+            } else {
+                ui.terminal.ThemeKind.Light
             }
             let (resolved, _kind, active_dark): (ui.terminal.Theme, ui.terminal.ThemeKind, bool) = bt_gui_bt_resolve_theme_disk_active(cfg.theme, preferred)
             let colored: ui.terminal.Theme = bt_theme_with_config_colors(cfg, resolved)
-            let is_dark: bool = match bt_cfg_explicit_value(cfg, "background") {
+            let theme_dark: bool = match bt_cfg_explicit_value(cfg, "background") {
                 .Some(_) => bt_srgb_is_dark(colored.bg),
                 .None => active_dark,
             }
-            let kind: ui.terminal.ThemeKind = if is_dark {
+            let kind: ui.terminal.ThemeKind = if theme_dark {
                 ui.terminal.ThemeKind.Dark
             } else {
                 ui.terminal.ThemeKind.Light
             }
-            (move colored, kind, is_dark)
+            let window_dark: bool = match forced_dark {
+                .Some(d) => d,
+                .None => if wt == "system" || theme_pair {
+                    system_dark
+                } else {
+                    theme_dark
+                },
+            }
+            (move colored, kind, window_dark)
         }
     }
+}
+
+priv fn bt_system_dark_env() -> Option<bool> needs { std.sys.Env } {
+    let .Some(raw) = std.sys.Env.var_non_empty("BLOODTTY_SYSTEM_APPEARANCE") else {
+        return .None
+    }
+    let v: str = std.text.ascii_lower_str(raw.trim())
+    if v == "dark" || v == "1" || v == "true" || v == "yes" {
+        .Some(true)
+    } else if v == "light" || v == "0" || v == "false" || v == "no" {
+        .Some(false)
+    } else {
+        .None
+    }
+}
+
+priv fn bt_linux_run_capture(program: str, move args: Vec<str>) -> Option<str> needs { std.sys.Process } {
+    let cmd: std.sys.Command = std.sys.Command {
+        program: program.clone(),
+        args,
+        cwd: "",
+        stdout: std.sys.Stream.Capture,
+        stderr: std.sys.Stream.Capture,
+        timeout_ns: 1_000_000_000u64,
+    }
+    let out_opt: Option<std.sys.Output> = try {
+        .Some(std.sys.Process.run_status(cmd)?)
+    } catch {
+        std.sys.IoError { .. } => .None,
+    }
+    let .Some(out) = out_opt else { return .None }
+    let ok: bool = match out.status {
+        std.sys.Exit.Code { code } => code == 0u8,
+        _ => false,
+    }
+    if !ok {
+        return .None
+    }
+    .Some(out.stdout)
+}
+
+priv fn bt_linux_portal_dark() -> Option<bool> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    if std.sys.which("gsettings", std.sys.WhichMode.BinaryOnly) is .Some(program) {
+        let args: Vec<str> = Vec.new<str>()
+        args.push("get")
+        args.push("org.gnome.desktop.interface")
+        args.push("color-scheme")
+        if bt_linux_run_capture(program, move args) is .Some(raw) {
+            let v: str = std.text.ascii_lower_str(raw.trim())
+            if v.contains("prefer-dark") {
+                return .Some(true)
+            }
+            if v.contains("prefer-light") {
+                return .Some(false)
+            }
+        }
+    }
+    if std.sys.which("gdbus", std.sys.WhichMode.BinaryOnly) is .Some(program) {
+        let args: Vec<str> = Vec.new<str>()
+        args.push("call")
+        args.push("--session")
+        args.push("--dest")
+        args.push("org.freedesktop.portal.Desktop")
+        args.push("--object-path")
+        args.push("/org/freedesktop/portal/desktop")
+        args.push("--method")
+        args.push("org.freedesktop.portal.Settings.Read")
+        args.push("org.freedesktop.appearance")
+        args.push("color-scheme")
+        if bt_linux_run_capture(program, move args) is .Some(raw) {
+            if raw.contains("uint32 1") {
+                return .Some(true)
+            }
+            if raw.contains("uint32 2") {
+                return .Some(false)
+            }
+        }
+    }
+    .None
+}
+
+priv fn bt_system_dark_query(
+    portal_dark: Option<bool>,
+    allow_linux_probe: bool,
+) -> (bool, Option<bool>) needs { ui.WindowHost, std.sys.Env, std.sys.Fs, std.sys.Process } {
+    match bt_system_dark_env() {
+        .Some(d) => return (d, portal_dark),
+        .None => {},
+    }
+    let probe_portal: bool = allow_linux_probe && std.os.target_os() == 0u8
+    let next_portal: Option<bool> = if probe_portal {
+        bt_linux_portal_dark()
+    } else {
+        portal_dark
+    }
+    let dark: bool = match next_portal {
+        .Some(d) => d,
+        .None => ui.WindowHost.system_dark(0u64) != 0u64,
+    }
+    (dark, next_portal)
 }
 
 priv fn bt_ui_theme_for(is_dark: bool) -> ui.tokens.Theme {
@@ -2995,7 +3126,7 @@ priv fn bt_apply_config_all(
     now_ns: u64,
     force_remeasure: bool,
 ) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.Log, std.sys.Env, std.sys.Fs } {
-    let (theme, theme_kind, is_dark) = bt_resolve_active_theme(app.cfg, app.theme_override)
+    let (theme, theme_kind, is_dark) = bt_resolve_active_theme(app.cfg, app.theme_override, app.system_dark)
     let i: u64 = 0u64
     while i < app.wins.len() {
         let wid: u64 = app.wins[i].model.win_id
@@ -3305,7 +3436,7 @@ priv fn bt_spawn_pane(
     now_ns: u64,
 ) -> bool needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup } {
     let .Some(wi) = bt_find_win_idx(app.wins.view_of(), win_id) else { return false }
-    let (theme, theme_kind, _) = bt_resolve_active_theme(app.cfg, app.theme_override)
+    let (theme, theme_kind, _) = bt_resolve_active_theme(app.cfg, app.theme_override, app.system_dark)
     let state: ui.terminal.PaneState = ui.terminal.PaneState.with_scrollback(
         size.rows,
         size.cols,
@@ -3460,7 +3591,7 @@ priv fn bt_open_window(
     let pre_mux_id: Option<u64> = if app.pre_mux_id != 0u64 { .Some(app.pre_mux_id) } else { .None }
     app.pre_mux_id = 0u64
     app.pre_spawn_attempted = false
-    let (theme, _, is_dark) = bt_resolve_active_theme(app.cfg, app.theme_override)
+    let (theme, _, is_dark) = bt_resolve_active_theme(app.cfg, app.theme_override, app.system_dark)
     let top_inset: f32 = if is_quick { 0.0 } else { dm_top_inset_pt(app.platform, app.is_headless) }
     let init_bar_h: f32 = if !is_quick && top_inset > 0.0 { BT_TABBAR_H_PT } else { 0.0 }
     let defaults: ui.terminal.CellMetrics = ui.terminal.CellMetrics.default_mono()
@@ -7340,6 +7471,7 @@ priv fn bt_compute_wait_ms(app: BtApp, now_ns: u64) -> u64 {
     if !app.cfg_store.path.is_empty() {
         wait = dm_clamp_deadline_ms(wait, now_ns, .Some(app.last_cfg_poll_ns.saturating_add(bt_CONFIG_POLL_NS)))
     }
+    wait = dm_clamp_deadline_ms(wait, now_ns, .Some(app.last_theme_poll_ns.saturating_add(bt_THEME_POLL_NS)))
     wait
 }
 
@@ -7481,6 +7613,11 @@ priv fn bt_run_app_inner(
 ) -> u8 needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, ui.terminal.KittyTransferSys, BtLaunchSys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup } {
     let now0: u64 = std.sys.Clock.now()
     app.last_cfg_poll_ns = now0
+    app.last_theme_poll_ns = now0
+    app.last_system_probe_ns = now0
+    let (initial_dark, initial_portal): (bool, Option<bool>) = bt_system_dark_query(.None, true)
+    app.system_dark = initial_dark
+    app.portal_dark = initial_portal
     if app.is_demo {
         if parsed.screenshot is .Some(shot_path) {
             return bt_run_headless_demo(mut app, parsed, shot_path, mux, now0)
@@ -7563,6 +7700,20 @@ priv fn bt_run_app_inner(
             break
         }
         bt_tick_windows(mut app, mux, post_ns)
+        if dm_elapsed_ns(app.last_theme_poll_ns, post_ns) >= bt_THEME_POLL_NS {
+            app.last_theme_poll_ns = post_ns
+            let probe_portal: bool = std.os.target_os() == 0u8
+                && dm_elapsed_ns(app.last_system_probe_ns, post_ns) >= bt_THEME_PORTAL_POLL_NS
+            if probe_portal {
+                app.last_system_probe_ns = post_ns
+            }
+            let (next_dark, next_portal): (bool, Option<bool>) = bt_system_dark_query(app.portal_dark, probe_portal)
+            app.portal_dark = next_portal
+            if next_dark != app.system_dark {
+                app.system_dark = next_dark
+                bt_apply_config_all(mut app, mux, post_ns, false)
+            }
+        }
         if !app.cfg_store.path.is_empty() && dm_elapsed_ns(app.last_cfg_poll_ns, post_ns) >= bt_CONFIG_POLL_NS {
             app.last_cfg_poll_ns = post_ns
             let target_id: u64 = if app.focused_win_id != 0u64 { app.focused_win_id } else { app.wins[0u64].model.win_id }

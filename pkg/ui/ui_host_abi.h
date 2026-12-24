@@ -1,7 +1,7 @@
 // Single C SSOT for Blood's unified cross-platform WindowHost ABI (pkg/ui/host_abi.blood, 59
 // host functions), shared by macOS (pkg/ui/mac/), Linux (pkg/ui/linux/), and Windows (pkg/ui/win/).
 // GPU instance and event structs come from mac/ui_types.h (derived from pkg/ui/gpu_abi.blood).
-// UiDisplayMetrics, UiA11yNode, UiImeCursor, UiLiveEventFn, and all 59 blood_ui_* prototypes
+// UiDisplayMetrics, UiA11yNode, UiImeCursor, UiLiveEventFn, and all 60 blood_ui_* prototypes
 // come from ui_host_abi_gen.h (derived from pkg/ui/{display,a11y,host_abi}.blood via @derive(abi.C)).
 #pragma once
 #include "mac/ui_types.h"
@@ -216,11 +216,14 @@
 #define UI_CAP_IME               (1uLL << 14)
 #endif
 
-// Prototype contracts for ui_host_abi_gen.h (59 WindowHost functions + Blood-side callback
+// Prototype contracts for ui_host_abi_gen.h (60 WindowHost functions + Blood-side callback
 // blood_ui_live_relayout_cb of type UiLiveEventFn; capability-gated fns return 0 cleanly when
 // their UI_CAP_* bit is unset):
 // - blood_ui_now_ns: returns monotonic host nanoseconds on the same clock domain as HostEvent.t_ns
 //   (0 in headless stub builds or while a scripted --headless-render shell runs its simulated timeline).
+// - blood_ui_system_dark: returns 1 when the desktop currently prefers dark, 0 when light; host may be
+//   0. macOS reads NSApp.effectiveAppearance, Linux reads GTK_THEME and GTK settings.ini, Windows falls
+//   back to dark (1).
 // - blood_ui_close: returns 0 when the host was closed, deferred on a re-entrant same-thread borrow,
 //   or already closed/unknown. Enforced by macOS (closing a windowed surface off the main thread)
 //   and Windows (off its owning UI thread; also sets ERROR_ACCESS_DENIED): both return

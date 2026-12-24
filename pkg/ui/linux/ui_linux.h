@@ -153,6 +153,7 @@ void           ui_text_set_scale(UiText *t, float scale);
 // Starts the atlas over when the last frame filled it; call before a frame's first shape.
 void           ui_text_begin_frame(UiText *t);
 bool           ui_text_register_face(UiText *t, uint32_t face, const uint8_t *spec, uint64_t spec_len, uint32_t weight);
+bool           ui_text_set_face_features(UiText *t, uint32_t face, const uint8_t *spec, uint64_t spec_len);
 // Shapes the runs of one layer into glyphs from out[start], each glyph clipped by a rect this
 // appends to clips; answers how many glyphs it wrote.
 uint32_t       ui_text_shape(

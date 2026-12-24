@@ -6404,3 +6404,21 @@ bool ui_shell_test_modal_present_no_glyph_budget(void) {
 
 uint64_t blood_ui_capabilities(void) { return UI_CAP_MAC_ALL; }
 uint64_t blood_ui_now_ns(void) { return any_scripted_headless() ? 0uLL : mac_mono_ns(); }
+
+uint64_t blood_ui_system_dark(uint64_t host) {
+    (void)host;
+    @autoreleasepool {
+        if (@available(macOS 10.14, *)) {
+            if ([NSThread isMainThread] && !NSApp) (void)[NSApplication sharedApplication];
+            NSAppearance *ap = NSApp ? NSApp.effectiveAppearance : NSAppearance.currentAppearance;
+            if (ap) {
+                NSArray<NSAppearanceName> *names = @[ NSAppearanceNameAqua, NSAppearanceNameDarkAqua ];
+                NSAppearanceName match = [ap bestMatchFromAppearancesWithNames:names];
+                return [match isEqualToString:NSAppearanceNameDarkAqua] ? 1uLL : 0uLL;
+            }
+        }
+        NSString *style = [[NSUserDefaults standardUserDefaults] stringForKey:@"AppleInterfaceStyle"];
+        if (style) return [style isEqualToString:@"Dark"] ? 1uLL : 0uLL;
+    }
+    return 1uLL;
+}

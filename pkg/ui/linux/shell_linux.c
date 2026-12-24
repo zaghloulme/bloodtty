@@ -1262,6 +1262,114 @@ uint64_t blood_ui_set_title(uint64_t host, const uint8_t *title, uint64_t title_
     return s->dead ? 0u : 1u;
 }
 
+static bool linux_ci_contains(const char *s, const char *needle) {
+    if (!s || !needle || !*needle) return false;
+    size_t nl = strlen(needle);
+    for (size_t i = 0; s[i]; i++) {
+        size_t j = 0;
+        while (j < nl && s[i + j]) {
+            unsigned char a = (unsigned char)s[i + j];
+            unsigned char b = (unsigned char)needle[j];
+            if (a >= 'A' && a <= 'Z') a = (unsigned char)(a + 32u);
+            if (b >= 'A' && b <= 'Z') b = (unsigned char)(b + 32u);
+            if (a != b) break;
+            j++;
+        }
+        if (j == nl) return true;
+    }
+    return false;
+}
+
+static bool linux_ci_eq(const char *a, const char *b) {
+    if (!a || !b) return false;
+    while (*a && *b) {
+        unsigned char x = (unsigned char)*a++;
+        unsigned char y = (unsigned char)*b++;
+        if (x >= 'A' && x <= 'Z') x = (unsigned char)(x + 32u);
+        if (y >= 'A' && y <= 'Z') y = (unsigned char)(y + 32u);
+        if (x != y) return false;
+    }
+    return *a == '\0' && *b == '\0';
+}
+
+static char *linux_trim(char *s) {
+    while (*s == ' ' || *s == '\t') s++;
+    size_t n = strlen(s);
+    while (n > 0u && (s[n - 1u] == ' ' || s[n - 1u] == '\t' || s[n - 1u] == '\r' || s[n - 1u] == '\n')) {
+        s[--n] = '\0';
+    }
+    if (n >= 2u && s[0] == '"' && s[n - 1u] == '"') {
+        s[n - 1u] = '\0';
+        s++;
+    }
+    return s;
+}
+
+static bool linux_gtk_settings_dark(const char *path, bool *out) {
+    FILE *fp = fopen(path, "r");
+    if (!fp) return false;
+    char line[512];
+    bool found = false;
+    bool dark = false;
+    bool prefer_seen = false;
+    bool prefer_dark = false;
+    while (fgets(line, sizeof line, fp)) {
+        char *hash = strchr(line, '#');
+        if (hash) *hash = '\0';
+        char *semi = strchr(line, ';');
+        if (semi) *semi = '\0';
+        char *eq = strchr(line, '=');
+        if (!eq) continue;
+        *eq = '\0';
+        char *key = linux_trim(line);
+        char *val = linux_trim(eq + 1);
+        if (strcmp(key, "gtk-application-prefer-dark-theme") == 0) {
+            bool on = strcmp(val, "1") == 0 || linux_ci_eq(val, "true") || linux_ci_eq(val, "yes");
+            prefer_seen = true;
+            prefer_dark = on;
+            found = true;
+        } else if (strcmp(key, "gtk-theme-name") == 0) {
+            dark = linux_ci_contains(val, "dark");
+            found = true;
+        }
+    }
+    fclose(fp);
+    if (!found) return false;
+    if (prefer_seen) dark = prefer_dark || dark;
+    *out = dark;
+    return true;
+}
+
+static bool linux_system_dark(void) {
+    const char *gtk_theme = getenv("GTK_THEME");
+    if (gtk_theme && gtk_theme[0] != '\0') return linux_ci_contains(gtk_theme, "dark");
+    const char *xdg = getenv("XDG_CONFIG_HOME");
+    const char *home = getenv("HOME");
+    char path[1024];
+    if (xdg && xdg[0] != '\0') {
+        snprintf(path, sizeof path, "%s/gtk-3.0/settings.ini", xdg);
+        bool dark = false;
+        if (linux_gtk_settings_dark(path, &dark)) return dark;
+        snprintf(path, sizeof path, "%s/gtk-4.0/settings.ini", xdg);
+        if (linux_gtk_settings_dark(path, &dark)) return dark;
+    } else if (home && home[0] != '\0') {
+        snprintf(path, sizeof path, "%s/.config/gtk-3.0/settings.ini", home);
+        bool dark = false;
+        if (linux_gtk_settings_dark(path, &dark)) return dark;
+        snprintf(path, sizeof path, "%s/.config/gtk-4.0/settings.ini", home);
+        if (linux_gtk_settings_dark(path, &dark)) return dark;
+    }
+    bool dark = false;
+    if (linux_gtk_settings_dark("/etc/gtk-3.0/settings.ini", &dark)) return dark;
+    if (linux_gtk_settings_dark("/etc/gtk-4.0/settings.ini", &dark)) return dark;
+    return true;
+}
+
+uint64_t blood_ui_system_dark(uint64_t host) {
+    (void)host;
+    return linux_system_dark() ? 1uLL : 0uLL;
+}
+
 uint64_t blood_ui_set_theme(uint64_t host, uint64_t light) {
     BORROW_SHELL(s, host);
     if (!s || s->dead || light > 1uLL) return 0u;
@@ -1627,7 +1735,11 @@ uint64_t blood_ui_watch_fd(uint64_t host, int32_t fd, uint32_t event_kind) {
 uint64_t blood_ui_rearm_fd(uint64_t watch) { (void)watch; return 0u; }
 uint64_t blood_ui_unwatch_fd(uint64_t watch) { (void)watch; return 0u; }
 uint64_t blood_ui_font_features(uint64_t host, uint64_t face, const uint8_t *features, uint64_t features_len) {
-    (void)host; (void)face; (void)features; (void)features_len; return 0uLL;
+    BORROW_SHELL(s, host);
+    if (!s || s->dead || !s->gpu || face > 255uLL || (features_len > 0uLL && !features)) return 0uLL;
+    UiText *t = ui_gpu_text(s->gpu);
+    if (!t) return 0uLL;
+    return ui_text_set_face_features(t, (uint32_t)face, features, features_len) ? 1uLL : 0uLL;
 }
 void blood_ui_wait(uint64_t wait_ms) {
     if (wait_ms == 0uLL || tl_linux_in_live_cb) return;
@@ -1782,6 +1894,10 @@ uint64_t blood_ui_adopt(uint64_t host) { (void)host; errno = ENOSYS; return 0uLL
 uint64_t blood_ui_set_visible(uint64_t host, uint64_t visible) { return blood_linux_set_visible(host, visible); }
 uint64_t blood_ui_set_title(uint64_t host, const uint8_t *title, uint64_t title_len) {
     (void)host; (void)title; (void)title_len; errno = ENOSYS; return 0u;
+}
+uint64_t blood_ui_system_dark(uint64_t host) {
+    (void)host;
+    return 1uLL;
 }
 uint64_t blood_ui_set_theme(uint64_t host, uint64_t light) {
     (void)host; (void)light; errno = ENOSYS; return 0u;

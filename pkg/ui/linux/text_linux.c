@@ -69,6 +69,11 @@ typedef struct {
     bool     fb;
 } Shaped;
 
+typedef struct {
+    hb_feature_t items[64];
+    uint32_t     count;
+} FaceFeatures;
+
 struct UiText {
     FT_Library   ft;
     float        scale;
@@ -84,6 +89,7 @@ struct UiText {
     bool         atlas_full;
     hb_buffer_t *buf;
     Shaped       shaped[SHAPE_CAP];
+    FaceFeatures features[UI_FACE_SLOTS];
 };
 
 static float srgb_to_lin(uint8_t c) {
@@ -228,6 +234,82 @@ bool ui_text_register_face(UiText *t, uint32_t face, const uint8_t *spec, uint64
     return found.set;
 }
 
+static bool text_feature_ws(uint8_t b) {
+    return b == ' ' || b == '\t' || b == '\r' || b == '\n';
+}
+
+bool ui_text_set_face_features(UiText *t, uint32_t face, const uint8_t *spec, uint64_t spec_len) {
+    if (!t || face >= UI_FACE_SLOTS || spec_len > 4096uLL || (spec_len > 0uLL && !spec)) return false;
+    if (spec_len > 0uLL && memchr(spec, 0, (size_t)spec_len) != NULL) return false;
+    FaceFeatures parsed = { 0 };
+    size_t start = 0u;
+    size_t end = (size_t)spec_len;
+    while (start < end && text_feature_ws(spec[start])) start++;
+    while (end > start && text_feature_ws(spec[end - 1u])) end--;
+    if (start < end) {
+        size_t pos = start;
+        for (;;) {
+            size_t comma = pos;
+            while (comma < end && spec[comma] != ',') comma++;
+            size_t ts = pos;
+            size_t te = comma;
+            while (ts < te && text_feature_ws(spec[ts])) ts++;
+            while (te > ts && text_feature_ws(spec[te - 1u])) te--;
+            if (ts == te) return false;
+            uint32_t val = 1u;
+            bool has_sign = false;
+            if (spec[ts] == '+') { has_sign = true; val = 1u; ts++; }
+            else if (spec[ts] == '-') { has_sign = true; val = 0u; ts++; }
+            while (te - ts < 4u && te < comma && spec[te] == ' ') te++;
+            if (te - ts < 4u) return false;
+            uint8_t tag_bytes[4] = { spec[ts], spec[ts + 1u], spec[ts + 2u], spec[ts + 3u] };
+            if (tag_bytes[0] < 0x21u || tag_bytes[0] > 0x7Eu || tag_bytes[0] == '+' ||
+                tag_bytes[0] == '-' || tag_bytes[0] == ',' || tag_bytes[0] == '=') return false;
+            bool saw_space = false;
+            for (size_t k = 1u; k < 4u; k++) {
+                uint8_t b = tag_bytes[k];
+                if (b < 0x20u || b > 0x7Eu || b == ',' || b == '=') return false;
+                if (b == ' ') saw_space = true;
+                else if (saw_space) return false;
+            }
+            ts += 4u;
+            if (ts < te) {
+                if (has_sign) return false;
+                while (ts < te && text_feature_ws(spec[ts])) ts++;
+                if (ts >= te) return false;
+                if (spec[ts] == '=') ts++;
+                else return false;
+                while (ts < te && text_feature_ws(spec[ts])) ts++;
+                if (ts >= te) return false;
+                uint32_t parsed_val = 0u;
+                size_t digits = 0u;
+                while (ts < te && spec[ts] >= '0' && spec[ts] <= '9') {
+                    parsed_val = parsed_val * 10u + (uint32_t)(spec[ts] - '0');
+                    if (parsed_val > 65535u) return false;
+                    digits++;
+                    ts++;
+                }
+                if (digits == 0u || digits > 5u) return false;
+                while (ts < te && text_feature_ws(spec[ts])) ts++;
+                if (ts != te) return false;
+                val = parsed_val;
+            }
+            if (parsed.count >= 64u) return false;
+            hb_feature_t f = {
+                .tag = HB_TAG(tag_bytes[0], tag_bytes[1], tag_bytes[2], tag_bytes[3]),
+                .value = val,
+                .start = 0u,
+                .end = (unsigned int)-1,
+            };
+            parsed.items[parsed.count++] = f;
+            if (comma >= end) break;
+            pos = comma + 1u;
+        }
+    }
+    t->features[face] = parsed;
+    return true;
+}
+
 // Slot 'slot' at 'size_milli', made on first use and kept in a small LRU; a slot nobody filled
 // is the regular sans.
 static SizedFont *get_font(UiText *t, uint32_t slot, uint16_t size_milli) {
@@ -366,7 +448,14 @@ static uint32_t shape(UiText *t, SizedFont *f, SizedFont *fb, const uint8_t *s, 
     int hb_len = len > 0x7FFFFFFFu ? 0x7FFFFFFF : (int)len;
     hb_buffer_add_utf8(t->buf, (const char *)s, hb_len, 0, hb_len);
     hb_buffer_guess_segment_properties(t->buf);
-    hb_shape(f->hb, t->buf, NULL, 0);
+    uint32_t slot = f->key >> 16;
+    const hb_feature_t *features = NULL;
+    unsigned int feature_count = 0u;
+    if (slot < UI_FACE_SLOTS && t->features[slot].count > 0u) {
+        features = t->features[slot].items;
+        feature_count = t->features[slot].count;
+    }
+    hb_shape(f->hb, t->buf, features, feature_count);
     unsigned int count = 0;
     const hb_glyph_info_t *info = hb_buffer_get_glyph_infos(t->buf, &count);
     const hb_glyph_position_t *pos = hb_buffer_get_glyph_positions(t->buf, &count);
@@ -689,6 +778,12 @@ void ui_text_begin_frame(UiText *t) {
 
 bool ui_text_register_face(UiText *t, uint32_t face, const uint8_t *spec, uint64_t spec_len, uint32_t weight) {
     (void)t; (void)face; (void)spec; (void)spec_len; (void)weight;
+    errno = ENOSYS;
+    return false;
+}
+
+bool ui_text_set_face_features(UiText *t, uint32_t face, const uint8_t *spec, uint64_t spec_len) {
+    (void)t; (void)face; (void)spec; (void)spec_len;
     errno = ENOSYS;
     return false;
 }
