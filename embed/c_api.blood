@@ -1,0 +1,162 @@
+namespace bloodtty.embed
+
+pub const BT_OK: i32 = 1i32
+pub const BT_ERR_HANDLE: i32 = -1i32
+pub const BT_ERR_TOO_LARGE: i32 = -2i32
+pub const BT_ERR_ARGUMENT: i32 = -3i32
+pub const BT_MAX_FEED_BYTES: u64 = 16_777_216u64
+pub const BT_MAX_DUMP_ROWS: u64 = 10_000u64
+
+struct CState {
+    terminal: Terminal,
+}
+
+@export("bt_embed_version")
+pub fn bt_embed_version() -> u32 {
+    0x0001_0000u32
+}
+
+@export("bt_embed_abi_version")
+pub fn bt_embed_abi_version() -> u32 {
+    ABI_VERSION
+}
+
+@export("bt_terminal_new")
+pub fn bt_terminal_new(cols: u32, rows: u32) -> u64 {
+    let c: u64 = bt_clamp_dim(cols.to_u64(), vt.MIN_DIM, vt.MAX_COLS)
+    let r: u64 = bt_clamp_dim(rows.to_u64(), vt.MIN_DIM, vt.MAX_ROWS)
+    let cfg: Config = Config.new(r, c)
+    let term: Terminal = Terminal.with_config(cfg)
+    let state: CState = CState { terminal: move term }
+    match std.hot.try_box_new<CState>(move state) {
+        .Ok(handle) => handle,
+        .Err(_) => 0u64,
+    }
+}
+
+@export("bt_terminal_feed")
+pub fn bt_terminal_feed(handle: u64, data: [u8]) -> i32 {
+    if data.len > BT_MAX_FEED_BYTES {
+        return BT_ERR_TOO_LARGE
+    }
+    match std.hot.try_with_box_mut<CState, i32>(handle, |mut s: CState| -> i32 {
+        s.terminal.feed(data)
+        BT_OK
+    }) {
+        .Some(code) => code,
+        .None => BT_ERR_HANDLE,
+    }
+}
+
+@export("bt_terminal_resize")
+pub fn bt_terminal_resize(handle: u64, cols: u32, rows: u32) -> i32 {
+    if cols == 0u32 || rows == 0u32 {
+        return BT_ERR_ARGUMENT
+    }
+    let c: u64 = bt_clamp_dim(cols.to_u64(), vt.MIN_DIM, vt.MAX_COLS)
+    let r: u64 = bt_clamp_dim(rows.to_u64(), vt.MIN_DIM, vt.MAX_ROWS)
+    match std.hot.try_with_box_mut<CState, i32>(handle, |mut s: CState| -> i32 {
+        s.terminal.resize(r, c)
+        BT_OK
+    }) {
+        .Some(code) => code,
+        .None => BT_ERR_HANDLE,
+    }
+}
+
+@export("bt_terminal_write_dump")
+pub fn bt_terminal_write_dump(handle: u64, format: u32, max_scrollback_rows: u64, mut out: [u8]) -> i64 {
+    let rows: u64 = if max_scrollback_rows > BT_MAX_DUMP_ROWS { BT_MAX_DUMP_ROWS } else { max_scrollback_rows }
+    match std.hot.try_with_box_mut<CState, str>(handle, |mut s: CState| -> str {
+        if format == 0u32 {
+            s.terminal.dump_plain(rows)
+        } else {
+            s.terminal.dump_vt(rows)
+        }
+    }) {
+        .Some(text) => bt_write_text(mut out, text),
+        .None => -1i64,
+    }
+}
+
+@export("bt_terminal_snapshot_text")
+pub fn bt_terminal_snapshot_text(handle: u64, mut out: [u8]) -> i64 {
+    match std.hot.try_with_box_mut<CState, str>(handle, |mut s: CState| -> str {
+        let rows: u64 = s.terminal.rows()
+        let acc: std.bytes.Bytes = std.bytes.Bytes.new()
+        let i: u64 = 0u64
+        while i < rows {
+            acc.push_str(s.terminal.line(i))
+            if i + 1u64 < rows {
+                acc.push_byte(10u8)
+            }
+            i += 1u64
+        }
+        acc.into_str() ?? ""
+    }) {
+        .Some(text) => bt_write_text(mut out, text),
+        .None => -1i64,
+    }
+}
+
+@export("bt_terminal_title")
+pub fn bt_terminal_title(handle: u64, mut out: [u8]) -> i64 {
+    match std.hot.try_with_box_mut<CState, str>(handle, |mut s: CState| -> str {
+        s.terminal.title()
+    }) {
+        .Some(text) => bt_write_text(mut out, text),
+        .None => -1i64,
+    }
+}
+
+@export("bt_terminal_cwd")
+pub fn bt_terminal_cwd(handle: u64, mut out: [u8]) -> i64 {
+    match std.hot.try_with_box_mut<CState, str>(handle, |mut s: CState| -> str {
+        s.terminal.cwd()
+    }) {
+        .Some(text) => bt_write_text(mut out, text),
+        .None => -1i64,
+    }
+}
+
+@export("bt_terminal_size")
+pub fn bt_terminal_size(handle: u64) -> u64 {
+    match std.hot.try_with_box_mut<CState, u64>(handle, |mut s: CState| -> u64 {
+        let size: vt.GridSize = s.terminal.size()
+        (size.rows << 32u64) | (size.cols & 0xFFFF_FFFFu64)
+    }) {
+        .Some(v) => v,
+        .None => 0u64,
+    }
+}
+
+@export("bt_terminal_free")
+pub fn bt_terminal_free(handle: u64) -> i32 {
+    if std.hot.try_box_drop<CState>(handle) {
+        BT_OK
+    } else {
+        BT_ERR_HANDLE
+    }
+}
+
+priv fn bt_clamp_dim(v: u64, lo: u64, hi: u64) -> u64 {
+    if v < lo {
+        lo
+    } else if v > hi {
+        hi
+    } else {
+        v
+    }
+}
+
+priv fn bt_write_text(mut out: [u8], text: str) -> i64 {
+    let src: [u8] = text
+    let cap: u64 = out.len()
+    let n: u64 = if src.len() < cap { src.len() } else { cap }
+    let i: u64 = 0u64
+    while i < n {
+        out[i] = src[i]
+        i += 1u64
+    }
+    src.len().to_i64()
+}

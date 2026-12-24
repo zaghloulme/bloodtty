@@ -1,4 +1,4 @@
 Workspace {
     toolchain: "0.0.21"
-    members: [".", "core", "cli", "pkg/**"]
+    members: [".", "core", "cli", "embed", "pkg/**"]
 }

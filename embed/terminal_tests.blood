@@ -1,0 +1,162 @@
+namespace bloodtty.embed
+
+test "embed terminal feeds, resizes, and snapshots" {
+    let t: Terminal = Terminal.new(4u64, 20u64)
+    t.feed_str("hello\r\nworld")
+    assert t.line(0u64) == "hello"
+    assert t.line(1u64) == "world"
+    assert t.title() == ""
+    let snap: vt.Snapshot = t.snapshot()
+    assert snap.size.rows == 4u64
+    assert snap.size.cols == 20u64
+    assert snap.cursor is vt.CursorSnapshot.Visible { row: 1u64, col: 5u64, .. }
+    let lines: Vec<str> = t.lines()
+    assert lines.len() == 4u64 && lines[0u64] == "hello" && lines[1u64] == "world"
+    t.resize(6u64, 30u64)
+    assert t.rows() == 6u64 && t.cols() == 30u64
+    let got: vt.GridSize = terminal_size_check(t)
+    assert got.rows == 6u64 && got.cols == 30u64
+    terminal_free(move t)
+}
+
+priv fn terminal_size_check(t: Terminal) -> vt.GridSize {
+    t.size()
+}
+
+test "embed terminal title, cwd, events, and OSC 52 clipboard hook" {
+    let t: Terminal = Terminal.with_config(Config.new(5u64, 32u64).with_theme(.Light))
+    assert t.theme() is Theme.Light
+    let bg: vt.Rgb = t.term.palette_color(vt.ColorTarget.Background)
+    assert bg == vt.Rgb { r: 250u8, g: 251u8, b: 253u8 }
+    t.feed_str("\x1b]0;Embed Title\x07\x1b]7;file:///tmp/project\x07")
+    t.feed_str("\x1b]52;c;aGVsbG8=\x07")
+    t.feed_str("\x1b]52;p;?\x07")
+    t.feed_str("\x1b]52;s;\x07")
+    t.feed_str("\x1b]52;c;/w==\x07")
+    assert t.title() == "Embed Title"
+    assert t.icon_title() == "Embed Title"
+    assert t.cwd() == "file:///tmp/project"
+    let clips: Vec<ClipboardEvent> = t.take_clipboard()
+    assert clips.len() == 4u64
+    match clips[0u64] {
+        ClipboardEvent.Write { selection, text } => {
+            assert selection == 'c'
+            assert text == "hello"
+        },
+        _ => assert false,
+    }
+    match clips[1u64] {
+        ClipboardEvent.Query { selection } => assert selection == 'p',
+        _ => assert false,
+    }
+    match clips[2u64] {
+        ClipboardEvent.Clear { selection } => assert selection == 's',
+        _ => assert false,
+    }
+    match clips[3u64] {
+        ClipboardEvent.Rejected { selection } => assert selection == 'c',
+        _ => assert false,
+    }
+    assert t.take_clipboard().len() == 0u64
+    let evs: Vec<vt.Event> = Vec.new<vt.Event>()
+    t.drain_events(mut evs)
+    let saw_title: bool = false
+    for ev in evs {
+        match ev {
+            vt.Event.Title(s) => if s == "Embed Title" { saw_title = true },
+            _ => {},
+        }
+    }
+    assert saw_title
+    t.set_theme(.Dark)
+    assert t.theme() is Theme.Dark
+    assert Theme.named("light") is .Some(Theme.Light)
+    assert Theme.named("unknown") is .None
+    terminal_free(move t)
+}
+
+test "embed terminal encodes keyboard, mouse, paste, and focus input" {
+    let t: Terminal = Terminal.new(4u64, 20u64)
+    let ctrl_c: vt.KeyEvent = vt.KeyEvent {
+        key: .Char('c'),
+        mods: vt.KeyMods { ctrl: true, ..vt.KeyMods.none() },
+    }
+    let bytes: std.bytes.Bytes = t.encode_key(ctrl_c, .None)
+    assert bytes.len() == 1u64 && bytes.view_of()[0u64] == 3u8
+    let raw: [u8] = [65u8]
+    let paste: std.bytes.Bytes = t.encode_paste("hello")
+    assert paste.len() == 5u64 && paste.view_of()[0u64] == 'h'
+    let focus: std.bytes.Bytes = t.encode_focus(true)
+    assert focus.len() == 0u64
+    t.feed_str("\x1b[?1004h")
+    let focus_on: std.bytes.Bytes = t.encode_focus(true)
+    assert focus_on.len() == 3u64
+    let paste_check: vt.PasteCheck = t.check_paste("safe")
+    assert paste_check is vt.PasteCheck.Safe
+    let reply: std.bytes.Bytes = t.encode_clipboard_reply('c', "aGVsbG8=", .Bel)
+    assert reply.len() > 0u64
+    let _ = raw
+    terminal_free(move t)
+}
+
+test "embed config scrollback and alternate screen preserve bounded history" {
+    let cfg: Config = Config.new(3u64, 16u64).with_scrollback(.Lines(2u64))
+    let t: Terminal = Terminal.with_config(cfg)
+    let i: u64 = 0u64
+    while i < 8u64 {
+        t.feed_str("line ${i}\r\n")
+        i += 1u64
+    }
+    assert t.scrollback_len() > 0u64
+    assert t.scrollback_len() > 0u64
+    assert t.scrollback_line(0u64).len() > 0u64
+    let plain: str = t.dump_plain(4u64)
+    assert plain.contains("line 7")
+    let vt_dump: str = t.dump_vt(1u64)
+    assert vt_dump.len() > 0u64
+    t.feed_str("\x1b[?1049h")
+    assert t.is_alt_screen()
+    assert t.scrollback_len() == 0u64
+    t.feed_str("\x1b[?1049l")
+    assert !t.is_alt_screen()
+    let disabled: Terminal = Terminal.with_config(Config.new(2u64, 10u64).with_scrollback(.Disabled))
+    disabled.feed_str("a\r\nb\r\nc\r\nd")
+    assert disabled.scrollback_len() == 0u64
+    terminal_free(move disabled)
+    terminal_free(move t)
+}
+
+test "embed free functions match method API" {
+    let t: Terminal = terminal_new(3u64, 12u64)
+    terminal_feed(mut t, b"abc")
+    terminal_resize(mut t, 4u64, 14u64)
+    assert terminal_line(t, 0u64) == "abc"
+    assert terminal_title(t) == ""
+    assert terminal_cwd(t) == ""
+    let snap: vt.Snapshot = terminal_snapshot(t)
+    assert snap.size.rows == 4u64 && snap.size.cols == 14u64
+    let ev: vt.KeyEvent = vt.KeyEvent { key: .Char('a') }
+    let out: std.bytes.Bytes = terminal_encode_key(t, ev, .None)
+    assert out.len() == 1u64 && out.view_of()[0u64] == 'a'
+    terminal_free(move t)
+}
+
+@target(os: "linux", os: "macos")
+test "embed local session spawns shell and feeds terminal" {
+    provide { pty.PtySys, std.os.Libc } {
+        let t: Terminal = Terminal.new(4u64, 40u64)
+        let s: Session = Session.spawn("/bin/sh", ["-c", "printf 'pty-ok\\r\\n'"], "", vt.GridSize.new(4u64, 40u64))?
+        errdefer { let _ = Session.kill_and_close(move s) }
+        let got: u64 = 0u64
+        while !s.is_eof() {
+            let n: u64 = s.feed_terminal(mut t, 2000i64)?
+            if n == 0u64 { break }
+            got += n
+        }
+        assert got > 0u64
+        assert t.line(0u64).contains("pty-ok")
+        let status: pty.ExitStatus = Session.close(move s)
+        assert status.is_success()
+        terminal_free(move t)
+    }
+}

@@ -1,0 +1,154 @@
+namespace bloodtty.embed
+
+pub struct Session {
+    priv handle: pty.Pty,
+}
+
+pub fn Session.spawn(
+    program: str,
+    args: [str],
+    cwd: str,
+    size: vt.GridSize,
+) -> Session needs { pty.PtySys, std.os.Libc } fails { std.sys.IoError } {
+    Session.spawn_with_env(program, args, cwd, size, [])?
+}
+
+pub fn Session.spawn_with_env(
+    program: str,
+    args: [str],
+    cwd: str,
+    size: vt.GridSize,
+    extra_env: [(str, str)],
+) -> Session needs { pty.PtySys, std.os.Libc } fails { std.sys.IoError } {
+    let overlay: Vec<(str, str)> = [
+        ("TERM", "xterm-256color"),
+        ("COLORTERM", "truecolor"),
+    ]
+    for pair in extra_env {
+        overlay.push((pair.0.clone(), pair.1.clone()))
+    }
+    let options: pty.SpawnOptions = pty.SpawnOptions {
+        cwd: cwd.clone(),
+        env: pty.EnvPolicy.Overlay(move overlay),
+        size: pty.WinSize.new(size.rows.to_u16(), size.cols.to_u16()),
+        raw_win_args: .None,
+    }
+    let handle: pty.Pty = pty.Pty.spawn(program, args, options)?
+    Session { handle: move handle }
+}
+
+pub fn Session.read_within(
+    mut s: Session,
+    mut out: std.bytes.Bytes,
+    timeout_ms: i64,
+) -> u64 needs { pty.PtySys, std.os.Libc } fails { std.sys.IoError } {
+    s.handle.read_within(mut out, std.time.millis(timeout_ms))?
+}
+
+pub fn Session.feed_terminal(
+    mut s: Session,
+    mut t: Terminal,
+    timeout_ms: i64,
+) -> u64 needs { pty.PtySys, std.os.Libc } fails { std.sys.IoError } {
+    let buf: std.bytes.Bytes = std.bytes.Bytes.with_capacity(65_536u64)
+    let got: u64 = s.handle.read_within(mut buf, std.time.millis(timeout_ms))?
+    if got > 0u64 {
+        let bytes: [u8] = buf.view_of()
+        t.feed(bytes[0u64..got])
+    }
+    got
+}
+
+pub fn Session.write(mut s: Session, data: [u8]) -> () needs { pty.PtySys, std.os.Libc } fails { std.sys.IoError } {
+    s.handle.write_all(data)?
+}
+
+pub fn Session.write_str(mut s: Session, text: str) -> () needs { pty.PtySys, std.os.Libc } fails { std.sys.IoError } {
+    let bytes: [u8] = text
+    s.handle.write_all(bytes)?
+}
+
+pub fn Session.encode_key(
+    t: Terminal,
+    mut s: Session,
+    ev: vt.KeyEvent,
+    option_as_alt: vt.OptionAsAlt,
+) -> () needs { pty.PtySys, std.os.Libc } fails { std.sys.IoError } {
+    let out: std.bytes.Bytes = t.encode_key(ev, option_as_alt)
+    if out.len() > 0u64 {
+        let bytes: [u8] = out.view_of()
+        s.handle.write_all(bytes)?
+    }
+}
+
+pub fn Session.encode_mouse(
+    t: Terminal,
+    mut s: Session,
+    ev: vt.MouseEvent,
+) -> () needs { pty.PtySys, std.os.Libc } fails { std.sys.IoError } {
+    let out: std.bytes.Bytes = t.encode_mouse(ev)
+    if out.len() > 0u64 {
+        let bytes: [u8] = out.view_of()
+        s.handle.write_all(bytes)?
+    }
+}
+
+pub fn Session.encode_paste(
+    t: Terminal,
+    mut s: Session,
+    text: str,
+) -> () needs { pty.PtySys, std.os.Libc } fails { std.sys.IoError } {
+    let out: std.bytes.Bytes = t.encode_paste(text)
+    if out.len() > 0u64 {
+        let bytes: [u8] = out.view_of()
+        s.handle.write_all(bytes)?
+    }
+}
+
+pub fn Session.encode_focus(
+    t: Terminal,
+    mut s: Session,
+    focused: bool,
+) -> () needs { pty.PtySys, std.os.Libc } fails { std.sys.IoError } {
+    let out: std.bytes.Bytes = t.encode_focus(focused)
+    if out.len() > 0u64 {
+        let bytes: [u8] = out.view_of()
+        s.handle.write_all(bytes)?
+    }
+}
+
+pub fn Session.resize(s: Session, rows: u64, cols: u64) -> () needs { pty.PtySys } fails { std.sys.IoError } {
+    let rr: u16 = if rows > 65535u64 { 65535u16 } else if rows == 0u64 { 1u16 } else { rows.to_u16() }
+    let cc: u16 = if cols > 65535u64 { 65535u16 } else if cols == 0u64 { 1u16 } else { cols.to_u16() }
+    s.handle.resize(pty.WinSize.new(rr, cc))?
+}
+
+pub fn Session.try_wait(mut s: Session) -> Option<pty.ExitStatus> needs { pty.PtySys } {
+    s.handle.try_wait()
+}
+
+pub fn Session.is_eof(s: Session) -> bool {
+    s.handle.is_eof()
+}
+
+pub fn Session.wait_handle(s: Session) -> pty.WaitHandle {
+    s.handle.wait_handle()
+}
+
+pub fn Session.process_id(s: Session) -> pty.ProcessId {
+    s.handle.process_id()
+}
+
+pub fn Session.signal(mut s: Session, sig: pty.Signal) -> () needs { pty.PtySys } fails { std.sys.IoError } {
+    s.handle.signal(sig)?
+}
+
+pub fn Session.close(move s: Session) -> pty.ExitStatus needs { pty.PtySys, std.os.Libc } {
+    let Session { handle } = move s
+    handle.close()
+}
+
+pub fn Session.kill_and_close(move s: Session) -> pty.ExitStatus needs { pty.PtySys, std.os.Libc } {
+    let Session { handle } = move s
+    handle.kill_and_close()
+}

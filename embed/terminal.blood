@@ -1,0 +1,416 @@
+namespace bloodtty.embed
+
+pub const VERSION: str = "1.0.0"
+pub const VERSION_MAJOR: u32 = 1u32
+pub const VERSION_MINOR: u32 = 0u32
+pub const VERSION_PATCH: u32 = 0u32
+pub const ABI_VERSION: u32 = 1u32
+pub const MAX_PENDING_EVENTS: u64 = 4096u64
+pub const MAX_CLIPBOARD_EVENTS: u64 = 64u64
+pub const MAX_CLIPBOARD_B64_BYTES: u64 = 1_048_576u64
+
+@derive(Copy, Eq, Hash, Show)
+pub enum Theme {
+    Dark,
+    Light,
+}
+
+priv const LIGHT_ANSI: [vt.Rgb; 16] = [
+    vt.Rgb { r: 31u8, g: 35u8, b: 40u8 },
+    vt.Rgb { r: 207u8, g: 34u8, b: 46u8 },
+    vt.Rgb { r: 26u8, g: 127u8, b: 55u8 },
+    vt.Rgb { r: 154u8, g: 103u8, b: 0u8 },
+    vt.Rgb { r: 9u8, g: 105u8, b: 218u8 },
+    vt.Rgb { r: 130u8, g: 80u8, b: 223u8 },
+    vt.Rgb { r: 14u8, g: 116u8, b: 144u8 },
+    vt.Rgb { r: 175u8, g: 184u8, b: 193u8 },
+    vt.Rgb { r: 87u8, g: 96u8, b: 106u8 },
+    vt.Rgb { r: 164u8, g: 14u8, b: 38u8 },
+    vt.Rgb { r: 17u8, g: 99u8, b: 41u8 },
+    vt.Rgb { r: 125u8, g: 78u8, b: 0u8 },
+    vt.Rgb { r: 5u8, g: 80u8, b: 174u8 },
+    vt.Rgb { r: 102u8, g: 57u8, b: 186u8 },
+    vt.Rgb { r: 11u8, g: 94u8, b: 117u8 },
+    vt.Rgb { r: 234u8, g: 238u8, b: 242u8 },
+]
+
+pub fn Theme.palette(theme: Theme) -> vt.Palette {
+    match theme {
+        .Dark => vt.Palette.default_dark(),
+        .Light => vt.Palette {
+            base_ansi: LIGHT_ANSI,
+            base_fg: vt.Rgb { r: 31u8, g: 35u8, b: 40u8 },
+            base_bg: vt.Rgb { r: 250u8, g: 251u8, b: 253u8 },
+            base_cursor: vt.Rgb { r: 31u8, g: 35u8, b: 40u8 },
+            overrides: Vec.new<Option<vt.Rgb>>(),
+            fg_override: .None,
+            bg_override: .None,
+            cursor_override: .None,
+        },
+    }
+}
+
+pub fn Theme.named(name: str) -> Option<Theme> {
+    if std.text.eq_ignore_ascii_case(name, "dark") {
+        .Some(.Dark)
+    } else if std.text.eq_ignore_ascii_case(name, "light") {
+        .Some(.Light)
+    } else {
+        .None
+    }
+}
+
+@derive(Copy, Eq, Hash, Show)
+pub struct Config {
+    pub rows: u64 = 24u64,
+    pub cols: u64 = 80u64,
+    pub scrollback: vt.Scrollback = .Lines(10_000u64),
+    pub theme: Theme = .Dark,
+    pub color_scheme: vt.ColorScheme = .Dark,
+}
+
+pub fn Config.new(rows: u64, cols: u64) -> Config {
+    Config {
+        rows,
+        cols,
+        scrollback: .Lines(10_000u64),
+        theme: .Dark,
+        color_scheme: .Dark,
+    }
+}
+
+pub fn Config.default() -> Config {
+    Config.new(24u64, 80u64)
+}
+
+pub fn Config.with_scrollback(cfg: Config, scrollback: vt.Scrollback) -> Config {
+    Config { scrollback, ..cfg }
+}
+
+pub fn Config.with_theme(cfg: Config, theme: Theme) -> Config {
+    let scheme: vt.ColorScheme = match theme {
+        .Dark => .Dark,
+        .Light => .Light,
+    }
+    Config { theme, color_scheme: scheme, ..cfg }
+}
+
+pub fn Config.with_color_scheme(cfg: Config, scheme: vt.ColorScheme) -> Config {
+    Config { color_scheme: scheme, ..cfg }
+}
+
+pub enum ClipboardEvent {
+    Write { selection: u8, text: str },
+    Query { selection: u8 },
+    Clear { selection: u8 },
+    Rejected { selection: u8 },
+}
+
+pub struct Terminal {
+    pub term: vt.Terminal,
+    priv theme: Theme,
+    priv pending: Vec<vt.Event>,
+    priv clipboard: Vec<ClipboardEvent>,
+}
+
+pub fn Terminal.with_config(cfg: Config) -> Terminal {
+    let vcfg: vt.Config = vt.Config {
+        size: vt.GridSize.new(cfg.rows, cfg.cols),
+        scrollback: cfg.scrollback,
+        color_scheme: cfg.color_scheme,
+    }
+    let t: vt.Terminal = vt.Terminal.with_config(vcfg)
+    let pal: vt.Palette = cfg.theme.palette()
+    t.set_palette(move pal)
+    Terminal {
+        term: move t,
+        theme: cfg.theme,
+        pending: Vec.new<vt.Event>(),
+        clipboard: Vec.new<ClipboardEvent>(),
+    }
+}
+
+pub fn Terminal.new(rows: u64, cols: u64) -> Terminal {
+    Terminal.with_config(Config.new(rows, cols))
+}
+
+pub fn Terminal.default() -> Terminal {
+    Terminal.with_config(Config.default())
+}
+
+pub fn Terminal.feed(mut t: Terminal, data: [u8]) {
+    t.term.feed(data)
+    embed_collect_events(mut t)
+}
+
+pub fn Terminal.feed_str(mut t: Terminal, s: str) {
+    t.feed(s[0u64..s.len()])
+}
+
+pub fn Terminal.feed_with_kitty_step(mut t: Terminal, data: [u8]) -> vt.KittyFeedStep {
+    let step: vt.KittyFeedStep = t.term.feed_until_kitty_transfer(data)
+    embed_collect_events(mut t)
+    step
+}
+
+pub fn Terminal.complete_kitty_transfer(mut t: Terminal, move payload: Result<Vec<u8>, vt.KittyTransferError>) {
+    t.term.complete_kitty_transfer(move payload)
+    embed_collect_events(mut t)
+}
+
+pub fn Terminal.resize(mut t: Terminal, rows: u64, cols: u64) {
+    t.term.resize(rows, cols)
+}
+
+pub fn Terminal.resize_with_pixels(mut t: Terminal, rows: u64, cols: u64, pixels: Option<vt.PixelSize>) {
+    t.term.resize_with_pixels(vt.GridSize.new(rows, cols), pixels)
+}
+
+pub fn Terminal.snapshot(t: Terminal) -> vt.Snapshot {
+    t.term.snapshot()
+}
+
+pub fn Terminal.snapshot_into(t: Terminal, mut out: vt.Snapshot) {
+    t.term.snapshot_into(mut out)
+}
+
+pub fn Terminal.size(t: Terminal) -> vt.GridSize {
+    t.term.size()
+}
+
+pub fn Terminal.rows(t: Terminal) -> u64 {
+    t.term.rows()
+}
+
+pub fn Terminal.cols(t: Terminal) -> u64 {
+    t.term.cols()
+}
+
+pub fn Terminal.cursor(t: Terminal) -> vt.Cursor {
+    t.term.cursor()
+}
+
+pub fn Terminal.line(t: Terminal, row: u64) -> str {
+    t.term.row_text(row)
+}
+
+pub fn Terminal.lines(t: Terminal) -> Vec<str> {
+    let out: Vec<str> = Vec.with_capacity<str>(t.term.rows())
+    let r: u64 = 0u64
+    while r < t.term.rows() {
+        out.push(t.term.row_text(r))
+        r += 1u64
+    }
+    out
+}
+
+pub fn Terminal.scrollback_line(t: Terminal, index: u64) -> str {
+    t.term.scrollback_row_text(index)
+}
+
+pub fn Terminal.dump_plain(t: Terminal, max_scrollback_rows: u64) -> str {
+    t.term.format_plain(max_scrollback_rows)
+}
+
+pub fn Terminal.dump_vt(t: Terminal, max_scrollback_rows: u64) -> str {
+    t.term.format_vt(max_scrollback_rows)
+}
+
+pub fn Terminal.title(t: Terminal) -> str {
+    t.term.title()
+}
+
+pub fn Terminal.icon_title(t: Terminal) -> str {
+    t.term.icon_title()
+}
+
+pub fn Terminal.cwd(t: Terminal) -> str {
+    t.term.cwd()
+}
+
+pub fn Terminal.theme(t: Terminal) -> Theme {
+    t.theme
+}
+
+pub fn Terminal.set_theme(mut t: Terminal, theme: Theme) {
+    let pal: vt.Palette = theme.palette()
+    t.term.set_palette(move pal)
+    t.theme = theme
+    let scheme: vt.ColorScheme = match theme {
+        .Dark => .Dark,
+        .Light => .Light,
+    }
+    t.term.set_color_scheme(scheme)
+    embed_collect_events(mut t)
+}
+
+pub fn Terminal.set_palette(mut t: Terminal, move palette: vt.Palette) {
+    t.term.set_palette(move palette)
+}
+
+pub fn Terminal.set_color_scheme(mut t: Terminal, scheme: vt.ColorScheme) {
+    t.term.set_color_scheme(scheme)
+    embed_collect_events(mut t)
+}
+
+pub fn Terminal.reset(mut t: Terminal) {
+    t.term.reset()
+    embed_collect_events(mut t)
+}
+
+pub fn Terminal.clear_scrollback(mut t: Terminal) {
+    t.term.clear_scrollback()
+}
+
+pub fn Terminal.scroll(mut t: Terminal, target: vt.ScrollTarget) {
+    t.term.scroll(target)
+}
+
+pub fn Terminal.scrollback_len(t: Terminal) -> u64 {
+    t.term.scrollback_len()
+}
+
+pub fn Terminal.is_alt_screen(t: Terminal) -> bool {
+    t.term.is_alt_screen()
+}
+
+pub fn Terminal.encode_key(t: Terminal, ev: vt.KeyEvent, option_as_alt: vt.OptionAsAlt) -> std.bytes.Bytes {
+    t.term.encode_key(ev, option_as_alt)
+}
+
+pub fn Terminal.encode_mouse(t: Terminal, ev: vt.MouseEvent) -> std.bytes.Bytes {
+    t.term.encode_mouse(ev)
+}
+
+pub fn Terminal.encode_paste(t: Terminal, text: str) -> std.bytes.Bytes {
+    t.term.encode_paste(text)
+}
+
+pub fn Terminal.encode_focus(t: Terminal, focused: bool) -> std.bytes.Bytes {
+    t.term.encode_focus(focused)
+}
+
+pub fn Terminal.check_paste(t: Terminal, text: str) -> vt.PasteCheck {
+    t.term.check_paste(text)
+}
+
+pub fn Terminal.encode_clipboard_reply(t: Terminal, selection: u8, base64_text: str, term: vt.OscTerminator) -> std.bytes.Bytes {
+    let _ = t
+    vt.osc_ext_format_osc52_reply(selection, base64_text, term)
+}
+
+pub fn Terminal.drain_events(mut t: Terminal, mut out: Vec<vt.Event>) {
+    out.clear()
+    let old: Vec<vt.Event> = std.mem.replace(mut t.pending, Vec.new<vt.Event>())
+    for ev in move old {
+        out.push(move ev)
+    }
+}
+
+pub fn Terminal.take_clipboard(mut t: Terminal) -> Vec<ClipboardEvent> {
+    let out: Vec<ClipboardEvent> = std.mem.replace(mut t.clipboard, Vec.new<ClipboardEvent>())
+    out
+}
+
+pub fn terminal_new(rows: u64, cols: u64) -> Terminal {
+    Terminal.new(rows, cols)
+}
+
+pub fn terminal_with_config(cfg: Config) -> Terminal {
+    Terminal.with_config(cfg)
+}
+
+pub fn terminal_feed(mut t: Terminal, data: [u8]) {
+    t.feed(data)
+}
+
+pub fn terminal_feed_str(mut t: Terminal, s: str) {
+    t.feed_str(s)
+}
+
+pub fn terminal_resize(mut t: Terminal, rows: u64, cols: u64) {
+    t.resize(rows, cols)
+}
+
+pub fn terminal_snapshot(t: Terminal) -> vt.Snapshot {
+    t.snapshot()
+}
+
+pub fn terminal_line(t: Terminal, row: u64) -> str {
+    t.line(row)
+}
+
+pub fn terminal_title(t: Terminal) -> str {
+    t.title()
+}
+
+pub fn terminal_cwd(t: Terminal) -> str {
+    t.cwd()
+}
+
+pub fn terminal_encode_key(t: Terminal, ev: vt.KeyEvent, option_as_alt: vt.OptionAsAlt) -> std.bytes.Bytes {
+    t.encode_key(ev, option_as_alt)
+}
+
+pub fn terminal_free(move t: Terminal) {
+    let _ = move t
+}
+
+priv fn embed_collect_events(mut t: Terminal) {
+    let evs: Vec<vt.Event> = Vec.new<vt.Event>()
+    t.term.drain_events(mut evs)
+    let old: Vec<vt.Event> = std.mem.replace(mut evs, Vec.new<vt.Event>())
+    for ev in move old {
+        match move ev {
+            vt.Event.OscExt(ext) => match move ext {
+                vt.OscExtEvent.Clipboard52 { clipboard, term: _ } => {
+                    embed_push_clipboard(mut t, clipboard)
+                },
+                other => embed_push_event(mut t, vt.Event.OscExt(move other)),
+            },
+            other => embed_push_event(mut t, move other),
+        }
+    }
+}
+
+priv fn embed_push_event(mut t: Terminal, move ev: vt.Event) {
+    if t.pending.len() >= MAX_PENDING_EVENTS {
+        return
+    }
+    t.pending.push(move ev)
+}
+
+priv fn embed_push_clipboard(mut t: Terminal, move clipboard: vt.Osc52) {
+    if t.clipboard.len() >= MAX_CLIPBOARD_EVENTS {
+        return
+    }
+    let selection: u8 = clipboard.selection
+    match move clipboard.command {
+        .Query => t.clipboard.push(ClipboardEvent.Query { selection }),
+        .Clear => t.clipboard.push(ClipboardEvent.Clear { selection }),
+        .Write(encoded) => match embed_decode_clipboard(encoded) {
+            .Some(text) => t.clipboard.push(ClipboardEvent.Write { selection, text }),
+            .None => t.clipboard.push(ClipboardEvent.Rejected { selection }),
+        },
+    }
+}
+
+priv fn embed_decode_clipboard(encoded: str) -> Option<str> {
+    if encoded.len() == 0u64 {
+        return .Some("")
+    }
+    if encoded.len() > MAX_CLIPBOARD_B64_BYTES {
+        return .None
+    }
+    try {
+        let raw: Vec<u8> = std.enc.base64_decode_vec_with(
+            std.bytes.of_str(encoded).view_of(),
+            std.enc.Base64.Standard,
+            std.enc.Base64Mode.Lenient,
+        )?
+        let text: str = std.bytes.to_str(raw.view_of())?
+        .Some(text)
+    } catch {
+        std.Malformed { .. } => .None,
+    }
+}
