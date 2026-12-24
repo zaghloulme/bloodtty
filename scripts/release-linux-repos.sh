@@ -212,7 +212,7 @@ if [[ "$SKIP_FLATPAK" != "1" ]]; then
     cp -f "$OUT_DIR/flathub/$APP_ID/$APP_ID.yml" "$REPO_ROOT/packaging/flatpak/$APP_ID.yml"
   fi
   key_args
-  flatpak_args=(--manifest "$OUT_DIR/flathub/$APP_ID/$APP_ID.yml" --out "$OUT_DIR/flatpak" --base-url "$FLATPAK_URL")
+  flatpak_args=(--manifest "$OUT_DIR/flathub/$APP_ID/$APP_ID.yml" --out "$OUT_DIR/flatpak" --base-url "$FLATPAK_URL" --local-archive "$TAR")
   if [[ ${#KEY_ARGS[@]} -gt 0 ]]; then flatpak_args+=("${KEY_ARGS[@]}"); fi
   if [[ "$SKIP_IF_MISSING" == "1" ]]; then flatpak_args+=(--skip-if-missing); fi
   "$SCRIPT_DIR/build-flatpak-repo.sh" "${flatpak_args[@]}" || die "Flatpak repository build failed"

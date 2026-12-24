@@ -11,6 +11,7 @@ usage: scripts/build-flatpak-repo.sh [OPTIONS]
 Build and sign a Bloodtty Flatpak OSTree repository with flatpak-builder.
 
   --manifest <file>      Flatpak manifest (default: packaging/flatpak/org.bloodtty.Bloodtty.yml)
+  --local-archive <file> Local release tar.gz to use instead of downloading the release URL
   --out <dir>            Output OSTree repository directory (default: target/release/flatpak-repo)
   --build-dir <dir>      flatpak-builder build directory (default: target/release/flatpak-build)
   --state-dir <dir>      flatpak-builder state directory (default: target/release/flatpak-state)
@@ -32,6 +33,7 @@ die() {
 
 OUT_DIR="$REPO_ROOT/target/release/flatpak-repo"
 MANIFEST="$REPO_ROOT/packaging/flatpak/org.bloodtty.Bloodtty.yml"
+LOCAL_ARCHIVE=""
 BUILD_DIR="$REPO_ROOT/target/release/flatpak-build"
 STATE_DIR="$REPO_ROOT/target/release/flatpak-state"
 KEY_ID="${FLATPAK_GPG_KEY_ID:-${GPG_KEY_ID:-${RELEASE_GPG_KEY_ID:-}}}"
@@ -48,6 +50,9 @@ while [[ $# -gt 0 ]]; do
     --manifest)
       [[ $# -ge 2 ]] || die "--manifest requires a file"
       MANIFEST="$2"; shift 2 ;;
+    --local-archive)
+      [[ $# -ge 2 ]] || die "--local-archive requires a file"
+      LOCAL_ARCHIVE="$2"; shift 2 ;;
     --out)
       [[ $# -ge 2 ]] || die "--out requires a directory"
       OUT_DIR="$2"; shift 2 ;;
@@ -103,11 +108,15 @@ if [[ -n "$missing_tools" ]]; then
 fi
 
 [[ -f "$MANIFEST" ]] || die "manifest not found: $MANIFEST"
+if [[ -n "$LOCAL_ARCHIVE" && ! -f "$LOCAL_ARCHIVE" ]]; then
+  die "local archive not found: $LOCAL_ARCHIVE"
+fi
 if grep -q 'REPLACE_WITH_BLOODTTY_TARBALL_SHA256' "$MANIFEST"; then
   die "manifest contains a placeholder sha256; render it with scripts/release-linux-repos.sh or scripts/submit-flathub.sh first"
 fi
 [[ "$ARCH" =~ ^[A-Za-z0-9_]+$ ]] || die "invalid --arch: $ARCH"
 [[ "$BRANCH" =~ ^[A-Za-z0-9._-]+$ ]] || die "invalid --branch: $BRANCH"
+if [[ -n "$LOCAL_ARCHIVE" && "$LOCAL_ARCHIVE" != /* ]]; then LOCAL_ARCHIVE="$(pwd -P)/$LOCAL_ARCHIVE"; fi
 if [[ "$OUT_DIR" != /* ]]; then OUT_DIR="$(pwd -P)/$OUT_DIR"; fi
 if [[ "$BUILD_DIR" != /* ]]; then BUILD_DIR="$(pwd -P)/$BUILD_DIR"; fi
 if [[ "$STATE_DIR" != /* ]]; then STATE_DIR="$(pwd -P)/$STATE_DIR"; fi
@@ -161,6 +170,32 @@ SIGN_ID="$FPR"
 rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR" "$BUILD_DIR" "$STATE_DIR"
 
+BUILD_MANIFEST="$MANIFEST"
+if [[ -n "$LOCAL_ARCHIVE" ]]; then
+  MANIFEST_WORK="$WORK/manifest"
+  mkdir -p "$MANIFEST_WORK"
+  cp -f "$MANIFEST" "$MANIFEST_WORK/$(basename "$MANIFEST")"
+  MANIFEST_DIR="$(dirname "$MANIFEST")"
+  for sibling in "$MANIFEST_DIR"/*; do
+    [[ -f "$sibling" ]] || continue
+    case "$sibling" in
+      *"/$(basename "$MANIFEST")") continue ;;
+    esac
+    cp -f "$sibling" "$MANIFEST_WORK/"
+  done
+  ARCHIVE_BASE="$(basename "$LOCAL_ARCHIVE")"
+  cp -f "$LOCAL_ARCHIVE" "$MANIFEST_WORK/$ARCHIVE_BASE"
+  awk -v base="$ARCHIVE_BASE" '
+    /^[[:space:]]*url: https:\/\/github\.com\/zaghloulme\/bloodtty\/releases\/download\/v/ {
+      match($0, /^[[:space:]]*/)
+      print substr($0, RSTART, RLENGTH) "path: " base
+      next
+    }
+    { print }
+  ' "$MANIFEST" > "$MANIFEST_WORK/$(basename "$MANIFEST")"
+  BUILD_MANIFEST="$MANIFEST_WORK/$(basename "$MANIFEST")"
+fi
+
 if ! flatpak-builder --force-clean \
     --repo="$OUT_DIR" \
     --gpg-sign="$SIGN_ID" \
@@ -168,7 +203,7 @@ if ! flatpak-builder --force-clean \
     --default-branch="$BRANCH" \
     --arch="$ARCH" \
     --state-dir="$STATE_DIR" \
-    "$BUILD_DIR" "$MANIFEST"; then
+    "$BUILD_DIR" "$BUILD_MANIFEST"; then
   die "flatpak-builder failed (manifest: $MANIFEST)"
 fi
 
