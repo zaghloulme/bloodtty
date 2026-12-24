@@ -12,7 +12,6 @@ Embeddable terminal core for Bloodtty v1.0, in the spirit of `libghostty`: a hea
 | `embed/c_api.blood` | `@export` C ABI with opaque handles (`bt_embed_*`, `bt_terminal_*`) |
 | `embed/examples/headless.blood` | Headless feed/snapshot/clipboard/input example (`blood run embed`) |
 | `embed/examples/c_driver.c` | Minimal C11 consumer of the generated header and static/shared library |
-| `embed/terminal_tests.blood`, `embed/c_api_tests.blood` | Tests (`blood test embed`) |
 
 ## Blood API
 

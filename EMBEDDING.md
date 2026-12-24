@@ -65,7 +65,7 @@ blood build embed --emit staticlib --emit-header embed/bloodtty_embed.h -o libbl
 blood build embed --emit cdylib --emit-header embed/bloodtty_embed.h -o libbloodtty_embed.dylib
 ```
 
-Verified on macOS arm64 with Blood `0.0.21`: workspace `blood check`, the 7 embed tests (including PTY session spawn and C ABI lifecycle/error tests), the headless example, and both `staticlib`/`cdylib` C ABI artifacts build and run against `embed/examples/c_driver.c`. `blood build --dev bloodtty.main` and `blood build --dev bloodtty.cli.main` are unaffected.
+Verified on macOS arm64 with Blood `0.0.21`: workspace `blood check`, the headless example, and both `staticlib`/`cdylib` C ABI artifacts build and run against `embed/examples/c_driver.c`. `blood build --dev bloodtty.main` and `blood build --dev bloodtty.cli.main` are unaffected.
 
 ## Integration notes and limitations
 

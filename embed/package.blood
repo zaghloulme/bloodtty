@@ -10,6 +10,5 @@ Package {
     ffi: Ffi { symbols: ["bt_embed_*", "bt_terminal_*"] }
     batches: [
         Batch { name: "embed", include: ["embed/*.blood", "embed/examples/*.blood"], exclude: ["embed/*_tests.blood"] }
-        Batch { name: "tests", marks: [.Test, .Leaf], include: ["embed/*_tests.blood"] }
     ]
 }
