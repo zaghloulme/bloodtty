@@ -1,0 +1,30 @@
+app-id: org.bloodtty.Bloodtty
+runtime: org.freedesktop.Platform
+runtime-version: '24.08'
+sdk: org.freedesktop.Sdk
+command: bloodtty-gui
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --filesystem=home
+  - --filesystem=host-os:ro
+  - --filesystem=/tmp
+  - --talk-name=org.freedesktop.Notifications
+  - --talk-name=org.freedesktop.portal.*
+  - --talk-name=org.freedesktop.Flatpak
+  - --env=TERM=xterm-256color
+modules:
+  - name: bloodtty
+    buildsystem: simple
+    build-commands:
+      - bash build-module.sh
+    sources:
+      - type: archive
+        url: https://github.com/zaghloulme/bloodtty/releases/download/v0.1.0/Bloodtty-0.1.0-linux-x86_64.tar.gz
+        sha256: REPLACE_WITH_BLOODTTY_TARBALL_SHA256
+      - type: file
+        path: build-module.sh
+      - type: file
+        path: org.bloodtty.Bloodtty.desktop
