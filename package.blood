@@ -31,11 +31,6 @@ Package {
             c_sources: ["bt_quit_posix.c"]
             c_flags: ["-std=c11", "-Wall", "-Wextra"]
         }
-        windows: Link {
-            c_sources: ["bt_quit_win.c"]
-            c_flags: ["-std=c11", "-DWIN32_LEAN_AND_MEAN"]
-            libs: ["kernel32"]
-        }
     }
     batches: [
         Batch { name: "gui_glue", include: ["gui_glue.blood"] }

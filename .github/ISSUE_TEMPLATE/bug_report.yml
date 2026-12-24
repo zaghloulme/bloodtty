@@ -22,7 +22,6 @@ body:
       options:
         - macOS (Apple Silicon)
         - macOS (Intel)
-        - Windows x86_64
         - Linux x86_64 (Wayland)
         - Linux x86_64 (X11)
         - Other

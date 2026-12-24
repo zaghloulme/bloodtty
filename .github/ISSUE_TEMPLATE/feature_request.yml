@@ -26,7 +26,6 @@ body:
       multiple: true
       options:
         - macOS
-        - Windows
         - Linux
         - All platforms
   - type: textarea

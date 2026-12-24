@@ -145,78 +145,10 @@ jobs:
             ${{ runner.temp }}/dist/bloodtty_*_amd64.deb
           if-no-files-found: error
 
-  windows:
-    name: Windows x86_64
-    runs-on: windows-2025
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Install Blood 0.0.21
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $llvm = "C:\Program Files\LLVM\bin"
-          if (Test-Path $llvm) {
-            $env:Path = "$llvm;$env:Path"
-            $llvm | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-          }
-          Invoke-WebRequest -UseBasicParsing -Uri "https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.ps1" -OutFile "$env:RUNNER_TEMP\install-blood.ps1"
-          $root = Join-Path $env:RUNNER_TEMP "blood"
-          pwsh -NoProfile -File "$env:RUNNER_TEMP\install-blood.ps1" -Version 0.0.21 -InstallRoot $root -NoPathUpdate
-          $bin = Join-Path $root "bin"
-          $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-          $env:Path = "$bin;$env:Path"
-          blood --version
-          Get-Command clang.exe, lld-link.exe | Format-Table -AutoSize
-      - name: Resolve version
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          if ($env:GITHUB_REF_TYPE -eq "tag") {
-            $ver = $env:GITHUB_REF_NAME.TrimStart("v")
-          } else {
-            $m = Select-String -Path package.blood -Pattern 'version:\s*"([^"]+)"'
-            $ver = $m.Matches[0].Groups[1].Value
-          }
-          "VERSION=$ver" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-      - name: Build and package
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $llvm = "C:\Program Files\LLVM\bin"
-          if (Test-Path $llvm) { $env:Path = "$llvm;$env:Path" }
-          pwsh -NoProfile -File scripts/package-windows.ps1 -Version $env:VERSION -OutDir "$env:RUNNER_TEMP\dist"
-      - name: Test Windows installer
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          $dist = Join-Path $env:RUNNER_TEMP "dist"
-          $zip = Join-Path $dist "Bloodtty-$env:VERSION-windows-x86_64.zip"
-          $sum = Join-Path $env:RUNNER_TEMP "checksums.txt"
-          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
-          "$hash  Bloodtty-$env:VERSION-windows-x86_64.zip" | Set-Content -LiteralPath $sum -Encoding ascii
-          $inst = Join-Path $env:RUNNER_TEMP "installed-win"
-          pwsh -NoProfile -File scripts/install.ps1 -Version $env:VERSION -ArchivePath $zip -ChecksumsPath $sum -InstallRoot $inst -NoPathUpdate
-          $verOut = (& (Join-Path $inst "bloodtty.exe") +version) -join "`n"
-          if ($LASTEXITCODE -ne 0 -or $verOut -notmatch [regex]::Escape($env:VERSION)) { throw "installed CLI version mismatch: $verOut" }
-          $docOut = (& (Join-Path $inst "bloodtty.exe") +explain-config --option=background-opacity) -join "`n"
-          if ($LASTEXITCODE -ne 0 -or $docOut -notmatch "[Oo]pacity") { throw "installed docs lookup failed" }
-          if (-not (Test-Path -LiteralPath (Join-Path $inst "bloodtty-gui.exe"))) { throw "installed GUI missing" }
-          pwsh -NoProfile -File scripts/uninstall.ps1 -InstallRoot $inst -NoPathUpdate
-          if (Test-Path -LiteralPath $inst) { throw "uninstall did not remove install root" }
-          $lnk = Join-Path ([Environment]::GetFolderPath("Programs")) "Bloodtty.lnk"
-          if (Test-Path -LiteralPath $lnk) { throw "uninstall did not remove Start Menu shortcut" }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows
-          path: ${{ runner.temp }}/dist/Bloodtty-*-windows-x86_64.zip
-          if-no-files-found: error
-
   publish:
     name: Publish GitHub release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [lint, macos, macos-intel, linux, windows]
+    needs: [lint, macos, macos-intel, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write

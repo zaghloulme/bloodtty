@@ -42,5 +42,4 @@ Ghostty or Anomaly.
 ## Fonts and system libraries
 
 Bloodtty does not bundle fonts. It uses the fonts installed on your system
-through AppKit/CoreText on macOS, DirectWrite on Windows, and
-Fontconfig/FreeType/HarfBuzz on Linux.
+through AppKit/CoreText on macOS and Fontconfig/FreeType/HarfBuzz on Linux.

@@ -12,10 +12,8 @@ the distribution costs that open-source projects usually cannot cover for free.
    ad-hoc signed and manual downloads need the usual Privacy & Security
    “Open Anyway” approval (the install script avoids the warning by
    downloading over `curl` and verifying SHA-256).
-2. **Windows code signing through [SignPath Foundation](https://signpath.org/).**
-   SignPath provides free code signing for eligible open-source projects. We
-   plan to apply after the first public release; it removes the SmartScreen
-   warning from Windows downloads once approved.
+2. **Release infrastructure.** Hosting the signed apt/RPM/Flatpak
+   repositories, Sparkle appcast, and the bloodtty.org website.
 3. **Optional:** a domain and release infrastructure for the project website
    and binaries.
 
@@ -33,6 +31,7 @@ and we can arrange another method.
 
 - First $99/year: Apple Developer Program membership for macOS notarization.
 - Next: release infrastructure and optional signing/notarization costs.
+- Windows is not a supported platform for Bloodtty 1.0 (macOS and Linux only).
 - No sponsorship is required to use, modify, or redistribute Bloodtty.
 
 Thank you to everyone who contributes code, bug reports, design, and

@@ -1,0 +1,21 @@
+{
+  "name": "bloodtty-site",
+  "type": "module",
+  "version": "1.0.0",
+  "private": true,
+  "description": "bloodtty.org — marketing and documentation site for Bloodtty",
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource/instrument-serif": "^5.3.1",
+    "astro": "^7.5.3",
+    "marked": "^16.0.0"
+  }
+}
