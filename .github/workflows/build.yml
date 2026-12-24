@@ -249,6 +249,32 @@ jobs:
           path: ${{ runner.temp }}/linux-repos
           if-no-files-found: error
 
+  linux-deploy:
+    name: Deploy Linux repositories
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux-repos]
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-repos
+          path: repos
+      - name: Deploy apt, RPM and Flatpak repositories to Cloudflare Pages
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        run: |
+          export CLOUDFLARE_ACCOUNT_ID="${CLOUDFLARE_ACCOUNT_ID:-9f64617326dad745f6f5d78618a7501e}"
+          for component in apt rpm flatpak; do
+            project="bloodtty-$component"
+            if [[ ! -d "repos/$component" ]]; then
+              continue
+            fi
+            npx --yes wrangler@4 pages project create "$project" --production-branch main >/dev/null 2>&1 || true
+            npx --yes wrangler@4 pages deploy "repos/$component" --project-name "$project" --branch main --commit-dirty=true
+          done
+
   publish:
     name: Publish GitHub release
     if: startsWith(github.ref, 'refs/tags/v')
