@@ -1,103 +1,5 @@
 namespace bloodtty
 
-pub const BT_THEME_NAMES: [str; 42] = [
-    "Blood Dark",
-    "Blood Light",
-    "Catppuccin Mocha",
-    "Catppuccin Latte",
-    "Tokyo Night",
-    "Rose Pine",
-    "Gruvbox Dark",
-    "Gruvbox Light",
-    "Dracula",
-    "Nord",
-    "One Dark",
-    "Solarized Dark",
-    "Solarized Light",
-    "GitHub Dark",
-    "GitHub Light",
-    "Catppuccin Frappe",
-    "Catppuccin Macchiato",
-    "Tokyo Night Storm",
-    "Tokyo Night Moon",
-    "Tokyo Night Day",
-    "Rose Pine Moon",
-    "Rose Pine Dawn",
-    "Nord Light",
-    "One Light",
-    "Everforest Dark",
-    "Everforest Light",
-    "Kanagawa Wave",
-    "Kanagawa Dragon",
-    "Kanagawa Lotus",
-    "Ayu Dark",
-    "Ayu Mirage",
-    "Ayu Light",
-    "Monokai Pro",
-    "Nightfox",
-    "Dayfox",
-    "Dawnfox",
-    "Flexoki Dark",
-    "Flexoki Light",
-    "Vesper",
-    "Poimandres",
-    "Oxocarbon Dark",
-    "Oxocarbon Light",
-]
-
-pub const BT_THEME_IS_DARK: [bool; 42] = [
-    true,
-    false,
-    true,
-    false,
-    true,
-    true,
-    true,
-    false,
-    true,
-    true,
-    true,
-    true,
-    false,
-    true,
-    false,
-    true,
-    true,
-    true,
-    true,
-    false,
-    true,
-    false,
-    false,
-    false,
-    true,
-    false,
-    true,
-    true,
-    false,
-    true,
-    true,
-    false,
-    true,
-    true,
-    false,
-    false,
-    true,
-    false,
-    true,
-    true,
-    true,
-    false,
-]
-
-priv const BT_THEME_SORTED_INDICES: [u64; 42] = [
-    29u64, 31u64, 30u64, 0u64, 1u64, 15u64, 3u64, 16u64, 2u64, 35u64,
-    34u64, 8u64, 24u64, 25u64, 36u64, 37u64, 13u64, 14u64, 6u64, 7u64,
-    27u64, 28u64, 26u64, 32u64, 33u64, 9u64, 22u64, 10u64, 23u64, 40u64,
-    41u64, 39u64, 5u64, 21u64, 20u64, 11u64, 12u64, 4u64, 19u64, 18u64,
-    17u64, 38u64,
-]
-
 priv fn bt_ascii_lower_byte(b: u8) -> u8 {
     if b >= 'A' && b <= 'Z' {
         b + 32u8
@@ -203,6 +105,66 @@ priv fn bt_make_theme(
             bt_hex(ansi[15u64]),
         ],
     }
+}
+
+priv fn bt_bundled_nibble(b: u8) -> u8 {
+    std.enc.HEX_VALUES[b.to_u64()]
+}
+
+priv fn bt_bundled_byte(s: str, off: u64) -> u8 {
+    (bt_bundled_nibble(s.byte(off)) << 4u8) | bt_bundled_nibble(s.byte(off + 1u64))
+}
+
+priv fn bt_bundled_color(s: str, off: u64) -> BtSrgb {
+    BtSrgb {
+        r: bt_bundled_byte(s, off),
+        g: bt_bundled_byte(s, off + 2u64),
+        b: bt_bundled_byte(s, off + 4u64),
+    }
+}
+
+priv fn bt_bundled_theme_at(idx: u64) -> Option<BtTheme> {
+    if idx >= BT_THEME_PACKED.len() {
+        return .None
+    }
+    let raw: str = BT_THEME_PACKED[idx]
+    if raw.len() != 148u64 {
+        return .None
+    }
+    let a0: u32 = bt_bundled_nibble(raw.byte(144u64)).to_u32()
+    let a1: u32 = bt_bundled_nibble(raw.byte(145u64)).to_u32()
+    let a2: u32 = bt_bundled_nibble(raw.byte(146u64)).to_u32()
+    let a3: u32 = bt_bundled_nibble(raw.byte(147u64)).to_u32()
+    let alpha_raw: u32 = (a0 << 12u32) | (a1 << 8u32) | (a2 << 4u32) | a3
+    .Some(BtTheme {
+        fg: bt_bundled_color(raw, 0u64),
+        bg: bt_bundled_color(raw, 6u64),
+        cursor: bt_bundled_color(raw, 12u64),
+        cursor_text: bt_bundled_color(raw, 18u64),
+        selection_bg: bt_bundled_color(raw, 24u64),
+        selection_alpha: alpha_raw.to_f32() / 65535.0,
+        match_bg: bt_bundled_color(raw, 30u64),
+        active_match_bg: bt_bundled_color(raw, 36u64),
+        link_color: bt_bundled_color(raw, 42u64),
+        ansi: [
+            bt_bundled_color(raw, 48u64),
+            bt_bundled_color(raw, 54u64),
+            bt_bundled_color(raw, 60u64),
+            bt_bundled_color(raw, 66u64),
+            bt_bundled_color(raw, 72u64),
+            bt_bundled_color(raw, 78u64),
+            bt_bundled_color(raw, 84u64),
+            bt_bundled_color(raw, 90u64),
+            bt_bundled_color(raw, 96u64),
+            bt_bundled_color(raw, 102u64),
+            bt_bundled_color(raw, 108u64),
+            bt_bundled_color(raw, 114u64),
+            bt_bundled_color(raw, 120u64),
+            bt_bundled_color(raw, 126u64),
+            bt_bundled_color(raw, 132u64),
+            bt_bundled_color(raw, 138u64),
+        ],
+    })
 }
 
 pub fn bt_theme_index(name: str) -> Option<u64> {
@@ -644,7 +606,7 @@ pub fn bt_theme_by_name(name: str) -> Option<BtTheme> {
                 0x4589ffu32, 0xbe95ffu32, 0x08bdbau32, 0x262626u32,
             ],
         )),
-        _ => .None,
+        _ => bt_bundled_theme_at(idx),
     }
 }
 
@@ -1359,6 +1321,20 @@ priv fn bt_theme_spec_split(spec: str) -> (bool, bool, Option<str>, Option<str>)
         pos = comma + 1u64
     }
     (has_mode, has_other, light, dark)
+}
+
+pub fn bt_theme_spec_is_pair(spec: str) -> bool {
+    let (has_mode, has_other, light, dark) = bt_theme_spec_split(spec.trim())
+    if !has_mode || has_other {
+        return false
+    }
+    match light {
+        .Some(l) => match dark {
+            .Some(d) => l.len() > 0u64 && d.len() > 0u64,
+            .None => false,
+        },
+        .None => false,
+    }
 }
 
 priv fn bt_theme_spec_lookup_name(spec: str) -> Option<str> {

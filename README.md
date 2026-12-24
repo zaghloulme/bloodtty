@@ -93,18 +93,27 @@ curl -fsSL https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/un
 
 - **Performance:** Metal on macOS and wgpu/Vulkan on Linux, multithreaded PTY
   workers, synchronized rendering, and idle-efficient frame pacing.
+- **Native terminal core:** ANSI/ECMA-48/xterm-compatible VT emulation,
+  truecolor, underlines, Unicode/emoji, scrollback, search, reflow, mouse
+  reporting including tmux-compatible modes.
 - **Native desktop feel:** native menus and shortcuts, system integration,
   window state recovery, file/URL opening, notifications, IME and accessibility.
 - **Tabs and splits:** multiple windows, tabs, horizontal/vertical splits,
-  pane resize/zoom/equalize, drag tab reordering, rename/color tabs, prompt
-  titles, and a right-click context menu for panes and tabs.
+  split right/left/up/down, pane resize/zoom/equalize, drag tab reordering,
+  rename/color tabs, prompt titles, and a right-click context menu for panes
+  and tabs.
+- **Home-based sessions:** new tabs, splits, and windows start in `~` by
+  default (`*_inherit_cwd = false`).
 - **Shell integration:** zsh, bash, fish, Nushell and Elvish — CWD tracking,
   prompt marking/jumping, resize-safe prompts, and new splits in the same
   directory.
 - **Customization:** 211 Ghostty config keys accepted, validated, imported and
-  hot-reloaded; hundreds of bundled themes plus custom Ghostty themes; live
-  light/dark switching; fonts, ligatures and OpenType features; padding,
-  cursor, scrollback, keybindings and window decorations.
+  hot-reloaded; 350 bundled themes plus custom Ghostty themes; live light/dark
+  switching; fonts, ligatures and OpenType features; padding, cursor,
+  scrollback, keybindings and window decorations.
+- **Config lifecycle:** TOML config with live external reload, comment-
+  preserving settings editor, `--option=value` overrides, and Ghostty config
+  import.
 - **Modern terminal protocols:** Kitty graphics, Kitty keyboard protocol,
   DEC 2026 synchronized output, OSC 8 hyperlinks, OSC 52 clipboard with policy,
   host color-scheme notifications, Unicode grapheme handling.
@@ -118,6 +127,10 @@ curl -fsSL https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/un
 - **Security & usability:** safe-paste confirmation, password-prompt detection,
   macOS Secure Keyboard Entry and automatic secure input, configurable
   clipboard write/read policies, and accessible UI.
+- **Scripting/automation:** `+list-themes`, `+list-keybinds`, `+list-actions`,
+  `+list-fonts`, `+show-config`, `+validate-config`, `+explain-config`,
+  `+show-face`, `+edit-config`, `+ssh`, `+ssh-cache`, and headless PNG
+  screenshots (`--screenshot`).
 - **Ghostty compatibility:** config, themes, keybindings, actions, and `+`
   information commands; switch terminals without changing your workflow.
 
@@ -139,6 +152,14 @@ glass = true
 unfocused_split_opacity = 0.7
 shell_integration = detect
 copy_on_select = clipboard
+```
+
+Follow the system light/dark appearance (and update live) with a theme pair:
+
+```toml
+theme = "light:GitHub Light Default,dark:Dracula"
+window_theme = "auto"
+font_features = ["calt", "liga"]
 ```
 
 Common commands:

@@ -2333,6 +2333,12 @@ uint64_t blood_ui_set_title(uint64_t host, const uint8_t *title, uint64_t title_
     return SetWindowTextW(s->hwnd, wtitle) ? 1uLL : 0uLL;
 }
 
+// 4b. blood_ui_system_dark (Windows registry detection is not wired yet; default dark)
+uint64_t blood_ui_system_dark(uint64_t host) {
+    (void)host;
+    return 1uLL;
+}
+
 // 4c. blood_ui_set_theme
 uint64_t blood_ui_set_theme(uint64_t host, uint64_t light) {
     BORROW_SHELL(s, host);
