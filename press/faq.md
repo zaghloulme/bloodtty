@@ -44,18 +44,17 @@ be official Bloodtty 1.0.0.
 Bloodtty 1.0.0 is the first stable release. Highlights:
 
 - Native macOS app (AppKit + Metal) with native menus, vibrancy/glass, IME,
-  accessibility, notifications, Quick Terminal, AppleScript/Shortcuts, Quick
-  Look, window restore, Secure Keyboard Entry, and Sparkle 2 auto-updates.
+  accessibility, notifications, Quick Terminal, AppleScript automation, Quick
+  Look, window restore, Secure Keyboard Entry, and Sparkle 2-compatible signed-appcast update checks.
 - Native Linux app (Wayland/X11 + wgpu/Vulkan) with custom titlebar/tabs,
-  xdg-open/reveal, D-Bus notifications, accessibility, fractional scaling, and
-  Quick Terminal on supported Wayland compositors.
+  xdg-open/reveal, D-Bus notifications, text input, and fractional scaling.
 - Multiple windows, tabs, horizontal/vertical splits, resize/zoom/equalize, drag
   tab reordering, rename/color tabs, prompt titles, and right-click menus.
 - Shell integration for zsh, bash, fish, Nushell, and Elvish (CWD tracking,
   prompt marking/jumping, resize-safe prompts, new splits in the current
   directory).
-- 211 Ghostty config keys accepted, validated, imported, and hot-reloaded; 42
-  built-in themes plus Ghostty theme files; 88 Ghostty-compatible actions and
+- 211 Ghostty config keys accepted, validated, imported, and hot-reloaded; 350
+  bundled themes plus Ghostty theme files; 88 Ghostty-compatible actions and
   default macOS/Linux keymaps.
 - Kitty graphics, Kitty keyboard protocol, DEC 2026 synchronized output, OSC 8
   hyperlinks, OSC 52 clipboard policy, host color-scheme notifications,
@@ -65,9 +64,9 @@ Bloodtty 1.0.0 is the first stable release. Highlights:
   forwarding, optional persistent mux, and destination cache.
 - An embeddable terminal core (`bloodtty.embed` in `embed/`) with a pure-Blood
   API, optional PTY session, and a C ABI.
-- Full distribution: notarized macOS DMG/ZIP, Homebrew cask, Sparkle 2 EdDSA
-  appcast; signed apt repository, AppImage, Flatpak (Flathub), RPM/COPR, AUR,
-  and install script on Linux.
+- Full distribution: notarized macOS DMG/ZIP, Homebrew cask, signed
+  Sparkle 2-compatible appcast; signed apt repository, AppImage, Flatpak
+  (Flathub), RPM/COPR, AUR, and install script on Linux.
 
 See [`release-notes-v1.0.md`](release-notes-v1.0.md) for details.
 
@@ -79,14 +78,14 @@ See [`release-notes-v1.0.md`](release-notes-v1.0.md) for details.
 
 Bloodtty is not a Ghostty fork. It implements Ghostty-style configuration on
 Blood's VT, PTY, and UI stack: 211 Ghostty config keys accepted, validated,
-imported, and hot-reloaded; 42 built-in themes plus Ghostty theme files; 88
+imported, and hot-reloaded; 350 bundled themes plus Ghostty theme files; 88
 Ghostty-compatible actions and default macOS/Linux keymaps. Bloodtty ships
 native apps for both macOS and Linux, signed release channels with auto-updates,
 and an embeddable terminal core with a C ABI.
 
 Ghostty is a separate, established project with its own codebase and host
 features that Bloodtty does not implement: custom shaders, background images,
-AppleScript/Shortcuts on non-macOS, and GTK-specific settings are recognized in
+AppleScript automation on non-macOS, and GTK-specific settings are recognized in
 config but not applied. Pick Ghostty if you need those host features today. Pick
 Bloodtty if you want Ghostty-style configuration on macOS and Linux, a small
 MIT-licensed independent app, or the `bloodtty.embed` C ABI. You can import your
@@ -99,7 +98,7 @@ set and configuration model. Bloodtty is not a drop-in replacement for every
 iTerm2 workflow: it does not import iTerm2 settings, and its macOS feature set is
 younger. Bloodtty is a better fit if you also work on Linux, prefer plain TOML
 with Ghostty-compatible keys and themes, or want a small native AppKit + Metal
-app with Sparkle 2 updates and a Homebrew cask. If you depend on
+app with signed appcast update checks and a Homebrew cask. If you depend on
 iTerm2-specific features or only use macOS, stay with iTerm2 unless Bloodtty
 covers what you need.
 
@@ -129,7 +128,7 @@ with Kitty. If you want Ghostty-style configuration plus built-in native UI and 
 
 WezTerm is a GPU-accelerated terminal configured in Lua with built-in
 multiplexing. Bloodtty uses TOML plus Ghostty-compatible configuration, focuses
-on native platform UI (AppKit + Metal with vibrancy, AppleScript/Shortcuts, Quick
+on native platform UI (AppKit + Metal with vibrancy, AppleScript automation, Quick
 Look, and Quick Terminal on macOS; Wayland/X11 on Linux), and integrates `+ssh`
 terminfo forwarding and `+` info commands. If you rely on Lua configuration or
 WezTerm's multiplexer, WezTerm is the better fit. If you prefer declarative TOML,
@@ -154,7 +153,7 @@ Yes. Bloodtty accepts, validates, imports, and hot-reloads 211 Ghostty config
 keys, loads Ghostty theme files, supports 88 Ghostty-compatible actions and
 default macOS/Linux keymaps, and provides `+explain-config`, `+validate-config`,
 and `+show-config`. Some Ghostty-only host features are recognized but not
-applied: custom shaders, background images, AppleScript/Shortcuts on non-macOS,
+applied: custom shaders, background images, AppleScript automation on non-macOS,
 and GTK-specific settings.
 
 ---
@@ -178,18 +177,18 @@ bloodtty +edit-config
 
 ### Is there a Quick Terminal on Linux?
 
-Yes, on supported Wayland compositors that provide layer-shell and global
-shortcuts (for example KDE Plasma Wayland). It is not available on X11 or on
-Wayland compositors without those protocols; X11 and GNOME limitations are
-documented in the docs. On macOS, Quick Terminal is available with configurable
-position, size, screen, and autohide. The hotkey is configurable.
+Not as a layer-shell drop-down with a global hotkey in 1.0; that feature is
+macOS-only. On Linux the Toggle Quick Terminal action opens an in-app window,
+and Quick Terminal position/size/autohide settings remain recognized in config.
+On macOS, Quick Terminal is available with configurable position, size, screen,
+autohide, and global hotkey.
 
 ### Does Quick Terminal work out of the box?
 
 You configure the hotkey in `config.toml` (`quick_terminal_hotkey` or
 Ghostty-style `quick-terminal-hotkey`); until you do, no global hotkey is bound.
 Position (default `top`), autohide, screen, and size are configurable. On Linux
-Wayland, your compositor must also support layer-shell and global shortcuts.
+the in-app Toggle Quick Terminal action opens a regular window in 1.0.
 
 ### Does it work with tmux, SSH, and TUI apps?
 
@@ -227,8 +226,8 @@ attributes and colors, and active terminal modes.
 
 Yes. Fonts, ligatures, and OpenType features are configurable, along with
 padding, cursor, scrollback, keybindings, and window decorations. Themes support
-live light/dark switching and custom Ghostty themes. 42 themes are built in, and
-the browser can show hundreds when Ghostty theme files are present.
+live light/dark switching and custom Ghostty themes. 350 themes are bundled, and
+the picker can show additional installed Ghostty theme files.
 
 ---
 
@@ -275,9 +274,9 @@ unofficial.
 ### Does Bloodtty collect telemetry or track me?
 
 No. Bloodtty has **no analytics, telemetry, or crash reporting**. It does check
-for updates by default against the official release feeds (the Sparkle appcast
-on macOS; apt/Flatpak/AppImage metadata on Linux), and you can turn update checks
-off in Settings. Beyond update checks, it does not transfer information to any
+for updates by default on macOS against the official signed Sparkle-compatible
+appcast, and you can turn automatic checks off in Settings; Linux updates follow
+apt, Flatpak, AppImage metadata, or your package manager. Beyond update checks, it does not transfer information to any
 networked system unless you explicitly request it:
 
 - Local sessions talk only to the shell on your machine.
@@ -289,8 +288,9 @@ networked system unless you explicitly request it:
 
 ### Does Bloodtty make network connections on its own?
 
-Only for update checks to the official release feeds, and you can disable those
-in Settings. It does not connect to analytics, crash-reporting, or other
+On macOS, only for automatic update checks against the official signed appcast
+(disabled in Settings or with `auto-update = "off"`). Linux package managers
+contact their configured repositories. It does not connect to analytics, crash-reporting, or other
 third-party services. Any other network traffic comes from remote features you
 explicitly use (`--ws`, `+ssh`) or commands you run.
 
@@ -304,7 +304,7 @@ explicitly use (`--ws`, `+ssh`) or commands you run.
 - **RPM:** repository metadata is signed with the Bloodtty archive GPG key.
 - **Flatpak:** repository commits are signed with the Bloodtty OSTree key.
 - **AppImage:** releases carry `SHA256SUMS.txt` and AppImageUpdate metadata.
-- **macOS updates:** Sparkle 2 with an EdDSA-signed appcast; the public key is in
+- **macOS updates:** a Sparkle 2-compatible EdDSA-signed appcast; the public key is in
   the app and at `bloodtty.org/appcast.xml`.
 - GPG key fingerprint and rotation details: <https://bloodtty.org/code-signing>.
 
@@ -381,10 +381,12 @@ dependencies and `CONTRIBUTING.md`.
 
 ### Does Bloodtty update itself?
 
-It can. macOS builds use Sparkle 2 with an EdDSA-signed appcast. Linux installs
-update through apt, Flatpak, AppImage metadata (AppImageUpdate metadata is
-included), COPR/RPM repositories, or AUR via their normal tools. Update checks
-are on by default against official feeds and can be turned off in Settings.
+It can check on macOS and shows the up-to-date status or opens the signed
+release download when a newer build is available in the EdDSA-signed
+Sparkle 2-compatible appcast. Linux installs update through apt, Flatpak,
+AppImage metadata (AppImageUpdate metadata is included), COPR/RPM repositories,
+or AUR via their normal tools. Automatic macOS update checks are on by default
+and can be turned off in Settings.
 
 ### How do I uninstall?
 

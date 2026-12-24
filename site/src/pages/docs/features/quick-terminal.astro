@@ -1,0 +1,142 @@
+---
+import DocsLayout from '../../../components/DocsLayout.astro';
+import Callout from '../../../components/Callout.astro';
+import CodeBlock from '../../../components/CodeBlock.astro';
+import Icon from '../../../components/Icon.astro';
+
+const toc = [
+  { id: 'what-it-is', label: 'What is Quick Terminal?' },
+  { id: 'macos', label: 'On macOS: drop-down + global hotkey' },
+  { id: 'linux', label: 'On Linux: in-app Toggle Quick Terminal' },
+  { id: 'configuration', label: 'Configuration' },
+  { id: 'limitations', label: 'Limitations & troubleshooting' },
+];
+
+const config = `# ~/.config/bloodtty/config.toml
+# macOS: global hotkey for the drop-down Quick Terminal
+quick_terminal_hotkey = "alt+space"
+quick_terminal_position = "top"     # top, bottom, left, right, center
+quick_terminal_autohide = true
+quick_terminal_screen = "main"      # main, mouse, macos-menu-bar
+quick_terminal_size = "100%,45%"    # width/height or single size
+quick_terminal_animation_duration = 0.18`;
+---
+
+<DocsLayout title="Quick Terminal" description="Bloodtty Quick Terminal: a drop-down terminal with a global hotkey on macOS. On Linux, the Toggle Quick Terminal action opens an in-app window." section="Features" toc={toc} editPath="/docs/features/quick-terminal.astro">
+  <p>Quick Terminal is a dedicated terminal that stays out of your tab and split layout — ready for a quick command, then gone again. Its behavior is intentionally different on each platform in 1.0.</p>
+
+  <div class="qt-grid">
+    <div class="qt-card featured">
+      <span class="qt-icon"><Icon name="apple" size={18} /></span>
+      <h3>macOS · Drop-down terminal</h3>
+      <p>A real drop-down window with a configurable global hotkey. Summon it over any app, choose its screen edge, size and screen, then dismiss it with the hotkey or autohide.</p>
+      <span class="badge badge-green">Global hotkey · drop-down</span>
+    </div>
+    <div class="qt-card">
+      <span class="qt-icon"><Icon name="linux" size={18} /></span>
+      <h3>Linux · In-app Quick Terminal</h3>
+      <p>The <code>toggle_quick_terminal</code> action opens a dedicated Quick Terminal window from inside Bloodtty (command palette, menu, or a keybinding you set). It runs the same terminal core with Wayland/X11 + Vulkan.</p>
+      <span class="badge badge-accent">In-app action only in 1.0</span>
+    </div>
+  </div>
+
+  <h2 id="what-it-is">What is Quick Terminal?</h2>
+  <p>Quick Terminal keeps a separate shell session that never disturbs the tabs and splits in your main windows. Use it to check a build, run a git command, or jot down a note without losing your place. It supports the same rendering, themes, fonts, shell integration and modern protocols as every other Bloodtty surface.</p>
+  <p>Because it is a real terminal session, it has its own scrollback, focus handling and working directory. Toggle it from the action <code>toggle_quick_terminal</code> or from the command palette.</p>
+
+  <h2 id="macos">On macOS: drop-down + global hotkey</h2>
+  <ul>
+    <li>Register a global hotkey in <code>quick_terminal_hotkey</code>. Pressing it from any app slides the Quick Terminal in or out.</li>
+    <li>Choose the edge with <code>quick-terminal-position</code>: <code>top</code>, <code>bottom</code>, <code>left</code>, <code>right</code> or <code>center</code>.</li>
+    <li>Pick the display with <code>quick-terminal-screen</code>: <code>main</code>, <code>mouse</code>, or <code>macos-menu-bar</code>.</li>
+    <li>Control size (<code>quick-terminal-size</code>), animation (<code>quick-terminal-animation-duration</code>), and autohide when focus is lost.</li>
+    <li>macOS native appearance, vibrancy/glass, and Spaces behavior (<code>quick-terminal-space-behavior</code>) apply to the drop-down window.</li>
+  </ul>
+  <Callout type="tip" title="A good default hotkey">
+    <p>Try <code>quick_terminal_hotkey = "alt+space"</code> or another chord not claimed by Spotlight or your launcher. Re-save the config to register a changed hotkey.</p>
+  </Callout>
+
+  <h2 id="linux">On Linux: in-app Toggle Quick Terminal</h2>
+  <p>On Linux in 1.0, Quick Terminal opens as an in-app window through the <code>toggle_quick_terminal</code> action. It is not a layer-shell drop-down and there is no system-wide global hotkey; those capabilities are macOS-only in 1.0.</p>
+  <ul>
+    <li>Open the command palette (<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>P</kbd>) and choose <strong>Toggle Quick Terminal</strong>.</li>
+    <li>Or bind a key in <code>[keys]</code>, for example <code>"ctrl+shift+grave" = "toggle_quick_terminal"</code>. The binding works while Bloodtty has focus.</li>
+    <li>It works on both Wayland and X11 sessions with the same wgpu/Vulkan renderer; transparency still depends on your compositor.</li>
+    <li>Window decoration, opacity and fractional scaling follow your desktop environment and Bloodtty's Linux window settings.</li>
+  </ul>
+
+  <h2 id="configuration">Configuration</h2>
+  <CodeBlock title="~/.config/bloodtty/config.toml" lang="toml" code={config} />
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Key</th><th>Values</th><th>Behavior in 1.0</th></tr></thead>
+      <tbody>
+        <tr><td><code>quick_terminal_hotkey</code></td><td>chord string</td><td><strong>macOS:</strong> global shortcut to show/hide the drop-down. <strong>Linux:</strong> no system-wide hotkey.</td></tr>
+        <tr><td><code>quick-terminal-position</code></td><td><code>top</code>, <code>bottom</code>, <code>left</code>, <code>right</code>, <code>center</code></td><td>Drop-down edge/size on macOS; accepted and preserved for Ghostty compatibility, with platform behavior on Linux limited to the in-app window.</td></tr>
+        <tr><td><code>quick-terminal-autohide</code></td><td><code>true</code> / <code>false</code></td><td>Hide the macOS drop-down automatically when focus is lost.</td></tr>
+        <tr><td><code>quick-terminal-screen</code></td><td><code>main</code>, <code>mouse</code>, <code>macos-menu-bar</code></td><td>macOS display selection for the drop-down.</td></tr>
+        <tr><td><code>quick-terminal-size</code></td><td>percent or pixels</td><td>Size of the macOS drop-down, e.g. <code>100%,45%</code> or <code>600px</code>.</td></tr>
+        <tr><td><code>quick-terminal-animation-duration</code></td><td>seconds</td><td>Slide/fade duration; 0 disables animation.</td></tr>
+        <tr><td><code>quick-terminal-space-behavior</code></td><td><code>move</code>, <code>remain</code></td><td>macOS Spaces behavior.</td></tr>
+        <tr><td><code>quick-terminal-keyboard-interactivity</code></td><td><code>none</code>, <code>on-demand</code>, <code>exclusive</code></td><td>Recognized Ghostty option; Ghostty layer-shell specific behavior is not applied in Bloodtty 1.0.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>All eight keys are part of the 211-option Ghostty compatibility set; inspect them in the <a href="/docs/config/reference/#group-terminal">Option Reference</a> or run <code>bloodtty +explain-config --option=quick-terminal-hotkey</code>.</p>
+
+  <h2 id="limitations">Limitations &amp; troubleshooting</h2>
+  <ul>
+    <li><strong>Linux global hotkey:</strong> not available in 1.0. Use the in-app <code>toggle_quick_terminal</code> action or command palette entry.</li>
+    <li><strong>macOS hotkey conflicts:</strong> another app or launcher may already own the chord. Pick a different combination and save the config.</li>
+    <li><strong>Autohide feels aggressive:</strong> set <code>quick-terminal-autohide = false</code> to keep the drop-down visible until you toggle it off.</li>
+    <li><strong>Wrong monitor on macOS:</strong> set <code>quick-terminal-screen = "mouse"</code> to appear on the display under the pointer.</li>
+    <li><strong>Layer-shell keyboard flags:</strong> <code>quick-terminal-keyboard-interactivity</code> is recognized for Ghostty compatibility but has no effect in 1.0.</li>
+  </ul>
+</DocsLayout>
+
+<style>
+  .qt-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: 20px 0 26px;
+  }
+  .qt-card {
+    padding: 18px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+  }
+  .qt-card.featured {
+    border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
+    background: radial-gradient(320px 160px at 100% 0%, var(--accent-soft), transparent 70%), var(--surface);
+  }
+  .qt-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--accent-soft);
+    border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--border));
+    color: var(--accent-bright);
+    margin-bottom: 10px;
+  }
+  .qt-card h3 {
+    margin: 0 0 6px;
+    font-size: 15px;
+    font-weight: 620;
+    color: var(--text);
+  }
+  .qt-card p {
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: var(--text-2);
+    margin-bottom: 10px;
+  }
+  @media (max-width: 760px) {
+    .qt-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

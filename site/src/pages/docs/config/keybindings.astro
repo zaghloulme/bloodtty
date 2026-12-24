@@ -1,0 +1,266 @@
+---
+import DocsLayout from '../../../components/DocsLayout.astro';
+import CodeBlock from '../../../components/CodeBlock.astro';
+import Callout from '../../../components/Callout.astro';
+import Icon from '../../../components/Icon.astro';
+import actionsData from '../../../data/actions.json';
+import { renderDoc, plainText } from '../../../lib/markdown';
+
+const toc = [
+  { id: 'syntax', label: 'Keybinding syntax' },
+  { id: 'configuring', label: 'Configuring keybindings' },
+  { id: 'default-macos', label: 'Default keybindings (macOS)' },
+  { id: 'default-linux', label: 'Default keybindings (Linux)' },
+  { id: 'actions', label: 'Action reference (88)' },
+];
+
+const actions = (actionsData as any[]).map((a) => ({
+  ...a,
+  html: renderDoc(a.doc),
+  plain: plainText(a.doc, 400),
+}));
+const groups = ['Tabs & windows', 'Splits & panes', 'Scrolling & prompts', 'Search', 'Clipboard & selection', 'Font size', 'Key sequences & tables', 'Terminal & debug'];
+const actionsByGroup = groups.map((g) => ({ name: g, items: actions.filter((a) => a.group === g) }));
+
+const macGroups = [
+  { name: 'Tabs', rows: [
+    ['⌘T', 'new_tab'], ['⌘W', 'close_surface'], ['⌥⌘W', 'close_tab:this'], ['⇧⌘W', 'close_window'],
+    ['⌃Tab / ⌃⇧Tab', 'next_tab / previous_tab'], ['⌘1 … ⌘8', 'goto_tab:1 … 8'], ['⌘9', 'last_tab'],
+    ['⌘⇧[ / ⌘⇧]', 'previous_tab / next_tab'],
+  ]},
+  { name: 'Splits & panes', rows: [
+    ['⌘D', 'new_split:right'], ['⇧⌘D', 'new_split:down'], ['⌘[ / ⌘]', 'goto_split:previous / next'],
+    ['⌥⌘↑ ↓ ← →', 'goto_split:up / down / left / right'], ['⌃⌘↑ ↓ ← →', 'resize_split:up / down / left / right,10'],
+    ['⌃⌘=', 'equalize_splits'], ['⇧⌘↩', 'toggle_split_zoom'], ['⌥⌘I', 'inspector:toggle'],
+  ]},
+  { name: 'Window, search & prompts', rows: [
+    ['⌘N', 'new_window'], ['⇧⌘P', 'toggle_command_palette'], ['⌘,', 'open_config:os_open'], ['⇧⌘,', 'reload_config'],
+    ['⌘F', 'start_search'], ['⌘E', 'search_selection'], ['⇧⌘F / Esc', 'end_search'], ['⌘G / ⇧⌘G', 'navigate_search:next / previous'],
+    ['⌘↑ / ⌘↓', 'jump_to_prompt:-1 / 1'], ['⌘K', 'clear_screen'], ['⌃⌘F', 'toggle_fullscreen'], ['⌘Q', 'quit'],
+  ]},
+  { name: 'Fonts & clipboard', rows: [
+    ['⌘= / ⌘+', 'increase_font_size:1'], ['⌘-', 'decrease_font_size:1'], ['⌘0', 'reset_font_size'],
+    ['⌘C', 'copy_to_clipboard:mixed'], ['⌘V', 'paste_from_clipboard'], ['⇧⌘V', 'paste_from_selection'],
+    ['⌥← / ⌥→', 'esc:b / esc:f'],
+  ]},
+];
+
+const linuxGroups = [
+  { name: 'Tabs & windows', rows: [
+    ['Ctrl+Shift+T', 'new_tab'], ['Ctrl+Shift+W', 'close pane'], ['Ctrl+Shift+Q', 'quit'],
+    ['Ctrl+Tab / Ctrl+Shift+Tab', 'next_tab / previous_tab'], ['Alt+1 … Alt+9', 'select tab 1 … 9'],
+    ['Ctrl+Shift+N', 'new_window'], ['Ctrl+Shift+P', 'command palette'], ['Ctrl+,', 'open settings'],
+  ]},
+  { name: 'Splits & panes', rows: [
+    ['Ctrl+Shift+O', 'split right'], ['Ctrl+Shift+E', 'split down'], ['Ctrl+Shift+← ↑ → ↓', 'focus pane left / up / right / down'],
+    ['Ctrl+Shift+Z', 'toggle split zoom'],
+  ]},
+  { name: 'Terminal, search & fonts', rows: [
+    ['Ctrl+Shift+F', 'find'], ['Ctrl+Shift+C', 'copy'], ['Ctrl+Shift+V', 'paste'],
+    ['Ctrl+= / Ctrl+Shift+= / Ctrl++', 'increase font size'], ['Ctrl+-', 'decrease font size'], ['Ctrl+0', 'reset font size'],
+    ['Ctrl+Shift+,', 'reload config'], ['Ctrl+Shift+↑ / ↓', 'jump to previous / next prompt'], ['Ctrl+Shift+K', 'clear scrollback'],
+  ]},
+];
+
+const configExample = `# Native Bloodtty TOML
+[keys]
+"super+d" = "new_split:right"
+"super+shift+d" = "new_split:down"
+"alt+j" = "goto_split:down"
+"super+shift+enter" = "toggle_fullscreen"
+
+# Ghostty-style keybind = chord=action lines are also recognized
+# keybind = ctrl+z=close_surface`;
+---
+
+<DocsLayout title="Keybindings & Actions" description="Customize Bloodtty with Ghostty-compatible chords and actions. Browse default macOS and Linux keymaps and the complete 88-action reference." section="Configuration" toc={toc} editPath="/docs/config/keybindings.astro">
+  <p>Bloodtty supports flexible, Ghostty-compatible keybindings. Chords map to <strong>88 actions</strong>, each action can take parameters, and the same action names work in keybindings, the command palette and <code>bloodtty +list-actions</code>.</p>
+
+  <h2 id="syntax">Keybinding syntax</h2>
+  <p>A chord is a list of modifiers and a key joined with <code>+</code>, and an action may be followed by <code>:parameters</code>:</p>
+  <CodeBlock title="Chord and action shape" lang="text" code={`super+shift+d=new_split:down
+ctrl+shift+tab=previous_tab
+super+ctrl+arrow_left=resize_split:left,10
+super+1=goto_tab:1
+super+equal=equalize_splits`} />
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Modifier / key</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td><code>super</code></td><td><kbd>⌘ Command</kbd> on macOS; the Super key on Linux.</td></tr>
+        <tr><td><code>ctrl</code>, <code>alt</code>, <code>shift</code></td><td>Control, Option/Alt and Shift. Combine modifiers in any order before the key.</td></tr>
+        <tr><td><code>digit_1</code> … <code>digit_9</code>, <code>1</code> … <code>9</code></td><td>Number row keys.</td></tr>
+        <tr><td><code>arrow_left</code>, <code>arrow_right</code>, <code>arrow_up</code>, <code>arrow_down</code></td><td>Arrow keys (short forms are accepted by the parser).</td></tr>
+        <tr><td><code>escape</code>, <code>enter</code>, <code>tab</code>, <code>space</code>, <code>backspace</code>, <code>home</code>, <code>end</code>, <code>page_up</code>, <code>page_down</code></td><td>Named navigation and editing keys.</td></tr>
+        <tr><td><code>=</code>, <code>+</code>, <code>-</code>, <code>,</code>, <code>[</code>, <code>]</code></td><td>Punctuation keys; words such as <code>plus</code>, <code>minus</code>, <code>comma</code>, <code>equal</code> are accepted too.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Special action families include <code>ignore</code> (consume the chord), <code>unbind</code> (remove an existing binding), key sequences, and key tables (<code>activate_key_table</code>, <code>activate_key_table_once</code>, <code>deactivate_key_table</code>, <code>deactivate_all_key_tables</code>). See the <a href="#actions">action reference</a> for every parameter and behavior.</p>
+
+  <h2 id="configuring">Configuring keybindings</h2>
+  <p>Add bindings under a <code>[keys]</code> table in <code>config.toml</code>. Bindings you define override defaults with the same chord; bind an action to <code>unbind</code> to remove a default. Ghostty-style <code>keybind = chord=action</code> values are also recognized for compatibility and import.</p>
+  <CodeBlock title="~/.config/bloodtty/config.toml" lang="toml" code={configExample} />
+  <p>Inspect what is active on your machine at any time:</p>
+  <CodeBlock title="Inspect keybindings and actions" lang="sh" code={`bloodtty +list-keybinds
+bloodtty +list-keybinds --default
+bloodtty +list-keybinds --config ~/.config/bloodtty/config.toml
+bloodtty +list-actions
+bloodtty +list-actions --docs
+bloodtty +explain-config --keybind new_split`} />
+  <Callout type="tip" title="Command palette knows every binding">
+    <p>Press <kbd>⌘</kbd><kbd>⇧</kbd><kbd>P</kbd> on macOS or <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>P</kbd> on Linux to search commands, actions and themes. The palette shows the shortcut currently bound to each action, so custom bindings show up immediately after reload.</p>
+  </Callout>
+
+  <h2 id="default-macos">Default keybindings (macOS)</h2>
+  <p>macOS ships <strong>93 default bindings</strong> modeled on native Mac conventions and Ghostty's defaults. The most used ones:</p>
+  <div class="kb-defaults">
+    {macGroups.map((g) => (
+      <div class="kb-card">
+        <h3><Icon name="command" size={14} /> {g.name}</h3>
+        <div class="table-wrap" style="margin:0;border:none;border-radius:0;background:transparent;">
+          <table class="kb-table">
+            <tbody>
+              {g.rows.map(([keys, action]) => (
+                <tr><td><span class="keys">{keys.split(' / ').map((part, i) => <><kbd>{part}</kbd>{i < keys.split(' / ').length - 1 ? <span style="color:var(--faint);">/</span> : null}</>)}</span></td><td><code>{action}</code></td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    ))}
+  </div>
+
+  <h2 id="default-linux">Default keybindings (Linux)</h2>
+  <p>Linux uses terminal-friendly <kbd>Ctrl</kbd><kbd>Shift</kbd> shortcuts for tabs, panes and clipboard so shell control keys stay free:</p>
+  <div class="kb-defaults">
+    {linuxGroups.map((g) => (
+      <div class="kb-card">
+        <h3><Icon name="linux" size={14} /> {g.name}</h3>
+        <div class="table-wrap" style="margin:0;border:none;border-radius:0;background:transparent;">
+          <table class="kb-table">
+            <tbody>
+              {g.rows.map(([keys, action]) => (
+                <tr><td><span class="keys">{keys.split(' / ').map((part, i) => <><kbd>{part}</kbd>{i < keys.split(' / ').length - 1 ? <span style="color:var(--faint);">/</span> : null}</>)}</span></td><td><code>{action}</code></td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    ))}
+  </div>
+  <p>Run <code>bloodtty +list-keybinds --default</code> on your platform for the authoritative full list, including less common bindings such as find-next/previous and text editing shortcuts.</p>
+
+  <h2 id="actions">Action reference (88)</h2>
+  <p>These are the 88 actions recognized by Bloodtty, matching Ghostty's action set. Each entry links directly to its anchor; <code>+list-actions --docs</code> prints the same reference in your terminal. Host-specific actions are accepted everywhere; their effect depends on the platform and desktop environment.</p>
+  <div class="kb-filters">
+    <label class="sr-only" for="action-filter">Filter actions</label>
+    <input id="action-filter" type="search" placeholder="Filter 88 actions — try “split”, “clipboard”, “font”…" autocomplete="off" spellcheck="false" data-action-filter />
+    <span class="badge" data-action-count style="align-self:center;">88 actions</span>
+  </div>
+  <div data-action-list>
+    {actionsByGroup.map((group) => (
+      <section class="action-group" data-action-group>
+        <h3>{group.name} <span class="n">· {group.items.length}</span></h3>
+        {group.items.map((a) => (
+          <div class="action-item" id={`action-${a.key}`} data-action data-search={`${a.key} ${a.plain.toLowerCase()}`}>
+            <code class="action-name">{a.key}</code>
+            <div class="action-doc" set:html={a.html} />
+          </div>
+        ))}
+      </section>
+    ))}
+  </div>
+  <div class="ref-empty" data-action-empty>No actions match that search. Try a broader term like <code>split</code>, <code>font</code>, or <code>copy</code>.</div>
+  <Callout type="note" title="Need the upstream option docs?">
+    <p>Keybindings are configured with the <a href="/docs/config/reference/#option-keybind"><code>keybind</code> option</a>; key remapping lives under <a href="/docs/config/reference/#option-key-remap"><code>key-remap</code></a>. The <a href="/docs/config/reference/">Option Reference</a> documents all 211 options.</p>
+  </Callout>
+</DocsLayout>
+
+<style>
+  .kb-defaults {
+    display: grid;
+    gap: 12px;
+    margin: 18px 0 24px;
+  }
+  .kb-card {
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .kb-card h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .kb-card h3 :global(svg) {
+    color: var(--accent-bright);
+  }
+  .kb-card table {
+    font-size: 13px;
+  }
+  .kb-card td {
+    padding: 8px 14px !important;
+  }
+  .kb-card td:first-child {
+    width: 42%;
+  }
+  .kb-card td:last-child code {
+    font-size: 12px;
+    white-space: normal;
+  }
+</style>
+
+<script is:inline>
+  (function () {
+    var input = document.querySelector('[data-action-filter]');
+    var list = document.querySelector('[data-action-list]');
+    var count = document.querySelector('[data-action-count]');
+    var empty = document.querySelector('[data-action-empty]');
+    if (!input || !list) return;
+    var items = Array.prototype.slice.call(list.querySelectorAll('[data-action]'));
+    var groups = Array.prototype.slice.call(list.querySelectorAll('[data-action-group]'));
+    function apply() {
+      var q = input.value.trim().toLowerCase();
+      var tokens = q.split(/\s+/).filter(Boolean);
+      var shown = 0;
+      items.forEach(function (item) {
+        var hay = item.getAttribute('data-search');
+        var ok = tokens.every(function (t) { return hay.indexOf(t) !== -1; });
+        item.hidden = !ok;
+        if (ok) shown++;
+      });
+      groups.forEach(function (g) {
+        var any = g.querySelector('[data-action]:not([hidden])');
+        g.hidden = !any;
+      });
+      if (count) count.textContent = q ? shown + ' of 88 actions' : '88 actions';
+      if (empty) empty.classList.toggle('is-visible', shown === 0);
+    }
+    input.addEventListener('input', apply);
+    // Open and highlight an action from the URL hash
+    function fromHash() {
+      var m = /^#action-(.+)$/.exec(location.hash || '');
+      if (!m) return;
+      var target = document.getElementById('action-' + m[1]);
+      if (!target) return;
+      if (target.hidden) {
+        input.value = '';
+        apply();
+      }
+      target.scrollIntoView({ block: 'center' });
+    }
+    window.addEventListener('hashchange', fromHash);
+  })();
+</script>

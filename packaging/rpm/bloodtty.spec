@@ -1,5 +1,5 @@
 %global debug_package %{nil}
-%{!?bloodtty_version:%global bloodtty_version 0.1.0}
+%{!?bloodtty_version:%global bloodtty_version 1.0.0}
 
 Name:           bloodtty
 Version:        %{bloodtty_version}
@@ -83,5 +83,5 @@ cp -R share/icons/hicolor/. %{buildroot}%{_datadir}/icons/hicolor/
 %doc README.md THIRD_PARTY_NOTICES.md licenses
 
 %changelog
-* Thu Dec 24 2026 Zaghloul <https://github.com/zaghloulme> - 0.1.0-1
+* Thu Dec 24 2026 Zaghloul <https://github.com/zaghloulme> - 1.0.0-1
 - Initial Bloodtty Linux RPM package

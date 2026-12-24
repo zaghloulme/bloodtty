@@ -47,6 +47,7 @@ priv shareable extern service BtMacSys {
 
 priv shareable extern service BtUpdateSys {
     fn check_for_updates() -> i32 = "bt_mac_check_for_updates"
+    fn check_for_updates_quiet() -> i32 = "bt_mac_check_for_updates_quiet"
 }
 
 priv struct DmApp {
@@ -1754,6 +1755,8 @@ priv const bt_UI_EV_MENU: u32 = 20u32
 priv const bt_UI_EV_APPLE: u32 = 21u32
 priv const bt_APPLE_TEXT_CAP: u64 = 8192u64
 priv const bt_STATE_AUTOSAVE_NS: u64 = 10_000_000_000u64
+priv const bt_UPDATE_CHECK_INTERVAL_NS: u64 = 86_400_000_000_000u64
+priv const bt_UPDATE_CHECK_DELAY_NS: u64 = 8_000_000_000u64
 priv const bt_STATE_REL_PATH: str = "Library/Application Support/com.anomaly.bloodtty/state.toml"
 priv const bt_QUICK_HOTKEY_ID: u64 = 1u64
 priv const bt_CONFIG_POLL_NS: u64 = 500_000_000u64
@@ -1917,6 +1920,7 @@ priv struct BtApp {
     secure_input_manual: bool = false,
     secure_input_active: bool = false,
     last_state_save_ns: u64 = 0u64,
+    last_update_check_ns: u64 = 0u64,
     inline_locals: Vec<BtInlineLocal>,
     ev_buf: buf<ui.engine.HostEvent>,
     rx_buf: std.bytes.Bytes,
@@ -2252,7 +2256,7 @@ priv fn bt_state_path(home: str) -> str {
     cio_join_rel(home, bt_STATE_REL_PATH, '/')
 }
 
-priv fn bt_state_remove(home: str) needs { std.sys.Fs } {
+priv fn bt_state_remove(home: str) needs { std.sys.Fs, std.Log } {
     let path: str = bt_state_path(home)
     if path.is_empty() {
         return
@@ -2260,7 +2264,9 @@ priv fn bt_state_remove(home: str) needs { std.sys.Fs } {
     try {
         std.sys.Fs.remove(path)?
     } catch {
-        std.sys.IoError { .. } => {}
+        std.sys.IoError { .. } => {
+            std.Log.log(.Debug, "bloodtty", "state file removal skipped", [])
+        }
     }
 }
 
@@ -2517,7 +2523,7 @@ priv fn bt_state_build_ws(saved: BtStateWindow, home: str) -> Option<(LyWorkspac
     let ti: u64 = 0u64
     while ti < saved.tabs.len() && ti < 64u64 {
         let tab_saved: BtStateTab = saved.tabs[ti].clone()
-        let parsed: Option<(Vec<LyNode>, u64)> = bt_state_parse_tree(mut ws, tab_saved.tree.clone())
+        let parsed: Option<(Vec<LyNode>, u64)> = bt_state_parse_tree(mut ws, tab_saved.tree)
         let .Some(parsed_pair) = move parsed else {
             return .None
         }
@@ -2859,6 +2865,13 @@ priv fn bt_secure_input_shutdown() needs { BtMacSys } {
         return
     }
     let _ = BtMacSys.set_secure_input(0i32)
+}
+
+priv fn bt_auto_update_on(cfg: BtConfig) -> bool {
+    match cfg_ghostty_get(cfg, "auto-update") {
+        .Some(v) => !v.trim().eq_ignore_ascii_case("off"),
+        .None => true,
+    }
 }
 
 priv fn bt_state_policy(cfg: BtConfig) -> str {
@@ -4462,7 +4475,7 @@ priv fn bt_open_window_ex(
         if std.f32.is_finite(rw.h) && rw.h >= 10.0 {
             win_h = rw.h
         }
-        match bt_state_build_ws(rw, app.home.clone()) {
+        match bt_state_build_ws(rw, app.home) {
             .Some(pair) => restore_ws_opt = .Some(pair),
             .None => {}
         }
@@ -7073,6 +7086,15 @@ priv fn bt_handle_msg(
             bt_persist_field(mut app, win_id, "bell_haptic", raw, false, now_ns)
             bt_apply_config_all(mut app, mux, now_ns, false)
         }
+        .ToggleAutoUpdate => {
+            let next_on: bool = !bt_auto_update_on(app.cfg)
+            let raw: str = if next_on { "check" } else { "off" }
+            bt_persist_field(mut app, win_id, "auto-update", raw, true, now_ns)
+            bt_apply_config_all(mut app, mux, now_ns, false)
+            if next_on {
+                app.last_update_check_ns = now_ns
+            }
+        }
         .PickFontPreset(idx) => {
             if idx < BT_FONT_PRESETS.len() {
                 let fam: str = BT_FONT_PRESETS[idx].clone()
@@ -8952,6 +8974,11 @@ priv fn bt_run_app_inner(
     let now0: u64 = std.sys.Clock.now()
     app.last_cfg_poll_ns = now0
     app.last_state_save_ns = now0
+    if bt_auto_update_on(app.cfg) {
+        app.last_update_check_ns = now0.saturating_sub(bt_UPDATE_CHECK_INTERVAL_NS).saturating_add(bt_UPDATE_CHECK_DELAY_NS)
+    } else {
+        app.last_update_check_ns = now0
+    }
     app.last_theme_poll_ns = now0
     app.last_system_probe_ns = now0
     let (initial_dark, initial_portal): (bool, Option<bool>) = bt_system_dark_query(.None, true)
@@ -9074,6 +9101,10 @@ priv fn bt_run_app_inner(
                 app.system_dark = next_dark
                 bt_apply_config_all(mut app, mux, post_ns, false)
             }
+        }
+        if !app.is_demo && !app.is_headless && std.os.target() is .MacOs && bt_auto_update_on(app.cfg) && dm_elapsed_ns(app.last_update_check_ns, post_ns) >= bt_UPDATE_CHECK_INTERVAL_NS {
+            app.last_update_check_ns = post_ns
+            let _ = BtUpdateSys.check_for_updates_quiet()
         }
         if !app.cfg_store.path.is_empty() && dm_elapsed_ns(app.last_cfg_poll_ns, post_ns) >= bt_CONFIG_POLL_NS {
             app.last_cfg_poll_ns = post_ns

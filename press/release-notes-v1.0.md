@@ -21,12 +21,12 @@ installers.
 
 - **Native on both platforms.** AppKit + Metal on macOS with native menus,
   vibrancy/glass, IME, accessibility, notifications, Quick Terminal, AppleScript
-  and Shortcuts integration, Quick Look, window restore, and Secure Keyboard
-  Entry. Wayland + X11 on Linux via wgpu/Vulkan, with custom titlebar/tabs,
-  D-Bus notifications, xdg-open/reveal, accessibility, fractional scaling, and
-  Quick Terminal on supported Wayland compositors.
+  automation (usable from Shortcuts), Quick Look, window restore, and Secure
+  Keyboard Entry. Wayland + X11 on Linux via wgpu/Vulkan, with custom
+  titlebar/tabs, D-Bus notifications, xdg-open/reveal, text input, and
+  fractional scaling.
 - **Ghostty compatibility.** 211 Ghostty config keys accepted, validated,
-  imported, and hot-reloaded; 42 built-in themes plus Ghostty theme files; 88
+  imported, and hot-reloaded; 350 bundled themes plus Ghostty theme files; 88
   Ghostty-compatible actions and default macOS/Linux keymaps. TOML config with
   live reload and a comment-preserving Settings editor.
 - **Built for daily terminal work.** Multiple windows, tabs, horizontal and
@@ -45,8 +45,9 @@ installers.
   with a pure-Blood API, an optional local PTY `Session`, and a C ABI library
   with a generated header. It depends only on `vt`, `pty`, and `std`.
 - **Full distribution and updates.** Notarized macOS DMG/ZIP, Homebrew cask, and
-  Sparkle 2 auto-updates with an EdDSA-signed appcast; signed apt repository,
-  AppImage, Flatpak (Flathub), signed RPM repository / COPR, and AUR on Linux.
+  automatic update checks via a Sparkle 2-compatible EdDSA-signed appcast
+  (opt-out in Settings); signed apt repository, AppImage, Flatpak (Flathub),
+  signed RPM repository / COPR, and AUR on Linux.
 - **Private by default.** No analytics, telemetry, or crash reporting. Update
   checks are on by default against the official release feeds and can be turned
   off in Settings.
@@ -75,20 +76,20 @@ installers.
 - Native IME, accessibility, and notifications.
 - Quick Terminal: a drop-down terminal with configurable position, size, screen,
   and autohide.
-- AppleScript and Shortcuts integration, Quick Look preview, window state
+- AppleScript automation (usable from Shortcuts), Quick Look preview, window state
   restore, and Secure Keyboard Entry with automatic secure input.
 - File and URL opening, including Finder reveal for local file links.
-- Sparkle 2 auto-updates with an EdDSA-signed appcast.
+- Sparkle 2-compatible EdDSA-signed appcast with automatic update checks (opt-out in Settings).
 
 ### Native Linux
 
 - Native Wayland and X11 clients rendered through wgpu/Vulkan, using
   FreeType/HarfBuzz/Fontconfig for text.
-- Custom titlebar and tabs, xdg-open and reveal, D-Bus notifications,
-  accessibility, and fractional scaling.
-- Quick Terminal on supported Wayland compositors that provide layer-shell and
-  global shortcuts. X11 and GNOME limitations are documented; transparency
-  depends on the compositor.
+- Custom titlebar and tabs, xdg-open and reveal, D-Bus notifications, text
+  input, and fractional scaling.
+- Quick Terminal's layer-shell drop-down and global hotkey are macOS-only in
+  1.0; on Linux the Toggle Quick Terminal action opens an in-app window.
+  Transparency depends on the compositor.
 - Official builds are x86_64 and bundle the official wgpu-native v29.0.1.1
   `libwgpu_native.so`. Runtime requirements: a working Vulkan driver (for
   example `mesa-vulkan-drivers`) and the desktop libraries declared by the
@@ -126,14 +127,14 @@ installers.
 - 211 Ghostty config keys accepted, validated, imported, and hot-reloaded;
   edited files reload live, and the Settings dialog edits the same file while
   preserving comments.
-- 42 built-in themes plus Ghostty theme files (hundreds of themes available in
+- 350 bundled themes plus Ghostty theme files (hundreds of themes available in
   the browser when Ghostty themes are present), custom themes, live light/dark
   switching, and `--light` / `--dark` overrides for one launch.
 - Fonts, ligatures, and OpenType features; padding, cursor, scrollback,
   keybindings, and window decorations.
 - Command palette, theme browser, and inspector drawer.
 - Some Ghostty-only host features (custom shaders, background images,
-  AppleScript/Shortcuts on non-macOS, GTK-specific settings) are recognized in
+  AppleScript automation on non-macOS, GTK-specific settings) are recognized in
   config but not applied.
 
 ### Terminal protocols
@@ -263,7 +264,7 @@ you install one of those from a browser, click **Done** (not Move to Trash) when
 macOS reports that Bloodtty was not opened, then approve it in **System Settings
 → Privacy & Security → Open Anyway** once.
 
-**Auto-updates:** macOS builds use Sparkle 2 with an EdDSA-signed appcast
+**Auto-updates:** macOS builds check an EdDSA-signed Sparkle 2-compatible appcast
 (`bloodtty.org/appcast.xml`). Update checks are on by default and can be turned
 off in Settings.
 
@@ -385,7 +386,7 @@ Homebrew cask).
   Development and pre-notarization builds are ad-hoc signed and clearly marked;
   manual browser installs of those builds need the standard **Open Anyway**
   approval. Homebrew casks are published only for notarized releases.
-- **Updates:** Sparkle 2 with an EdDSA-signed `appcast.xml`. The public key is
+- **Updates:** a Sparkle 2-compatible EdDSA-signed `appcast.xml`. The public key is
   distributed in the app and at `bloodtty.org/appcast.xml`; the private key is
   stored only in GitHub Actions secrets.
 - **Verification:** `SHA256SUMS.txt` covers every release asset. Verify with:
@@ -459,7 +460,7 @@ Homebrew cask).
   continue to load. Back up `config.toml`, quit 0.1.0, install 1.0.0 through your
   preferred channel, and run `bloodtty +validate-config` to review any warnings.
 - **macOS packaging change:** 1.0.0 introduces notarized release builds, the
-  Homebrew cask, and Sparkle 2 updates. If you are replacing a pre-notarization
+  Homebrew cask, and signed appcast update checks. If you are replacing a pre-notarization
   or ad-hoc build, install the 1.0.0 release through the DMG, Homebrew, or the
   install script and remove the old app. A manually downloaded pre-notarization
   build may still require **Open Anyway** once.
@@ -486,10 +487,10 @@ Homebrew cask).
   packages are signed with the Bloodtty archive GPG key.
 - **Transparency/glass:** native on macOS; on Linux, compositor transparency
   depends on the Wayland/X11 compositor.
-- **Quick Terminal on Linux:** requires a Wayland compositor supporting
-  layer-shell and global shortcuts. X11 and GNOME limitations are documented.
+- **Quick Terminal on Linux:** the layer-shell drop-down and global hotkey are
+  macOS-only in 1.0; Linux supports the in-app Toggle Quick Terminal action.
 - **Ghostty-only host features:** custom shaders, background images,
-  AppleScript/Shortcuts on non-macOS, and GTK-specific settings are recognized
+  AppleScript automation on non-macOS, and GTK-specific settings are recognized
   in config but not applied.
 - **SSH:** `+ssh` wraps the system `ssh` client; it does not replace SSH config
   or authentication. Its multiplexing layer is POSIX-only.

@@ -1,0 +1,88 @@
+---
+import DocsLayout from '../../../components/DocsLayout.astro';
+import Callout from '../../../components/Callout.astro';
+import CodeBlock from '../../../components/CodeBlock.astro';
+
+const toc = [
+  { id: 'quick-start', label: 'Quick start' },
+  { id: 'how-it-works', label: 'How the wrapper works' },
+  { id: 'flags', label: 'Flags & mux persistence' },
+  { id: 'cache', label: 'Destination cache' },
+  { id: 'config', label: 'Configuration' },
+  { id: 'security', label: 'Security notes' },
+];
+
+const usage = `# Wrap ssh with xterm-bloodtty terminfo and clipboard support
+bloodtty +ssh -- my-server
+bloodtty +ssh -- -p 2222 user@example.com
+
+# Opt-in persistent mux session
+bloodtty +ssh --mux -- prod
+
+# Forward extra environment variables and verify the remote setup
+bloodtty +ssh --remote-env TERM_PROGRAM --check -- prod
+
+# Plain ssh always keeps working
+ssh my-server`;
+const cache = `bloodtty +ssh-cache --add=prod.example.com
+bloodtty +ssh-cache --remove=old.example.com
+bloodtty +ssh-cache --prune=30d
+bloodtty +ssh-cache --clear
+bloodtty +ssh-cache`;
+const config = `# ~/.config/bloodtty/config.toml
+shell_integration = "detect"
+shell_integration_features = "cursor,sudo,title,ssh-env,ssh-terminfo,path"`;
+---
+
+<DocsLayout title="SSH" description="Bloodtty +ssh wraps your system SSH client with xterm-bloodtty terminfo, OSC 52 clipboard forwarding, environment forwarding, optional mux persistence and a destination cache." section="Features" toc={toc} editPath="/docs/features/ssh.astro">
+  <p>Remote shells are where terminal compatibility matters most. <code>bloodtty +ssh</code> is a thin wrapper around your system <code>ssh</code> client that carries Bloodtty's terminal capabilities with you — without replacing SSH, your config, or your keys.</p>
+
+  <h2 id="quick-start">Quick start</h2>
+  <CodeBlock title="Using bloodtty +ssh" lang="sh" code={usage} />
+  <p>Everything after <code>--</code> is passed to the system <code>ssh</code> client. Your <code>~/.ssh/config</code> hosts, ProxyJump, agent forwarding and flags work exactly as they do with plain <code>ssh</code>.</p>
+
+  <h2 id="how-it-works">How the wrapper works</h2>
+  <ol class="doc-steps">
+    <li><strong>Terminfo:</strong> Bloodtty provides an <code>xterm-bloodtty</code> terminfo entry describing its capabilities, and installs it on the remote host when needed so full-screen apps get the right feature set.</li>
+    <li><strong>Clipboard over SSH:</strong> the terminfo entry advertises the <code>Ms</code> capability, so remote programs can copy through OSC 52 using Bloodtty's clipboard policy (<code>clipboard-write</code>, <code>clipboard-read</code>).</li>
+    <li><strong>Environment forwarding:</strong> the wrapper forwards the environment needed by remote tools and shell integration, including <code>TERM</code> and optional variables requested with <code>--remote-env</code>.</li>
+    <li><strong>Mux persistence (opt-in):</strong> <code>--mux</code> places the remote session inside a persistent multiplexer so a dropped connection doesn't kill your work. <code>--persist</code> and <code>--mux-exit</code> control attach/cleanup behavior.</li>
+    <li><strong>Verification:</strong> <code>--check</code> checks that the remote terminfo/environment setup is in place and reports what it finds.</li>
+  </ol>
+
+  <h2 id="flags">Flags &amp; mux persistence</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Flag</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><code>--mux</code></td><td>Keep the remote session inside a persistent multiplexer and reattach on reconnect.</td></tr>
+        <tr><td><code>--persist</code></td><td>Keep the multiplexer session alive after disconnect so a later <code>+ssh --mux</code> can reattach.</td></tr>
+        <tr><td><code>--mux-exit</code></td><td>End the remote multiplexer session when the client exits.</td></tr>
+        <tr><td><code>--remote-env VAR</code></td><td>Forward an additional environment variable to the remote session. Repeatable.</td></tr>
+        <tr><td><code>--check</code></td><td>Run connection and terminfo/environment checks, then report results.</td></tr>
+        <tr><td><code>--</code></td><td>Marks the beginning of arguments passed to <code>ssh</code>.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Run <code>bloodtty +ssh --help</code> for the authoritative flag list accepted by your installed version.</p>
+
+  <h2 id="cache">Destination cache</h2>
+  <p>To avoid repeating remote capability setup on every connection, <code>+ssh</code> records destinations that already have the terminfo entry installed. Manage that cache with <code>+ssh-cache</code>:</p>
+  <CodeBlock title="Destination cache management" lang="sh" code={cache} />
+  <p>Clearing or pruning is safe: the next connection re-installs capabilities if needed. This cache only stores destination host names and setup metadata, never credentials or session contents.</p>
+
+  <h2 id="config">Configuration</h2>
+  <CodeBlock title="Shell integration features for SSH" lang="toml" code={config} />
+  <ul>
+    <li><code>ssh-env</code> forwards integration-related environment variables.</li>
+    <li><code>ssh-terminfo</code> allows installing the <code>xterm-bloodtty</code> terminfo entry on remote hosts.</li>
+    <li>Clipboard access remains governed by <code>clipboard-read</code> / <code>clipboard-write</code> — remote programs do not get silent clipboard access when your policy says <code>ask</code> or <code>deny</code>.</li>
+  </ul>
+  <p>Plain <code>ssh</code> continues to work normally in Bloodtty. <code>+ssh</code> is an enhancement, never a requirement.</p>
+
+  <h2 id="security">Security notes</h2>
+  <Callout type="warn" title="Terminfo installation touches the remote host">
+    <p>Installing a terminfo entry writes a small file under the remote user's terminfo directory. If you connect to untrusted hosts or prefer not to modify them, disable <code>ssh-terminfo</code> or use plain <code>ssh</code>. Review the wrapper with <code>bloodtty +explain-config --option=shell-integration-features</code> and inspect what <code>--check</code> reports before enabling it broadly.</p>
+  </Callout>
+  <p>SSH keys, passphrases and host keys are handled by your system SSH client and agent; Bloodtty does not store them. Bloodtty's remote websocket mode (<code>--ws</code>) is separate from <code>+ssh</code> and requires explicit opt-in for insecure or private addresses. See <a href="/docs/features/security/">Security</a>.</p>
+</DocsLayout>

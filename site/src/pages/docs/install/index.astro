@@ -1,11 +1,11 @@
 ---
-import DocsLayout from '../../components/DocsLayout.astro';
-import Callout from '../../components/Callout.astro';
-import CodeBlock from '../../components/CodeBlock.astro';
+import DocsLayout from '../../../components/DocsLayout.astro';
+import Callout from '../../../components/Callout.astro';
+import CodeBlock from '../../../components/CodeBlock.astro';
 import {
   SITE, DMG_URL, ZIP_URL, APPIMAGE_URL, BREW_CMD, INSTALL_CMD, UNINSTALL_CMD,
   APT_KEY_CMD, APT_REPO_LINE, APT_REPO_CMD, APT_INSTALL_CMD,
-} from '../../data/site';
+} from '../../../data/site';
 
 const toc = [
   { id: 'macos', label: 'macOS' },
@@ -40,7 +40,7 @@ shasum -a 256 -c SHA256SUMS.txt`;
 
 <DocsLayout title="Binaries & Packages" description="Install Bloodtty on macOS 15+ and Linux x86_64 using official binaries, install scripts, package managers, or the signed v1.0 distribution channels." section="Install" toc={toc} editPath="/docs/install/index.astro">
   <Callout type="note" title="v1.0 distribution">
-    <p>Bloodtty <strong>1.0.0</strong> is the launch target. The install script, DMG/zip, Homebrew cask, signed apt repository, AppImage, Flatpak (Flathub), RPM/COPR and AUR packages are the v1.0 distribution and go live with the 1.0 repositories. Release archives and <code>SHA256SUMS.txt</code> are published on <a href={SITE.releases} target="_blank" rel="noopener noreferrer">GitHub Releases</a>.</p>
+    <p>Bloodtty <strong>1.0.0</strong> is the current release. The install script, DMG/zip, Homebrew cask (once notarized), AppImage, signed apt/RPM/Flatpak repositories (once signing credentials are configured), and AUR packages are part of the v1.0 distribution. Release archives and <code>SHA256SUMS.txt</code> are published on <a href={SITE.releases} target="_blank" rel="noopener noreferrer">GitHub Releases</a>.</p>
   </Callout>
 
   <h2 id="macos">macOS</h2>
@@ -62,7 +62,7 @@ shasum -a 256 -c SHA256SUMS.txt`;
   <Callout type="warn" title="If a pre-notarization build is blocked">
     <p>Click <strong>Done</strong> (not Move to Trash), then open <strong>System Settings → Privacy &amp; Security</strong> and choose <strong>Open Anyway</strong>. The install script avoids this by downloading over <code>curl</code> after verifying the checksum.</p>
   </Callout>
-  <p>Auto-updates on macOS use Sparkle 2 with an EdDSA-signed appcast. Update checks can be disabled in Settings.</p>
+  <p>Update checks on macOS use a Sparkle 2-compatible EdDSA-signed appcast and are enabled by default. <strong>Settings → Updates</strong> can disable them (or set <code>auto-update = "off"</code>); when an update is found, Bloodtty opens the signed release download. A manual <strong>Check for Updates…</strong> action is also available.</p>
 
   <h2 id="linux">Linux</h2>
   <p>Official Linux builds target <strong>x86_64</strong> on Wayland or X11. The bundled <code>libwgpu_native.so</code> is the official wgpu-native v29.0.1.1 release library.</p>
@@ -99,7 +99,7 @@ shasum -a 256 -c SHA256SUMS.txt`;
   <ul>
     <li>A working <strong>Vulkan driver</strong> — for example <code>mesa-vulkan-drivers</code> for Intel/AMD integrated graphics or CPU rendering (lavapipe).</li>
     <li>Common desktop libraries: <code>libwayland-client0</code>, <code>libxkbcommon0</code>, <code>libxcb1</code>, <code>libfontconfig1</code>, <code>libfreetype6</code>, <code>libharfbuzz0b</code>, <code>libvulkan1</code>. The <code>.deb</code> and RPM packages declare these as dependencies.</li>
-    <li>For Wayland: a compositor with <code>xdg-shell</code>; Quick Terminal additionally needs layer-shell and global shortcut support.</li>
+    <li>For Wayland: a compositor with <code>xdg-shell</code>. The Quick Terminal drop-down and global hotkey are macOS-only in 1.0; on Linux, Toggle Quick Terminal opens an in-app window.</li>
     <li>X11 is supported as a first-class fallback. See <a href="/docs/linux/">Linux notes</a> for compositor details.</li>
   </ul>
 
@@ -110,5 +110,5 @@ shasum -a 256 -c SHA256SUMS.txt`;
 
   <h2>Verify your download</h2>
   <CodeBlock title="Verify checksums" lang="sh" code={verifyCmd} />
-  <p>Read the <a href="/code-signing/">code signing policy</a> for details on Developer ID notarization, GPG-signed repositories and Sparkle appcast signing.</p>
+  <p>Read the <a href="/code-signing/">code signing policy</a> for details on Developer ID notarization, GPG-signed repositories and appcast signing.</p>
 </DocsLayout>

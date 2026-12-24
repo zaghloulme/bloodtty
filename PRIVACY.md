@@ -1,10 +1,12 @@
 # Privacy
 
-Bloodtty does not include analytics, telemetry, or crash reporting. It checks
-for updates by default against the official release feeds (Sparkle appcast on
-macOS, apt/Flatpak/AppImage metadata on Linux); you can turn update checks off
-in Settings. It does not transfer information to any other networked system
-unless you explicitly request it.
+Bloodtty does not include analytics, telemetry, or crash reporting. On macOS
+it checks for updates by default against the official signed appcast feed
+(and exposes a manual **Check for Updates…** action); you can turn automatic
+checks off in **Settings → Behavior** or with `auto-update = "off"`. On Linux,
+updates are handled by apt, Flatpak, AppImage metadata, or your package
+manager. It does not transfer information to any other networked system unless
+you explicitly request it.
 
 - Local terminal sessions run the shell you choose and communicate only with
   that shell on your machine.

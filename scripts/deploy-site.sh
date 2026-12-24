@@ -31,7 +31,11 @@ if [[ -z "$WRANGLER" ]]; then
   fi
 fi
 export CLOUDFLARE_ACCOUNT_ID="${CLOUDFLARE_ACCOUNT_ID:-9f64617326dad745f6f5d78618a7501e}"
-export WRANGLER_HIDE_BANNER=1
+if [[ -z "${CLOUDFLARE_API_TOKEN:-}" && -f "$HOME/Library/Preferences/.wrangler/config/default.toml" ]]; then
+  CLOUDFLARE_API_TOKEN="$(sed -nE 's/^oauth_token = "([^"]+)".*/\1/p' "$HOME/Library/Preferences/.wrangler/config/default.toml" | head -n 1)"
+  export CLOUDFLARE_API_TOKEN
+fi
+export WRANGLER_HIDE_BANNER=true
 cd "$ROOT"
 if [[ "$WRANGLER" == npx* ]]; then
   npx --yes wrangler pages deploy site/dist --project-name bloodtty --branch main --commit-dirty=true

@@ -1,0 +1,198 @@
+---
+import DocsLayout from '../../../components/DocsLayout.astro';
+import Callout from '../../../components/Callout.astro';
+import Icon from '../../../components/Icon.astro';
+import optionsData from '../../../data/options.json';
+import { renderDoc, plainText } from '../../../lib/markdown';
+
+const categoryOrder = [
+  'appearance',
+  'fonts',
+  'windows',
+  'terminal',
+  'input',
+  'desktop',
+  'macos',
+  'linux',
+  'config',
+];
+
+const options = (optionsData as any[]).map((o) => ({
+  ...o,
+  html: renderDoc(o.doc),
+  plain: plainText(o.doc, 500),
+}));
+
+const groups = categoryOrder
+  .map((id) => {
+    const items = options.filter((o) => o.group === id);
+    return { id, label: items[0]?.groupLabel ?? id, items };
+  })
+  .filter((g) => g.items.length > 0);
+
+const toc = [
+  { id: 'how-to-read', label: 'How to read this reference' },
+  ...groups.map((g) => ({ id: `group-${g.id}`, label: `${g.label} (${g.items.length})` })),
+];
+---
+
+<DocsLayout title="Option Reference" description="All 211 Ghostty-compatible Bloodtty configuration options with documentation, grouped by topic and searchable in your browser." section="Configuration" toc={toc} editPath="/docs/config/reference.astro">
+  <div class="ref-intro" id="how-to-read">
+    <p>Bloodtty recognizes, validates, imports and round-trips <strong>211 Ghostty options</strong>. This reference is generated from Bloodtty's bundled Ghostty documentation resource (<code>assets/ghostty_docs.jsonl</code>) and grouped by topic for quick scanning.</p>
+    <p>Options can be written in <code>config.toml</code> using Ghostty's hyphenated names or native snake_case aliases. Descriptions below use upstream Ghostty wording; any platform-specific note applies only where Bloodtty supports that platform.</p>
+  </div>
+
+  <Callout type="note" title="Recognized vs. applied">
+    <p>Every option below is accepted and preserved. Those marked <span class="badge badge-warn">Recognized · host-specific</span> (custom shaders, background images, some titlebar and GTK settings) are recognized during import but their host feature is not applied in 1.0. Bloodtty's native defaults start new tabs, splits and windows in <code>~</code> (<code>tab_inherit_cwd = false</code>, <code>split_inherit_cwd = false</code>, <code>window_inherit_cwd = false</code>).</p>
+  </Callout>
+
+  <div class="ref-toolbar" role="search">
+    <div class="ref-search">
+      <Icon name="search" size={16} />
+      <label class="sr-only" for="option-filter">Search configuration options</label>
+      <input id="option-filter" type="search" placeholder="Search 211 options — e.g. font, clipboard, opacity, keybind, quick-terminal…" autocomplete="off" spellcheck="false" data-option-filter />
+      <button type="button" class="ref-clear" data-option-clear hidden>Clear</button>
+    </div>
+    <div class="ref-status">
+      <span data-option-count>Showing 211 of 211 options</span>
+      <span>Tip: add <code>#option-font-size</code> to a URL to jump straight to an option.</span>
+    </div>
+    <div class="ref-jumps" aria-label="Jump to group">
+      {groups.map((g) => (
+        <button type="button" class="ref-jump" data-ref-jump={`group-${g.id}`}>
+          {g.label} <span class="n">{g.items.length}</span>
+        </button>
+      ))}
+    </div>
+  </div>
+
+  <div data-ref-list>
+    {groups.map((group) => (
+      <section class="ref-group" id={`group-${group.id}`} data-ref-group>
+        <div class="ref-group-head">
+          <h2>{group.label}</h2>
+          <span class="n">{group.items.length} options</span>
+        </div>
+        <div class="opt-list">
+          {group.items.map((opt) => (
+            <article
+              class="opt-card"
+              id={`option-${opt.key}`}
+              data-option
+              data-search={`${opt.key} ${opt.groupLabel.toLowerCase()} ${opt.plain.toLowerCase()}`}
+            >
+              <div class="opt-head">
+                <h3 id={`option-${opt.key}-title`}>
+                  <a class="opt-anchor" href={`#option-${opt.key}`} aria-label={`Link to ${opt.key}`}>#</a>
+                  <a href={`#option-${opt.key}`}>{opt.key}</a>
+                </h3>
+                <div class="opt-badges">
+                  <span class="badge badge-accent">Ghostty-compatible</span>
+                  {opt.hostOnly && <span class="badge badge-warn">Recognized · host-specific</span>}
+                </div>
+              </div>
+              <div class="opt-doc" set:html={opt.html} />
+            </article>
+          ))}
+        </div>
+      </section>
+    ))}
+  </div>
+
+  <div class="ref-empty" data-option-empty>
+    <strong style="display:block;color:var(--text);margin-bottom:4px;">No options match that search.</strong>
+    Try a name like <code>font-size</code>, <code>theme</code>, or <code>clipboard-read</code>.
+  </div>
+
+  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:32px;">
+    <a href="/docs/config/" class="btn btn-secondary btn-sm"><Icon name="book" size={14} /> Configuration overview</a>
+    <a href="/docs/config/keybindings/" class="btn btn-secondary btn-sm"><Icon name="key" size={14} /> Keybindings &amp; actions</a>
+    <button type="button" class="btn btn-ghost btn-sm" data-search-open><Icon name="search" size={14} /> Search all docs</button>
+  </div>
+</DocsLayout>
+
+<script is:inline>
+  (function () {
+    var input = document.querySelector('[data-option-filter]');
+    var list = document.querySelector('[data-ref-list]');
+    var count = document.querySelector('[data-option-count]');
+    var empty = document.querySelector('[data-option-empty]');
+    var clear = document.querySelector('[data-option-clear]');
+    if (!input || !list) return;
+    var total = list.querySelectorAll('[data-option]').length;
+    var cards = Array.prototype.slice.call(list.querySelectorAll('[data-option]'));
+    var groups = Array.prototype.slice.call(list.querySelectorAll('[data-ref-group]'));
+
+    function apply() {
+      var q = input.value.trim().toLowerCase();
+      var tokens = q.split(/\s+/).filter(Boolean);
+      var shown = 0;
+      cards.forEach(function (card) {
+        var hay = card.getAttribute('data-search');
+        var ok = tokens.every(function (t) { return hay.indexOf(t) !== -1; });
+        card.hidden = !ok;
+        if (ok) shown++;
+      });
+      groups.forEach(function (group) {
+        var any = group.querySelector('[data-option]:not([hidden])');
+        group.hidden = !any;
+      });
+      if (count) count.textContent = tokens.length ? 'Showing ' + shown + ' of ' + total + ' options' : 'Showing ' + total + ' of ' + total + ' options';
+      if (empty) empty.classList.toggle('is-visible', shown === 0);
+      if (clear) clear.hidden = !q;
+    }
+
+    var timer = null;
+    input.addEventListener('input', function () {
+      clearTimeout(timer);
+      timer = setTimeout(apply, 40);
+    });
+    if (clear) {
+      clear.addEventListener('click', function () {
+        input.value = '';
+        apply();
+        input.focus();
+      });
+    }
+    // "/" focuses search unless typing in an input
+    document.addEventListener('keydown', function (e) {
+      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        var tag = (document.activeElement && document.activeElement.tagName) || '';
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && !document.querySelector('.search-modal:not([hidden])')) {
+          if (isInView(input)) {
+            e.preventDefault();
+            input.focus();
+          }
+        }
+      }
+    });
+    function isInView(el) {
+      var r = el.getBoundingClientRect();
+      return r.top < window.innerHeight && r.bottom > 0;
+    }
+    // Jump chips scroll to group (and clear filter if needed)
+    document.querySelectorAll('[data-ref-jump]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (input.value) { input.value = ''; apply(); }
+        var target = document.getElementById(btn.getAttribute('data-ref-jump'));
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+    // Deep link support
+    function fromHash() {
+      var m = /^#option-(.+)$/.exec(location.hash || '');
+      if (!m) return;
+      var target = document.getElementById('option-' + m[1]);
+      if (!target) return;
+      if (target.hidden) {
+        input.value = '';
+        apply();
+      }
+      target.scrollIntoView({ block: 'start' });
+      target.classList.add('is-flash');
+      setTimeout(function () { target.classList.remove('is-flash'); }, 1800);
+    }
+    window.addEventListener('hashchange', fromHash);
+    fromHash();
+  })();
+</script>

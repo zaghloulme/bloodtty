@@ -1,0 +1,156 @@
+---
+import DocsLayout from '../../../components/DocsLayout.astro';
+import Callout from '../../../components/Callout.astro';
+import CodeBlock from '../../../components/CodeBlock.astro';
+import Icon from '../../../components/Icon.astro';
+import themesData from '../../../data/themes.json';
+
+const toc = [
+  { id: 'built-in-themes', label: 'Built-in themes' },
+  { id: 'listing-themes', label: 'Listing available themes' },
+  { id: 'light-and-dark', label: 'Separate light and dark themes' },
+  { id: 'custom-themes', label: 'Authoring a custom theme' },
+  { id: 'theme-locations', label: 'Theme file locations' },
+  { id: 'example-theme', label: 'Example theme file' },
+];
+
+const custom = `palette = 0=#51576d
+palette = 1=#e78284
+palette = 2=#a6d189
+palette = 3=#e5c890
+palette = 4=#8caaee
+palette = 5=#f4b8e4
+palette = 6=#81c8be
+palette = 7=#a5adce
+palette = 8=#626880
+palette = 9=#e67172
+palette = 10=#8ec772
+palette = 11=#d9ba73
+palette = 12=#7b9ef0
+palette = 13=#f2a4db
+palette = 14=#5abfb5
+palette = 15=#b5bfe2
+background = #303446
+foreground = #c6d0f5
+cursor-color = #f2d5cf
+cursor-text = #c6d0f5
+selection-background = #626880
+selection-foreground = #c6d0f5`;
+const bundle = (themesData as any[]).slice();
+---
+
+<DocsLayout title="Themes" description="Bloodtty ships 350 bundled color themes, reads Ghostty theme files, supports automatic light and dark theme pairing, and lets you author custom themes." section="Configuration" toc={toc} editPath="/docs/config/themes.astro">
+  <p>Bloodtty treats color as a first-class feature. Pick any built-in palette with one line of config, pair a light and dark theme that switch automatically with the system appearance, or drop in theme files from the Ghostty ecosystem.</p>
+
+  <div style="display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 8px;">
+    <a href="/themes/" class="btn btn-primary"><Icon name="palette" size={16} /> Open the theme gallery</a>
+    <a href="/docs/config/reference/#option-theme" class="btn btn-secondary"><Icon name="code" size={15} /> theme option reference</a>
+  </div>
+
+  <h2 id="built-in-themes">350 bundled themes</h2>
+  <p>Bloodtty bundles <strong>350 themes</strong>. The gallery on this site previews 42 of them with complete, real color data from the source, and the app also discovers custom Ghostty theme files. Select any theme with the <code>theme</code> option:</p>
+  <CodeBlock title="~/.config/bloodtty/config.toml" lang="toml" code={`theme = "Tokyo Night"`} />
+  <p>Bloodtty <strong>1.0</strong> ships <strong>350 bundled themes</strong>. The {bundle.length} complete palettes below ({bundle.filter((t) => t.dark).length} dark and {bundle.filter((t) => !t.dark).length} light) are the interactive preview set with full ANSI color data. In addition, Bloodtty discovers Ghostty theme files from your config and installed resource directories, so your own themes work without conversion.</p>
+  <div class="theme-chips">
+    {bundle.map((t) => (
+      <a href={`/themes/#theme-${t.slug}`} class="theme-chip" title={`Preview ${t.name}`}>
+        <span class="tc-dot" style={`--a:${t.bg};--b:${t.ansi[1]};--c:${t.ansi[4]}`}></span>
+        {t.name}
+        <small>{t.dark ? 'dark' : 'light'}</small>
+      </a>
+    ))}
+  </div>
+
+  <h2 id="listing-themes">Listing available themes</h2>
+  <p>Use <code>+list-themes</code> to see built-in and Ghostty-compatible themes found on your machine. Filter by appearance, print file paths, or inspect the colors of a specific theme:</p>
+  <CodeBlock title="Theme CLI commands" lang="sh" code={`bloodtty +list-themes
+bloodtty +list-themes --color dark
+bloodtty +list-themes --color light
+bloodtty +list-themes --path
+bloodtty +list-colors --theme "Blood Dark"
+bloodtty +list-colors --theme "Catppuccin Mocha" --ansi`} />
+
+  <h2 id="light-and-dark">Separate light and dark themes</h2>
+  <p>Give Bloodtty a pair of themes and it follows the system appearance automatically:</p>
+  <CodeBlock title="Automatic light and dark pairing" lang="toml" code={`theme = "light:Blood Light,dark:Blood Dark"
+# or borrow any two built-in or Ghostty theme files
+theme = "light:Catppuccin Latte,dark:Catppuccin Mocha"`} />
+  <p>For a one-off launch, override the configured theme with <code>bloodtty --light</code> or <code>bloodtty --dark</code>. Themes are resolved from the built-in set first and then from theme files on disk. Light/dark pairing is live-reloaded when you save the config.</p>
+
+  <h2 id="custom-themes">Authoring a custom theme</h2>
+  <p>Ghostty theme files are plain <code>key = value</code> files that primarily set color keys. A theme can technically set any configuration key, so only install themes from sources you trust and review the file first.</p>
+  <p>Core keys understood by the theme parser include:</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Key</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><code>background</code> / <code>foreground</code></td><td>Default terminal background and text colors.</td></tr>
+        <tr><td><code>cursor-color</code> / <code>cursor-text</code></td><td>Cursor fill and text under the block cursor.</td></tr>
+        <tr><td><code>selection-background</code> / <code>selection-foreground</code></td><td>Selection colors.</td></tr>
+        <tr><td><code>search-background</code> / <code>search-foreground</code></td><td>Search match highlight colors.</td></tr>
+        <tr><td><code>palette = 0=#rrggbb</code> … <code>15</code></td><td>The 16 ANSI colors, 0–15. Hex colors and color tokens are accepted.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Themes are loaded before user configuration, so any conflicting key in your <code>config.toml</code> overrides the theme. That makes a theme file safe to pair with personal overrides.</p>
+
+  <h2 id="theme-locations">Theme file locations</h2>
+  <p>To reference a theme by name, place the file in one of these directories (Bloodtty checks user directories first):</p>
+  <ul>
+    <li><code>$XDG_CONFIG_HOME/bloodtty/themes/</code> or <code>~/.config/bloodtty/themes/</code></li>
+    <li><code>$XDG_CONFIG_HOME/ghostty/themes/</code> or <code>~/.config/ghostty/themes/</code></li>
+    <li>macOS: <code>~/Library/Application Support/com.mitchellh.ghostty/themes/</code> and <code>~/Library/Application Support/com.anomaly.bloodtty/themes/</code></li>
+    <li>Resource directories: <code>$BLOODTTY_RESOURCES_DIR/themes</code>, <code>$GHOSTTY_RESOURCES_DIR/themes</code>, and system paths such as <code>/usr/share/ghostty/themes</code> or Homebrew's Ghostty share directory if Ghostty is installed.</li>
+  </ul>
+  <p>The filename (without needing an extension) is the theme name. Name matching is case-insensitive.</p>
+
+  <h2 id="example-theme">Example theme file</h2>
+  <p>Save this as <code>~/.config/bloodtty/themes/catppuccin-frappe-custom</code> and select it with <code>theme = "catppuccin-frappe-custom"</code>:</p>
+  <CodeBlock title="~/.config/bloodtty/themes/catppuccin-frappe-custom" lang="ini" code={custom} />
+  <Callout type="tip" title="Preview before you commit">
+    <p>Open the <a href="/themes/">theme gallery</a> to compare built-in palettes side by side, or run <code>bloodtty +list-colors --theme &lt;name&gt;</code> to print the resolved colors. When a theme file is edited, use <kbd>⌘</kbd><kbd>⇧</kbd><kbd>,</kbd> (macOS) or <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>,</kbd> (Linux) to reload.</p>
+  </Callout>
+</DocsLayout>
+
+<style>
+  .theme-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin: 18px 0 8px;
+  }
+  .theme-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 9px 5px 6px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--text-2) !important;
+    font-size: 12.5px !important;
+    font-weight: 540;
+    text-decoration: none !important;
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+  }
+  .theme-chip:hover {
+    border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+    color: var(--text) !important;
+    background: var(--surface-2);
+  }
+  .theme-chip small {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--faint);
+  }
+  .tc-dot {
+    width: 15px;
+    height: 15px;
+    border-radius: 5px;
+    flex: none;
+    background: linear-gradient(135deg, var(--a) 0 48%, var(--b) 48% 76%, var(--c) 76% 100%);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  }
+</style>

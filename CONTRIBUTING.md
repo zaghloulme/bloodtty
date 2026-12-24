@@ -40,28 +40,28 @@ Build and package locally:
 
 ```sh
 # macOS universal app, zip, and DMG
-scripts/package-mac-release.sh --version 0.1.0
+scripts/package-mac-release.sh --version 1.0.0
 
 # macOS development bundle (host architecture)
 scripts/package-mac.sh --dev --unsigned
 
 # Linux x86_64 tar.gz and .deb
-scripts/package-linux.sh --version 0.1.0
+scripts/package-linux.sh --version 1.0.0
 
 ```
 
-The CI workflow in `.github/workflows/build.yml` builds and smoke-tests all
-three platforms for every change. Releases are cut by pushing a `vX.Y.Z` tag;
-the workflow uploads the platform archives and `SHA256SUMS.txt` to the GitHub
-Release.
+The CI workflow in `.github/workflows/build.yml` builds and smoke-tests macOS
+and Linux for every change. Releases are cut by pushing a `vX.Y.Z` tag; the
+workflow uploads the platform archives, AppImage/repository metadata, and
+`SHA256SUMS.txt` to the GitHub Release.
 
 ## Platform notes
 
 - **Core and CLI:** `core/` is platform-neutral Blood. `cli/main.blood` is the
   launcher; on POSIX it replaces itself with the GUI.
 - **macOS:** vendored `pkg/ui` uses AppKit/Metal. The process entry also links
-  `mac_launch_opt.m` (WritingTools/Siri popup suppression) and
-  `bt_quit_posix.c`.
+  `mac_launch_opt.m` (WritingTools/Siri popup suppression), `mac_update.m`
+  (signed appcast update checks), and `bt_quit_posix.c`.
 - **Linux:** `pkg/ui/linux` needs Wayland/X11, Vulkan/wgpu-native, FreeType,
   HarfBuzz, and Fontconfig development packages. The packaged build bundling
   `libwgpu_native.so` uses small wrapper launchers to set `LD_LIBRARY_PATH` and

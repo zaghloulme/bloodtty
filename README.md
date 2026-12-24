@@ -17,10 +17,10 @@ native desktop application — without asking you to rebuild your workflow.
 
 - **macOS:** AppKit + Metal app bundle, native menus and keyboard conventions,
   vibrancy/glass, IME, accessibility, notifications, Quick Terminal, AppleScript
-  and Shortcuts integration, Quick Look, Secure Keyboard Entry, window restore.
+  automation, Quick Look, Secure Keyboard Entry, and window restore.
 - **Linux:** Wayland/X11 + wgpu/Vulkan, FreeType/HarfBuzz/Fontconfig, custom
-  titlebar/tabs, xdg-open/reveal, D-Bus notifications, accessibility and
-  Quick Terminal on supported Wayland compositors.
+  titlebar/tabs, xdg-open/reveal, D-Bus notifications, and X11/Wayland text
+  input.
 
 <div align="center">
   <img src="assets/screenshots/demo.png" alt="Bloodtty demo rendering colors, styles, Unicode and links" width="760">
@@ -59,7 +59,9 @@ stapled. Pre-notarization/development builds are ad-hoc signed; if you install
 one manually, click **Done** then approve it in **System Settings → Privacy &
 Security → Open Anyway**.
 
-Auto-updates on macOS use Sparkle 2 with an EdDSA-signed appcast.
+Update checks on macOS use a Sparkle 2-compatible EdDSA-signed appcast and are
+enabled by default; **Settings → Updates** can disable them. When an update is
+found, Bloodtty opens the signed release download.
 
 ### Linux (x86_64)
 
@@ -123,8 +125,8 @@ curl -fsSL https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/un
 - **Modern terminal protocols:** Kitty graphics, Kitty keyboard protocol,
   DEC 2026 synchronized output, OSC 8 hyperlinks, OSC 52 clipboard with policy,
   host color-scheme notifications, Unicode grapheme handling.
-- **Quick Terminal:** a drop-down terminal on macOS (and supported Wayland
-  compositors on Linux) with configurable position, size, screen and autohide.
+- **Quick Terminal:** a drop-down terminal on macOS with configurable position,
+  size, screen, and autohide.
 - **SSH:** `bloodtty +ssh` wraps `ssh` with an `xterm-bloodtty` terminfo
   (including `Ms` clipboard support), environment forwarding, optional
   persistent mux and destination cache.
@@ -132,7 +134,7 @@ curl -fsSL https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/un
   embedding Bloodtty's terminal engine in other applications.
 - **Security & usability:** safe-paste confirmation, password-prompt detection,
   macOS Secure Keyboard Entry and automatic secure input, configurable
-  clipboard write/read policies, and accessible UI.
+  clipboard write/read policies, and a native accessible UI on macOS.
 - **Scripting/automation:** `+list-themes`, `+list-keybinds`, `+list-actions`,
   `+list-fonts`, `+show-config`, `+validate-config`, `+explain-config`,
   `+show-face`, `+edit-config`, `+ssh`, `+ssh-cache`, and headless PNG
@@ -261,8 +263,13 @@ checksums and repository metadata to GitHub Releases and `bloodtty.org`.
   Bloodtty archive GPG key.
 - **Transparency/glass** is native on macOS; Linux compositor transparency
   depends on the Wayland/X11 compositor.
-- **Quick Terminal on Linux** requires a Wayland compositor supporting
-  layer-shell/global shortcuts; X11 and GNOME limitations are documented.
+- **Quick Terminal global hotkey/layer-shell drop-down** is macOS-only in
+  1.0; on Linux the Toggle Quick Terminal action opens an in-app window.
+- **Shortcuts app extension** is not bundled in 1.0; AppleScript commands work
+  with Shortcuts and `osascript`.
+- **Linux AT-SPI** and Linux clipboard file/PNG transfers are not enabled in
+  1.0; X11/Wayland text input, notifications, reveal-file, and opacity are
+  supported.
 - **Shell integration staging** writes per-shell hook files under the user
   cache directory (`~/.cache/bloodtty/shell-integration`, or
   `~/Library/Caches/bloodtty/shell-integration` on macOS) only when
@@ -273,8 +280,7 @@ checksums and repository metadata to GitHub Releases and `bloodtty.org`.
 - Some Ghostty-only host features (custom shaders, background images,
   AppleScript/Shortcuts on non-macOS, GTK-specific settings) are recognized in
   config but not applied.
-- The `+ssh` helper's multiplexing layer is POSIX-only; on Windows there is no
-  build.
+- The `+ssh` helper's multiplexing layer is POSIX-only.
 
 ## Sponsors and code signing
 

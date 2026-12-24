@@ -4,7 +4,7 @@
 installs the CLI and GUI binaries under `%{_libdir}/bloodtty/libexec`, bundles
 `libwgpu_native.so` and `ghostty_docs.z`, installs wrappers in
 `%{_bindir}`, the desktop entry, hicolor icons, licenses, and docs. The spec
-version defaults to `0.1.0` and can be overridden with
+version defaults to `1.0.0` and can be overridden with
 `--define "bloodtty_version <ver>"`.
 
 ## Build a signed RPM repository

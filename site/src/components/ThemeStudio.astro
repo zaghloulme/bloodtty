@@ -41,7 +41,7 @@ function swatches(t: Theme) {
       <div class="studio-search">
         <Icon name="search" size={15} />
         <label class="sr-only" for="theme-filter">Filter themes</label>
-        <input id="theme-filter" type="search" placeholder={`Filter ${allCount} themes…`} autocomplete="off" spellcheck="false" data-theme-filter />
+        <input id="theme-filter" type="search" placeholder={`Filter ${allCount} preview palettes…`} autocomplete="off" spellcheck="false" data-theme-filter />
       </div>
       <div class="seg" role="group" aria-label="Filter by appearance">
         <button type="button" class="is-active" data-theme-kind="all" aria-pressed="true">All</button>
@@ -66,7 +66,7 @@ function swatches(t: Theme) {
         </button>
       ))}
     </div>
-    <p class="studio-count" data-theme-count>Showing {themes.length} of {allCount} built-in themes</p>
+    <p class="studio-count" data-theme-count>Showing {themes.length} of {allCount} preview palettes</p>
   </aside>
 
   <div class="studio-stage">
@@ -82,9 +82,9 @@ function swatches(t: Theme) {
         <div class="tw-line"><span class="tw-a6">■</span> <span class="tw-bold" data-tw-name>{first.name}</span>  <span class="tw-dim">· 16 ANSI colors · truecolor · styled underlines</span></div>
         <div class="tw-line"><span class="tw-a1">■</span> red <span class="tw-a2">■</span> green <span class="tw-a3">■</span> yellow <span class="tw-a4">■</span> blue <span class="tw-a5">■</span> magenta <span class="tw-a6">■</span> cyan</div>
         <div class="tw-gap"></div>
-        <div class="tw-line"><span class="tw-a1 tw-bold">pub fn</span> <span class="tw-a4">greet</span>(name: <span class="tw-a5">str</span>) -&gt; <span class="tw-a5">str</span> {</div>
+        <div class="tw-line"><span class="tw-a1 tw-bold">pub fn</span> <span class="tw-a4">greet</span>(name: <span class="tw-a5">str</span>) -&gt; <span class="tw-a5">str</span> &#123;</div>
         <div class="tw-line">    <span class="tw-a2">"hello, "</span> + name  <span class="tw-dim">// truecolor, ligatures &amp; curly underlines</span></div>
-        <div class="tw-line">}</div>
+        <div class="tw-line">&#125;</div>
         <div class="tw-gap"></div>
         <div class="tw-line"><span class="tw-a3 tw-underline">underline</span> <span class="tw-a5 tw-italic">italic</span> <span class="tw-a1 tw-curly">curly error</span> <span class="tw-sel">selection</span> <span class="tw-dim">dimmed</span></div>
         <div class="tw-line"><span class="tw-a12">bloodtty.org</span> <span class="tw-dim">·</span> 日本語 <span class="tw-dim">·</span> 한국어 <span class="tw-dim">·</span> 🚀 ✦</div>
@@ -191,7 +191,7 @@ function swatches(t: Theme) {
         btn.hidden = !show;
         if (show) shown++;
       });
-      if (countEl) countEl.textContent = 'Showing ' + shown + ' of ' + allCount + ' built-in themes';
+      if (countEl) countEl.textContent = 'Showing ' + shown + ' of ' + allCount + ' complete preview palettes · 350 bundled in Bloodtty';
     }
 
     document.addEventListener('click', function (e) {

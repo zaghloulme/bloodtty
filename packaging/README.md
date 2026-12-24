@@ -238,7 +238,7 @@ No Apple credentials are required for local or CI smoke builds:
 
 ```sh
 export PATH="$HOME/.blood/bin:$PATH"
-scripts/package-mac-release.sh --version 0.1.0 --out /tmp/bloodtty-dist --no-smoke
+scripts/package-mac-release.sh --version 1.0.0 --out /tmp/bloodtty-dist --no-smoke
 ```
 
 Without a Developer ID identity or App Store Connect API key, the script keeps
@@ -249,7 +249,7 @@ ad-hoc bundle; `spctl`/`stapler` checks only run after notarization.
 To force ad-hoc signing on a machine that has a Developer ID certificate:
 
 ```sh
-scripts/package-mac-release.sh --version 0.1.0 --sign-id - --out /tmp/bloodtty-dist
+scripts/package-mac-release.sh --version 1.0.0 --sign-id - --out /tmp/bloodtty-dist
 ```
 
 ### Signed and notarized build
@@ -320,11 +320,11 @@ also runs:
 
 ```sh
 scripts/make-appcast.sh \
-  --version 0.1.0 --build-number 1 \
-  --artifact Bloodtty-0.1.0-macos-universal.zip \
+  --version 1.0.0 --build-number 1 \
+  --artifact Bloodtty-1.0.0-macos-universal.zip \
   --private-key .sparkle-keys/sparkle_private_key \
-  --base-url https://github.com/zaghloulme/bloodtty/releases/download/v0.1.0 \
-  --release-notes-url https://github.com/zaghloulme/bloodtty/releases/tag/v0.1.0 \
+  --base-url https://github.com/zaghloulme/bloodtty/releases/download/v1.0.0 \
+  --release-notes-url https://github.com/zaghloulme/bloodtty/releases/tag/v1.0.0 \
   --channel stable --minimum-system-version 15.0 \
   --out appcast.xml --metadata appcast-metadata.json
 ```
@@ -368,14 +368,14 @@ update script refuses to publish an unnotarized cask by default:
 
 ```sh
 # after signed/notarized release assets and SHA256SUMS.txt exist:
-scripts/update-homebrew-cask.sh 0.1.0 --notarized --tap-dir ../homebrew-tap --push
+scripts/update-homebrew-cask.sh 1.0.0 --notarized --tap-dir ../homebrew-tap --push
 
 # or let the script clone via gh and push a temporary clone:
-GH_TOKEN=... scripts/update-homebrew-cask.sh 0.1.0 --notarized --push
+GH_TOKEN=... scripts/update-homebrew-cask.sh 1.0.0 --notarized --push
 
 # local-only test with a release checksum file:
-scripts/update-homebrew-cask.sh 0.1.0 --tap-dir /tmp/tap --checksums /tmp/SHA256SUMS.txt \
-  --dmg /tmp/Bloodtty-0.1.0-macos-universal.dmg --allow-unnotarized --no-commit
+scripts/update-homebrew-cask.sh 1.0.0 --tap-dir /tmp/tap --checksums /tmp/SHA256SUMS.txt \
+  --dmg /tmp/Bloodtty-1.0.0-macos-universal.dmg --allow-unnotarized --no-commit
 ```
 
 The script fetches `SHA256SUMS.txt` from
@@ -411,7 +411,7 @@ spctl -a -vv -t exec /Applications/Bloodtty.app
 For a specific local release artifact:
 
 ```sh
-scripts/install.sh --version 0.1.0 \
-  --archive Bloodtty-0.1.0-macos-universal.zip \
+scripts/install.sh --version 1.0.0 \
+  --archive Bloodtty-1.0.0-macos-universal.zip \
   --checksums SHA256SUMS.txt
 ```

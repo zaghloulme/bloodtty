@@ -1,0 +1,144 @@
+---
+import DocsLayout from '../../../components/DocsLayout.astro';
+import Callout from '../../../components/Callout.astro';
+import CodeBlock from '../../../components/CodeBlock.astro';
+import Icon from '../../../components/Icon.astro';
+
+const toc = [
+  { id: 'overview', label: 'What shell integration does' },
+  { id: 'configuration', label: 'Configuration' },
+  { id: 'shells', label: 'Supported shells' },
+  { id: 'zsh', label: 'zsh', sub: true },
+  { id: 'bash', label: 'bash', sub: true },
+  { id: 'fish', label: 'fish', sub: true },
+  { id: 'nushell', label: 'Nushell', sub: true },
+  { id: 'elvish', label: 'Elvish', sub: true },
+  { id: 'features', label: 'Feature flags' },
+  { id: 'verifying', label: 'Verifying & disabling' },
+];
+
+const config = `# ~/.config/bloodtty/config.toml
+shell_integration = "detect"   # default: auto-detect the shell
+# Force a specific shell's integration:
+# shell_integration = "zsh" | "bash" | "fish" | "nushell" | "elvish"
+# Disable completely:
+# shell_integration = "none"`;
+
+const zshHook = `# Minimal fallback if you manage prompts yourself.
+# Bloodtty injects integration automatically with shell_integration = "zsh".
+_bt_precmd() { print -Pn "\\e]133;A\\a\\e]7;file://%m%~\\a" }
+_bt_preexec() { print -Pn "\\e]133;C\\a" }
+autoload -Uz add-zsh-hook
+add-zsh-hook precmd _bt_precmd
+add-zsh-hook preexec _bt_preexec
+PROMPT="%{\\e]133;B\\a%}$PROMPT"`;
+const bashHook = `# Minimal fallback if you manage prompts yourself.
+# Bloodtty injects integration automatically with shell_integration = "bash".
+_bt_precmd() { printf '\\e]133;A\\a\\e]7;file://%s%s\\a' "$HOSTNAME" "$PWD"; }
+PROMPT_COMMAND="_bt_precmd\${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
+PS1='\\[\\e]133;B\\a\\]'"$PS1"`;
+const fishHook = `# Minimal fallback if you manage prompts yourself.
+# Bloodtty injects integration automatically with shell_integration = "fish".
+function _bt_precmd --on-event fish_prompt
+    printf '\\e]133;A\\a\\e]7;file://%s%s\\a' (hostname) $PWD
+end
+function _bt_postexec --on-event fish_postexec
+    printf '\\e]133;D\\a'
+end`;
+---
+
+<DocsLayout title="Shell Integration" description="Bloodtty shell integration for zsh, bash, fish, Nushell and Elvish: prompt marks, CWD tracking, resize-safe prompts, and new splits in the same directory." section="Features" toc={toc} editPath="/docs/features/shell-integration.astro">
+  <p>Shell integration lets your shell talk to the terminal using two small, standard escape-sequence families: <strong>OSC 133</strong> prompt marks and <strong>OSC 7</strong> (or OSC 9;9) working-directory reports. With them, Bloodtty knows where each prompt starts, which command is running, and which directory each pane is in.</p>
+
+  <h2 id="overview">What shell integration does</h2>
+  <ul>
+    <li><strong>Prompt marks:</strong> jump between prompts with <kbd>⌘</kbd><kbd>↑</kbd>/<kbd>↓</kbd> (macOS) or <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>↑</kbd>/<kbd>↓</kbd> (Linux), and select or copy a whole command output.</li>
+    <li><strong>Working-directory tracking:</strong> each pane reports its CWD so new tabs and splits can open in the same directory when CWD inheritance is enabled.</li>
+    <li><strong>Resize-safe prompts:</strong> prompt redraws stay clean when the window or pane is resized.</li>
+    <li><strong>Title &amp; context:</strong> running commands can update the tab/pane title; optional hooks help with <code>sudo</code>, <code>ssh</code> and PATH handling.</li>
+  </ul>
+  <div class="shell-badges">
+    {['zsh', 'bash', 'fish', 'Nushell', 'Elvish'].map((s) => <span class="pill pill-accent"><Icon name="terminal" size={12} /> {s}</span>)}
+    <span class="pill">OSC 133</span><span class="pill">OSC 7 / 9;9</span>
+  </div>
+
+  <h2 id="configuration">Configuration</h2>
+  <p>Integration is on by default with <code>shell_integration = "detect"</code>. Bloodtty detects the login shell it launches and enables that shell's integration automatically — there is nothing to install in your dotfiles for a standard setup.</p>
+  <CodeBlock title="~/.config/bloodtty/config.toml" lang="toml" code={config} />
+  <p>If detection guesses wrong (for example, a custom wrapper script launches your shell), set <code>shell_integration</code> to the exact shell name. Accepted values are <code>none</code>, <code>detect</code>, <code>bash</code>, <code>elvish</code>, <code>fish</code>, <code>zsh</code>, <code>nushell</code>, plus boolean <code>true</code>/<code>false</code> for compatibility.</p>
+
+  <h2 id="shells">Supported shells</h2>
+  <p>All five shells below are first-class in Bloodtty 1.0 on both macOS and Linux.</p>
+
+  <h3 id="zsh">zsh</h3>
+  <p><strong>Detection:</strong> default login shell on macOS and many Linux setups. <strong>Force with:</strong> <code>shell_integration = "zsh"</code>.</p>
+  <p>Bloodtty hooks <code>precmd</code> and <code>preexec</code> to emit prompt marks and the current directory. Existing prompt themes (Powerlevel10k, Starship, oh-my-zsh, pure, etc.) continue to work — integration wraps around your prompt rather than replacing it.</p>
+  <details>
+    <summary>Manual fallback hooks (advanced)</summary>
+    <p>Only needed if you disable automatic injection and want to emit the same sequences yourself:</p>
+    <CodeBlock title="~/.zshrc (fallback only)" lang="zsh" code={zshHook} />
+  </details>
+
+  <h3 id="bash">bash</h3>
+  <p><strong>Force with:</strong> <code>shell_integration = "bash"</code>.</p>
+  <p>Integration chains through <code>PROMPT_COMMAND</code> to mark prompts and report the working directory. It preserves any existing <code>PROMPT_COMMAND</code> hooks, so prompts like Starship, ble.sh and custom themes are not overwritten.</p>
+  <details>
+    <summary>Manual fallback hooks (advanced)</summary>
+    <CodeBlock title="~/.bashrc (fallback only)" lang="bash" code={bashHook} />
+  </details>
+
+  <h3 id="fish">fish</h3>
+  <p><strong>Force with:</strong> <code>shell_integration = "fish"</code>.</p>
+  <p>Fish integration uses fish's event system (<code>fish_prompt</code>, <code>fish_preexec</code>, <code>fish_postexec</code>) so prompt functions such as Tide or Starship still render normally, with marks and CWD reports around them.</p>
+  <details>
+    <summary>Manual fallback hooks (advanced)</summary>
+    <CodeBlock title="~/.config/fish/config.fish (fallback only)" lang="fish" code={fishHook} />
+  </details>
+
+  <h3 id="nushell">Nushell</h3>
+  <p><strong>Force with:</strong> <code>shell_integration = "nushell"</code>.</p>
+  <p>For Nushell, Bloodtty installs hooks around Nushell's prompt and execution lifecycle (<code>pre_prompt</code>, <code>pre_execution</code>) to emit OSC 133 marks and OSC 7 directory updates. Keep your <code>$env.PROMPT_COMMAND</code>/<code>$env.PROMPT_COMMAND_RIGHT</code> customizations — integration wraps the hooks, not the prompt string. If you manage hooks yourself, make sure your <code>pre_prompt</code> hook reports the working directory and prompt start, and <code>pre_execution</code> marks command start.</p>
+
+  <h3 id="elvish">Elvish</h3>
+  <p><strong>Force with:</strong> <code>shell_integration = "elvish"</code>.</p>
+  <p>Elvish integration hooks the interactive editor lifecycle (<code>edit:before-readline</code> and <code>edit:after-readline</code>) to mark prompts and report CWD. Your <code>edit:prompt</code> and <code>edit:rprompt</code> functions are left intact.</p>
+
+  <h2 id="features">Feature flags</h2>
+  <p>Fine-tune optional behaviors with <code>shell-integration-features</code>. Pass a comma-separated list or <code>false</code> to disable all optional features:</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Flag</th><th>Effect</th></tr></thead>
+      <tbody>
+        <tr><td><code>cursor</code></td><td>Cursor shape changes for vi/emacs modes.</td></tr>
+        <tr><td><code>sudo</code></td><td>Preserves integration across <code>sudo</code> when appropriate.</td></tr>
+        <tr><td><code>title</code></td><td>Sets the tab/window title from the running command or prompt.</td></tr>
+        <tr><td><code>ssh-env</code></td><td>Forwards integration-related environment variables over SSH.</td></tr>
+        <tr><td><code>ssh-terminfo</code></td><td>Installs the <code>xterm-bloodtty</code> terminfo entry on remote hosts.</td></tr>
+        <tr><td><code>path</code></td><td>Propagates PATH updates safely between panes where supported.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <CodeBlock title="Tune optional features" lang="toml" code={`# ~/.config/bloodtty/config.toml
+shell_integration = "detect"
+shell_integration_features = "cursor,sudo,title,ssh-env,ssh-terminfo,path"`} />
+
+  <h2 id="verifying">Verifying &amp; disabling</h2>
+  <ol class="doc-steps">
+    <li>Run <code>bloodtty +show-config --changes-only</code> and confirm <code>shell_integration</code> is <code>"detect"</code> or your chosen shell.</li>
+    <li>Open a new tab, run <code>cd /tmp</code>, then press the prompt-jump shortcut — the cursor should move between prompts.</li>
+    <li>Enable <code>split_inherit_cwd = true</code>, change directory, create a split, and run <code>pwd</code>; the new pane should start in the same directory.</li>
+    <li>If your prompt or shell startup misbehaves with integration, set <code>shell_integration = "none"</code> and open a new tab to compare. Report the shell and framework on <a href="https://github.com/zaghloulme/bloodtty/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a>.</li>
+  </ol>
+  <Callout type="note" title="Nested shells and tmux">
+    <p>Inside tmux or a nested shell, integration still works when the inner shell emits OSC 133/7. If prompt jumping looks confused inside tmux, make sure tmux passes through OSC sequences (tmux 3.3+ handles most modern sequences) and avoid running two integrations that both rewrite the prompt.</p>
+  </Callout>
+</DocsLayout>
+
+<style>
+  .shell-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin: 18px 0 6px;
+  }
+</style>

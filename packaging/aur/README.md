@@ -5,7 +5,7 @@
 icons, licenses, and docs. `packaging/aur/.SRCINFO` is the matching AUR
 metadata template.
 
-Both files contain `pkgver=0.1.0`/`pkgver = 0.1.0` and the placeholder
+Both files contain `pkgver=1.0.0`/`pkgver = 1.0.0` and the placeholder
 `REPLACE_WITH_BLOODTTY_TARBALL_SHA256`. They are refreshed with the release
 version and the SHA256 of `Bloodtty-<version>-linux-x86_64.tar.gz` by:
 

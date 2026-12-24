@@ -1,0 +1,104 @@
+---
+import DocsLayout from '../../components/DocsLayout.astro';
+import Callout from '../../components/Callout.astro';
+import CodeBlock from '../../components/CodeBlock.astro';
+
+const toc = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'control-sequences', label: 'Control sequences' },
+  { id: 'osc', label: 'OSC commands' },
+  { id: 'dcs-apc', label: 'DCS, APC & graphics' },
+  { id: 'keyboard-input', label: 'Keyboard & mouse input' },
+  { id: 'terminfo', label: 'Terminfo & TERM' },
+  { id: 'debugging', label: 'Inspecting & testing' },
+];
+
+const demo = `# Render the built-in ANSI/Unicode/vector showcase headlessly to PNG
+bloodtty --demo --headless-mode terminal --screenshot /tmp/bloodtty.png
+
+# Other headless views: settings, palette, splits
+bloodtty --demo --headless-mode settings --screenshot /tmp/settings.png
+bloodtty --demo --headless-mode palette --screenshot /tmp/palette.png
+bloodtty --demo --headless-mode splits --screenshot /tmp/splits.png
+
+# Run a command and capture output as a one-shot screenshot
+bloodtty --cmd "printf '\\e[38;2;255;86;102mtruecolor\\e[0m\\n'" --screenshot /tmp/out.png`;
+---
+
+<DocsLayout title="Terminal API (VT)" description="Bloodtty's VT emulation surface: ANSI/ECMA-48 and xterm compatibility, OSC 52, OSC 8, OSC 133/7, Kitty graphics and keyboard, synchronized output and debugging tools." section="Terminal API (VT) & Embedding" toc={toc} editPath="/docs/vt.astro">
+  <p>Bloodtty's terminal engine lives in <code>pkg/vt</code>, a platform-neutral VT parser and screen model derived from Blood's VT stack. It implements ANSI/ECMA-48 and xterm-compatible emulation tuned for the tools developers run every day: shells, tmux, Git, editors, Docker, Python, Node.js, AI coding agents and full-screen TUIs.</p>
+
+  <h2 id="overview">Overview</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Area</th><th>Supported</th></tr></thead>
+      <tbody>
+        <tr><td>Characters &amp; encodings</td><td>UTF-8, Unicode grapheme clusters, wide CJK, emoji sequences, combining marks, DEC special graphics.</td></tr>
+        <tr><td>Colors</td><td>16 ANSI palette, 256-color indexed, 24-bit truecolor, reverse video, bold/dim color handling, theme-aware default colors.</td></tr>
+        <tr><td>Text attributes</td><td>Bold, italic, faint, dim, reverse, strike, invisible, overline, single/double/curly/dotted/dashed underlines.</td></tr>
+        <tr><td>Screen &amp; scrollback</td><td>Primary and alternate screen, scroll regions, scrollback buffer, reflow on resize, scrollback compression, search.</td></tr>
+        <tr><td>Cursor</td><td>Block, bar and underline styles, blink control, DECSCUSR, cursor visibility and save/restore sequences.</td></tr>
+        <tr><td>Modes</td><td>DEC private modes (DECCKM, DECAWM, bracketed paste, mouse reporting, focus events, synchronized output, and more).</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="control-sequences">Control sequences</h2>
+  <p>Standard ECMA-48 / xterm families are recognized:</p>
+  <ul>
+    <li><strong>CSI:</strong> cursor movement, erase/edit, insert/delete, SGR styling, scroll regions, mode set/reset, device status and window manipulation reports.</li>
+    <li><strong>ESC:</strong> character set designation, keypad modes, RIS, IND/RI/NEL, save/restore cursor.</li>
+    <li><strong>OSC:</strong> window/icon title, palette changes, color queries, clipboard, hyperlinks, working directory, prompt marks, notifications.</li>
+    <li><strong>DCS / APC / PM / SOS:</strong> known string controls are parsed and ignored safely when not supported; Kitty graphics use APC <code>G</code>.</li>
+    <li><strong>C1 controls:</strong> handled defensively; malformed or oversized sequences are bounded so a hostile program cannot overflow parser limits.</li>
+  </ul>
+  <Callout type="note" title="Configurable VT switches">
+    <p>A few compatibility knobs are exposed as options: <code>vt-kam-allowed</code>, <code>vt-window-resize-allowed</code>, <code>vt-xt-checksum-extension</code>, <code>vt-xt-checksum-report</code> and <code>grapheme-width-method</code>. See the <a href="/docs/config/reference/#group-config">Option Reference</a> for upstream descriptions.</p>
+  </Callout>
+
+  <h2 id="osc">OSC commands</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>OSC</th><th>Purpose</th><th>Bloodtty behavior</th></tr></thead>
+      <tbody>
+        <tr><td><code>OSC 0 / 1 / 2</code></td><td>Window and icon titles</td><td>Updates tab/window title, subject to title reporting options.</td></tr>
+        <tr><td><code>OSC 4 / 10 / 11 / 12</code></td><td>Palette and default color set/query</td><td>Supported for live color changes and color reports; host color scheme is reported.</td></tr>
+        <tr><td><code>OSC 7</code></td><td>Working directory report (<code>file://host/path</code>)</td><td>Tracks pane CWD for tab/split inheritance and prompt features.</td></tr>
+        <tr><td><code>OSC 8</code></td><td>Hyperlinks</td><td>Clickable links, including within styled cells and TUIs.</td></tr>
+        <tr><td><code>OSC 52</code></td><td>Clipboard read/write</td><td>Policy-controlled via <code>clipboard-read</code> / <code>clipboard-write</code>.</td></tr>
+        <tr><td><code>OSC 133</code></td><td>Shell integration prompt marks</td><td>Prompt jumping, command selection, resize-safe prompt redraws.</td></tr>
+        <tr><td><code>OSC 9;9</code></td><td>Working directory (Windows-style terminal convention)</td><td>Accepted alongside OSC 7 for CWD tracking.</td></tr>
+        <tr><td><code>OSC 99 / 9 / 777</code></td><td>Desktop notifications</td><td>Surfaced as native notifications where the desktop supports them.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="dcs-apc">DCS, APC &amp; graphics</h2>
+  <ul>
+    <li><strong>Kitty graphics protocol (APC <code>G</code>):</strong> transmit and display PNG/RGB/RGBA images, placement, deletion and storage limits.</li>
+    <li><strong>Kitty keyboard protocol (CSI &gt; ... u):</strong> progressive enhancement flags, push/pop stack, key event types and alternate keys.</li>
+    <li><strong>DEC 2026 synchronized output:</strong> atomic frame presentation for flicker-free TUIs.</li>
+    <li><strong>tmux-compatible mouse modes:</strong> extended SGR mouse reporting and wheel events work smoothly inside and outside tmux.</li>
+    <li><strong>Unknown DCS/APC strings:</strong> consumed up to their terminator and ignored without leaking bytes into the grid.</li>
+  </ul>
+
+  <h2 id="keyboard-input">Keyboard &amp; mouse input</h2>
+  <ul>
+    <li>Application cursor keys (DECCKM), keypad application mode, function keys, modifiers and xterm-style modifier encoding.</li>
+    <li>Kitty keyboard protocol for unambiguous modifiers and event types.</li>
+    <li>Bracketed paste mode with safe-paste sanitization and confirmation overlay.</li>
+    <li>SGR mouse reporting, alternate scroll mode, motion tracking and tmux extended modes.</li>
+    <li>Configurable key remapping (<code>key-remap</code>) and 88 Ghostty-compatible actions for host-level shortcuts.</li>
+  </ul>
+
+  <h2 id="terminfo">Terminfo &amp; TERM</h2>
+  <p>Local sessions use the <code>bloodtty</code> terminfo entry with full capabilities. The SSH wrapper installs and uses <code>xterm-bloodtty</code> on remote hosts, including the <code>Ms</code> clipboard capability so OSC 52 works over SSH. For troubleshooting, compare behavior with:</p>
+  <CodeBlock title="Check terminal identity and capabilities" lang="sh" code={`echo "$TERM"
+infocmp -x "$TERM" | head -20
+bloodtty +ssh --check -- my-server`} />
+
+  <h2 id="debugging">Inspecting &amp; testing</h2>
+  <p>Bloodtty ships a terminal inspector drawer that shows parser state, cell attributes, modes, colors and recent sequences. Open it with the <code>inspector</code> action (<kbd>⌘</kbd><kbd>⌥</kbd><kbd>I</kbd> on macOS). It is invaluable when building a TUI or diagnosing a misbehaving application.</p>
+  <CodeBlock title="Headless rendering & screenshots" lang="sh" code={demo} />
+  <p>Headless modes run without showing a window, making them suitable for CI golden-image tests and bug reports. Include the resulting PNG and the program/sequence that produced it when filing an issue.</p>
+</DocsLayout>

@@ -30,7 +30,7 @@ voiceover, burned-in captions plus `.srt`. Plus a 60-second cut, a 45-second
 | Linux capture (Wayland) | OBS Studio with PipeWire screen capture on GNOME/KDE Wayland, or `wf-recorder -f wayland.mp4 -r 60` on wlroots compositors. Verify 60 fps with `ffprobe`. |
 | Linux capture (X11) | OBS Studio X11 capture or `ffmpeg -f x11grab -framerate 60 -video_size 1920x1080 -i :0.0 -c:v libx264 -preset fast -crf 16 x11.mp4`. Verify 60 fps. |
 | Linux hardware | Real GPU with a working Vulkan driver, or a GPU-accelerated VM. Software Vulkan is acceptable only if motion stays smooth at 60 fps. |
-| Linux Quick Terminal shot | Only if the Wayland session supports layer-shell and global shortcuts (for example KDE Plasma Wayland). Label it `supported Wayland compositors`; do not imply Quick Terminal works on X11 or every Wayland desktop. |
+| Linux capture focus | Use native Wayland/X11 demos (tabs, splits, palette, truecolor); Quick Terminal's drop-down/global hotkey is macOS-only in 1.0. |
 | Audio | 48 kHz stereo, master at −14 LUFS integrated, true peak −1 dB. Music must be original, commissioned, or CC0; no recognizable commercial tracks. |
 | Captions | Burned-in open captions (bottom center, max two lines) plus a matching `.srt`. Use the VO lines verbatim. |
 | Graphics | Brand gradient backgrounds (`#1d2231 → #10121a → #07080d`, optional warm `#741b29` glow), accent `#ff5666`, cream `#fff6ee`, text `#eef0f5`, secondary `#aab1c2`. Lower-thirds max one at a time, 28–34 px medium sans. |
@@ -155,10 +155,8 @@ card. Every on-screen action gets at most a soft UI tick or a short whoosh.
   screen for a beat (`wayland / wayland-0` or equivalent). Open a split with
   Ctrl+Shift+O and run `uname -sr`; switch theme once via the command palette
   (Ctrl+Shift+P, type "theme" or use the settings modal). Show the window moving
-  smoothly on the desktop. If the compositor supports layer-shell and global
-  shortcuts (for example KDE Plasma Wayland), optionally trigger Quick Terminal
-  at 0:24.5 and label it `Quick Terminal · supported Wayland compositors`. Skip
-  that beat on GNOME or if the compositor does not support it.
+  smoothly on the desktop. Use the time for a split or palette beat; Quick
+  Terminal's drop-down/global hotkey is macOS-only in 1.0.
 - **Picture (0:26–0:32), X11:** Cut (match frame, same window position) to an X11
   session on the same wallpaper. Run `echo "$XDG_SESSION_TYPE / $DISPLAY"` and
   leave the real output visible (`x11 / :0`). Open a new tab (Ctrl+Shift+T), split
@@ -223,13 +221,13 @@ card. Every on-screen action gets at most a soft UI tick or a short whoosh.
   the text resize. Cut to the command palette (Cmd+Shift+P / Ctrl+Shift+P),
   type `split`, and run `Split Right` for a quick final beat.
 - **On-screen text:**
-  - 0:40.2–0:43.8: `42 built-in themes + Ghostty theme files`
+  - 0:40.2–0:43.8: `350 bundled themes + Ghostty theme files`
   - 0:44.2–0:47.8: `TOML config · live reload · 211 Ghostty keys`
   - 0:46.8–0:48.0 (small): `Command palette`
 - **Optional VO:** "Already use Ghostty? Two hundred and eleven config keys,
   themes, and actions carry over." (0:40.4–0:45.2) — read "211" as "two hundred
   and eleven."
-- **Captions:** "42 built-in themes plus Ghostty theme files. 211 Ghostty config
+- **Captions:** "350 bundled themes plus Ghostty theme files. 211 Ghostty config
   keys carry over, with live reload."
 - **Music/SFX:** Arpeggio continues; soft shimmer on each theme change (very low);
   keyboard ticks while editing config.
@@ -357,7 +355,7 @@ Truecolor, styled underlines, Unicode, search, and Kitty graphics.
 
 6
 00:00:40,300 --> 00:00:45,400
-42 built-in themes plus Ghostty theme files. 211 Ghostty config keys, with live reload.
+350 bundled themes plus Ghostty theme files. 211 Ghostty config keys, with live reload.
 
 7
 00:00:48,200 --> 00:00:53,500
@@ -414,7 +412,7 @@ captions 42–48 px; minimum 60% contrast; one idea per screen.
 | 0:00–0:03 | Black; large cream cursor types `bloodtty`; red droplet snaps in | `Native terminal.` then `macOS + Linux` |
 | 0:03–0:11 | macOS crops: split opening (Cmd+D, Cmd+Shift+D), quick terminal dropping from the top | `macOS · AppKit + Metal` / `Tabs, splits, quick terminal` |
 | 0:11–0:19 | Linux crops: real `wayland / wayland-0` output and split; then real `x11 / :0` output and split | `Linux · Wayland + X11` / `wgpu / Vulkan` |
-| 0:19–0:27 | Core close-up: underlines/sparkline scroll, then Settings theme grid + live theme switch | `Truecolor · Unicode · Kitty graphics` / `42 themes + Ghostty config` |
+| 0:19–0:27 | Core close-up: underlines/sparkline scroll, then Settings theme grid + live theme switch | `Truecolor · Unicode · Kitty graphics` / `350 themes + Ghostty config` |
 | 0:27–0:35 | `+ssh` close-up showing `xterm-bloodtty`; then headless PNG pop; then quick typographic card | `+ssh · xterm-bloodtty` / `Headless PNG screenshots` / `No analytics. No telemetry. No crash reporting.` |
 | 0:35–0:45 | End card: icon + wordmark, "Bloodtty 1.0", URL, GitHub line; tiny cursor blink; hold last 6 s | `Bloodtty 1.0` / `bloodtty.org` / `Free & open source (MIT)` |
 
@@ -437,7 +435,7 @@ Keep MP4/WebM versions for sites that prefer video.
 | --- | --- | --- | --- | --- |
 | `gif/splits.gif` | 6 s | New tab (Cmd+T), split right (Cmd+D), split down (Cmd+Shift+D), one command typed, drag-reorder the tab. Label: `Tabs & splits`. | ≤ 6 MB | README hero, GitHub release, social replies |
 | `gif/quick-terminal.gif` | 5 s | macOS: hotkey drops quick terminal from top, runs `bloodtty +version`, hotkey hides it. Label: `Quick terminal (macOS)` + small `configured hotkey`. | ≤ 4 MB | README features, X/Bluesky/Mastodon follow-up, r/macapps |
-| `gif/themes.gif` | 6 s | Settings Appearance grid: Blood Dark → Catppuccin Mocha → Gruvbox Light → Blood Dark with live preview. Label: `42 themes + Ghostty themes`. | ≤ 6 MB | README, site, Product Hunt comment |
+| `gif/themes.gif` | 6 s | Settings Appearance grid: Blood Dark → Catppuccin Mocha → Gruvbox Light → Blood Dark with live preview. Label: `350 bundled themes + Ghostty themes`. | ≤ 6 MB | README, site, Product Hunt comment |
 | `gif/palette-splits.gif` | 5 s | Command palette (Cmd+Shift+P), type `split`, run Split Right, pane opens. Label: `Command palette`. | ≤ 4 MB | Site features, r/terminal, Mastodon |
 | `gif/linux-wayland.gif` | 6 s | Wayland session: `echo $WAYLAND_DISPLAY`, open tab/split with Ctrl+Shift shortcuts, switch theme once. Label: `Linux · Wayland`. | ≤ 6 MB | r/linux, Linux section of site, release notes |
 | `gif/cli-ssh.gif` | 6 s | `+validate-config`, then `+ssh -- demo-host`, then `echo $TERM` → `xterm-bloodtty`. Label: `+ssh · xterm-bloodtty`. | ≤ 4 MB | r/terminal, r/programming, README CLI section |

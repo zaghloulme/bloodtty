@@ -1,0 +1,254 @@
+---
+import BaseLayout from '../components/BaseLayout.astro';
+import Icon from '../components/Icon.astro';
+import { SITE } from '../data/site';
+
+const logos = [
+  { name: 'Icon (rounded)', file: 'bloodtty-icon-rounded', svg: '/brand/bloodtty-icon-rounded.svg', png: '/brand/bloodtty-icon-rounded.png', size: '1024 × 1024', bg: 'dark' },
+  { name: 'Icon (full bleed)', file: 'bloodtty-icon', svg: '/brand/bloodtty-icon.svg', png: '/brand/bloodtty-icon.png', size: '1024 × 1024', bg: 'dark' },
+  { name: 'Mark only', file: 'bloodtty-mark', svg: '/brand/bloodtty-mark.svg', png: '/brand/bloodtty-mark.png', size: '1024 × 1024', bg: 'dark' },
+  { name: 'Wordmark', file: 'bloodtty-wordmark', svg: '/brand/bloodtty-wordmark.svg', png: '/brand/bloodtty-wordmark.png', size: '1320 × 280', bg: 'dark' },
+  { name: 'Social card', file: 'bloodtty-social', svg: '/brand/bloodtty-social.svg', png: '/brand/bloodtty-social.png', size: '1280 × 640', bg: 'dark' },
+];
+
+const colors = [
+  { name: 'Ink 900', hex: '#07080D', role: 'Primary background' },
+  { name: 'Ink 850', hex: '#0A0C12', role: 'Terminal background' },
+  { name: 'Ink 700', hex: '#161B2A', role: 'Elevated surface' },
+  { name: 'Crimson 500', hex: '#FF485B', role: 'Brand accent / blood' },
+  { name: 'Crimson 600', hex: '#DE2541', role: 'Buttons / emphasis' },
+  { name: 'Crimson 700', hex: '#B0162D', role: 'Deep accent' },
+  { name: 'Coral 400', hex: '#FF6B78', role: 'Highlights on dark' },
+  { name: 'Cream 100', hex: '#FFF6EE', role: 'Terminal glyph / warm white' },
+  { name: 'Mist 100', hex: '#EEF0F5', role: 'Primary text on dark' },
+  { name: 'Slate 400', hex: '#858DA2', role: 'Muted text' },
+  { name: 'Paper 50', hex: '#F7F3ED', role: 'Light mode background' },
+  { name: 'Cyan 500', hex: '#56B6C2', role: 'Terminal accent' },
+];
+
+const shots = [
+  { src: '/screenshots/demo.png', name: 'Terminal showcase', file: 'demo.png' },
+  { src: '/screenshots/splits.png', name: 'Tabs & splits', file: 'splits.png' },
+  { src: '/screenshots/command-palette.png', name: 'Command palette', file: 'command-palette.png' },
+  { src: '/screenshots/settings.png', name: 'Settings', file: 'settings.png' },
+];
+
+const facts = [
+  ['Name', 'Bloodtty'],
+  ['What it is', 'Fast, native, GPU-accelerated terminal emulator'],
+  ['Written in', 'Blood (toolchain 0.0.21)'],
+  ['Platforms', 'macOS 15+ (universal), Linux x86_64 (Wayland + X11)'],
+  ['Rendering', 'AppKit + Metal (macOS); wgpu / Vulkan (Linux)'],
+  ['Version', '1.0.0; 0.1.0 was the initial public release'],
+  ['License', 'MIT'],
+  ['Telemetry', 'None'],
+  ['Maintainer', 'Zaghloul (@zaghloulme)'],
+  ['Website', 'https://bloodtty.org'],
+  ['Source', 'https://github.com/zaghloulme/bloodtty'],
+  ['Compatibility', '211 Ghostty config keys, 88 actions, Ghostty theme files'],
+];
+---
+
+<BaseLayout title="Press Kit" description="Bloodtty press kit: logos, app icon, screenshots, launch film, color palette, boilerplate copy and facts for media and community posts.">
+  <section class="page-hero">
+    <div class="wrap">
+      <div style="max-width:820px;">
+        <p class="eyebrow">Press kit</p>
+        <h1>Everything you need to <span class="serif">cover Bloodtty.</span></h1>
+        <p class="lead">Logos, app icons, real screenshots, the launch film, brand colors and ready-to-publish boilerplate. Use them freely in articles, videos and community posts about Bloodtty.</p>
+        <div class="hero-ctas">
+          <a href="/press/bloodtty-press-kit.zip" class="btn btn-primary btn-lg"><Icon name="download" size={17} /> Download press kit (.zip)</a>
+          <a href="#brand" class="btn btn-secondary btn-lg">Jump to brand assets</a>
+        </div>
+        <p style="margin-top:14px;font-size:13px;color:var(--muted);">Contains SVG/PNG logos, screenshots, the launch film poster and this fact sheet. Prefer individual files below.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section-tight" id="brand" style="padding-top:clamp(34px,5vw,52px);">
+    <div class="wrap">
+      <div class="section-head reveal" style="margin-bottom:24px;">
+        <p class="eyebrow">Logos &amp; marks</p>
+        <h2 class="section-title" style="font-size:clamp(1.8rem,3vw,2.5rem);">Brand assets</h2>
+        <p class="section-lead">The Bloodtty icon is a crimson blood drop with a terminal prompt inside, on a deep ink rounded square. Do not recolor, stretch, rotate or add effects. Keep clear space around the mark at least the height of the drop's stem.</p>
+      </div>
+      <div class="press-assets">
+        {logos.map((l) => (
+          <div class="press-asset reveal">
+            <div class="press-asset-preview dark-bg"><img src={l.png} alt={`Bloodtty ${l.name}`} loading="lazy" /></div>
+            <div class="press-asset-body">
+              <div><strong>{l.name}</strong><span>{l.size} · SVG &amp; PNG</span></div>
+              <div style="display:flex;gap:6px;">
+                <a href={l.svg} download class="btn btn-secondary btn-sm">SVG</a>
+                <a href={l.png} download class="btn btn-ghost btn-sm">PNG</a>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section-tight" style="padding-top:12px;">
+    <div class="wrap">
+      <div class="section-head reveal" style="margin-bottom:20px;">
+        <p class="eyebrow">Color</p>
+        <h2 class="section-title" style="font-size:clamp(1.8rem,3vw,2.5rem);">Palette</h2>
+        <p class="section-lead">Deep ink, signal crimson and warm off-white. The wordmark uses <strong style="color:#ff485b;">blood</strong> in crimson and <strong>tty</strong> in mist white on ink (or ink on light).</p>
+      </div>
+      <div class="color-swatches reveal">
+        {colors.map((c) => (
+          <div class="color-swatch">
+            <div class="chip" style={`background:${c.hex}`}></div>
+            <div class="meta"><strong>{c.name}</strong><code>{c.hex}</code><br /><span style="color:var(--muted);">{c.role}</span></div>
+          </div>
+        ))}
+      </div>
+      <p style="margin-top:14px;font-size:13px;color:var(--muted);">Typography on bloodtty.org: <strong>Instrument Sans</strong> for UI and body, <strong>Instrument Serif</strong> italic for accents, <strong>JetBrains Mono</strong> for code and the wordmark. All are open-source fonts.</p>
+    </div>
+  </section>
+
+  <section class="section-tight" style="padding-top:26px;">
+    <div class="wrap">
+      <div class="section-head reveal" style="margin-bottom:24px;">
+        <p class="eyebrow">Screenshots &amp; film</p>
+        <h2 class="section-title" style="font-size:clamp(1.8rem,3vw,2.5rem);">Real captures, 1720 × 1112</h2>
+        <p class="section-lead">Captured from the app. Use unmodified; captions are optional. The launch film is available as MP4 with a 16:9 poster.</p>
+      </div>
+      <div class="press-shots">
+        {shots.map((s) => (
+          <figure class="press-shot reveal">
+            <img src={s.src} alt={`Bloodtty ${s.name} screenshot`} width="1720" height="1112" loading="lazy" />
+            <figcaption>
+              <div><strong>{s.name}</strong><span class="mono">{s.file} · 1720 × 1112</span></div>
+              <a href={s.src} download class="btn btn-secondary btn-sm"><Icon name="download" size={14} /> PNG</a>
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+      <div class="film-asset reveal">
+        <img src="/media/poster.png" alt="Bloodtty launch film poster" loading="lazy" />
+        <div>
+          <span class="badge badge-accent">Launch film · 16:9</span>
+          <h3>Bloodtty launch film</h3>
+          <p>MP4 (H.264) with 16:9 poster. Embed or link freely when covering Bloodtty 1.0.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <a href="/media/bloodtty-launch.mp4" download class="btn btn-primary btn-sm"><Icon name="play" size={13} /> Download MP4</a>
+            <a href="/media/poster.png" download class="btn btn-secondary btn-sm"><Icon name="download" size={14} /> Download poster</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-alt">
+    <div class="wrap-narrow">
+      <div class="section-head reveal" style="margin-bottom:22px;">
+        <p class="eyebrow">Boilerplate</p>
+        <h2 class="section-title" style="font-size:clamp(1.8rem,3vw,2.5rem);">Copy, paste, publish.</h2>
+      </div>
+      <div class="boilerplate-box reveal">
+        <h3>One line <button type="button" class="copy-btn" data-copy="Bloodtty is a fast, native, GPU-accelerated terminal emulator for macOS and Linux, written in Blood."><Icon name="copy" size={12} /><span>Copy</span></button></h3>
+        <p>Bloodtty is a fast, native, GPU-accelerated terminal emulator for macOS and Linux, written in Blood.</p>
+      </div>
+      <div class="boilerplate-box reveal">
+        <h3>Short <button type="button" class="copy-btn" data-copy="Bloodtty is a fast, native, GPU-accelerated terminal emulator for macOS and Linux, written in Blood. It pairs AppKit + Metal on macOS with Wayland/X11 + wgpu/Vulkan on Linux, and recognizes 211 Ghostty configuration keys alongside 350 bundled themes, 88 actions, modern terminal protocols, shell integration and an SSH terminfo wrapper. It is MIT licensed with zero telemetry."><Icon name="copy" size={12} /><span>Copy</span></button></h3>
+        <p>Bloodtty is a fast, native, GPU-accelerated terminal emulator for macOS and Linux, written in Blood. It pairs AppKit + Metal on macOS with Wayland/X11 + wgpu/Vulkan on Linux, and recognizes 211 Ghostty configuration keys alongside 350 bundled themes, 88 actions, modern terminal protocols, shell integration and an SSH terminfo wrapper. It is MIT licensed with zero telemetry.</p>
+      </div>
+      <div class="boilerplate-box reveal">
+        <h3>About <button type="button" class="copy-btn" data-copy="Bloodtty is a fast, native, GPU-accelerated terminal emulator written in Blood for macOS 15+ and Linux x86_64. On macOS it uses AppKit and Metal with native vibrancy, Quick Terminal, AppleScript automation, Quick Look and automatic update checks via a Sparkle 2-compatible signed appcast (disable in Settings); on Linux it uses Wayland/X11 with wgpu/Vulkan, FreeType, HarfBuzz and Fontconfig. Bloodtty is built for Ghostty compatibility: 211 configuration options, 88 actions, default keybindings and Ghostty theme files are recognized, validated, imported and hot-reloaded. It supports tabs, resizable splits, a command palette, 350 bundled themes, Kitty graphics and keyboard protocols, DEC 2026 synchronized output, OSC 8 hyperlinks, OSC 52 clipboard policy, shell integration for zsh, bash, fish, Nushell and Elvish, and an SSH wrapper with xterm-bloodtty terminfo. The 1.0 distribution includes macOS DMG/zip and Homebrew cask, plus signed apt, AppImage, Flatpak, RPM/COPR and AUR packages on Linux. Bloodtty collects no telemetry, is MIT licensed, and lives at bloodtty.org."><Icon name="copy" size={12} /><span>Copy</span></button></h3>
+        <p>Bloodtty is a fast, native, GPU-accelerated terminal emulator written in Blood for macOS 15+ and Linux x86_64. On macOS it uses AppKit and Metal with native vibrancy, Quick Terminal, AppleScript automation, Quick Look and automatic update checks via a Sparkle 2-compatible signed appcast (disable in Settings); on Linux it uses Wayland/X11 with wgpu/Vulkan, FreeType, HarfBuzz and Fontconfig. Bloodtty is built for Ghostty compatibility: 211 configuration options, 88 actions, default keybindings and Ghostty theme files are recognized, validated, imported and hot-reloaded. It supports tabs, resizable splits, a command palette, 350 bundled themes, Kitty graphics and keyboard protocols, DEC 2026 synchronized output, OSC 8 hyperlinks, OSC 52 clipboard policy, shell integration for zsh, bash, fish, Nushell and Elvish, and an SSH wrapper with xterm-bloodtty terminfo. The 1.0 distribution includes macOS DMG/zip and Homebrew cask, plus signed apt, AppImage, Flatpak, RPM/COPR and AUR packages on Linux. Bloodtty collects no telemetry, is MIT licensed, and lives at bloodtty.org.</p>
+      </div>
+
+      <div class="info-card" style="margin-top:28px;">
+        <span class="info-icon"><Icon name="file" size={17} /></span>
+        <h3>Fast facts</h3>
+        <div class="table-wrap" style="margin:12px 0 0;">
+          <table>
+            <tbody>
+              {facts.map(([k, v]) => <tr><td style="width:34%;color:var(--muted);">{k}</td><td><strong>{v}</strong></td></tr>)}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="info-card" style="margin-top:14px;">
+        <span class="info-icon"><Icon name="shield" size={17} /></span>
+        <h3>Usage guidelines</h3>
+        <p>Use the unmodified logos to refer to Bloodtty. Don't imply sponsorship, endorsement or partnership with Bloodtty, Blood or Ghostty unless it exists. Don't alter the mark's colors or proportions, and don't use the icon as your own product icon. When mentioning compatibility, note that Bloodtty is inspired by Ghostty and is not affiliated with or endorsed by the Ghostty project; it is built on Blood and not affiliated with Blood's maintainers. For corrections or interview requests, open an issue or reach the maintainer on <a href={SITE.github} target="_blank" rel="noopener noreferrer" style="color:var(--accent-bright);text-decoration:underline;text-underline-offset:3px;">GitHub</a>.</p>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .press-shots {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .press-shot {
+    margin: 0;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    background: var(--surface);
+  }
+  .press-shot img {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-bottom: 1px solid var(--border);
+  }
+  .press-shot figcaption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 12px 14px;
+  }
+  .press-shot figcaption strong {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .press-shot figcaption span {
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+  .film-asset {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    gap: 22px;
+    align-items: center;
+    margin-top: 18px;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+  }
+  .film-asset img {
+    width: 100%;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    display: block;
+  }
+  .film-asset h3 {
+    font-size: 1.4rem;
+    letter-spacing: -0.03em;
+    margin: 10px 0 6px;
+  }
+  .film-asset p {
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text-2);
+    margin-bottom: 14px;
+  }
+  @media (max-width: 760px) {
+    .press-shots,
+    .film-asset {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

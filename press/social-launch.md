@@ -34,7 +34,7 @@ Attach `brand/bloodtty-social.png` to post 1 with the alt text from the bank.
 **2/9**
 
 > Native on both platforms:
-> - macOS: AppKit + Metal, vibrancy/glass, IME, accessibility, Quick Terminal, AppleScript/Shortcuts, Quick Look, Secure Keyboard Entry
+> - macOS: AppKit + Metal, vibrancy/glass, IME, accessibility, Quick Terminal, AppleScript automation, Quick Look, Secure Keyboard Entry
 > - Linux: Wayland + X11 on wgpu/Vulkan, D-Bus notifications, custom titlebar, fractional scaling
 
 **3/9**
@@ -43,7 +43,7 @@ Attach `brand/bloodtty-social.png` to post 1 with the alt text from the bank.
 
 **4/9**
 
-> Ghostty users: 211 config keys are accepted, validated, imported, and hot-reloaded. 42 built-in themes plus Ghostty theme files. 88 Ghostty-compatible actions and default keymaps. TOML config with live reload and a comment-preserving settings editor.
+> Ghostty users: 211 config keys are accepted, validated, imported, and hot-reloaded. 350 bundled themes plus Ghostty theme files. 88 Ghostty-compatible actions and default keymaps. TOML config with live reload and a comment-preserving settings editor.
 
 **5/9**
 
@@ -55,7 +55,7 @@ Attach `brand/bloodtty-social.png` to post 1 with the alt text from the bank.
 
 **7/9**
 
-> Updates and privacy: macOS uses Sparkle 2 with an EdDSA-signed appcast; Linux updates via apt, Flatpak, and AppImage metadata. Update checks are on by default and can be turned off in Settings. No analytics, telemetry, or crash reporting.
+> Updates and privacy: macOS uses an EdDSA-signed Sparkle 2-compatible appcast; Linux updates via apt, Flatpak, and AppImage metadata. Update checks are on by default and can be turned off in Settings. No analytics, telemetry, or crash reporting.
 
 **8/9**
 
@@ -80,11 +80,11 @@ Attach `brand/bloodtty-social.png` to post 1 with alt text.
 
 **2/6**
 
-> Native on both: AppKit + Metal on macOS with vibrancy, Quick Terminal, AppleScript/Shortcuts, Quick Look, and Secure Keyboard Entry. Wayland + X11 on Linux via wgpu/Vulkan, with D-Bus notifications and Quick Terminal on supported compositors.
+> Native on both: AppKit + Metal on macOS with vibrancy, Quick Terminal, AppleScript automation, Quick Look, and Secure Keyboard Entry. Wayland + X11 on Linux via wgpu/Vulkan, with D-Bus notifications and Quick Terminal on supported compositors.
 
 **3/6**
 
-> Ghostty compatibility: 211 config keys imported and hot-reloaded, 42 built-in themes plus Ghostty theme files, 88 actions and default keymaps. TOML config with live reload. Independent project, not a Ghostty fork.
+> Ghostty compatibility: 211 config keys imported and hot-reloaded, 350 bundled themes plus Ghostty theme files, 88 actions and default keymaps. TOML config with live reload. Independent project, not a Ghostty fork.
 
 **4/6**
 
@@ -111,11 +111,11 @@ stay on the first and last posts.
 
 **2/6**
 
-> Native on both: AppKit + Metal on macOS with vibrancy/glass, IME, accessibility, Quick Terminal, AppleScript/Shortcuts, Quick Look, and Secure Keyboard Entry. Wayland + X11 on Linux via wgpu/Vulkan, with D-Bus notifications, fractional scaling, and Quick Terminal on supported Wayland compositors.
+> Native on both: AppKit + Metal on macOS with vibrancy/glass, IME, accessibility, Quick Terminal, AppleScript automation, Quick Look, and Secure Keyboard Entry. Wayland + X11 on Linux via wgpu/Vulkan, with D-Bus notifications, text input, and fractional scaling.
 
 **3/6**
 
-> Ghostty users: 211 config keys are accepted, validated, imported and hot-reloaded; 42 built-in themes plus Ghostty theme files; 88 Ghostty-compatible actions and default macOS/Linux keymaps. TOML config with live reload and a comment-preserving settings editor. Independent project, not affiliated with Ghostty.
+> Ghostty users: 211 config keys are accepted, validated, imported and hot-reloaded; 350 bundled themes plus Ghostty theme files; 88 Ghostty-compatible actions and default macOS/Linux keymaps. TOML config with live reload and a comment-preserving settings editor. Independent project, not affiliated with Ghostty.
 
 **4/6**
 
@@ -123,7 +123,7 @@ stay on the first and last posts.
 
 **5/6**
 
-> Also included: bloodtty +ssh with xterm-bloodtty terminfo, command palette, inspector, headless PNG screenshots, a Sparkle 2 EdDSA-signed appcast on macOS, and a headless embeddable terminal engine with a C ABI. No analytics, telemetry, or crash reporting; update checks are opt-out in Settings.
+> Also included: bloodtty +ssh with xterm-bloodtty terminfo, command palette, inspector, headless PNG screenshots, a Sparkle 2-compatible EdDSA-signed appcast on macOS, and a headless embeddable terminal engine with a C ABI. No analytics, telemetry, or crash reporting; update checks are opt-out in Settings.
 
 **6/6**
 
@@ -149,7 +149,7 @@ stay on the first and last posts.
 >
 > What it is: a native app on both platforms. On macOS it's AppKit + Metal with
 > native menus, vibrancy/glass, IME, accessibility, notifications, Quick Terminal,
-> AppleScript/Shortcuts, Quick Look, window restore, and Secure Keyboard Entry.
+> AppleScript automation, Quick Look, window restore, and Secure Keyboard Entry.
 > On Linux it's a Wayland/X11 client on wgpu/Vulkan (FreeType/HarfBuzz/Fontconfig)
 > with D-Bus notifications, custom titlebar/tabs, fractional scaling, and Quick
 > Terminal on Wayland compositors that support layer-shell and global shortcuts.
@@ -157,7 +157,7 @@ stay on the first and last posts.
 > platform-neutral Blood core.
 >
 > Ghostty compatibility: 211 Ghostty config keys accepted, validated, imported,
-> and hot-reloaded; 42 built-in themes plus Ghostty theme files; 88
+> and hot-reloaded; 350 bundled themes plus Ghostty theme files; 88
 > Ghostty-compatible actions and default keymaps. It is not a Ghostty fork and is
 > not affiliated with Ghostty; it's built on Blood's VT/PTY/UI stack and uses
 > Ghostty's MIT-licensed docs for +explain-config. Tabs and splits, shell
@@ -171,16 +171,15 @@ stay on the first and last posts.
 > Developer ID signed, hardened-runtime, notarized, and stapled; dev/pre-notarization
 > builds are ad-hoc signed and need Open Anyway. Linux packages are signed with
 > the project GPG key across apt, RPM, and Flatpak; AppImages carry checksums and
-> AppImageUpdate metadata. macOS auto-updates use Sparkle 2 with an EdDSA-signed
+> AppImageUpdate metadata. macOS update checks use a Sparkle 2-compatible EdDSA-signed
 > appcast. Sponsorship funds the $99/year Apple Developer Program membership and
 > repository hosting. There is no analytics, telemetry, or crash reporting;
 > update checks are on by default against the official feeds and can be disabled
 > in Settings.
 >
-> Limitations: Windows is not supported in 1.0. Quick Terminal on Linux needs a
-> Wayland compositor with layer-shell/global shortcuts, and X11/GNOME have
-> documented limits. Some Ghostty-only host features (custom shaders, background
-> images, non-macOS AppleScript/Shortcuts, GTK-specific settings) are recognized
+> Limitations: Windows is not supported in 1.0. Quick Terminal's drop-down/global
+> hotkey is macOS-only in 1.0 (Linux has an in-app action). Some Ghostty-only host features (custom shaders, background
+> images, non-macOS AppleScript automation, GTK-specific settings) are recognized
 > in config but not applied. The +ssh mux layer is POSIX-only.
 >
 > Install: brew install --cask zaghloulme/tap/bloodtty (macOS), or the install
@@ -234,7 +233,7 @@ out over several days and answer questions in each thread.
 > tmux-compatible modes.
 >
 > Ghostty compatibility: 211 config keys accepted, validated, imported, and
-> hot-reloaded; 42 built-in themes plus Ghostty theme files; 88 Ghostty-compatible
+> hot-reloaded; 350 bundled themes plus Ghostty theme files; 88 Ghostty-compatible
 > actions and default macOS/Linux keymaps. Not a Ghostty fork and not affiliated
 > with it. TOML config with live reload and a comment-preserving settings editor.
 >
@@ -246,9 +245,8 @@ out over several days and answer questions in each thread.
 > Signing and installs: macOS release builds are Developer ID signed, notarized,
 > and stapled (dev/pre-notarization builds are ad-hoc signed); DMG/ZIP, Homebrew
 > cask, and install script. Linux has a signed apt repo, AppImage, Flatpak
-> (Flathub), RPM/COPR, AUR, and install script. Quick Terminal on Linux needs a
-> Wayland compositor with layer-shell/global shortcuts; X11 and GNOME have
-> documented limits. Some Ghostty-only host features are recognized in config but
+> (Flathub), RPM/COPR, AUR, and install script. Quick Terminal's drop-down/global hotkey is macOS-only in 1.0
+> (Linux has an in-app action). Some Ghostty-only host features are recognized in config but
 > not applied. No analytics, telemetry, or crash reporting; update checks are on
 > by default and can be disabled in Settings.
 >
@@ -274,7 +272,7 @@ out over several days and answer questions in each thread.
 > Implementation notes: the app is split into a platform-neutral `core/` package
 > (CLI parsing, TOML and Ghostty config import, themes, keymaps, `+` commands,
 > SSH wrapper) and platform shells. macOS is AppKit + Metal, including native
-> menus, Quick Terminal, AppleScript/Shortcuts, Quick Look, window restore, and
+> menus, Quick Terminal, AppleScript automation, Quick Look, window restore, and
 > Secure Keyboard Entry. Linux is Wayland/X11 on wgpu/Vulkan with
 > FreeType/HarfBuzz/Fontconfig, D-Bus notifications, custom titlebar/tabs, and
 > fractional scaling. `pkg/ui` and `pkg/vt` are vendored from Blood v0.0.19 with
@@ -289,7 +287,7 @@ out over several days and answer questions in each thread.
 > and a headless Blood program.
 >
 > Ghostty compatibility was treated as an import/round-trip problem: 211 Ghostty
-> config keys, 42 built-in themes plus Ghostty theme files, 88 Ghostty-compatible
+> config keys, 350 bundled themes plus Ghostty theme files, 88 Ghostty-compatible
 > actions, and default macOS/Linux keymaps. The terminal also includes tabs and
 > splits, shell integration (zsh/bash/fish/Nushell/Elvish), Kitty graphics and
 > keyboard protocols, OSC 52 policy, a command palette, an inspector, a +ssh
@@ -303,10 +301,9 @@ out over several days and answer questions in each thread.
 > SHA-256 and AppImageUpdate metadata. Update checks are on by default and
 > opt-out in Settings. There is no analytics, telemetry, or crash reporting.
 >
-> Limitations: Quick Terminal on Linux requires a Wayland compositor with
-> layer-shell/global shortcuts (X11 and GNOME have documented limits). Some
-> Ghostty-only host features (custom shaders, background images, non-macOS
-> AppleScript/Shortcuts, GTK-specific settings) are recognized in config but not
+> Limitations: Quick Terminal's drop-down/global hotkey is macOS-only in 1.0
+> (Linux has an in-app action). Some Ghostty-only host features (custom shaders, background images, non-macOS
+> AppleScript automation, GTK-specific settings) are recognized in config but not
 > applied. The +ssh mux layer is POSIX-only.
 >
 > Code: https://github.com/zaghloulme/bloodtty · Site: https://bloodtty.org
@@ -329,7 +326,7 @@ out over several days and answer questions in each thread.
 > macOS features: native menus and keyboard conventions, vibrancy/glass and
 > background opacity, unfocused split opacity, native IME, accessibility, native
 > notifications, Quick Terminal (drop-down terminal with configurable position,
-> size, screen, and autohide), AppleScript and Shortcuts integration, Quick Look
+> size, screen, and autohide), AppleScript automation (usable from Shortcuts), Quick Look
 > preview, window state restore, and Secure Keyboard Entry with automatic secure
 > input. File/URL opening and Finder reveal work for local file links.
 >
@@ -339,7 +336,7 @@ out over several days and answer questions in each thread.
 > covers zsh, bash, fish, Nushell, and Elvish.
 >
 > If you use Ghostty: 211 Ghostty config keys are accepted, validated, imported,
-> and hot-reloaded, with 42 built-in themes plus Ghostty theme files, 88
+> and hot-reloaded, with 350 bundled themes plus Ghostty theme files, 88
 > Ghostty-compatible actions, and default keymaps. Bloodtty is independent and
 > not a Ghostty fork.
 >
@@ -356,7 +353,7 @@ out over several days and answer questions in each thread.
 >
 > Site: https://bloodtty.org · Releases: https://github.com/zaghloulme/bloodtty/releases
 >
-> Feedback on macOS behavior, IME, accessibility, AppleScript/Shortcuts, and
+> Feedback on macOS behavior, IME, accessibility, AppleScript automation, and
 > shortcuts is welcome.
 
 ### r/linux
@@ -448,13 +445,13 @@ out over several days and answer questions in each thread.
 > platforms: AppKit and Metal on macOS, Wayland/X11 and wgpu/Vulkan on Linux.
 >
 > Version 1.0 includes tabs and splits, shell integration for zsh/bash/fish/
-> Nushell/Elvish, a command palette and settings modal, 42 built-in themes plus
+> Nushell/Elvish, a command palette and settings modal, 350 bundled themes plus
 > Ghostty theme files, 211 recognized Ghostty config keys, Kitty graphics and
 > keyboard protocols, OSC 52 clipboard controls, a +ssh terminfo wrapper, and an
 > embeddable terminal core with a C ABI.
 >
 > It ships with a full install and update story: notarized macOS DMG/ZIP, a
-> Homebrew cask, and Sparkle 2 updates; signed apt repo, AppImage, Flatpak,
+> Homebrew cask, and signed appcast update checks; signed apt repo, AppImage, Flatpak,
 > RPM/COPR, and AUR on Linux. Pre-notarization/dev macOS builds are ad-hoc signed.
 > There is no analytics, telemetry, or crash reporting; update checks can be
 > turned off in Settings. Windows is not supported in 1.0.

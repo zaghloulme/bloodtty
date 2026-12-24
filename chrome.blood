@@ -129,6 +129,7 @@ priv enum BtMsg {
     ToggleConfirmClose,
     ToggleBellVisual,
     ToggleBellHaptic,
+    ToggleAutoUpdate,
     PickFontPreset(u64),
     PickHotkeyPreset(u64),
     ImportGhostty,
@@ -2464,6 +2465,13 @@ priv fn bt_settings_terminal(m: BtWinModel, pal: ChPalette, mut v: ui.View<BtMsg
     }
 }
 
+priv fn ch_auto_update_on(cfg: BtConfig) -> bool {
+    match cfg_ghostty_get(cfg, "auto-update") {
+        .Some(v) => !v.trim().eq_ignore_ascii_case("off"),
+        .None => true,
+    }
+}
+
 priv fn bt_settings_behavior(m: BtWinModel, pal: ChPalette, mut v: ui.View<BtMsg>) {
     v.col("session", ui.Box.col(8.0)) { mut v =>
         ch_section_label(mut v, pal, "Sessions")
@@ -2478,6 +2486,13 @@ priv fn bt_settings_behavior(m: BtWinModel, pal: ChPalette, mut v: ui.View<BtMsg
             ch_settings_toggle(mut v, "bell_visual", pal, "Flash the window", m.cfg.bell_visual, .ToggleBellVisual)
             ch_inset_divider(mut v, "before_haptic", pal)
             ch_settings_toggle(mut v, "bell_haptic", pal, "Haptic feedback", m.cfg.bell_haptic, .ToggleBellHaptic)
+        }
+    }
+    v.col("updates", ui.Box.col(8.0)) { mut v =>
+        ch_section_label(mut v, pal, "Updates")
+        v.col("rows", ch_group_box(mut v, pal)) { mut v =>
+            ch_settings_toggle(mut v, "auto_update", pal, "Check for updates automatically",
+                ch_auto_update_on(m.cfg), .ToggleAutoUpdate)
         }
     }
     v.col("hotkey", ui.Box.col(8.0)) { mut v =>

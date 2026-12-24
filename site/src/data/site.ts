@@ -16,7 +16,7 @@ export const SITE = {
   bloodUrl: 'https://github.com/anomalyco/blood',
   ghosttyUrl: 'https://github.com/ghostty-org/ghostty',
   version: '1.0.0',
-  currentRelease: '0.1.0',
+  currentRelease: '1.0.0',
   releaseDate: '2026-12-24',
   license: 'MIT',
 } as const;
@@ -36,7 +36,7 @@ export const APPIMAGE_URL = `${SITE.releases}/download/v${SITE.version}/Bloodtty
 
 export const STATS = [
   { value: '211', label: 'Ghostty config keys', sub: 'recognized, validated & imported' },
-  { value: '42', label: 'built-in themes', sub: 'plus Ghostty theme files' },
+  { value: '350', label: 'bundled themes', sub: '42 complete palettes in the gallery' },
   { value: '88', label: 'keybind actions', sub: 'Ghostty-compatible' },
   { value: '0', label: 'telemetry', sub: 'no analytics, no cloud' },
 ] as const;
@@ -159,7 +159,7 @@ export const DOCS_NAV: DocSection[] = [
       {
         title: 'Quick Terminal',
         href: '/docs/features/quick-terminal/',
-        description: 'A drop-down terminal on macOS and supported Wayland compositors.',
+        description: 'A drop-down terminal with a global hotkey on macOS; Toggle Quick Terminal in-app on Linux.',
       },
       {
         title: 'Modern Protocols',
@@ -174,7 +174,7 @@ export const DOCS_NAV: DocSection[] = [
       {
         title: 'macOS Features',
         href: '/docs/features/macos/',
-        description: 'AppKit + Metal, vibrancy, Quick Terminal, AppleScript, Shortcuts, and Sparkle.',
+        description: 'AppKit + Metal, vibrancy, Quick Terminal, AppleScript automation, Quick Look and signed update checks.',
       },
       {
         title: 'Security',
@@ -247,7 +247,7 @@ export type Release = {
   version: string;
   tag: string;
   label: string;
-  status: 'upcoming' | 'released';
+  status: 'released';
   date: string;
   summary: string;
   sections: ReleaseSection[];
@@ -258,11 +258,11 @@ export const RELEASES: Release[] = [
   {
     version: '1.0.0',
     tag: 'v1.0.0',
-    label: 'Launch target',
-    status: 'upcoming',
-    date: 'Target release',
+    label: 'Current release',
+    status: 'released',
+    date: 'v1.0.0 · current',
     summary:
-      'The first stable Bloodtty release: Ghostty-class terminal behavior with native macOS and Linux apps, a full 1.0 distribution, and a documented embedding surface.',
+      'Bloodtty 1.0: Ghostty-class terminal behavior with native macOS and Linux apps, 350 bundled themes, a full 1.0 distribution, and a documented embedding surface.',
     sections: [
       {
         title: 'Performance & rendering',
@@ -275,9 +275,9 @@ export const RELEASES: Release[] = [
       {
         title: 'Native platforms',
         items: [
-          'macOS 15+ universal app for Apple Silicon and Intel: native menus, vibrancy/glass, IME, accessibility, notifications, Quick Look, AppleScript, Shortcuts, window restore, and Secure Keyboard Entry.',
-          'Linux x86_64: custom titlebar and tabs, XDG open/reveal, D-Bus notifications, accessibility, fractional scaling, and Quick Terminal on Wayland compositors with layer-shell and global shortcuts.',
-          'Distribution: notarized macOS DMG/zip and Homebrew cask with Sparkle 2 updates; signed apt repository, AppImage, Flatpak (Flathub), RPM/COPR and AUR packages on Linux.',
+          'macOS 15+ universal app for Apple Silicon and Intel: native menus, vibrancy/glass, IME, accessibility, notifications, Quick Terminal, AppleScript automation, Quick Look, window restore and Secure Keyboard Entry.',
+          'Linux x86_64: custom titlebar and tabs, XDG open/reveal, D-Bus notifications, fractional scaling, X11/Wayland text input, and an in-app Toggle Quick Terminal action.',
+          'Distribution: macOS DMG/zip, Homebrew cask and Sparkle 2-compatible signed appcast update checks with a Settings toggle; signed apt repository, AppImage, Flatpak (Flathub), RPM/COPR and AUR packages on Linux.',
         ],
       },
       {
@@ -293,14 +293,14 @@ export const RELEASES: Release[] = [
         title: 'Customization & compatibility',
         items: [
           '211 Ghostty configuration options accepted, validated, imported and hot-reloaded, with a comment-preserving Settings editor.',
-          '42 built-in themes, hundreds of Ghostty theme files, live light/dark switching, custom themes and a palette preview gallery.',
+          '350 bundled themes plus custom Ghostty theme files, live light/dark switching, and a live preview gallery with 42 complete palettes.',
           '88 Ghostty-compatible actions, default macOS and Linux keymaps, command palette, right-click context menu, and the +list-themes / +list-keybinds / +list-actions / +validate-config tooling.',
         ],
       },
       {
         title: 'Security & embedding',
         items: [
-          'No telemetry, analytics, or crash reporting. Update checks are opt-out in Settings.',
+          'No telemetry, analytics, or crash reporting. macOS updates check a Sparkle 2-compatible signed appcast and can be disabled in Settings.',
           'Safe paste, password-prompt detection, clipboard read/write policies, Secure Keyboard Entry, and signed release metadata.',
           'Embeddable terminal/session library and C ABI documented under embed/.',
         ],

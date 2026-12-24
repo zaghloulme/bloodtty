@@ -7,3 +7,6 @@ build/
 dist/
 .sparkle-keys/
 sparkle-keys/
+
+node_modules/
+.astro/

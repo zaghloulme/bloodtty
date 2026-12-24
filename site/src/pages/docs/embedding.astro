@@ -1,0 +1,140 @@
+---
+import DocsLayout from '../../components/DocsLayout.astro';
+import Callout from '../../components/Callout.astro';
+import CodeBlock from '../../components/CodeBlock.astro';
+import Icon from '../../components/Icon.astro';
+import { SITE } from '../../data/site';
+
+const toc = [
+  { id: 'what-you-can-embed', label: 'What you can embed' },
+  { id: 'architecture', label: 'Architecture' },
+  { id: 'surfaces', label: 'Library surfaces' },
+  { id: 'c-abi', label: 'C ABI & lifecycle' },
+  { id: 'status', label: 'Status for 1.0' },
+  { id: 'exploring', label: 'Exploring the code' },
+];
+
+const conceptual = `Host application (your UI)
+        │  events, resize, focus, clipboard
+        ▼
+┌───────────────────────────────────────────────┐
+│  embed/ — session + terminal facade / C ABI   │
+│  tabs? no — one or many terminal sessions      │
+├───────────────────────┬───────────────────────┤
+│  pkg/ui/terminal      │  PTY workers          │
+│  pane widget + input  │  pseudoterminal I/O   │
+├───────────────────────┴───────────────────────┤
+│  pkg/vt — VT parser, screen grid, scrollback,  │
+│  reflow, selection, search, protocols          │
+└───────────────────────────────────────────────┘
+        │  cells, styles, cursor, damage
+        ▼
+Host renderer (Metal, Vulkan, software, web…)`;
+---
+
+<DocsLayout title="Embedding Library" description="Embed Bloodtty's terminal and session engine in your own application using the reusable Blood library and C ABI from embed/." section="Terminal API (VT) & Embedding" toc={toc} editPath="/docs/embedding.astro">
+  <p>Bloodtty's terminal engine is not locked inside the Bloodtty app. The VT core, terminal pane widget and session management are reusable components, and Bloodtty 1.0 ships a documented embedding interface with a C ABI for applications written in other languages.</p>
+
+  <h2 id="what-you-can-embed">What you can embed</h2>
+  <div class="doc-cards">
+    <div class="doc-card">
+      <span class="doc-card-icon"><Icon name="terminal" size={16} /></span>
+      <span class="doc-card-title">Terminal emulation core</span>
+      <span class="doc-card-desc">Parse VT sequences into a screen model with colors, attributes, scrollback, reflow, selection and search.</span>
+    </div>
+    <div class="doc-card">
+      <span class="doc-card-icon"><Icon name="layout" size={16} /></span>
+      <span class="doc-card-title">Terminal pane widget</span>
+      <span class="doc-card-desc">A ready-made session-backed terminal surface with input handling and scrollback, built on <code>pkg/vt</code> and Blood UI.</span>
+    </div>
+    <div class="doc-card">
+      <span class="doc-card-icon"><Icon name="layers" size={16} /></span>
+      <span class="doc-card-title">PTY session layer</span>
+      <span class="doc-card-desc">Spawn shells, wire pseudoterminals through worker threads, resize, and deliver output without blocking your UI.</span>
+    </div>
+    <div class="doc-card">
+      <span class="doc-card-icon"><Icon name="embed" size={16} /></span>
+      <span class="doc-card-title">C ABI</span>
+      <span class="doc-card-desc">Call the embedded terminal and session engine from C, C++, Rust, Swift, Go or any language with C interop.</span>
+    </div>
+  </div>
+
+  <h2 id="architecture">Architecture</h2>
+  <p>The embedding stack is deliberately layered so you can adopt as much as you need — from just the VT screen model to a full PTY-backed session with a terminal pane widget:</p>
+  <div class="embed-code">
+    <pre><code>{conceptual}</code></pre>
+  </div>
+  <ul>
+    <li><strong>No UI lock-in:</strong> the host application owns windows and rendering; Bloodtty's engine owns terminal state and PTY sessions.</li>
+    <li><strong>Damage-based updates:</strong> read changed cells/styles after feeding output so your renderer can redraw only what changed.</li>
+    <li><strong>Thread-safe boundaries:</strong> PTY I/O runs in workers; the host pumps events on its own UI thread.</li>
+    <li><strong>Same engine as the app:</strong> every compatibility fix and protocol feature in Bloodtty flows into the embedding library automatically.</li>
+  </ul>
+
+  <h2 id="surfaces">Library surfaces</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Surface</th><th>Location</th><th>Use it when…</th></tr></thead>
+      <tbody>
+        <tr><td>VT core</td><td><code>pkg/vt/</code></td><td>You already have a renderer/UI and need a correct terminal state machine, parser and grid. <code>pkg/vt/INTERFACE.md</code> documents internals.</td></tr>
+        <tr><td>Terminal widget library</td><td><code>pkg/ui/terminal/</code></td><td>You are building on Blood's UI stack and want a session-backed terminal pane. See its <code>README.md</code>.</td></tr>
+        <tr><td>Embed library &amp; C ABI</td><td><code>embed/</code></td><td>You want a stable, language-agnostic boundary for sessions and terminal state. The header and examples live in this directory.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Start with the repository files for exact APIs and build wiring:</p>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 8px;">
+    <a href={`${SITE.github}/tree/main/embed`} target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm"><Icon name="embed" size={14} /> embed/ on GitHub</a>
+    <a href={`${SITE.github}/tree/main/pkg/vt`} target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm"><Icon name="code" size={14} /> pkg/vt on GitHub</a>
+    <a href={`${SITE.github}/tree/main/pkg/ui/terminal`} target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm"><Icon name="terminal" size={14} /> pkg/ui/terminal on GitHub</a>
+  </div>
+
+  <h2 id="c-abi">C ABI &amp; lifecycle</h2>
+  <p>The C ABI follows a small, explicit lifecycle that maps naturally to any host language:</p>
+  <ol class="doc-steps">
+    <li><strong>Create</strong> a terminal session with dimensions (columns, rows), shell/command and environment.</li>
+    <li><strong>Pump</strong> events: PTY output is fed into the VT engine; cell/style changes are exposed as damage for your renderer.</li>
+    <li><strong>Send</strong> input: keyboard text, special keys with modifiers, mouse reports, paste and focus events.</li>
+    <li><strong>Resize</strong> the session when your view changes; the grid reflows and the PTY is notified.</li>
+    <li><strong>Read</strong> state: cells, styles, cursor, title, modes, selection, scrollback and clipboard requests.</li>
+    <li><strong>Destroy</strong> the session and release resources when the view closes.</li>
+  </ol>
+  <Callout type="note" title="Get the real signatures">
+    <p>Function names, struct layouts and ownership rules are defined by the header shipped in <code>embed/</code>. This page intentionally documents the model rather than duplicating signatures that may still evolve before 1.0. Always compile against the header from the release tag you target.</p>
+  </Callout>
+
+  <h2 id="status">Status for 1.0</h2>
+  <p>The embeddable terminal/session library and C ABI are part of the Bloodtty 1.0 scope. Until 1.0 is tagged, treat the C ABI as <strong>stabilizing</strong>: pin a commit, read the header and examples in <code>embed/</code>, and expect refinement between pre-1.0 snapshots. After 1.0, ABI-breaking changes follow semantic versioning.</p>
+  <ul>
+    <li><strong>Stable concepts:</strong> screen grid model, VT parser behavior, session lifecycle, PTY worker model.</li>
+    <li><strong>May change before 1.0:</strong> exact C symbol names, option structs and callback signatures.</li>
+    <li><strong>Not included:</strong> Bloodtty's AppKit/Metal or Wayland/Vulkan chrome. Embedding provides the engine; you bring the windowing and rendering.</li>
+  </ul>
+
+  <h2 id="exploring">Exploring the code</h2>
+  <CodeBlock title="Clone and inspect the embedding surface" lang="sh" code={`git clone https://github.com/zaghloulme/bloodtty.git
+cd bloodtty
+ls embed/                 # C ABI header, examples and notes
+sed -n '1,120p' pkg/ui/terminal/README.md
+cat pkg/vt/INTERFACE.md`} />
+  <p>Questions about embedding, or building something with it? Open a <a href={SITE.discussions} target="_blank" rel="noopener noreferrer">GitHub Discussion</a> or issue and describe your host language and renderer. For the terminal behavior itself, see <a href="/docs/vt/">Terminal API (VT)</a>.</p>
+</DocsLayout>
+
+<style>
+  .embed-code {
+    margin: 18px 0 22px;
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    background: #0a0c12;
+    overflow-x: auto;
+  }
+  .embed-code pre {
+    margin: 0;
+    padding: 18px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.65;
+    color: #c9d1e2;
+    white-space: pre;
+  }
+</style>

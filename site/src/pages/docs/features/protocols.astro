@@ -1,0 +1,95 @@
+---
+import DocsLayout from '../../../components/DocsLayout.astro';
+import Callout from '../../../components/Callout.astro';
+import CodeBlock from '../../../components/CodeBlock.astro';
+
+const toc = [
+  { id: 'overview', label: 'Protocol support at a glance' },
+  { id: 'kitty-graphics', label: 'Kitty graphics protocol' },
+  { id: 'kitty-keyboard', label: 'Kitty keyboard protocol' },
+  { id: 'synchronized-output', label: 'Synchronized output (DEC 2026)' },
+  { id: 'osc8', label: 'OSC 8 hyperlinks' },
+  { id: 'osc52', label: 'OSC 52 clipboard' },
+  { id: 'unicode', label: 'Unicode & rendering' },
+  { id: 'testing', label: 'Testing sequences' },
+];
+
+const testCmd = `# OSC 8 hyperlink
+printf '\\e]8;;https://bloodtty.org\\e\\\\Bloodtty\\e]8;;\\e\\\\\\n'
+
+# OSC 52: copy "hello" to the clipboard (subject to clipboard-write policy)
+printf '\\e]52;c;%s\\a' "$(printf 'hello' | base64)"
+
+# Truecolor swatch
+printf '\\e[38;2;255;86;102m█\\e[38;2;130;198;255m█\\e[38;2;186;226;154m█\\e[0m\\n'`;
+---
+
+<DocsLayout title="Modern Protocols" description="Bloodtty supports Kitty graphics and keyboard protocols, DEC 2026 synchronized output, OSC 8 hyperlinks, OSC 52 clipboard policy, truecolor and Unicode grapheme handling." section="Features" toc={toc} editPath="/docs/features/protocols.astro">
+  <p>Modern command-line tools increasingly rely on escape sequences that older terminals ignore. Bloodtty implements the protocols developers actually ship with — cleanly, and with sensible security defaults.</p>
+
+  <h2 id="overview">Protocol support at a glance</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Protocol</th><th>What it enables</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Kitty graphics</strong></td><td>Inline images in terminals (editors, file managers, CLIs).</td><td><span class="badge badge-green">Supported</span></td></tr>
+        <tr><td><strong>Kitty keyboard</strong></td><td>Unambiguous modifier reporting, key event types, alternate keys.</td><td><span class="badge badge-green">Supported</span></td></tr>
+        <tr><td><strong>DEC 2026</strong></td><td>Synchronized output: frame updates are presented atomically, no torn redraws.</td><td><span class="badge badge-green">Supported</span></td></tr>
+        <tr><td><strong>OSC 8</strong></td><td>Clickable hyperlinks inside terminal text and TUIs.</td><td><span class="badge badge-green">Supported</span></td></tr>
+        <tr><td><strong>OSC 52</strong></td><td>Clipboard read/write from remote programs with configurable policy.</td><td><span class="badge badge-green">Policy-controlled</span></td></tr>
+        <tr><td><strong>Truecolor</strong></td><td>24-bit RGB plus 256-color and 16-color SGR palettes.</td><td><span class="badge badge-green">Supported</span></td></tr>
+        <tr><td><strong>Unicode graphemes</strong></td><td>Wide CJK, emoji sequences, combining marks, grapheme-aware widths.</td><td><span class="badge badge-green">Supported</span></td></tr>
+        <tr><td><strong>Host color scheme</strong></td><td>Apps can query dark/light preference via standard color-scheme reports.</td><td><span class="badge badge-green">Supported</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="kitty-graphics">Kitty graphics protocol</h2>
+  <p>Applications can transmit images (PNG, RGB, RGBA and shared-memory transfers) and place them into the terminal grid. Bloodtty handles image storage limits through the Ghostty-compatible <code>image-storage-limit</code> option so a runaway program can't exhaust memory. Image display works on both macOS (Metal) and Linux (wgpu/Vulkan).</p>
+  <p>Try it with any Kitty-graphics capable tool such as <code>kitty +kitten icat image.png</code> if the Kitty CLI is installed, or an editor/plugin that supports the protocol.</p>
+
+  <h2 id="kitty-keyboard">Kitty keyboard protocol</h2>
+  <p>The Kitty keyboard protocol lets full-screen apps request richer key information: press/release/repeat events, unambiguous Ctrl/Alt/Shift combinations, and alternate keys for non-Latin layouts. Bloodtty negotiates the protocol per application, so apps that don't ask for it keep classic xterm input behavior.</p>
+  <p>This makes modal editors, TUIs and terminal-based AI coding agents behave correctly with shortcuts like <kbd>Ctrl</kbd><kbd>Enter</kbd> or <kbd>Shift</kbd><kbd>Enter</kbd>.</p>
+
+  <h2 id="synchronized-output">Synchronized output (DEC 2026)</h2>
+  <p>Programs wrap a burst of output in <code>CSI ? 2026 h</code> … <code>CSI ? 2026 l</code> to ask the terminal to buffer updates and present them together. Combined with Bloodtty's GPU rendering and synchronized rendering pipeline, this eliminates flicker in full-screen apps and fast scrolling.</p>
+
+  <h2 id="osc8">OSC 8 hyperlinks</h2>
+  <p>Text wrapped in OSC 8 hyperlink escapes becomes clickable (with the platform's link affordance), including inside prompts, build logs and TUIs. Bloodtty opens URLs with the system handler and supports file links safely.</p>
+  <CodeBlock title="Emit an OSC 8 link" lang="sh" code={`printf '\\e]8;;https://bloodtty.org\\e\\\\bloodtty.org\\e]8;;\\e\\\\\\n'`} />
+
+  <h2 id="osc52">OSC 52 clipboard</h2>
+  <p>OSC 52 lets programs write to and read from your clipboard, which is essential over SSH. Bloodtty makes both directions explicit:</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Option</th><th>Values</th><th>Default behavior</th></tr></thead>
+      <tbody>
+        <tr><td><code>clipboard-write</code></td><td><code>allow</code>, <code>ask</code>, <code>deny</code></td><td><code>allow</code> — programs may write clipboard contents.</td></tr>
+        <tr><td><code>clipboard-read</code></td><td><code>ask</code>, <code>allow</code>, <code>deny</code></td><td><code>ask</code> — reading the clipboard requires approval.</td></tr>
+        <tr><td><code>clipboard-paste-protection</code></td><td><code>true</code> / <code>false</code></td><td>Confirms potentially unsafe multi-line pastes.</td></tr>
+        <tr><td><code>clipboard-write-limit-bytes</code></td><td>byte count</td><td>Caps oversized clipboard writes.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <CodeBlock title="Clipboard policy example" lang="toml" code={`# ~/.config/bloodtty/config.toml
+clipboard-write = "allow"
+clipboard-read = "ask"
+clipboard-paste-protection = true`} />
+  <p>See <a href="/docs/features/security/">Security</a> for safe paste, password-prompt detection and other protections.</p>
+
+  <h2 id="unicode">Unicode &amp; rendering</h2>
+  <ul>
+    <li>Full UTF-8 with grapheme-cluster aware width handling (emoji ZWJ sequences, flags, skin tones, combining marks).</li>
+    <li>Wide CJK, powerline and Nerd Font glyphs, box-drawing characters and braille.</li>
+    <li>Text attributes: bold, italic, faint, dim, reverse, strikethrough, invisible, and single/double/curly/dotted/dashed underlines.</li>
+    <li>Truecolor SGR (<code>38;2;r;g;b</code>), 256-color and the 16 ANSI palette colors from your theme.</li>
+    <li>Mouse reporting including tmux-compatible extended modes, scroll reflow, searchable scrollback and safe paste.</li>
+  </ul>
+
+  <h2 id="testing">Testing sequences</h2>
+  <CodeBlock title="Quick protocol checks" lang="sh" code={testCmd} />
+  <Callout type="tip" title="Inspect what an app sends">
+    <p>Open the terminal inspector with <kbd>⌘</kbd><kbd>⌥</kbd><kbd>I</kbd> on macOS (or run the <code>inspector</code> action) to see escape sequences, cell attributes and render state while debugging a TUI. The <a href="/docs/vt/">Terminal API (VT)</a> page lists the full emulation surface.</p>
+  </Callout>
+</DocsLayout>

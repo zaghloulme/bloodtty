@@ -179,7 +179,7 @@ static void bt_present_update_result(NSString *title, NSString *body, NSString *
     }
 }
 
-int32_t bt_mac_check_for_updates(void) {
+static int32_t bt_mac_check_for_updates_impl(int quiet) {
     NSDictionary *info = [NSBundle mainBundle].infoDictionary ?: @{};
     NSString *currentVersion = info[@"CFBundleShortVersionString"] ?: @"0";
     id buildValue = info[@"CFBundleVersion"];
@@ -191,12 +191,12 @@ int32_t bt_mac_check_for_updates(void) {
         feed = @"https://github.com/zaghloulme/bloodtty/releases/latest/download/appcast.xml";
     }
     if (![feed hasPrefix:@"https://"]) {
-        bt_present_update_result(@"Could not check for updates", @"The update feed URL must use HTTPS.", nil);
+        if (!quiet) bt_present_update_result(@"Could not check for updates", @"The update feed URL must use HTTPS.", nil);
         return -1;
     }
     NSURL *url = [NSURL URLWithString:feed];
     if (url == nil) {
-        bt_present_update_result(@"Could not check for updates", @"The update feed URL is invalid.", nil);
+        if (!quiet) bt_present_update_result(@"Could not check for updates", @"The update feed URL is invalid.", nil);
         return -1;
     }
     NSURLSessionConfiguration *cfg = [NSURLSessionConfiguration ephemeralSessionConfiguration];
@@ -206,7 +206,7 @@ int32_t bt_mac_check_for_updates(void) {
     NSURLSessionDataTask *task = [session dataTaskWithURL:url completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         if (error != nil || data == nil) {
             NSString *reason = error.localizedDescription ?: @"The update feed could not be downloaded.";
-            bt_present_update_result(@"Could not check for updates", reason, nil);
+            if (!quiet) bt_present_update_result(@"Could not check for updates", reason, nil);
             [session finishTasksAndInvalidate];
             return;
         }
@@ -214,7 +214,7 @@ int32_t bt_mac_check_for_updates(void) {
             NSInteger status = ((NSHTTPURLResponse *)response).statusCode;
             if (status < 200 || status >= 300) {
                 NSString *reason = [NSString stringWithFormat:@"The update feed returned HTTP %ld.", (long)status];
-                bt_present_update_result(@"Could not check for updates", reason, nil);
+                if (!quiet) bt_present_update_result(@"Could not check for updates", reason, nil);
                 [session finishTasksAndInvalidate];
                 return;
             }
@@ -224,14 +224,16 @@ int32_t bt_mac_check_for_updates(void) {
         xml.delegate = parser;
         BOOL parsed = [xml parse];
         if (!parsed || parser.items.count == 0) {
-            bt_present_update_result(@"Could not check for updates", @"The update feed could not be parsed.", nil);
+            if (!quiet) bt_present_update_result(@"Could not check for updates", @"The update feed could not be parsed.", nil);
             [session finishTasksAndInvalidate];
             return;
         }
         BtAppcastItem *item = bt_pick_update(parser.items, currentVersion, currentBuild, channel, bt_os_version_string());
         if (item == nil) {
-            NSString *body = [NSString stringWithFormat:@"Bloodtty %@ (build %@) is the latest version.", currentVersion, currentBuild];
-            bt_present_update_result(@"You're up to date", body, nil);
+            if (!quiet) {
+                NSString *body = [NSString stringWithFormat:@"Bloodtty %@ (build %@) is the latest version.", currentVersion, currentBuild];
+                bt_present_update_result(@"You're up to date", body, nil);
+            }
         } else {
             NSString *newVersion = item.shortVersion.length > 0 ? item.shortVersion : item.version;
             NSString *newBuild = item.version.length > 0 ? item.version : @"?";
@@ -244,4 +246,12 @@ int32_t bt_mac_check_for_updates(void) {
     }];
     [task resume];
     return 0;
+}
+
+int32_t bt_mac_check_for_updates(void) {
+    return bt_mac_check_for_updates_impl(0);
+}
+
+int32_t bt_mac_check_for_updates_quiet(void) {
+    return bt_mac_check_for_updates_impl(1);
 }

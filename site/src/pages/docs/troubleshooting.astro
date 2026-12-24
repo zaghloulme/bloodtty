@@ -1,0 +1,141 @@
+---
+import DocsLayout from '../../components/DocsLayout.astro';
+import Callout from '../../components/Callout.astro';
+import CodeBlock from '../../components/CodeBlock.astro';
+import Icon from '../../components/Icon.astro';
+import { SITE } from '../../data/site';
+
+const toc = [
+  { id: 'first-steps', label: 'First diagnostic steps' },
+  { id: 'macos-launch', label: 'macOS: app will not open' },
+  { id: 'linux-rendering', label: 'Linux: launch or Vulkan issues' },
+  { id: 'config', label: 'Config problems' },
+  { id: 'fonts', label: 'Fonts & glyphs' },
+  { id: 'shell-integration', label: 'Shell integration hiccups' },
+  { id: 'ssh', label: 'SSH & clipboard' },
+  { id: 'display', label: 'Rendering & performance' },
+  { id: 'getting-help', label: 'Getting help' },
+];
+
+const diagnostics = `# Version and platform
+bloodtty +version
+
+# Validate and inspect your configuration
+bloodtty +validate-config
+bloodtty +show-config --changes-only
+bloodtty +show-config --changes-only --config ~/.config/bloodtty/config.toml
+
+# Try a clean session with no user config
+bloodtty --config-default-files=false
+
+# Check the built-in demo renderer headlessly
+bloodtty --demo --headless-mode terminal --screenshot /tmp/bloodtty-check.png
+
+# Linux: graphics and session details
+vulkaninfo --summary 2>/dev/null | head -30
+echo "$XDG_SESSION_TYPE  $WAYLAND_DISPLAY  $DISPLAY"`;
+---
+
+<DocsLayout title="Troubleshooting" description="Fix common Bloodtty issues on macOS and Linux: Gatekeeper prompts, Vulkan drivers, configuration validation, fonts, shell integration, SSH and rendering." section="Help" toc={toc} editPath="/docs/troubleshooting.astro">
+  <p>Most Bloodtty problems come from one of four places: OS quarantine/signing, graphics drivers, a config line, or shell startup files. Work through the checks below and you'll usually isolate the cause in a couple of minutes.</p>
+
+  <h2 id="first-steps">First diagnostic steps</h2>
+  <CodeBlock title="Collect the basics" lang="sh" code={diagnostics} />
+  <ul>
+    <li>If <code>--config-default-files=false</code> works, the issue is in your configuration.</li>
+    <li>If the headless demo screenshot renders correctly, rendering works and the problem is likely in the shell, environment or a specific program.</li>
+    <li>Keep the output of these commands handy when asking for help.</li>
+  </ul>
+
+  <h2 id="macos-launch">macOS: app will not open</h2>
+  <h3>“Bloodtty Not Opened” or Gatekeeper warning</h3>
+  <p>Pre-notarization builds are ad-hoc signed. If you downloaded a DMG/zip with a browser, click <strong>Done</strong> (not Move to Trash), then go to <strong>System Settings → Privacy &amp; Security</strong> and choose <strong>Open Anyway</strong>. The install script avoids this by downloading with <code>curl</code> after verifying SHA-256 and clearing quarantine on the installed bundle.</p>
+  <h3>“bloodtty” command not found</h3>
+  <p>The install script places a launcher in your bin directory. Ensure that directory is on <code>PATH</code> in your shell profile, or open <code>Bloodtty.app</code> directly. Re-running the install script prints the exact locations it used.</p>
+  <h3>Requires macOS 15 or later</h3>
+  <p>Bloodtty 1.0 supports macOS 15+. Older macOS versions are not supported.</p>
+
+  <h2 id="linux-rendering">Linux: launch or Vulkan issues</h2>
+  <h3>App crashes or closes immediately / “no adapter”</h3>
+  <ul>
+    <li>Confirm Vulkan works: <code>vulkaninfo --summary</code> should list a GPU or llvmpipe/lavapipe device.</li>
+    <li>Install Mesa Vulkan drivers: <code>sudo apt install mesa-vulkan-drivers</code> (Debian/Ubuntu) or the equivalent for your distro.</li>
+    <li>On hybrid laptops, ensure the correct GPU driver is installed and not blocked.</li>
+    <li>If you built from source, verify wgpu-native v29 is installed in <code>/usr/local</code> or set <code>WGPU_NATIVE_LIB</code>.</li>
+  </ul>
+  <h3>Error while loading shared libraries</h3>
+  <p>Install the declared runtime dependencies: <code>libwayland-client0</code>, <code>libxkbcommon0</code>, <code>libxcb1</code>, <code>libfontconfig1</code>, <code>libfreetype6</code>, <code>libharfbuzz0b</code>, <code>libvulkan1</code>. The install script tarball bundles <code>libwgpu_native.so</code> and sets up wrapper launchers — make sure you launch through the installed <code>bloodtty</code> wrapper, not the inner binary directly.</p>
+  <h3>Wayland vs X11</h3>
+  <p>Check <code>echo $XDG_SESSION_TYPE</code>. Both Wayland and X11 sessions are supported. Quick Terminal's layer-shell drop-down and global hotkey are macOS-only in 1.0; on Linux use the in-app Toggle Quick Terminal action. Transparency depends on your compositor. See <a href="/docs/linux/">Linux notes</a>.</p>
+
+  <h2 id="config">Config problems</h2>
+  <ul>
+    <li><strong>Run the validator:</strong> <code>bloodtty +validate-config</code> reports syntax errors and unknown keys with helpful messages.</li>
+    <li><strong>Unknown key warnings:</strong> Bloodtty accepts 211 Ghostty keys plus native snake_case aliases. If a key is still flagged, compare its spelling against the <a href="/docs/config/reference/">Option Reference</a>.</li>
+    <li><strong>Check the effective value:</strong> <code>bloodtty +explain-config --option=font-size</code> explains the option; <code>+show-config --changes-only</code> shows every non-default value.</li>
+    <li><strong>Config not where you think:</strong> default path is <code>$XDG_CONFIG_HOME/bloodtty/config.toml</code> or <code>~/.config/bloodtty/config.toml</code>. If you launched with <code>--config</code>, that file wins.</li>
+    <li><strong>Ghostty import:</strong> if your Ghostty config uses a feature marked <span class="badge badge-warn">Recognized · host-specific</span> (custom shaders, background images, some titlebar/GTK keys), it imports cleanly but is not applied in 1.0. That's expected.</li>
+    <li><strong>Reload:</strong> save the file to hot-reload, or press <kbd>⌘</kbd><kbd>⇧</kbd><kbd>,</kbd> (macOS) / <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>,</kbd> (Linux). Some process-level options need a new window.</li>
+  </ul>
+
+  <h2 id="fonts">Fonts &amp; glyphs</h2>
+  <ul>
+    <li>Use <code>bloodtty +list-fonts</code> to see fonts Bloodtty can load, and <code>+show-face --string "…"</code> to see which face handles a glyph.</li>
+    <li><strong>Missing icons or box characters:</strong> install a Nerd Font (for example JetBrainsMono Nerd Font) and set <code>font-family</code>; Bloodtty falls back through system fonts for missing glyphs.</li>
+    <li><strong>Linux font discovery:</strong> Fontconfig is used, so verify <code>fc-list | grep -i "your font"</code> finds the family.</li>
+    <li><strong>Emoji width or alignment issues:</strong> try <code>grapheme-width-method = "unicode"</code> and check whether the program inside the terminal is padding cells itself.</li>
+  </ul>
+
+  <h2 id="shell-integration">Shell integration hiccups</h2>
+  <ul>
+    <li>New splits opening in <code>~</code> instead of your current directory? Bloodtty defaults to <code>split_inherit_cwd = false</code>; set it to <code>true</code> and ensure <code>shell_integration</code> is <code>"detect"</code> or the correct shell.</li>
+    <li>Prompt jumping skips commands? Confirm your shell is one of zsh, bash, fish, Nushell or Elvish and force it with <code>shell_integration = "zsh"</code> (or the matching shell name).</li>
+    <li>Custom prompt looks broken? Temporarily set <code>shell_integration = "none"</code> and open a new tab. If the issue disappears, report your shell + prompt framework with details.</li>
+    <li>Inside tmux, ensure TMUX passes OSC 133/7 and don't double-load a separate integration.</li>
+  </ul>
+
+  <h2 id="ssh">SSH &amp; clipboard</h2>
+  <ul>
+    <li><strong>+ssh does nothing / connects plainly:</strong> put <code>--</code> before ssh arguments, e.g. <code>bloodtty +ssh -- host</code>, and run <code>bloodtty +ssh --check -- host</code> to see capability setup results.</li>
+    <li><strong>Remote clipboard doesn't work:</strong> check <code>clipboard-write</code> / <code>clipboard-read</code> policy locally, and confirm the remote app emits OSC 52 sequences. The terminfo <code>Ms</code> capability is installed by <code>+ssh</code> when <code>ssh-terminfo</code> is enabled.</li>
+    <li><strong>Stale destination cache:</strong> <code>bloodtty +ssh-cache --remove=host</code> or <code>+ssh-cache --clear</code>.</li>
+    <li><strong>Mux pain:</strong> try without <code>--mux</code> to isolate whether the remote multiplexer or the connection is at fault.</li>
+    <li><strong>Websocket remote mode:</strong> <code>ws://</code> and private IPs require <code>--allow-insecure</code> / <code>--allow-private-ips</code>; prefer <code>wss://</code>.</li>
+  </ul>
+
+  <h2 id="display">Rendering &amp; performance</h2>
+  <ul>
+    <li><strong>Flicker in a TUI:</strong> the app should use DEC 2026 synchronized output; Bloodtty presents synchronized updates atomically. Check for duplicate rendering settings in tmux.</li>
+    <li><strong>macOS transparency/blur missing:</strong> set <code>glass = true</code> and <code>background_opacity</code> below 1.0. On Linux, transparency requires compositor support.</li>
+    <li><strong>High CPU:</strong> confirm no process is spamming output continuously; idle Bloodtty sleeps until input or PTY output arrives. A broken shell integration or prompt hook that redraws constantly can keep the UI busy.</li>
+    <li><strong>Unfocused panes look dim:</strong> that's intentional. Raise <code>unfocused_split_opacity</code> toward 1.0 to reduce it.</li>
+    <li><strong>Fonts or UI blurry on Linux:</strong> prefer native scale or Wayland fractional scaling; see <a href="/docs/linux/">Linux notes</a>.</li>
+  </ul>
+
+  <h2 id="getting-help">Getting help</h2>
+  <div class="doc-cards">
+    <a class="doc-card" href={SITE.issues} target="_blank" rel="noopener noreferrer">
+      <span class="doc-card-icon"><Icon name="alert" size={16} /></span>
+      <span class="doc-card-title">Open a GitHub issue</span>
+      <span class="doc-card-desc">Include version, OS, display server, steps to reproduce and relevant config.</span>
+    </a>
+    <a class="doc-card" href={SITE.discussions} target="_blank" rel="noopener noreferrer">
+      <span class="doc-card-icon"><Icon name="bookopen" size={16} /></span>
+      <span class="doc-card-title">Ask in Discussions</span>
+      <span class="doc-card-desc">Questions, setup ideas, configs and feature conversations.</span>
+    </a>
+    <a class="doc-card" href="/security/">
+      <span class="doc-card-icon"><Icon name="shield" size={16} /></span>
+      <span class="doc-card-title">Report a security issue</span>
+      <span class="doc-card-desc">Use private vulnerability reporting — never a public issue.</span>
+    </a>
+    <a class="doc-card" href="/docs/install/">
+      <span class="doc-card-icon"><Icon name="download" size={16} /></span>
+      <span class="doc-card-title">Reinstall cleanly</span>
+      <span class="doc-card-desc">Copy-paste commands for every macOS and Linux channel.</span>
+    </a>
+  </div>
+  <Callout type="tip" title="Fastest useful bug report">
+    <p>Attach the output of <code>bloodtty +version</code> and <code>bloodtty +show-config --changes-only</code>, the exact program running inside the terminal, and a headless screenshot if the problem is visual. That answers most triage questions up front.</p>
+  </Callout>
+</DocsLayout>

@@ -43,7 +43,7 @@ const miniSwatches = [
       <div class="hero-copy">
         <span class="pill pill-accent hero-pill">
           <span class="pulse-dot"></span>
-          v1.0.0 launch target <span class="pill-sep">/</span> macOS + Linux <span class="pill-sep">/</span> written in Blood
+          v1.0.0 <span class="pill-sep">/</span> macOS + Linux <span class="pill-sep">/</span> written in Blood
         </span>
         <h1 class="hero-title">
           A terminal with a
@@ -206,8 +206,8 @@ const miniSwatches = [
             <span class="bento-icon"><Icon name="palette" size={18} /></span>
             <span class="bento-kicker">Color</span>
           </div>
-          <div class="big-number">42 <span class="unit">built-in themes</span></div>
-          <p class="bento-text">Blood Dark, Catppuccin, Tokyo Night, Rose Pine, Gruvbox, Kanagawa, Dracula, Nord and more — plus Ghostty theme files and a library that keeps growing.</p>
+          <div class="big-number">350 <span class="unit">bundled themes</span></div>
+          <p class="bento-text">Blood Dark, Catppuccin, Tokyo Night, Rose Pine, Gruvbox, Kanagawa, Dracula, Nord and hundreds more — plus custom Ghostty theme files.</p>
           <div class="bento-visual">
             <div class="swatch-stack" aria-hidden="true">
               {miniSwatches.map(([bg, c1, c2, c3]) => (
@@ -298,7 +298,7 @@ const miniSwatches = [
             <span class="bento-kicker">Quick Terminal</span>
           </div>
           <h3 class="bento-title">One hotkey. Instant terminal.</h3>
-          <p class="bento-text">A drop-down terminal that slides from the top, bottom or side of your screen. On macOS it's always a global hotkey away; on Linux, supported Wayland compositors get layer-shell and global-shortcut support.</p>
+          <p class="bento-text">On macOS, a drop-down terminal slides from the top, bottom or side of your screen behind a global hotkey. On Linux, the Toggle Quick Terminal action opens it as an in-app window.</p>
           <div class="bento-visual">
             <div class="quick-demo" aria-hidden="true">
               <div class="qd-menubar"><span class="qd-apple">●</span><span>Bloodtty</span><span>File</span><span>Edit</span><span>View</span><span class="qd-right">⌥ Space</span></div>
@@ -340,13 +340,13 @@ const miniSwatches = [
       <div class="section-head reveal">
         <p class="eyebrow">02 — Theme studio</p>
         <h2 class="section-title">Try on a palette. <span class="serif">Keep your favorite.</span></h2>
-        <p class="section-lead">Every color below is a real built-in Bloodtty palette from the source. Pick a theme, watch the terminal change, then copy the one-line config.</p>
+        <p class="section-lead">Bloodtty bundles 350 themes. The 12 below are real palettes taken straight from the source — pick one, watch the terminal change, then copy the one-line config.</p>
       </div>
       <div class="reveal">
-        <ThemeStudio themes={featuredThemes} allCount={42} />
+        <ThemeStudio themes={featuredThemes} allCount={featuredThemes.length} />
       </div>
       <div class="studio-links reveal">
-        <a href="/themes/" class="btn btn-secondary"><Icon name="palette" size={16} /> Browse all 42 themes</a>
+        <a href="/themes/" class="btn btn-secondary"><Icon name="palette" size={16} /> Browse the theme gallery</a>
         <a href="/docs/config/themes/" class="btn btn-ghost">Theme documentation <Icon name="arrow-right" size={15} class="arrow" /></a>
       </div>
     </div>

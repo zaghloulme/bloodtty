@@ -4860,7 +4860,8 @@ kbd.kbd {
   box-shadow: 0 0 0 4px var(--bg);
 }
 
-.release-card.upcoming {
+.release-card.upcoming,
+.release-card.current {
   border-color: color-mix(in srgb, var(--accent) 32%, var(--border));
   background:
     radial-gradient(520px 240px at 100% 0%, var(--accent-soft), transparent 70%),

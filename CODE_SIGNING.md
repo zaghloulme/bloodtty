@@ -19,9 +19,12 @@ the installed bundle. Homebrew 7 removed `--no-quarantine` and disables
 unsigned casks that fail Gatekeeper checks, so a Homebrew cask is published
 only for notarized releases.
 
-Auto-updates use Sparkle 2 with an EdDSA-signed `appcast.xml`. The public key
-is distributed in the app and on `bloodtty.org/appcast.xml`; the private key
-is stored only in GitHub Actions secrets.
+Update checks use a Sparkle 2-compatible EdDSA-signed `appcast.xml`. The public
+key is distributed in the app and the feed is served from
+`bloodtty.org/appcast.xml` (redirecting to the latest signed release asset);
+the private key is stored only in GitHub Actions secrets. Automatic checks are
+enabled by default and can be disabled in Settings → Behavior or with
+`auto-update = "off"`.
 
 Once the Apple Developer Program fee is funded, macOS releases are signed with
 a Developer ID Application certificate, built with the hardened runtime,
@@ -38,7 +41,7 @@ source. Packages are signed with the Bloodtty archive GPG key:
 - **apt:** `InRelease` is clearsigned and `Release.gpg` is detached-signed;
   `Release` carries SHA-256/SHA-512/MD5 checksums, `Valid-Until`, and
   by-hash metadata. Install with the `signed-by` keyring published on
-  `https://bloodtty.org/apt-key.gpg`.
+  `https://apt.bloodtty.org/bloodtty-archive-keyring.gpg`.
 - **RPM:** repository metadata is signed with the same GPG key.
 - **Flatpak:** repository commits are signed with the Bloodtty OSTree key.
 - **AppImage:** releases carry `SHA256SUMS.txt` and AppImageUpdate metadata.

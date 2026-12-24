@@ -1,0 +1,84 @@
+---
+import DocsLayout from '../../../components/DocsLayout.astro';
+import Callout from '../../../components/Callout.astro';
+import CodeBlock from '../../../components/CodeBlock.astro';
+
+const toc = [
+  { id: 'windows', label: 'Windows' },
+  { id: 'tabs', label: 'Tabs' },
+  { id: 'splits', label: 'Splits & panes' },
+  { id: 'working-directories', label: 'Working directories' },
+  { id: 'context-menu', label: 'Right-click & command palette' },
+  { id: 'keybindings', label: 'Default shortcuts' },
+];
+
+const config = `# ~/.config/bloodtty/config.toml
+unfocused_split_opacity = 0.7
+split_divider_color = "#ff485b"
+
+# Bloodtty default: new sessions start in ~
+tab_inherit_cwd = false
+split_inherit_cwd = false
+window_inherit_cwd = false
+
+# Prefer new tabs/splits to follow the current directory?
+# Enable shell integration and turn inheritance on:
+# shell_integration = "detect"
+# split_inherit_cwd = true
+# tab_inherit_cwd = true`;
+---
+
+<DocsLayout title="Splits & Tabs" description="Multiple windows, tabs and resizable split panes in Bloodtty: focus, zoom, equalize, drag reorder, rename, color and per-pane shells." section="Features" toc={toc} editPath="/docs/features/splits.astro">
+  <p>Bloodtty is built for parallel work. Open multiple windows, keep tabs for projects, and split any tab into as many panes as you need — each pane runs its own shell process with independent scrollback, fonts rendering and focus state.</p>
+
+  <h2 id="windows">Windows</h2>
+  <p>Open a new window with <kbd>⌘</kbd><kbd>N</kbd> on macOS or <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>N</kbd> on Linux, or launch <code>bloodtty</code> as many times as you like. Window state such as size and position can be restored across launches, and macOS uses native window conventions and appearance handling.</p>
+
+  <h2 id="tabs">Tabs</h2>
+  <ul>
+    <li>Create tabs with <kbd>⌘</kbd><kbd>T</kbd> (macOS) or <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>T</kbd> (Linux).</li>
+    <li>Switch with <kbd>⌃</kbd><kbd>Tab</kbd> / <kbd>⌃</kbd><kbd>⇧</kbd><kbd>Tab</kbd>, number shortcuts (<kbd>⌘</kbd><kbd>1</kbd>–<kbd>9</kbd> on macOS, <kbd>Alt</kbd><kbd>1</kbd>–<kbd>9</kbd> on Linux) or the command palette.</li>
+    <li>Drag tabs to reorder them, rename tabs, assign colors, or let shell integration set the title from the running command.</li>
+    <li>Close a pane with <kbd>⌘</kbd><kbd>W</kbd> / <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>W</kbd>; close an entire tab with <kbd>⌥</kbd><kbd>⌘</kbd><kbd>W</kbd> on macOS.</li>
+  </ul>
+
+  <h2 id="splits">Splits &amp; panes</h2>
+  <p>Split the focused pane right, left, up or down from the menu, command palette, right-click menu, or shortcuts. Splits can be resized by dragging dividers or with keyboard actions, zoomed to fill the tab temporarily, and equalized back to even sizes.</p>
+  <ul>
+    <li><strong>Focused-pane clarity:</strong> the active pane is outlined and unfocused panes dim to <code>unfocused_split_opacity</code> (0.7 by default).</li>
+    <li><strong>Drag handles:</strong> resize adjacent panes; <code>equalize_splits</code> resets the layout.</li>
+    <li><strong>Zoom:</strong> <code>toggle_split_zoom</code> temporarily maximizes the focused pane without destroying the layout.</li>
+    <li><strong>Per-pane shells:</strong> each pane keeps its own PTY, scrollback, title and working directory.</li>
+    <li><strong>Split colors:</strong> tune the divider with <code>split-divider-color</code> and inactive fill with <code>unfocused-split-fill</code>.</li>
+  </ul>
+
+  <h2 id="working-directories">Working directories</h2>
+  <p>By default, new tabs, splits and windows start in your home directory (<code>~</code>), which makes behavior predictable even without shell integration. This is controlled by native <code>*_inherit_cwd</code> options:</p>
+  <CodeBlock title="~/.config/bloodtty/config.toml" lang="toml" code={config} />
+  <p>When <a href="/docs/features/shell-integration/">shell integration</a> is active, Bloodtty tracks the working directory of each pane via OSC 7 / OSC 9;9, so enabling <code>split_inherit_cwd</code> or <code>tab_inherit_cwd</code> lets new panes open in the directory you're actually in. Ghostty's <code>split-inherit-working-directory</code>, <code>tab-inherit-working-directory</code> and <code>window-inherit-working-directory</code> keys are recognized as part of the 211-option compatibility set.</p>
+  <Callout type="tip" title="Working directory inheritance with shell integration">
+    <p>If new splits always open in <code>~</code>, check that <code>shell_integration</code> is not set to <code>none</code> and that <code>split_inherit_cwd = true</code> is set in <code>config.toml</code>. Use <code>bloodtty +show-config --changes-only</code> to confirm the effective values.</p>
+  </Callout>
+
+  <h2 id="context-menu">Right-click &amp; command palette</h2>
+  <p>Right-clicking a pane or tab opens a context menu with copy, paste, select all, new/close tab, split right/down, close split, reset, inspector, read-only mode and move-tab actions. The command palette (<kbd>⌘</kbd><kbd>⇧</kbd><kbd>P</kbd> / <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>P</kbd>) searches every action, theme and keybinding, so you never need to memorize a chord.</p>
+
+  <h2 id="keybindings">Default shortcuts</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Action</th><th>macOS</th><th>Linux</th></tr></thead>
+      <tbody>
+        <tr><td>New tab</td><td><kbd>⌘T</kbd></td><td><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>T</kbd></td></tr>
+        <tr><td>Next / previous tab</td><td><kbd>⌃Tab</kbd> / <kbd>⌃⇧Tab</kbd></td><td><kbd>Ctrl</kbd><kbd>Tab</kbd> / <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Tab</kbd></td></tr>
+        <tr><td>Split right</td><td><kbd>⌘D</kbd></td><td><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>O</kbd></td></tr>
+        <tr><td>Split down</td><td><kbd>⇧⌘D</kbd></td><td><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>E</kbd></td></tr>
+        <tr><td>Focus pane</td><td><kbd>⌥⌘</kbd> + arrows</td><td><kbd>Ctrl</kbd><kbd>Shift</kbd> + arrows</td></tr>
+        <tr><td>Resize pane</td><td><kbd>⌃⌘</kbd> + arrows</td><td>configurable via <code>resize_split</code></td></tr>
+        <tr><td>Equalize splits</td><td><kbd>⌃⌘=</kbd></td><td>configurable via <code>equalize_splits</code></td></tr>
+        <tr><td>Toggle zoom</td><td><kbd>⇧⌘↩</kbd></td><td><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Z</kbd></td></tr>
+        <tr><td>Command palette</td><td><kbd>⇧⌘P</kbd></td><td><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>P</kbd></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>See <a href="/docs/config/keybindings/">Keybindings &amp; Actions</a> for the full default reference and all 88 actions.</p>
+</DocsLayout>

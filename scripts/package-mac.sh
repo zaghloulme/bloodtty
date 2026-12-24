@@ -19,7 +19,7 @@ Build, bundle, sign, verify, and optionally install Bloodtty.app on macOS.
   --blood <path>         Blood compiler binary (default: BLOOD env or blood on PATH)
   --db <dir>             Blood store directory (default: <out>/store)
   --id <bundle-id>       Override CFBundleIdentifier (also reads BLOODTTY_BUNDLE_ID)
-  --version <ver>        Override CFBundleShortVersionString (default: 0.1.0; BLOODTTY_VERSION)
+  --version <ver>        Override CFBundleShortVersionString (default: 1.0.0; BLOODTTY_VERSION)
   --build-number <n>     Override CFBundleVersion (default: 1; BLOODTTY_BUILD_NUMBER)
   --sign-id <identity>   Override codesign identity (also reads BLOODTTY_SIGN_ID)
   --feed-url <url>       SUFeedURL for appcast updates (also reads BLOODTTY_FEED_URL)
@@ -86,7 +86,7 @@ OUT_DIR="$REPO_ROOT/target/bloodtty-mac"
 BLOOD_BIN="${BLOOD:-}"
 DB_DIR=""
 BUNDLE_ID_OVERRIDE="${BLOODTTY_BUNDLE_ID:-}"
-APP_VERSION="${BLOODTTY_VERSION:-0.1.0}"
+APP_VERSION="${BLOODTTY_VERSION:-1.0.0}"
 BUILD_NUMBER="${BLOODTTY_BUILD_NUMBER:-1}"
 SIGN_ID="${BLOODTTY_SIGN_ID:-}"
 MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-15.0}"
@@ -500,6 +500,9 @@ else
 fi
 cp -f "$APP_SRC_DIR/LICENSE" "$TMP_APP/Contents/Resources/LICENSE"
 cp -f "$APP_SRC_DIR/THIRD_PARTY_NOTICES.md" "$TMP_APP/Contents/Resources/THIRD_PARTY_NOTICES.md"
+if [[ -f "$APP_SRC_DIR/assets/Bloodtty.sdef" ]]; then
+  cp -f "$APP_SRC_DIR/assets/Bloodtty.sdef" "$TMP_APP/Contents/Resources/Bloodtty.sdef"
+fi
 if [[ -d "$APP_SRC_DIR/licenses" ]]; then
   mkdir -p "$TMP_APP/Contents/Resources/licenses"
   cp -R "$APP_SRC_DIR/licenses/." "$TMP_APP/Contents/Resources/licenses/"
@@ -583,6 +586,8 @@ plutil -replace CFBundleIdentifier -string "$BUNDLE_ID" "$PLIST"
 plutil -replace CFBundleShortVersionString -string "$APP_VERSION" "$PLIST"
 plutil -replace CFBundleVersion -string "$BUILD_NUMBER" "$PLIST"
 plutil -replace LSMinimumSystemVersion -string "$MACOSX_DEPLOYMENT_TARGET" "$PLIST"
+plutil -replace NSAppleScriptEnabled -bool true "$PLIST"
+plutil -replace OSAScriptingDefinition -string "Bloodtty.sdef" "$PLIST"
 plutil -replace SUFeedURL -string "$FEED_URL" "$PLIST"
 plutil -replace SUUpdateChannel -string "$UPDATE_CHANNEL" "$PLIST"
 if [[ -n "$PUBLIC_ED_KEY" ]]; then

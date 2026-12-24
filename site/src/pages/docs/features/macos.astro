@@ -1,0 +1,88 @@
+---
+import DocsLayout from '../../../components/DocsLayout.astro';
+import Callout from '../../../components/Callout.astro';
+import CodeBlock from '../../../components/CodeBlock.astro';
+
+const toc = [
+  { id: 'native-stack', label: 'Native AppKit + Metal stack' },
+  { id: 'appearance', label: 'Vibrancy, glass & appearance' },
+  { id: 'quick-terminal', label: 'Quick Terminal' },
+  { id: 'system-integration', label: 'System integration' },
+  { id: 'input-and-accessibility', label: 'Input & accessibility' },
+  { id: 'updates', label: 'Updates & distribution' },
+  { id: 'compatibility', label: 'Ghostty option notes' },
+];
+
+const config = `# ~/.config/bloodtty/config.toml
+theme = "light:Blood Light,dark:Blood Dark"
+font_size = 14
+background_opacity = 0.9
+glass = true
+unfocused_split_opacity = 0.7
+quick_terminal_hotkey = "alt+space"
+quick_terminal_position = "top"`;
+---
+
+<DocsLayout title="macOS Features" description="Bloodtty on macOS is a native AppKit + Metal app: vibrancy and glass, Quick Terminal, native menus, IME, accessibility, AppleScript automation, Quick Look and Sparkle 2-compatible signed appcast update checks." section="Features" toc={toc} editPath="/docs/features/macos.astro">
+  <p>Bloodtty for macOS is not a Linux app in a wrapper. It is built with <strong>AppKit and Metal</strong>, follows Mac keyboard and window conventions, and integrates with the system the way a native Mac app should. It ships as a universal binary for Apple Silicon and Intel, requiring macOS 15 or later.</p>
+
+  <h2 id="native-stack">Native AppKit + Metal stack</h2>
+  <ul>
+    <li><strong>AppKit UI:</strong> native windows, menus, app lifecycle, Services and keyboard conventions — including the standard macOS menu bar command set.</li>
+    <li><strong>Metal rendering:</strong> the terminal grid, chrome and animations are rendered with Metal for low-latency, GPU-composited output and smooth resizing.</li>
+    <li><strong>Universal binary:</strong> one app runs natively on Apple Silicon and Intel Macs.</li>
+    <li><strong>Window state recovery:</strong> window geometry, tabs, splits and session layout can be restored across launches.</li>
+    <li><strong>Single app, shared core:</strong> 211 Ghostty-compatible options and 88 actions behave the same as on Linux.</li>
+  </ul>
+
+  <h2 id="appearance">Vibrancy, glass &amp; appearance</h2>
+  <p>Background transparency and blur are native on macOS. Combine opacity with the system's vibrancy materials for a frosted, desktop-integrated terminal:</p>
+  <CodeBlock title="Frosted dark/light macOS look" lang="toml" code={config} />
+  <ul>
+    <li><code>glass = true</code> enables native vibrancy/glass blur behind the window.</li>
+    <li><code>background_opacity</code> controls window translucency (0.0–1.0).</li>
+    <li><code>theme = "light:...,dark:..."</code> follows system appearance automatically; <code>window-theme</code> controls window chrome tinting.</li>
+    <li>Unfocused split panes dim independently of the system theme.</li>
+  </ul>
+
+  <h2 id="quick-terminal">Quick Terminal</h2>
+  <p>Bind <code>quick_terminal_hotkey</code> to a global shortcut and summon a drop-down terminal from any app. Pick its edge (<code>top</code>, <code>bottom</code>, <code>left</code>, <code>right</code>, <code>center</code>), screen (<code>main</code>, <code>mouse</code>, <code>macos-menu-bar</code>), size and autohide behavior. See <a href="/docs/features/quick-terminal/">Quick Terminal</a> for all options.</p>
+
+  <h2 id="system-integration">System integration</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Feature</th><th>What you get</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Native notifications</strong></td><td>Desktop notifications for command completion and terminal notifications, with configurable actions.</td></tr>
+        <tr><td><strong>Open &amp; reveal files</strong></td><td>Links and revealed paths open with the default macOS handlers (Finder, default browser, default editor).</td></tr>
+        <tr><td><strong>AppleScript</strong></td><td>Script Bloodtty windows, tabs and commands with AppleScript (<code>assets/Bloodtty.sdef</code>). AppleScript commands can also be called from Shortcuts or <code>osascript</code>; no separate Shortcuts app extension is bundled in 1.0.</td></tr>
+        <tr><td><strong>Quick Look</strong></td><td>Preview files and paths referenced in the terminal using the system Quick Look panel.</td></tr>
+        <tr><td><strong>Secure Keyboard Entry</strong></td><td>Automatic secure input at password prompts plus a manual toggle, protecting keystrokes from event taps.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <Callout type="note" title="Availability">
+    <p>AppleScript automation and Quick Look are macOS-only integrations and are not part of the Linux build. Some host-specific Ghostty options around them are recognized during config import; see the compatibility notes below.</p>
+  </Callout>
+
+  <h2 id="input-and-accessibility">Input &amp; accessibility</h2>
+  <ul>
+    <li><strong>IME:</strong> native input method editor support for Japanese, Chinese, Korean and other composed input.</li>
+    <li><strong>Accessibility:</strong> VoiceOver and accessibility APIs expose terminal content and UI controls.</li>
+    <li><strong>Keyboard conventions:</strong> <kbd>⌘</kbd> shortcuts, Option-as-Alt configuration (<code>macos-option-as-alt</code>), and a 93-binding default keymap.</li>
+    <li><strong>Retina &amp; scaling:</strong> crisp rendering at native display scale, including across multiple displays with different refresh rates.</li>
+    <li><strong>Nerd Fonts &amp; ligatures:</strong> automatic fallback and font feature controls via the standard <code>font-*</code> options.</li>
+  </ul>
+
+  <h2 id="updates">Updates &amp; distribution</h2>
+  <ul>
+    <li><strong>DMG and zip</strong> universal downloads from GitHub Releases.</li>
+    <li><strong>Install script</strong> verifies SHA-256, installs <code>Bloodtty.app</code> and avoids browser quarantine.</li>
+    <li><strong>Homebrew cask</strong> (v1.0 distribution): <code>brew install --cask zaghloulme/tap/bloodtty</code> once notarized builds are published.</li>
+    <li><strong>Signed update checks:</strong> a Sparkle 2-compatible EdDSA-signed appcast, enabled by default. Disable automatic checks in <strong>Settings → Updates</strong> or with <code>auto-update = "off"</code>. A manual <strong>Check for Updates…</strong> action is also available.</li>
+    <li><strong>Notarization:</strong> v1.0 builds are Developer ID signed, hardened-runtime, notarized and stapled once the Apple Developer Program membership is funded. <a href="/sponsor/">Sponsor Bloodtty</a> to help fund it.</li>
+  </ul>
+
+  <h2 id="compatibility">Ghostty option notes</h2>
+  <p>Mac-specific configuration keys such as <code>macos-option-as-alt</code>, <code>macos-auto-secure-input</code>, <code>macos-icon</code>, <code>macos-window-shadow</code> and <code>macos-titlebar-proxy-icon</code> are part of the 211 recognized options. Some Ghostty-only host features — <code>macos-titlebar-style</code>, <code>macos-non-native-fullscreen</code>, <code>macos-dock-drop-behavior</code>, <code>macos-applescript</code> / <code>macos-shortcuts</code> toggles, custom shaders and background images — are recognized and round-tripped during import but not applied by Bloodtty 1.0. They carry a <span class="badge badge-warn">Recognized · host-specific</span> badge in the <a href="/docs/config/reference/#group-macos">Option Reference</a>.</p>
+</DocsLayout>

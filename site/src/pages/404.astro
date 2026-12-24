@@ -1,0 +1,20 @@
+---
+import BaseLayout from '../components/BaseLayout.astro';
+import Icon from '../components/Icon.astro';
+---
+
+<BaseLayout title="404 — Page not found" description="The page you were looking for does not exist." noindex>
+  <section class="not-found">
+    <div class="wrap-narrow">
+      <div class="nf-code" aria-hidden="true">404</div>
+      <h1>Command not found.</h1>
+      <p>The page you're looking for doesn't exist, moved, or never made it into this release. Try the docs, search with <kbd class="kbd">⌘K</kbd>, or head back home.</p>
+      <div class="hero-ctas">
+        <a href="/" class="btn btn-primary"><Icon name="arrow-left" size={16} /> Back home</a>
+        <a href="/docs/" class="btn btn-secondary"><Icon name="book" size={16} /> Documentation</a>
+        <button type="button" class="btn btn-ghost" data-search-open><Icon name="search" size={16} /> Search docs</button>
+      </div>
+      <p class="mono" style="margin-top:30px;font-size:11.5px;color:var(--faint);">bloodtty: exit code 127</p>
+    </div>
+  </section>
+</BaseLayout>

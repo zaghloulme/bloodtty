@@ -96,7 +96,7 @@ notes are in [`press-kit.md`](press-kit.md#brand-assets).
 | Source | <https://github.com/zaghloulme/bloodtty> |
 | Maintainer | Zaghloul ([@zaghloulme](https://github.com/zaghloulme)) |
 | Telemetry | No analytics, telemetry, or crash reporting. Update checks are on by default against official feeds and can be turned off in Settings. |
-| macOS signing | Official release builds: Developer ID signed, hardened runtime, notarized, stapled. Dev/pre-notarization builds: ad-hoc signed and clearly marked. Homebrew casks only for notarized releases. Sparkle 2 EdDSA-signed appcast. |
+| macOS signing | Official release builds: Developer ID signed, hardened runtime, notarized, stapled. Dev/pre-notarization builds: ad-hoc signed and clearly marked. Homebrew casks only for notarized releases. Sparkle 2-compatible EdDSA-signed appcast. |
 | Linux signing | Packages signed with the Bloodtty archive GPG key (apt/RPM/Flatpak OSTree); AppImages carry checksums and AppImageUpdate metadata. |
 | Packages in 1.0.0 | macOS DMG/ZIP, Homebrew cask, install script; Linux signed apt repo, AppImage, Flatpak (Flathub), RPM/COPR, AUR (`bloodtty`), install script |
 | Embedding | `bloodtty.embed` in `embed/`: headless terminal engine with pure-Blood API, optional PTY session, and C ABI (static/shared library) |
@@ -134,43 +134,40 @@ Full details and source citations: [`press-kit.md`](press-kit.md).
 
 These repository items need a final check before launch copy goes live:
 
-- [ ] **Version bump and tag.** `package.blood`, `core/package.blood`,
-      `cli/package.blood`, `core/args.blood`, and `package.lock` still say
-      `0.1.0` (`embed/package.blood` says `1.0.0`). Bump the root/CLI versions to
-      `1.0.0`, update `site/src/data/site.ts` (`version` is `1.0.0`,
-      `currentRelease` is still `0.1.0`, and the 1.0.0 release entry is marked
-      `upcoming` with 0.1.0 marked `released`; flip those at launch), and cut
-      `v1.0.0` so CI publishes `Bloodtty-1.0.0-*` assets and the
-      `bloodtty_1.0.0_amd64.deb`.
-- [ ] **Shipping channels match the copy.** `release-notes-v1.0.md` and
-      `faq.md` describe notarized macOS releases, a Homebrew cask, Sparkle 2
-      appcast, signed apt/RPM/Flatpak repos, AppImage, and AUR, following the
-      current README/ROADMAP/CODE_SIGNING. At the time of writing,
-      `.github/workflows/build.yml` and `scripts/` still build only the macOS
-      zip/DMG and Linux tar.gz/.deb. Confirm every channel and signing step is
-      actually published before launch, and remove or adjust any that are not.
-- [ ] **Fill in channel identifiers.** The repo does not contain the Flathub app
-      ID or the COPR/RPM repository URL; the release notes and FAQ point to
-      `bloodtty.org/download` for those. Add the exact `flatpak install flathub
-      <app-id>` and COPR/repo setup commands (see the HTML comment in
-      `release-notes-v1.0.md`) once live. Confirm the AUR package `bloodtty`,
-      Homebrew tap `zaghloulme/tap`, and the AppImage asset name.
+- [x] **Version bump.** `package.blood`, `core/package.blood`,
+      `cli/package.blood`, `core/args.blood`, and `embed/package.blood` are
+      `1.0.0`; the RPM spec, Flatpak manifest, AUR metadata, and packaging
+      defaults are updated too. The website data still needs the release state
+      flipped to 1.0.0 released, and the `v1.0.0` tag/push is pending.
+- [x] **Screenshots retaken.** `screenshots/settings.png` and the other captures
+      were regenerated on the 1.0.0 build (Settings sidebar shows `1.0.0`) and
+      refreshed under `assets/screenshots/` and `site/public/screenshots/`.
+- [x] **Update checks copy.** The Settings → Behavior "Check for updates
+      automatically" toggle is wired to `auto-update = "off" / "check"`, and the
+      macOS app polls the signed Sparkle 2-compatible appcast after launch.
+      Copy describes update checks and signed release download accurately.
+- [ ] **Shipping channels published.** The workflow now wires macOS
+      sign/notarize/staple + Sparkle appcast + Homebrew cask update and Linux
+      AppImage + signed apt/RPM/Flatpak repositories + AUR metadata. Publishing
+      them still requires the Apple Developer certificate/notary key, a release
+      GPG key, the Homebrew tap, and Flathub/COPR/AUR accounts. Current
+      pre-notarization builds are ad-hoc signed and need **Open Anyway** once.
+- [ ] **Fill in channel identifiers.** Confirm the Flathub app ID
+      (`org.bloodtty.Bloodtty`), COPR/RPM repository URL, AUR package
+      `bloodtty`, Homebrew tap `zaghloulme/tap`, and the AppImage asset name
+      once those accounts exist. See `site/src/data/site.ts` for download URLs.
 - [ ] **Signing status.** Confirm the actual launch build matches the signing
       claims (Developer ID + hardened runtime + notarization + stapling for
       official releases; ad-hoc for pre-notarization/dev builds). If the Apple
-      Developer Program membership is not active on launch day, switch the copy
-      to the pre-notarization wording (Open Anyway, no Homebrew cask).
-- [ ] **Retake screenshots.** `screenshots/settings.png` (and the other captures)
-      show `0.1.0` in the Settings sidebar; recapture on 1.0.0 and refresh
-      `assets/screenshots/` too.
-- [ ] **Update checks copy.** Verify the Settings update-check toggle exists in
-      the shipping build and that "on by default, off in Settings" is accurate.
+      Developer Program membership is not active on launch day, keep the
+      ad-hoc/Open-Anyway wording and publish the Homebrew cask only after
+      notarization.
 - [ ] **Fill placeholders.** Founder note and quote approval (`press-kit.md`),
       press email, social handles, and the exact release date (set here as
       December 2026; site data says 2026-12-24).
 - [ ] **Verify URLs and downloads.** `bloodtty.org`, `/download`, `/docs`,
       GitHub releases, `SHA256SUMS.txt`, Homebrew, apt, Flathub, COPR/AUR, and
-      sponsor links all resolve.
+      sponsor links all resolve after deploy.
 - [ ] **Benchmarks.** Re-run the local bench on 1.0.0 if any performance numbers
       will be quoted publicly; otherwise keep them internal as labeled.
 - [ ] **Founder note and handles.** Finalize the founder note in `press-kit.md`
