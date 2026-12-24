@@ -1818,6 +1818,9 @@ priv struct BtWin {
     drag_tab: Option<u64> = .None,
     drag_tab_last_x: f32 = 0.0,
     drag_tab_moved: bool = false,
+    last_tab_click_idx: Option<u64> = .None,
+    last_tab_click_ns: u64 = 0u64,
+    double_tab_click: bool = false,
     last_ptr_in_bar: bool = false,
     has_ptr: bool = false,
     pointer_x: f32 = 0.0,
@@ -2732,6 +2735,25 @@ priv fn bt_tab_start_index(m: BtWinModel, px: f32) -> Option<u64> {
     .Some(idx)
 }
 
+priv fn bt_bar_tab_hit(m: BtWinModel, px: f32) -> Option<u64> {
+    let n: u64 = m.ws.tabs.len()
+    if n == 0u64 {
+        return .None
+    }
+    if n > 1u64 {
+        return bt_tab_start_index(m, px)
+    }
+    let (left_pad, _, _): (f32, f32, f32) = bt_tab_geometry(m)
+    let right_total: f32 = CH_BAR_PAD_PT + CH_BAR_ACTIONS_W_PT + 8.0
+    if px < left_pad {
+        return .None
+    }
+    if std.f32.is_finite(m.win_w) && m.win_w > 0.0 && px > m.win_w - right_total {
+        return .None
+    }
+    .Some(0u64)
+}
+
 priv fn bt_tab_target_index(m: BtWinModel, px: f32) -> u64 {
     let n: u64 = m.ws.tabs.len()
     if n <= 1u64 {
@@ -3022,7 +3044,9 @@ priv fn bt_ws_bounds(m: BtWinModel) -> LyRect {
 }
 
 priv fn bt_sync_native_title(mut win: BtWin) needs { ui.WindowHost } {
-    let raw: str = if win.model.cfg.title.trim().len() > 0u64 {
+    let raw: str = if win.model.window_title_override is .Some(t) && t.trim().len() > 0u64 {
+        t.clone()
+    } else if win.model.cfg.title.trim().len() > 0u64 {
         win.model.cfg.title.clone()
     } else if win.model.ws.tabs.len() > 0u64 && win.model.ws.active < win.model.ws.tabs.len() {
         bt_tab_label(win.model, win.model.ws.tabs[win.model.ws.active], win.model.ws.active)
@@ -3045,6 +3069,7 @@ priv fn bt_sync_window_layout(
     immediate: bool,
 ) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.Log } {
     let .Some(wi) = bt_find_win_idx(app.wins.view_of(), win_id) else { return }
+    bt_sync_native_title(mut app.wins[wi])
     let bounds: LyRect = bt_ws_bounds(app.wins[wi].model)
     let res: LyLayoutResult = ly_compute_rects(app.wins[wi].model.ws, bounds, BT_DIVIDER_PT)
     let active_pane: Option<PaneId> = ly_active_pane(app.wins[wi].model.ws)
@@ -4574,6 +4599,162 @@ priv fn bt_palette_append(mut win: BtWin, extra: str) {
     }
 }
 
+priv fn bt_open_title_prompt(mut app: BtApp, win_id: u64, target: BtTitleTarget) needs { ui.WindowHost } {
+    let .Some(wi) = bt_find_win_idx(app.wins.view_of(), win_id) else { return }
+    let value: str = match target {
+        .Tab => {
+            let ws: LyWorkspace = app.wins[wi].model.ws
+            if ws.tabs.len() > 0u64 && ws.active < ws.tabs.len() {
+                let tab: LyTab = ws.tabs[ws.active]
+                if tab.title is .Some(t) {
+                    t.clone()
+                } else {
+                    bt_tab_label(app.wins[wi].model, tab, ws.active)
+                }
+            } else {
+                ""
+            }
+        },
+        .Surface => {
+            if ly_active_pane(app.wins[wi].model.ws) is .Some(pid) && bt_find_pane_idx(app.wins[wi].model.panes.view_of(), pid) is .Some(pi) {
+                let pane: BtPaneEntry = app.wins[wi].model.panes[pi]
+                if pane.title_override is .Some(t) {
+                    t.clone()
+                } else {
+                    let title: str = ch_sanitize_title_bounded(pane.title, dm_TITLE_MAX_BYTES)
+                    let trimmed: str = title.trim()
+                    if trimmed.is_empty() || trimmed == dm_DEFAULT_TITLE { "" } else { trimmed.clone() }
+                }
+            } else {
+                ""
+            }
+        },
+        .Window => {
+            if app.wins[wi].model.window_title_override is .Some(t) {
+                t.clone()
+            } else if app.wins[wi].model.cfg.title.trim().len() > 0u64 {
+                app.wins[wi].model.cfg.title.clone()
+            } else if app.wins[wi].model.native_title != dm_DEFAULT_TITLE {
+                app.wins[wi].model.native_title.clone()
+            } else {
+                ""
+            }
+        },
+    }
+    bt_clear_pending_clipboard_if_overlay(mut app, wi)
+    bt_clear_win_pointer_state(mut app.wins[wi])
+    app.wins[wi].model.overlay = BtOverlay.Prompt { target, value }
+    app.wins[wi].model.dirty = true
+}
+
+priv fn bt_open_tab_color_prompt(mut app: BtApp, win_id: u64) needs { ui.WindowHost } {
+    let .Some(wi) = bt_find_win_idx(app.wins.view_of(), win_id) else { return }
+    let value: str = if app.wins[wi].model.ws.tabs.len() > 0u64 && app.wins[wi].model.ws.active < app.wins[wi].model.ws.tabs.len() {
+        if app.wins[wi].model.ws.tabs[app.wins[wi].model.ws.active].color is .Some(raw) {
+            match ch_normalize_hex_color(raw) {
+                .Some(hex) => hex,
+                .None => raw.clone(),
+            }
+        } else {
+            ""
+        }
+    } else {
+        ""
+    }
+    bt_clear_pending_clipboard_if_overlay(mut app, wi)
+    bt_clear_win_pointer_state(mut app.wins[wi])
+    app.wins[wi].model.overlay = BtOverlay.TabColor { value }
+    app.wins[wi].model.dirty = true
+}
+
+priv fn bt_apply_tab_color(mut app: BtApp, win_id: u64, color: Option<str>) {
+    let .Some(wi) = bt_find_win_idx(app.wins.view_of(), win_id) else { return }
+    let active: u64 = app.wins[wi].model.ws.active
+    if ly_set_tab_color(mut app.wins[wi].model.ws, active, color) {
+        app.wins[wi].model.dirty = true
+    }
+}
+
+priv fn bt_color_input_append(value: str, text: str) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(9u64)
+    let i: u64 = 0u64
+    while i < value.len() && out.len() < 9u64 {
+        let b: u8 = value.byte(i)
+        if b == '#' || (b >= '0' && b <= '9') || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F') {
+            out.push_byte(std.text.ascii_lower(b))
+        }
+        i += 1u64
+    }
+    let j: u64 = 0u64
+    while j < text.len() && out.len() < 9u64 {
+        let b: u8 = text.byte(j)
+        if b == '#' || (b >= '0' && b <= '9') || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F') {
+            out.push_byte(std.text.ascii_lower(b))
+        }
+        j += 1u64
+    }
+    out.into_str_lossy()
+}
+
+priv fn bt_modal_append(mut app: BtApp, win_id: u64, text: str) {
+    let .Some(wi) = bt_find_win_idx(app.wins.view_of(), win_id) else { return }
+    let prev: BtOverlay = std.mem.replace(mut app.wins[wi].model.overlay, BtOverlay.None)
+    match move prev {
+        .Prompt { target, value } => {
+            let joined: str = if text.len() > 0u64 { std.text.concat(value, text) } else { value.clone() }
+            let clean: str = bt_sanitize_single_line(joined, dm_TITLE_MAX_BYTES)
+            app.wins[wi].model.overlay = BtOverlay.Prompt { target, value: clean }
+            app.wins[wi].model.dirty = true
+        },
+        .TabColor { value } => {
+            let next: str = bt_color_input_append(value, text)
+            app.wins[wi].model.overlay = BtOverlay.TabColor { value: next }
+            app.wins[wi].model.dirty = true
+        },
+        other => {
+            app.wins[wi].model.overlay = move other
+        },
+    }
+}
+
+priv fn bt_modal_backspace(mut app: BtApp, win_id: u64) {
+    let .Some(wi) = bt_find_win_idx(app.wins.view_of(), win_id) else { return }
+    let prev: BtOverlay = std.mem.replace(mut app.wins[wi].model.overlay, BtOverlay.None)
+    match move prev {
+        .Prompt { target, value } => {
+            let next: str = bt_pop_utf8_scalar(value)
+            app.wins[wi].model.overlay = BtOverlay.Prompt { target, value: next }
+            app.wins[wi].model.dirty = true
+        },
+        .TabColor { value } => {
+            let next: str = bt_pop_utf8_scalar(value)
+            app.wins[wi].model.overlay = BtOverlay.TabColor { value: next }
+            app.wins[wi].model.dirty = true
+        },
+        other => {
+            app.wins[wi].model.overlay = move other
+        },
+    }
+}
+
+priv fn bt_modal_clear(mut app: BtApp, win_id: u64) {
+    let .Some(wi) = bt_find_win_idx(app.wins.view_of(), win_id) else { return }
+    let prev: BtOverlay = std.mem.replace(mut app.wins[wi].model.overlay, BtOverlay.None)
+    match move prev {
+        .Prompt { target, .. } => {
+            app.wins[wi].model.overlay = BtOverlay.Prompt { target, value: "" }
+            app.wins[wi].model.dirty = true
+        },
+        .TabColor { .. } => {
+            app.wins[wi].model.overlay = BtOverlay.TabColor { value: "" }
+            app.wins[wi].model.dirty = true
+        },
+        other => {
+            app.wins[wi].model.overlay = move other
+        },
+    }
+}
+
 priv fn bt_exec_new_tab(
     mut app: BtApp,
     win_id: u64,
@@ -5167,9 +5348,12 @@ priv fn bt_exec_action(
         .Copy => bt_send_focused_input(mut app, win_id, ui.terminal.PaneInput.Copy, mux, now_ns),
         .Paste => {
             if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                if app.wins[wi].sh.clipboard_read() is .Some(clip) && clip.len() > 0u64 {
+                let clip_opt: Option<str> = app.wins[wi].sh.clipboard_read()
+                if clip_opt is .Some(clip) && clip.len() > 0u64 {
                     if app.wins[wi].model.overlay is BtOverlay.Palette { .. } {
                         bt_palette_append(mut app.wins[wi], clip)
+                    } else if (app.wins[wi].model.overlay is BtOverlay.Prompt { .. }) || (app.wins[wi].model.overlay is BtOverlay.TabColor { .. }) {
+                        bt_modal_append(mut app, win_id, clip)
                     } else if app.wins[wi].model.overlay is BtOverlay.None {
                         bt_send_focused_input(mut app, win_id, ui.terminal.PaneInput.Paste(clip), mux, now_ns)
                     }
@@ -5584,19 +5768,24 @@ priv fn bt_exec_action(
                 }
             }
         }
-        .PromptSurfaceTitle | .PromptTabTitle | .PromptWindowTitle => {}
+        .PromptSurfaceTitle => bt_open_title_prompt(mut app, win_id, BtTitleTarget.Surface),
+        .PromptTabTitle => bt_open_title_prompt(mut app, win_id, BtTitleTarget.Tab),
+        .PromptWindowTitle => bt_open_title_prompt(mut app, win_id, BtTitleTarget.Window),
+        .PromptTabColor => bt_open_tab_color_prompt(mut app, win_id),
+        .ClearTabColor => bt_apply_tab_color(mut app, win_id, .None),
         .SetSurfaceTitle(idx) => {
             if idx < app.keymap.send_texts.len() {
                 let raw: str = app.keymap.send_texts[idx].clone()
                 if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
                     if ly_active_pane(app.wins[wi].model.ws) is .Some(pid) {
                         if bt_find_pane_idx(app.wins[wi].model.panes.view_of(), pid) is .Some(pi) {
-                            let title: str = if raw.len() > 0u64 {
-                                ch_sanitize_title(raw)
+                            let next: Option<str> = ch_tab_title_value(raw)
+                            if next is .Some(t) {
+                                app.wins[wi].model.panes[pi].title_override = .Some(t.clone())
                             } else {
-                                dm_DEFAULT_TITLE.clone()
+                                app.wins[wi].model.panes[pi].title_override = .None
+                                app.wins[wi].model.panes[pi].title = dm_DEFAULT_TITLE.clone()
                             }
-                            app.wins[wi].model.panes[pi].title = title
                             app.wins[wi].model.dirty = true
                             bt_sync_native_title(mut app.wins[wi])
                         }
@@ -5609,7 +5798,7 @@ priv fn bt_exec_action(
                 let raw: str = app.keymap.send_texts[idx].clone()
                 if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
                     let active: u64 = app.wins[wi].model.ws.active
-                    let next: Option<str> = if raw.len() > 0u64 { .Some(raw.clone()) } else { .None }
+                    let next: Option<str> = ch_tab_title_value(raw)
                     if ly_rename_tab(mut app.wins[wi].model.ws, active, next) {
                         app.wins[wi].model.dirty = true
                         bt_sync_native_title(mut app.wins[wi])
@@ -5621,10 +5810,9 @@ priv fn bt_exec_action(
             if idx < app.keymap.send_texts.len() {
                 let raw: str = app.keymap.send_texts[idx].clone()
                 if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                    let title: str = if raw.len() > 0u64 { ch_sanitize_title(raw) } else { dm_DEFAULT_TITLE.clone() }
-                    if app.wins[wi].sh.set_title(title) {
-                        app.wins[wi].model.native_title = title.clone()
-                    }
+                    app.wins[wi].model.window_title_override = ch_tab_title_value(raw)
+                    app.wins[wi].model.dirty = true
+                    bt_sync_native_title(mut app.wins[wi])
                 }
             }
         }
@@ -5953,12 +6141,121 @@ priv fn bt_handle_msg(
                 12u64 => .Some(BtAction.CloseTab),
                 13u64 => .Some(BtAction.MoveTabLeft),
                 14u64 => .Some(BtAction.MoveTabRight),
+                15u64 => .Some(BtAction.PromptTabTitle),
+                16u64 => .Some(BtAction.PromptTabColor),
+                17u64 => .Some(BtAction.ClearTabColor),
                 _ => .None,
             }
             match act {
                 .Some(action) => bt_exec_action(mut app, win_id, action, mux, now_ns),
                 .None => {}
             }
+        }
+        .PromptAccept => {
+            let pending: Option<(BtTitleTarget, str)> = if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
+                let prev: BtOverlay = std.mem.replace(mut app.wins[wi].model.overlay, BtOverlay.None)
+                app.wins[wi].model.dirty = true
+                match move prev {
+                    .Prompt { target, value } => .Some((target, move value)),
+                    other => {
+                        app.wins[wi].model.overlay = move other
+                        .None
+                    },
+                }
+            } else {
+                .None
+            }
+            if pending is .Some((target, raw)) {
+                let next_title: Option<str> = ch_tab_title_value(raw)
+                match target {
+                    .Tab => {
+                        if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
+                            let active: u64 = app.wins[wi].model.ws.active
+                            if ly_rename_tab(mut app.wins[wi].model.ws, active, next_title) {
+                                app.wins[wi].model.dirty = true
+                                bt_sync_native_title(mut app.wins[wi])
+                            }
+                        }
+                    },
+                    .Surface => {
+                        if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
+                            if ly_active_pane(app.wins[wi].model.ws) is .Some(pid) {
+                                if bt_find_pane_idx(app.wins[wi].model.panes.view_of(), pid) is .Some(pi) {
+                                    if next_title is .Some(t) {
+                                        app.wins[wi].model.panes[pi].title_override = .Some(t.clone())
+                                    } else {
+                                        app.wins[wi].model.panes[pi].title_override = .None
+                                        app.wins[wi].model.panes[pi].title = dm_DEFAULT_TITLE.clone()
+                                    }
+                                    app.wins[wi].model.dirty = true
+                                    bt_sync_native_title(mut app.wins[wi])
+                                }
+                            }
+                        }
+                    },
+                    .Window => {
+                        if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
+                            app.wins[wi].model.window_title_override = next_title
+                            app.wins[wi].model.dirty = true
+                            bt_sync_native_title(mut app.wins[wi])
+                        }
+                    },
+                }
+            }
+        }
+        .TabColorAccept => {
+            let pending: Option<str> = if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
+                let prev: BtOverlay = std.mem.replace(mut app.wins[wi].model.overlay, BtOverlay.None)
+                match move prev {
+                    .TabColor { value } => .Some(move value),
+                    other => {
+                        app.wins[wi].model.overlay = move other
+                        .None
+                    },
+                }
+            } else {
+                .None
+            }
+            if pending is .Some(raw) {
+                let trimmed: str = raw.trim()
+                if trimmed.is_empty() {
+                    bt_apply_tab_color(mut app, win_id, .None)
+                    if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
+                        app.wins[wi].model.dirty = true
+                    }
+                } else {
+                    match ch_normalize_hex_color(trimmed) {
+                        .Some(hex) => {
+                            bt_apply_tab_color(mut app, win_id, .Some(hex))
+                        },
+                        .None => {
+                            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
+                                app.wins[wi].model.overlay = BtOverlay.TabColor { value: raw }
+                                app.wins[wi].model.dirty = true
+                            }
+                        },
+                    }
+                }
+            }
+        }
+        .TabColorPick(idx) => {
+            if idx < CH_TAB_COLOR_PRESETS.len() {
+                if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
+                    if app.wins[wi].model.overlay is BtOverlay.TabColor { .. } {
+                        app.wins[wi].model.overlay = BtOverlay.None
+                    }
+                }
+                bt_apply_tab_color(mut app, win_id, .Some(CH_TAB_COLOR_PRESETS[idx].clone()))
+            }
+        }
+        .TabColorClear => {
+            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
+                if app.wins[wi].model.overlay is BtOverlay.TabColor { .. } {
+                    app.wins[wi].model.overlay = BtOverlay.None
+                    app.wins[wi].model.dirty = true
+                }
+            }
+            bt_apply_tab_color(mut app, win_id, .None)
         }
         .ConfirmAccept => {
             let kind_opt: Option<BtConfirmKind> = if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
@@ -6251,7 +6548,8 @@ priv fn bt_handle_overlay_event(
         bt_drain_win_msgs(mut app, win_id, mux, now_ns)
         return
     }
-    if ev.kind == ui.engine.EV_KEY || ev.kind == ui.engine.EV_TEXT {
+    let modal_text: bool = (app.wins[wi].model.overlay is BtOverlay.Prompt { .. }) || (app.wins[wi].model.overlay is BtOverlay.TabColor { .. })
+    if (ev.kind == ui.engine.EV_KEY || ev.kind == ui.engine.EV_TEXT) && !(ev.kind == ui.engine.EV_TEXT && modal_text) {
         match bt_gui_km_match_event_full(app.keymap, ev, app.platform) {
             .Matched(action) => {
                 match action {
@@ -6260,7 +6558,9 @@ priv fn bt_handle_overlay_event(
                         return
                     }
                     .Paste => {
-                        if app.wins[wi].model.overlay is BtOverlay.Palette { .. } {
+                        if (app.wins[wi].model.overlay is BtOverlay.Palette { .. })
+                            || (app.wins[wi].model.overlay is BtOverlay.Prompt { .. })
+                            || (app.wins[wi].model.overlay is BtOverlay.TabColor { .. }) {
                             bt_exec_action(mut app, win_id, BtAction.Paste, mux, now_ns)
                             return
                         }
@@ -6389,23 +6689,94 @@ priv fn bt_handle_overlay_event(
             } else if ev.a == ui.engine.HOST_KEY_ENTER && (ev.mods & ui.engine.MOD_REPEAT) == 0u32 {
                 bt_handle_msg(mut app, win_id, BtMsg.ConfirmAccept, mux, now_ns)
             }
+        } else if app.wins[wi].model.overlay is BtOverlay.Prompt { .. } {
+            let ctrl_norm: i32 = if mods.ctrl && !mods.alt && !mods.super_key {
+                match km_normalize_host_key(ev.a, mods) {
+                    .Some(k) => k,
+                    .None => 0i32,
+                }
+            } else {
+                0i32
+            }
+            if ev.a == ui.engine.HOST_KEY_ESCAPE {
+                bt_handle_msg(mut app, win_id, BtMsg.CloseOverlay, mux, now_ns)
+                return
+            }
+            if ev.a == ui.engine.HOST_KEY_ENTER && (ev.mods & ui.engine.MOD_REPEAT) == 0u32 {
+                bt_handle_msg(mut app, win_id, BtMsg.PromptAccept, mux, now_ns)
+                return
+            }
+            if ev.a == ui.engine.HOST_KEY_BACKSPACE {
+                bt_modal_backspace(mut app, win_id)
+                return
+            }
+            if ctrl_norm == 117i32 {
+                bt_modal_clear(mut app, win_id)
+                return
+            }
+            if no_chord && ev.a == ui.engine.HOST_KEY_SPACE {
+                bt_modal_append(mut app, win_id, " ")
+            }
+        } else if app.wins[wi].model.overlay is BtOverlay.TabColor { .. } {
+            let ctrl_norm: i32 = if mods.ctrl && !mods.alt && !mods.super_key {
+                match km_normalize_host_key(ev.a, mods) {
+                    .Some(k) => k,
+                    .None => 0i32,
+                }
+            } else {
+                0i32
+            }
+            if ev.a == ui.engine.HOST_KEY_ESCAPE {
+                bt_handle_msg(mut app, win_id, BtMsg.CloseOverlay, mux, now_ns)
+                return
+            }
+            if ev.a == ui.engine.HOST_KEY_ENTER && (ev.mods & ui.engine.MOD_REPEAT) == 0u32 {
+                bt_handle_msg(mut app, win_id, BtMsg.TabColorAccept, mux, now_ns)
+                return
+            }
+            if ev.a == ui.engine.HOST_KEY_BACKSPACE {
+                bt_modal_backspace(mut app, win_id)
+                return
+            }
+            if ctrl_norm == 117i32 {
+                bt_modal_clear(mut app, win_id)
+                return
+            }
         }
         return
     }
-    if ev.kind == ui.engine.EV_TEXT && (app.wins[wi].model.overlay is BtOverlay.Palette { .. }) {
-        let mods: vt.KeyMods = bt_mods_from_host_for(ev.mods, app.platform)
-        if !mods.ctrl && !mods.super_key
-            && ev.b >= 32i32 && ev.b != 127i32
-            && !(ev.b >= 0xD800i32 && ev.b <= 0xDFFFi32)
-            && !(ev.b >= 0xF700i32 && ev.b <= 0xF8FFi32)
-            && ev.b <= 0x10FFFFi32
-        {
-            bt_palette_append(mut app.wins[wi], std.text.from_scalar(ev.b.to_u32()))
+    if ev.kind == ui.engine.EV_TEXT {
+        let overlay_kind: u8 = if app.wins[wi].model.overlay is BtOverlay.Palette { .. } {
+            1u8
+        } else if (app.wins[wi].model.overlay is BtOverlay.Prompt { .. }) || (app.wins[wi].model.overlay is BtOverlay.TabColor { .. }) {
+            2u8
+        } else {
+            0u8
+        }
+        if overlay_kind != 0u8 {
+            let mods: vt.KeyMods = bt_mods_from_host_for(ev.mods, app.platform)
+            if !mods.ctrl && !mods.super_key
+                && ev.b >= 32i32 && ev.b != 127i32
+                && !(ev.b >= 0xD800i32 && ev.b <= 0xDFFFi32)
+                && !(ev.b >= 0xF700i32 && ev.b <= 0xF8FFi32)
+                && ev.b <= 0x10FFFFi32
+            {
+                let ch: str = std.text.from_scalar(ev.b.to_u32())
+                if overlay_kind == 1u8 {
+                    bt_palette_append(mut app.wins[wi], ch)
+                } else {
+                    bt_modal_append(mut app, win_id, ch)
+                }
+            }
         }
         return
     }
-    if ev.kind == ui.engine.EV_COMMIT && (app.wins[wi].model.overlay is BtOverlay.Palette { .. }) && ime_text.len() > 0u64 {
-        bt_palette_append(mut app.wins[wi], ime_text)
+    if ev.kind == ui.engine.EV_COMMIT && ime_text.len() > 0u64 {
+        if app.wins[wi].model.overlay is BtOverlay.Palette { .. } {
+            bt_palette_append(mut app.wins[wi], ime_text)
+        } else if (app.wins[wi].model.overlay is BtOverlay.Prompt { .. }) || (app.wins[wi].model.overlay is BtOverlay.TabColor { .. }) {
+            bt_modal_append(mut app, win_id, ime_text)
+        }
     }
 }
 
@@ -6670,11 +7041,22 @@ priv fn bt_handle_host_event(
             return true
         }
         if bar_h > 0.0 && py < bar_h {
+            let pressed_tab: Option<u64> = bt_bar_tab_hit(app.wins[wi].model, px)
             app.wins[wi].bar_press_active = true
             app.wins[wi].last_ptr_in_bar = true
-            app.wins[wi].drag_tab = bt_tab_start_index(app.wins[wi].model, px)
+            app.wins[wi].drag_tab = pressed_tab
             app.wins[wi].drag_tab_last_x = px
             app.wins[wi].drag_tab_moved = false
+            app.wins[wi].double_tab_click = false
+            if pressed_tab is .Some(idx) {
+                let prev_idx: Option<u64> = app.wins[wi].last_tab_click_idx
+                let prev_ns: u64 = app.wins[wi].last_tab_click_ns
+                if prev_idx == .Some(idx) && now_ns >= prev_ns && now_ns - prev_ns <= 400_000_000u64 {
+                    app.wins[wi].double_tab_click = true
+                }
+            } else {
+                app.wins[wi].last_tab_click_idx = .None
+            }
             let _ = bt_scene_input(mut app.wins[wi], ev, px, py)
             app.wins[wi].model.dirty = true
             bt_drain_win_msgs(mut app, win_id, mux, now_ns)
@@ -6763,14 +7145,26 @@ priv fn bt_handle_host_event(
         if up_button == 1u32 {
             return true
         }
-        if app.wins[wi].drag_tab is .Some(_) {
+        if app.wins[wi].drag_tab is .Some(from) {
             let moved: bool = app.wins[wi].drag_tab_moved
+            let was_double: bool = app.wins[wi].double_tab_click
             app.wins[wi].drag_tab = .None
             app.wins[wi].drag_tab_moved = false
+            app.wins[wi].double_tab_click = false
             app.wins[wi].bar_press_active = false
             if !moved {
                 let _ = bt_scene_input(mut app.wins[wi], ev, px, py)
                 bt_drain_win_msgs(mut app, win_id, mux, now_ns)
+                if was_double {
+                    app.wins[wi].last_tab_click_idx = .None
+                    app.wins[wi].last_tab_click_ns = 0u64
+                    bt_open_title_prompt(mut app, win_id, BtTitleTarget.Tab)
+                } else {
+                    app.wins[wi].last_tab_click_idx = .Some(from)
+                    app.wins[wi].last_tab_click_ns = now_ns
+                }
+            } else {
+                app.wins[wi].last_tab_click_idx = .None
             }
             app.wins[wi].model.dirty = true
             return true
