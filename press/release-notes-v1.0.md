@@ -257,12 +257,13 @@ in `/usr/local/bin` if writable, otherwise `~/.local/bin`.
 [`Bloodtty-1.0.0-macos-universal.dmg`](https://github.com/zaghloulme/bloodtty/releases/download/v1.0.0/Bloodtty-1.0.0-macos-universal.dmg),
 open it, and drag **Bloodtty** to Applications.
 
-Official macOS release builds are Developer ID signed, hardened-runtime,
-notarized with Apple's `notarytool`, and stapled, so they open normally.
-Development and pre-notarization builds are ad-hoc signed and clearly marked; if
-you install one of those from a browser, click **Done** (not Move to Trash) when
-macOS reports that Bloodtty was not opened, then approve it in **System Settings
-→ Privacy & Security → Open Anyway** once.
+Official macOS release builds will be Developer ID signed, hardened-runtime,
+notarized with Apple's `notarytool`, and stapled once the Apple Developer
+Program membership is funded. The 1.0.0 macOS artifacts published before that
+membership is active are ad-hoc signed pre-notarization builds; if you install
+one from a browser, click **Done** (not Move to Trash) when macOS reports that
+Bloodtty was not opened, then approve it in **System Settings → Privacy &
+Security → Open Anyway** once.
 
 **Auto-updates:** macOS builds check an EdDSA-signed Sparkle 2-compatible appcast
 (`bloodtty.org/appcast.xml`). Update checks are on by default and can be turned
