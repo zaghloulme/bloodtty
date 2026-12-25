@@ -46,7 +46,7 @@
 #include <xkbcommon/xkbcommon-keysyms.h>
 
 #ifndef UI_LINUX_A11Y_ENABLED
-#define UI_LINUX_A11Y_ENABLED 0
+#define UI_LINUX_A11Y_ENABLED 1
 #endif
 
 // When shell_linux.c unity-includes wayland_linux.c and x11_linux.c (default so package.blood
@@ -233,6 +233,7 @@ typedef struct LinuxShell {
     uint64_t  quit_pending_ns;
 #if UI_LINUX_HAS_ATSPI && UI_LINUX_A11Y_ENABLED
     UiLinuxA11y *a11y;
+    bool          a11y_unavailable;
 #endif
 #if UI_LINUX_HAS_TEXT_INPUT
     char         ime_preedit[UI_IME_BUF_CAP];
@@ -275,6 +276,8 @@ UI_LINUX_INTERNAL uint32_t xkb_mods(struct xkb_state *st);
 UI_LINUX_INTERNAL void     key_down(LinuxShell *s, uint32_t key);
 UI_LINUX_INTERNAL void     key_down_sym_repeat(LinuxShell *s, xkb_keysym_t sym, uint32_t text_ch, bool is_repeat);
 UI_LINUX_INTERNAL void     key_down_repeat(LinuxShell *s, uint32_t key, bool is_repeat);
+UI_LINUX_INTERNAL int      ui_linux_a11y_poll_fd(LinuxShell *s);
+UI_LINUX_INTERNAL void     ui_linux_a11y_pump(LinuxShell *s);
 #if UI_LINUX_HAS_TEXT_INPUT
 UI_LINUX_INTERNAL void     ui_linux_ime_queue_commit_locked(LinuxShell *s, const uint8_t *bytes, uint32_t len, bool composed, uint64_t ts);
 #endif

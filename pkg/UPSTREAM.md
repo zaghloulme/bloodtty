@@ -21,6 +21,9 @@ License: MIT (`Copyright (c) 2026 Anomaly`), see `pkg/UPSTREAM-LICENSE`.
 - `pkg/ui/linux/{shell_linux.c,shell_linux.h,wayland_linux.c,x11_linux.c}` and
   `pkg/ui/win/shell_win.c`: right/middle mouse button events for the context
   menu.
+- `pkg/ui/linux/{a11y_linux.c,shell_linux.c,shell_linux.h,ui_linux.h,wayland_linux.c,x11_linux.c}`:
+  enable AT-SPI2 accessibility over libdbus with the accessible tree, focus,
+  actions, text, announcements, and cache registration.
 - `pkg/ui/terminal/transport.blood`: Bloodtty demo banner and links.
 - `pkg/vt/protocol/osc_ext.blood`, `pkg/vt/ops.blood`, `pkg/vt/protocol/dcs.blood`,
   `pkg/ui/terminal/session.blood`: OSC 52 clipboard parsing/actions and

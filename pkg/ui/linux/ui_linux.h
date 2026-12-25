@@ -132,7 +132,8 @@ uint64_t blood_linux_window_display(uint64_t host, UiDisplayMetrics *out, uint64
 
 // Optional AT-SPI D-Bus accessibility bridge (a11y_linux.c -> shell_linux.c).
 typedef struct UiLinuxA11y UiLinuxA11y;
-UiLinuxA11y *ui_linux_a11y_create(const char *title);
+typedef void (*UiLinuxA11yActionCb)(void *ctx, uint32_t action, uint64_t node_id);
+UiLinuxA11y *ui_linux_a11y_create(const char *title, UiLinuxA11yActionCb cb, void *ctx);
 bool         ui_linux_a11y_update(
     UiLinuxA11y *a,
     const UiA11yNode *nodes, uint64_t node_count,
@@ -141,6 +142,9 @@ bool         ui_linux_a11y_update(
     uint64_t focus_id, bool focus_changed
 );
 bool         ui_linux_a11y_announce(UiLinuxA11y *a, const uint8_t *text, uint64_t text_len, bool polite);
+void         ui_linux_a11y_set_title(UiLinuxA11y *a, const char *title);
+int          ui_linux_a11y_get_fd(UiLinuxA11y *a);
+void         ui_linux_a11y_dispatch(UiLinuxA11y *a);
 void         ui_linux_a11y_destroy(UiLinuxA11y *a);
 
 // Text (text_linux.c, for wgpu_linux.c): an R8 2048x2048 glyph atlas in 4 subpixel bins, rasterized

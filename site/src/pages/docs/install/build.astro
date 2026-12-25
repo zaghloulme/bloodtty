@@ -34,8 +34,9 @@ const linuxBuild = `scripts/package-linux.sh --version ${SITE.version} --out tar
 # Produces the Linux tar.gz and .deb release archives`;
 const linuxDeps = `sudo apt-get install -y --no-install-recommends \\
   clang lld llvm libwayland-dev libxkbcommon-dev libxcb1-dev \\
-  libfontconfig1-dev libfreetype-dev libharfbuzz-dev libvulkan-dev \\
-  libx11-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev`;
+  libfontconfig1-dev libfreetype-dev libharfbuzz-dev libdbus-1-dev \\
+  libvulkan-dev libx11-dev libxrandr-dev libxi-dev libxcursor-dev \\
+  libxinerama-dev`;
 ---
 
 <DocsLayout title="Build from Source" description="Build Bloodtty from source on macOS and Linux: install the pinned Blood toolchain, platform dependencies, run checks, and package release archives." section="Install" toc={toc} editPath="/docs/install/build.astro">
@@ -56,7 +57,7 @@ const linuxDeps = `sudo apt-get install -y --no-install-recommends \\
   <h3>Linux (x86_64)</h3>
   <ul>
     <li><strong>Clang 19+</strong> and a C toolchain.</li>
-    <li>Wayland, XCB, xkbcommon, FreeType, HarfBuzz and Fontconfig development packages (Debian/Ubuntu example below).</li>
+    <li>Wayland, XCB, xkbcommon, FreeType, HarfBuzz, Fontconfig and libdbus development packages (Debian/Ubuntu example below).</li>
     <li>A working <strong>Vulkan driver</strong> for running the app.</li>
     <li><strong>wgpu-native v29</strong> headers and library installed in <code>/usr/local</code>, or pointed to by <code>WGPU_NATIVE_LIB</code>.</li>
   </ul>
