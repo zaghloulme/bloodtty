@@ -1126,6 +1126,12 @@ uint64_t blood_linux_close(uint64_t host) {
     return 0;
 }
 
+uint64_t blood_ui_linux_software_renderer(uint64_t host) {
+    BORROW_SHELL(s, host);
+    if (!s || !s->gpu) return 0uLL;
+    return ui_gpu_is_software(s->gpu) ? 1uLL : 0uLL;
+}
+
 
 uint64_t blood_ui_capabilities(void) {
 #if !UI_LINUX_HAS_WGPU
@@ -1900,6 +1906,11 @@ uint64_t blood_linux_window_display(uint64_t host, UiDisplayMetrics *out, uint64
 uint64_t blood_linux_close(uint64_t host) {
     if (host != 0) errno = ENOSYS;
     return 0;
+}
+
+uint64_t blood_ui_linux_software_renderer(uint64_t host) {
+    (void)host;
+    return 0uLL;
 }
 
 // Unified WindowHost ABI (blood_ui_*, headless build without Wayland/XCB headers).

@@ -963,7 +963,8 @@ UI_LINUX_INTERNAL void wayland_drop_frame(LinuxShell *s) {
 // answering pings, so its frames are skipped until frame_done.
 UI_LINUX_INTERNAL bool wayland_frame_ready(LinuxShell *s) {
     if (atomic_load_explicit(&s->dead, memory_order_acquire) || ui_shell_core_is_closing(&s->core)) return false;
-    uint64_t deadline = mono_ns() + WL_FRAME_WAIT_NS;
+    uint64_t wait_ns = (s->gpu && ui_gpu_is_software(s->gpu)) ? 50000000uLL : WL_FRAME_WAIT_NS;
+    uint64_t deadline = mono_ns() + wait_ns;
     while (s->frame_cb && !s->frame_skipped) {
         uint64_t now = mono_ns();
         if (now >= deadline) {

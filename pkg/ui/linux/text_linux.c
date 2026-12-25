@@ -28,6 +28,9 @@ UI_LINUX_DEP_LIB("freetype");
 #define GLYPH_BITS   14u
 #define GLYPH_CAP    (1u << GLYPH_BITS)
 #define SHAPE_CAP    4096u
+#define SHAPE_CACHE_SLOTS 64u
+#define SHAPE_CACHE_BYTES 128u
+#define SHAPE_CACHE_GLYPHS 128u
 #define MAX_LINES    64u
 #define PATH_CAP     1024u
 #define GLYPH_MAX_PX 256u
@@ -74,6 +77,18 @@ typedef struct {
     uint32_t     count;
 } FaceFeatures;
 
+typedef struct {
+    uint64_t hash;
+    uint32_t font_key;
+    uint32_t fb_key;
+    uint32_t len;
+    uint32_t count;
+    float    width;
+    uint8_t  text[SHAPE_CACHE_BYTES];
+    Shaped   glyphs[SHAPE_CACHE_GLYPHS];
+    bool     used;
+} ShapeCacheEntry;
+
 struct UiText {
     FT_Library   ft;
     float        scale;
@@ -90,6 +105,7 @@ struct UiText {
     hb_buffer_t *buf;
     Shaped       shaped[SHAPE_CAP];
     FaceFeatures features[UI_FACE_SLOTS];
+    ShapeCacheEntry shape_cache[SHAPE_CACHE_SLOTS];
 };
 
 static float srgb_to_lin(uint8_t c) {
@@ -154,6 +170,10 @@ static void drop_font(SizedFont *f) {
     memset(f, 0, sizeof(*f));
 }
 
+static void forget_shape_cache(UiText *t) {
+    if (t) memset(t->shape_cache, 0, sizeof(t->shape_cache));
+}
+
 UiText *ui_text_create(float scale) {
     UiText *t = calloc(1, sizeof(UiText));
     if (!t) return NULL;
@@ -199,6 +219,7 @@ void ui_text_set_scale(UiText *t, float scale) {
     for (uint32_t i = 0; i < FONT_CACHE; i++) {
         if (t->fonts[i].used) drop_font(&t->fonts[i]);
     }
+    forget_shape_cache(t);
     t->atlas_full = true;
 }
 
@@ -229,6 +250,7 @@ bool ui_text_register_face(UiText *t, uint32_t face, const uint8_t *spec, uint64
     for (uint32_t i = 0; i < FONT_CACHE; i++) {
         if (t->fonts[i].used && (t->fonts[i].key >> 16) == face) drop_font(&t->fonts[i]);
     }
+    forget_shape_cache(t);
     t->atlas_full = true;
     t->faces[face] = found;
     return found.set;
@@ -307,6 +329,7 @@ bool ui_text_set_face_features(UiText *t, uint32_t face, const uint8_t *spec, ui
         }
     }
     t->features[face] = parsed;
+    forget_shape_cache(t);
     return true;
 }
 
@@ -440,9 +463,32 @@ static const GlyphEntry *raster(UiText *t, SizedFont *f, uint32_t gid, uint32_t 
     return e;
 }
 
+static uint64_t shape_hash(const uint8_t *s, uint32_t len, uint32_t font_key, uint32_t fb_key) {
+    uint64_t h = 14695981039346656037uLL;
+    h = (h ^ font_key) * 1099511628211uLL;
+    h = (h ^ fb_key) * 1099511628211uLL;
+    for (uint32_t i = 0u; i < len; i++) h = (h ^ s[i]) * 1099511628211uLL;
+    return h == 0uLL ? 1uLL : h;
+}
+
 // Shapes 'len' bytes into t->shaped; a glyph 'f' lacks comes from the fallback face. Answers the
 // glyph count and, through width_px, their whole advance.
 static uint32_t shape(UiText *t, SizedFont *f, SizedFont *fb, const uint8_t *s, uint32_t len, float *width_px) {
+    uint32_t font_key = f->key;
+    uint32_t fb_key = fb ? fb->key : 0u;
+    bool cacheable = len <= SHAPE_CACHE_BYTES && len <= 0x7FFFFFFFu;
+    ShapeCacheEntry *ce = NULL;
+    uint64_t h = 0uLL;
+    if (cacheable) {
+        h = shape_hash(s, len, font_key, fb_key);
+        ce = &t->shape_cache[(uint32_t)(h ^ (h >> 32)) & (SHAPE_CACHE_SLOTS - 1u)];
+        if (ce->used && ce->hash == h && ce->font_key == font_key && ce->fb_key == fb_key &&
+            ce->len == len && memcmp(ce->text, s, len) == 0) {
+            memcpy(t->shaped, ce->glyphs, (size_t)ce->count * sizeof(Shaped));
+            *width_px = ce->width;
+            return ce->count;
+        }
+    }
     hb_buffer_clear_contents(t->buf);
     // HarfBuzz's UTF-8 entry points take int lengths; a run longer than int can hold is cut there.
     int hb_len = len > 0x7FFFFFFFu ? 0x7FFFFFFF : (int)len;
@@ -476,6 +522,17 @@ static uint32_t shape(UiText *t, SizedFont *f, SizedFont *fb, const uint8_t *s, 
         }
         t->shaped[i] = g;
         w += g.adv;
+    }
+    if (ce && n <= SHAPE_CACHE_GLYPHS) {
+        ce->hash = h;
+        ce->font_key = font_key;
+        ce->fb_key = fb_key;
+        ce->len = len;
+        ce->count = n;
+        ce->width = w;
+        memcpy(ce->text, s, len);
+        memcpy(ce->glyphs, t->shaped, (size_t)n * sizeof(Shaped));
+        ce->used = true;
     }
     *width_px = w;
     return n;
