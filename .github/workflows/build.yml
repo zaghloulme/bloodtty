@@ -255,7 +255,7 @@ jobs:
     needs: [linux-repos]
     runs-on: ubuntu-latest
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      WRANGLER_OAUTH_CONFIG: ${{ secrets.WRANGLER_OAUTH_CONFIG }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/download-artifact@v4
@@ -263,8 +263,11 @@ jobs:
           name: linux-repos
           path: repos
       - name: Deploy apt, RPM and Flatpak repositories to Cloudflare Pages
-        if: env.CLOUDFLARE_API_TOKEN != ''
+        if: env.WRANGLER_OAUTH_CONFIG != ''
         run: |
+          mkdir -p "$HOME/.wrangler/config"
+          printf '%s\n' "$WRANGLER_OAUTH_CONFIG" > "$HOME/.wrangler/config/default.toml"
+          chmod 600 "$HOME/.wrangler/config/default.toml"
           export CLOUDFLARE_ACCOUNT_ID="${CLOUDFLARE_ACCOUNT_ID:-9f64617326dad745f6f5d78618a7501e}"
           for component in apt rpm flatpak; do
             project="bloodtty-$component"
