@@ -23,8 +23,8 @@ installers.
   vibrancy/glass, IME, accessibility, notifications, Quick Terminal, AppleScript
   automation (usable from Shortcuts), Quick Look, window restore, and Secure
   Keyboard Entry. Wayland + X11 on Linux via wgpu/Vulkan, with custom
-  titlebar/tabs, D-Bus notifications, xdg-open/reveal, text input, and
-  fractional scaling.
+  titlebar/tabs, D-Bus notifications, AT-SPI2 accessibility, xdg-open/reveal,
+  text input, and fractional scaling.
 - **configuration compatibility.** 211 config options accepted, validated,
   imported, and hot-reloaded; 350 bundled themes plus theme files; 88
   compatible actions and default macOS/Linux keymaps. TOML config with
@@ -85,8 +85,8 @@ installers.
 
 - Native Wayland and X11 clients rendered through wgpu/Vulkan, using
   FreeType/HarfBuzz/Fontconfig for text.
-- Custom titlebar and tabs, xdg-open and reveal, D-Bus notifications, text
-  input, and fractional scaling.
+- Custom titlebar and tabs, xdg-open and reveal, D-Bus notifications, native
+  AT-SPI2 accessibility, text input, and fractional scaling.
 - Quick Terminal's layer-shell drop-down and global hotkey are macOS-only in
   1.0; on Linux the Toggle Quick Terminal action opens an in-app window.
   Transparency depends on the compositor.
@@ -152,7 +152,7 @@ installers.
 - Safe-paste confirmation and password-prompt detection.
 - macOS Secure Keyboard Entry and automatic secure input.
 - Configurable clipboard write/read policies and OSC 52 handling.
-- Accessible UI on both platforms.
+- Accessible UI on both platforms (VoiceOver on macOS, AT-SPI2 on Linux).
 
 ### Quick Terminal
 

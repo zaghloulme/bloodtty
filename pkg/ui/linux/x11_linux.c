@@ -1604,14 +1604,23 @@ UI_LINUX_INTERNAL void teardown_x11(LinuxShell *s) {
 }
 
 UI_LINUX_INTERNAL void x11_wait(LinuxShell *s, int timeout) {
-    struct pollfd pfds[2] = {
-        { .fd = xcb_get_file_descriptor(s->xcb), .events = POLLIN },
-        { .fd = s->wake_fds[0], .events = POLLIN },
-    };
-    nfds_t nfds = s->wake_fds[0] >= 0 ? 2u : 1u;
+    struct pollfd pfds[3];
+    nfds_t nfds = 0u;
+    int wx = -1, ax = -1;
+    pfds[nfds++] = (struct pollfd){ .fd = xcb_get_file_descriptor(s->xcb), .events = POLLIN };
+    if (s->wake_fds[0] >= 0) {
+        wx = (int)nfds;
+        pfds[nfds++] = (struct pollfd){ .fd = s->wake_fds[0], .events = POLLIN };
+    }
+    int afd = ui_linux_a11y_poll_fd(s);
+    if (afd >= 0) {
+        ax = (int)nfds;
+        pfds[nfds++] = (struct pollfd){ .fd = afd, .events = POLLIN };
+    }
     // A closed X server hangs its connection up and never sends another event.
     if (poll(pfds, nfds, timeout) > 0) {
-        if (nfds == 2u && (pfds[1].revents & POLLIN)) drain_wake(s);
+        if (wx >= 0 && (pfds[wx].revents & POLLIN)) drain_wake(s);
+        if (ax >= 0 && (pfds[ax].revents & (POLLIN | POLLHUP | POLLERR))) ui_linux_a11y_pump(s);
         if (pfds[0].revents & (POLLHUP | POLLERR | POLLNVAL)) shell_die(s);
     }
 }

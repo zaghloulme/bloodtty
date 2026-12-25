@@ -35,7 +35,7 @@ Attach `brand/bloodtty-social.png` to post 1 with the alt text from the bank.
 
 > Native on both platforms:
 > - macOS: AppKit + Metal, vibrancy/glass, IME, accessibility, Quick Terminal, AppleScript automation, Quick Look, Secure Keyboard Entry
-> - Linux: Wayland + X11 on wgpu/Vulkan, D-Bus notifications, custom titlebar, fractional scaling
+> - Linux: Wayland + X11 on wgpu/Vulkan, D-Bus notifications, AT-SPI2 accessibility, custom titlebar, fractional scaling
 
 **3/9**
 
@@ -111,7 +111,7 @@ stay on the first and last posts.
 
 **2/6**
 
-> Native on both: AppKit + Metal on macOS with vibrancy/glass, IME, accessibility, Quick Terminal, AppleScript automation, Quick Look, and Secure Keyboard Entry. Wayland + X11 on Linux via wgpu/Vulkan, with D-Bus notifications, text input, and fractional scaling.
+> Native on both: AppKit + Metal on macOS with vibrancy/glass, IME, accessibility, Quick Terminal, AppleScript automation, Quick Look, and Secure Keyboard Entry. Wayland + X11 on Linux via wgpu/Vulkan, with D-Bus notifications, AT-SPI2 accessibility, text input, and fractional scaling.
 
 **3/6**
 

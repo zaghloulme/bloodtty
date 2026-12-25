@@ -40,8 +40,8 @@ vibrancy/glass, IME, accessibility, notifications, Quick Terminal, AppleScript
 automation (usable from Shortcuts), Quick Look, window restore, Secure Keyboard
 Entry, and automatic update checks via a Sparkle 2-compatible EdDSA-signed
 appcast (opt-out in Settings). On Linux it is a Wayland/X11 client on
-wgpu/Vulkan with custom titlebar/tabs, D-Bus notifications, xdg-open/reveal,
-text input, and fractional scaling. Both
+wgpu/Vulkan with custom titlebar/tabs, D-Bus notifications, AT-SPI2
+accessibility, xdg-open/reveal, text input, and fractional scaling. Both
 share tabs and splits, shell integration for zsh, bash, fish, Nushell, and Elvish,
 211 recognized config options, 350 bundled themes plus theme files,
 88 actions, Kitty graphics and keyboard protocols, OSC 52 clipboard
@@ -154,8 +154,8 @@ supported in 1.0.0; there are no Windows downloads, packages, or installers.
 
 - Native Wayland and X11 clients rendered through wgpu/Vulkan, with
   FreeType/HarfBuzz/Fontconfig for text.
-- Custom titlebar and tabs, xdg-open and reveal, D-Bus notifications, text
-  input, and fractional scaling.
+- Custom titlebar and tabs, xdg-open and reveal, D-Bus notifications, native
+  AT-SPI2 accessibility, text input, and fractional scaling.
 - Quick Terminal's layer-shell drop-down and global hotkey are macOS-only in
   1.0; on Linux the Toggle Quick Terminal action opens an in-app window.
   Compositor transparency depends on the compositor.
@@ -220,7 +220,7 @@ supported in 1.0.0; there are no Windows downloads, packages, or installers.
 - Safe-paste confirmation and password-prompt detection.
 - macOS Secure Keyboard Entry and automatic secure input.
 - Configurable clipboard write/read policies and OSC 52 handling.
-- Accessible UI on both platforms.
+- Accessible UI on both platforms (VoiceOver on macOS, AT-SPI2 on Linux).
 - No analytics, telemetry, or crash reporting. Update checks contact only the
   official release feeds and can be disabled in Settings.
 - Release artifacts are built in public CI from tagged commits; macOS builds are

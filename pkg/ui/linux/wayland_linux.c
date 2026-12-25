@@ -1022,17 +1022,29 @@ UI_LINUX_INTERNAL bool wayland_wait(LinuxShell *s, int timeout) {
         }
         wl_events |= POLLOUT;
     }
-    struct pollfd pfds[2] = {
-        { .fd = wl_display_get_fd(s->wl_dpy), .events = wl_events },
-        { .fd = s->wake_fds[0], .events = POLLIN },
-    };
-    nfds_t nfds = s->wake_fds[0] >= 0 ? 2u : 1u;
+    struct pollfd pfds[3];
+    nfds_t nfds = 0u;
+    int wx = -1, ax = -1;
+    pfds[nfds++] = (struct pollfd){ .fd = wl_display_get_fd(s->wl_dpy), .events = wl_events };
+    if (s->wake_fds[0] >= 0) {
+        wx = (int)nfds;
+        pfds[nfds++] = (struct pollfd){ .fd = s->wake_fds[0], .events = POLLIN };
+    }
+    int afd = ui_linux_a11y_poll_fd(s);
+    if (afd >= 0) {
+        ax = (int)nfds;
+        pfds[nfds++] = (struct pollfd){ .fd = afd, .events = POLLIN };
+    }
     int n = poll(pfds, nfds, timeout);
     if (n < 0) {
         wl_display_cancel_read(s->wl_dpy);
+        if (errno == EINTR && ax >= 0 && (pfds[ax].revents & (POLLIN | POLLHUP | POLLERR))) {
+            ui_linux_a11y_pump(s);
+        }
         return errno == EINTR;
     }
-    if (nfds == 2u && (pfds[1].revents & POLLIN)) drain_wake(s);
+    if (wx >= 0 && (pfds[wx].revents & POLLIN)) drain_wake(s);
+    if (ax >= 0 && (pfds[ax].revents & (POLLIN | POLLHUP | POLLERR))) ui_linux_a11y_pump(s);
     if (n > 0 && (pfds[0].revents & POLLIN)) return wl_display_read_events(s->wl_dpy) >= 0;
     wl_display_cancel_read(s->wl_dpy);
     // A hung-up display reports readable forever: the caller quits instead of polling it again.

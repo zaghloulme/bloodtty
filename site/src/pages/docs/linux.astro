@@ -15,7 +15,7 @@ const toc = [
 
 const deps = `# Runtime libraries (Debian/Ubuntu names)
 libwayland-client0 libxkbcommon0 libxcb1 libfontconfig1
-libfreetype6 libharfbuzz0b libvulkan1
+libfreetype6 libharfbuzz0b libdbus-1-3 libvulkan1
 
 # Vulkan driver for Intel/AMD integrated graphics or CPU rendering
 sudo apt install mesa-vulkan-drivers
@@ -37,7 +37,7 @@ BLOODTTY_SYSTEM_APPEARANCE=dark             # dark or light; skip GTK theme file
     <li><strong>Windowing:</strong> native Wayland (<code>xdg-shell</code>) and X11/XCB backends.</li>
     <li><strong>Graphics:</strong> wgpu on Vulkan via the bundled official wgpu-native v29.0.1.1 library. A working Vulkan driver is required.</li>
     <li><strong>Text:</strong> FreeType shaping and rasterization, HarfBuzz text shaping, Fontconfig font discovery, xkbcommon keyboard handling.</li>
-    <li><strong>UI:</strong> custom titlebar and tabs, native-feeling chrome, fractional scaling support, D-Bus notifications, XDG open/reveal, and X11/Wayland text input.</li>
+    <li><strong>UI:</strong> custom titlebar and tabs, native-feeling chrome, fractional scaling support, D-Bus notifications, XDG open/reveal, AT-SPI2 accessibility, and X11/Wayland text input.</li>
   </ul>
 
   <h2 id="requirements">System requirements</h2>
@@ -45,7 +45,7 @@ BLOODTTY_SYSTEM_APPEARANCE=dark             # dark or light; skip GTK theme file
     <li><strong>Architecture:</strong> x86_64.</li>
     <li><strong>Session:</strong> Wayland or X11 desktop session.</li>
     <li><strong>GPU:</strong> a working Vulkan driver. For Intel/AMD integrated GPUs or CPU-only machines, install <code>mesa-vulkan-drivers</code> (lavapipe provides software Vulkan). NVIDIA users need a Vulkan-capable proprietary driver.</li>
-    <li><strong>Libraries:</strong> Wayland client, xkbcommon, XCB, Fontconfig, FreeType, HarfBuzz and Vulkan loaders.</li>
+    <li><strong>Libraries:</strong> Wayland client, xkbcommon, XCB, Fontconfig, FreeType, HarfBuzz, libdbus and Vulkan loaders.</li>
   </ul>
   <CodeBlock title="Runtime dependencies & Vulkan check" lang="sh" code={deps} />
 
@@ -60,12 +60,13 @@ BLOODTTY_SYSTEM_APPEARANCE=dark             # dark or light; skip GTK theme file
         <tr><td>Transparency/blur</td><td>Depends on the compositor; background opacity works where compositor transparency is supported. Native vibrancy/glass blur is macOS-only.</td></tr>
         <tr><td>Clipboard</td><td>Wayland clipboard + primary selection supported; OSC 52 policies apply.</td></tr>
         <tr><td>Text input</td><td>X11/Wayland text input is supported; compose/IME behavior depends on the desktop environment.</td></tr>
+        <tr><td>Accessibility</td><td>AT-SPI2 accessibility is exposed over D-Bus (for example Orca); an accessibility bus from <code>at-spi2-core</code> is required in the session.</td></tr>
         <tr><td>GPU</td><td>Hardware Vulkan is strongly recommended. CPU Vulkan (lavapipe/llvmpipe) works automatically with a lightweight renderer (simplified effects, no vibrancy/translucency, 30 fps pacing) and a one-time stderr warning.</td></tr>
       </tbody>
     </table>
   </div>
 
-  <div class="doc-callout note"><div class="callout-body"><span class="callout-title">1.0 platform notes</span>Linux has a persistent top bar with tabs and actions. X11 supports system-wide Quick Terminal hotkeys; Wayland uses the in-app <code>toggle_quick_terminal</code> action. Clipboard file/PNG and file dialogs use <code>wl-clipboard</code>/<code>xclip</code> and <code>zenity</code>/<code>kdialog</code> when installed. AT-SPI accessibility is not enabled in 1.0.</div></div>
+  <div class="doc-callout note"><div class="callout-body"><span class="callout-title">1.0 platform notes</span>Linux has a persistent top bar with tabs and actions. X11 supports system-wide Quick Terminal hotkeys; Wayland uses the in-app <code>toggle_quick_terminal</code> action. Clipboard file/PNG and file dialogs use <code>wl-clipboard</code>/<code>xclip</code> and <code>zenity</code>/<code>kdialog</code> when installed. AT-SPI2 accessibility is enabled over D-Bus.</div></div>
 
   <h2 id="x11">X11 notes</h2>
   <ul>

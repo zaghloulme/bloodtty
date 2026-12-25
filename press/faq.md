@@ -44,7 +44,8 @@ Bloodtty 1.0.0 is the first stable release. Highlights:
   accessibility, notifications, Quick Terminal, AppleScript automation, Quick
   Look, window restore, Secure Keyboard Entry, and Sparkle 2-compatible signed-appcast update checks.
 - Native Linux app (Wayland/X11 + wgpu/Vulkan) with custom titlebar/tabs,
-  xdg-open/reveal, D-Bus notifications, text input, and fractional scaling.
+  xdg-open/reveal, D-Bus notifications, AT-SPI2 accessibility, text input, and
+  fractional scaling.
 - Multiple windows, tabs, horizontal/vertical splits, resize/zoom/equalize, drag
   tab reordering, rename/color tabs, prompt titles, and right-click menus.
 - Shell integration for zsh, bash, fish, Nushell, and Elvish (CWD tracking,

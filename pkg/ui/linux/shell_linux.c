@@ -26,7 +26,7 @@ UI_LINUX_DEP_LIB("xcb-randr");
 #  define UI_LINUX_HAS_XRANDR 0
 #endif
 #ifndef UI_LINUX_A11Y_ENABLED
-#define UI_LINUX_A11Y_ENABLED 0
+#define UI_LINUX_A11Y_ENABLED 1
 #endif
 #include "../ui_host_table.h"
 #include "../ui_shell_core.h"
@@ -273,6 +273,49 @@ UI_LINUX_INTERNAL void drain_wake(LinuxShell *s) {
     }
     ui_shell_wake_clear(&s->core.wake);
 }
+
+#if UI_LINUX_HAS_ATSPI && UI_LINUX_A11Y_ENABLED
+static void linux_a11y_action(void *ctx, uint32_t action, uint64_t node_id) {
+    LinuxShell *s = (LinuxShell *)ctx;
+    if (!s || node_id == 0uLL) return;
+    if (atomic_load_explicit(&s->dead, memory_order_acquire)) return;
+    HostEvent ev = {
+        .kind = UI_EV_A11Y_ACTION,
+        .mods = action,
+        .a = (int32_t)(uint32_t)(node_id & 0xFFFFFFFFuLL),
+        .b = (int32_t)(uint32_t)(node_id >> 32),
+        .t_ns = mono_ns(),
+    };
+    pthread_mutex_lock(&s->mu);
+    bool ok = push_locked(s, ev);
+    pthread_mutex_unlock(&s->mu);
+    if (ok) signal_wake(s);
+}
+
+UI_LINUX_INTERNAL int ui_linux_a11y_poll_fd(LinuxShell *s) {
+    if (!s) return -1;
+    pthread_mutex_lock(&g_linux_a11y_mu);
+    int fd = s->a11y ? ui_linux_a11y_get_fd(s->a11y) : -1;
+    pthread_mutex_unlock(&g_linux_a11y_mu);
+    return fd;
+}
+
+UI_LINUX_INTERNAL void ui_linux_a11y_pump(LinuxShell *s) {
+    if (!s) return;
+    pthread_mutex_lock(&g_linux_a11y_mu);
+    if (s->a11y) ui_linux_a11y_dispatch(s->a11y);
+    pthread_mutex_unlock(&g_linux_a11y_mu);
+}
+#else
+UI_LINUX_INTERNAL int ui_linux_a11y_poll_fd(LinuxShell *s) {
+    (void)s;
+    return -1;
+}
+
+UI_LINUX_INTERNAL void ui_linux_a11y_pump(LinuxShell *s) {
+    (void)s;
+}
+#endif
 
 // Keyboard focus reaching or leaving the window, sent once per change as the Mac's key-window events.
 UI_LINUX_INTERNAL void set_focus(LinuxShell *s, bool on) {
@@ -743,11 +786,27 @@ static int ms_until(uint64_t when, uint64_t now) {
 }
 
 static void sleep_or_wake(LinuxShell *s, int timeout) {
+    struct pollfd pfds[2];
+    nfds_t nfds = 0u;
+    int wake_ix = -1;
+    int a11y_ix = -1;
     if (s->wake_fds[0] >= 0) {
-        struct pollfd pfd = { .fd = s->wake_fds[0], .events = POLLIN };
-        if (poll(&pfd, 1, timeout) > 0 && (pfd.revents & POLLIN)) drain_wake(s);
-    } else {
+        wake_ix = (int)nfds;
+        pfds[nfds++] = (struct pollfd){ .fd = s->wake_fds[0], .events = POLLIN };
+    }
+    int afd = ui_linux_a11y_poll_fd(s);
+    if (afd >= 0) {
+        a11y_ix = (int)nfds;
+        pfds[nfds++] = (struct pollfd){ .fd = afd, .events = POLLIN };
+    }
+    if (nfds == 0u) {
         (void)poll(NULL, 0, timeout);
+        return;
+    }
+    int n = poll(pfds, nfds, timeout);
+    if (n > 0 && wake_ix >= 0 && (pfds[wake_ix].revents & POLLIN)) drain_wake(s);
+    if (n > 0 && a11y_ix >= 0 && (pfds[a11y_ix].revents & (POLLIN | POLLHUP | POLLERR))) {
+        ui_linux_a11y_pump(s);
     }
 }
 
@@ -834,13 +893,17 @@ uint64_t blood_linux_poll(uint64_t host, uint64_t wait_ms, HostEvent *ev_buf, ui
         bool custom = s->custom_headless;
         bool empty = s->head == s->tail && !s->quit_pending;
         pthread_mutex_unlock(&s->mu);
-        if (!custom) return headless_next_event(s, ev_buf);
+        if (!custom) {
+            ui_linux_a11y_pump(s);
+            return headless_next_event(s, ev_buf);
+        }
         if (ui_shell_core_is_closing(&s->core)) return 0;
         if (empty && wait_ms > 0) {
             sleep_or_wake(s, wait_ms > 2000u ? 2000 : (int)wait_ms);
         } else if (!empty) {
             drain_wake(s);
         }
+        ui_linux_a11y_pump(s);
         return drain_inbox(s, ev_buf, ev_cap);
     }
     if (ui_shell_core_is_closing(&s->core)) return 0;
@@ -899,6 +962,7 @@ uint64_t blood_linux_poll(uint64_t host, uint64_t wait_ms, HostEvent *ev_buf, ui
         push(s, (HostEvent){ .kind = EV_TICK, .t_ns = now });
         s->next_tick_ns = now + TICK_NS;
     }
+    ui_linux_a11y_pump(s);
     return drain_inbox(s, ev_buf, ev_cap);
 }
 
@@ -1153,8 +1217,6 @@ uint64_t blood_ui_capabilities(void) {
         caps |= UI_CAP_HOTKEYS;
     }
 #endif
-    // UI_CAP_A11Y stays gated off until a real org.a11y.Bus AT-SPI2 adapter with object
-    // registration and siiva{sv} signals is wired (UI_LINUX_A11Y_ENABLED == 0).
 #if UI_LINUX_HAS_ATSPI && UI_LINUX_A11Y_ENABLED
     caps |= UI_CAP_A11Y;
 #endif
@@ -1207,6 +1269,7 @@ uint64_t blood_ui_adopt(uint64_t host) {
 #if UI_LINUX_HAS_ATSPI && UI_LINUX_A11Y_ENABLED
     old_a11y = s->a11y;
     s->a11y = NULL;
+    s->a11y_unavailable = false;
 #endif
     if (s->gpu) (void)ui_gpu_post_next(s->gpu, NULL, NULL);
     if (s->kind == UI_SURFACE_HEADLESS) s->custom_headless = true;
@@ -1280,6 +1343,11 @@ uint64_t blood_ui_set_title(uint64_t host, const uint8_t *title, uint64_t title_
     s->title[tl] = '\0';
     if (s->kind == UI_SURFACE_WAYLAND) wayland_set_title(s);
     else if (s->kind == UI_SURFACE_XCB) x11_set_title(s);
+#if UI_LINUX_HAS_ATSPI && UI_LINUX_A11Y_ENABLED
+    pthread_mutex_lock(&g_linux_a11y_mu);
+    if (s->a11y) ui_linux_a11y_set_title(s->a11y, s->title);
+    pthread_mutex_unlock(&g_linux_a11y_mu);
+#endif
     return s->dead ? 0u : 1u;
 }
 
@@ -1684,13 +1752,18 @@ uint64_t blood_ui_a11y_update(
     BORROW_SHELL(s, host);
     if (!s || s->dead) return 0u;
     pthread_mutex_lock(&g_linux_a11y_mu);
-    if (!s->a11y) s->a11y = ui_linux_a11y_create(s->title);
+    if (!s->a11y && !s->a11y_unavailable) {
+        s->a11y = ui_linux_a11y_create(s->title, linux_a11y_action, s);
+        if (!s->a11y) s->a11y_unavailable = true;
+    }
     uint64_t ok = 0u;
     if (s->a11y) {
         ok = ui_linux_a11y_update(
             s->a11y, nodes, node_count, removed, removed_count, text_bytes, text_len,
             focus_id, focus_changed != 0uLL
         ) ? 1u : 0u;
+    } else if (s->a11y_unavailable) {
+        ok = 1u;
     }
     pthread_mutex_unlock(&g_linux_a11y_mu);
     return ok;
@@ -1707,7 +1780,10 @@ uint64_t blood_ui_a11y_announce(uint64_t host, const uint8_t *text, uint64_t tex
     BORROW_SHELL(s, host);
     if (!s || s->dead || !text || text_len == 0u) return 0u;
     pthread_mutex_lock(&g_linux_a11y_mu);
-    if (!s->a11y) s->a11y = ui_linux_a11y_create(s->title);
+    if (!s->a11y && !s->a11y_unavailable) {
+        s->a11y = ui_linux_a11y_create(s->title, linux_a11y_action, s);
+        if (!s->a11y) s->a11y_unavailable = true;
+    }
     uint64_t ok = 0u;
     if (s->a11y) ok = ui_linux_a11y_announce(s->a11y, text, text_len, polite != 0uLL) ? 1u : 0u;
     pthread_mutex_unlock(&g_linux_a11y_mu);

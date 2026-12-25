@@ -19,8 +19,8 @@ native desktop application — without asking you to rebuild your workflow.
   vibrancy/glass, IME, accessibility, notifications, Quick Terminal, AppleScript
   automation, Quick Look, Secure Keyboard Entry, and window restore.
 - **Linux:** Wayland/X11 + wgpu/Vulkan, FreeType/HarfBuzz/Fontconfig, custom
-  titlebar/tabs, xdg-open/reveal, D-Bus notifications, and X11/Wayland text
-  input.
+  titlebar/tabs, xdg-open/reveal, D-Bus notifications, AT-SPI2 accessibility,
+  and X11/Wayland text input.
 
 <div align="center">
   <img src="assets/screenshots/demo.png" alt="Bloodtty demo rendering colors, styles, Unicode and links" width="760">
@@ -136,7 +136,8 @@ curl -fsSL https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/un
   embedding Bloodtty's terminal engine in other applications.
 - **Security & usability:** safe-paste confirmation, password-prompt detection,
   macOS Secure Keyboard Entry and automatic secure input, configurable
-  clipboard write/read policies, and a native accessible UI on macOS.
+  clipboard write/read policies, and a native accessible UI on macOS and Linux
+  (AT-SPI2).
 - **Scripting/automation:** `+list-themes`, `+list-keybinds`, `+list-actions`,
   `+list-fonts`, `+show-config`, `+validate-config`, `+explain-config`,
   `+show-face`, `+edit-config`, `+ssh`, `+ssh-cache`, and headless PNG
@@ -287,9 +288,11 @@ Run it on your own machine: `scripts/bench.sh <bloodtty-cli> <bloodtty-gui>`.
   uses the Toggle Quick Terminal action to open a dedicated window.
 - **Shortcuts app extension** is not bundled in 1.0; AppleScript commands work
   with Shortcuts and `osascript`.
-- **Linux AT-SPI** is not enabled in 1.0. Linux clipboard file/PNG transfers and
-  file pickers use `wl-clipboard`/`xclip` and `zenity`/`kdialog` when available;
-  X11/Wayland text input, notifications, reveal-file, and opacity are built in.
+- **Linux AT-SPI2** accessibility is enabled over the D-Bus accessibility bus
+  (for example Orca); it requires an accessibility bus in the session. Linux
+  clipboard file/PNG transfers and file pickers use `wl-clipboard`/`xclip` and
+  `zenity`/`kdialog` when available; X11/Wayland text input, notifications,
+  reveal-file, and opacity are built in.
 - **Shell integration staging** writes per-shell hook files under the user
   cache directory (`~/.cache/bloodtty/shell-integration`, or
   `~/Library/Caches/bloodtty/shell-integration` on macOS) only when
