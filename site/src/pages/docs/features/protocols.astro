@@ -45,7 +45,7 @@ printf '\\e[38;2;255;86;102m█\\e[38;2;130;198;255m█\\e[38;2;186;226;154m█\
   </div>
 
   <h2 id="kitty-graphics">Kitty graphics protocol</h2>
-  <p>Applications can transmit images (PNG, RGB, RGBA and shared-memory transfers) and place them into the terminal grid. Bloodtty handles image storage limits through the Ghostty-compatible <code>image-storage-limit</code> option so a runaway program can't exhaust memory. Image display works on both macOS (Metal) and Linux (wgpu/Vulkan).</p>
+  <p>Applications can transmit images (PNG, RGB, RGBA and shared-memory transfers) and place them into the terminal grid. Bloodtty handles image storage limits through the compatible <code>image-storage-limit</code> option so a runaway program can't exhaust memory. Image display works on both macOS (Metal) and Linux (wgpu/Vulkan).</p>
   <p>Try it with any Kitty-graphics capable tool such as <code>kitty +kitten icat image.png</code> if the Kitty CLI is installed, or an editor/plugin that supports the protocol.</p>
 
   <h2 id="kitty-keyboard">Kitty keyboard protocol</h2>

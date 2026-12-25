@@ -11,14 +11,13 @@ list see [`press-kit.md`](press-kit.md) and [`release-notes-v1.0.md`](release-no
 
 Bloodtty is a fast, native, GPU-accelerated terminal emulator for macOS and
 Linux, written in [Blood](https://github.com/anomalyco/blood). It combines a
-Ghostty-compatible terminal core, native AppKit/Metal and Wayland/X11 apps, full
+compatible terminal core, native AppKit/Metal and Wayland/X11 apps, full
 package-manager distribution, and an embeddable terminal core with a C ABI.
 
 ### Who makes it?
 
 Bloodtty is maintained by Zaghloul ([@zaghloulme](https://github.com/zaghloulme)).
-It is an independent project, built on Blood and inspired by Ghostty. It is not
-affiliated with or endorsed by Ghostty or Anomaly.
+It is an independent project built on Blood.
 
 ### Is it free?
 
@@ -51,8 +50,8 @@ Bloodtty 1.0.0 is the first stable release. Highlights:
 - Shell integration for zsh, bash, fish, Nushell, and Elvish (CWD tracking,
   prompt marking/jumping, resize-safe prompts, new splits in the current
   directory).
-- 211 Ghostty config keys accepted, validated, imported, and hot-reloaded; 350
-  bundled themes plus Ghostty theme files; 88 Ghostty-compatible actions and
+- 211 config options accepted, validated, imported, and hot-reloaded; 350
+  bundled themes plus theme files; 88 compatible actions and
   default macOS/Linux keymaps.
 - Kitty graphics, Kitty keyboard protocol, DEC 2026 synchronized output, OSC 8
   hyperlinks, OSC 52 clipboard policy, host color-scheme notifications,
@@ -70,99 +69,13 @@ See [`release-notes-v1.0.md`](release-notes-v1.0.md) for details.
 
 ---
 
-## Comparisons
-
-### Why Bloodtty vs Ghostty?
-
-Bloodtty is not a Ghostty fork. It implements Ghostty-style configuration on
-Blood's VT, PTY, and UI stack: 211 Ghostty config keys accepted, validated,
-imported, and hot-reloaded; 350 bundled themes plus Ghostty theme files; 88
-Ghostty-compatible actions and default macOS/Linux keymaps. Bloodtty ships
-native apps for both macOS and Linux, signed release channels with auto-updates,
-and an embeddable terminal core with a C ABI.
-
-Ghostty is a separate, established project with its own codebase and host
-features that Bloodtty does not implement: custom shaders, background images,
-AppleScript automation on non-macOS, and GTK-specific settings are recognized in
-config but not applied. Pick Ghostty if you need those host features today. Pick
-Bloodtty if you want Ghostty-style configuration on macOS and Linux, a small
-MIT-licensed independent app, or the `bloodtty.embed` C ABI. You can import your
-Ghostty config and test both side by side.
-
-### Why Bloodtty vs iTerm2?
-
-iTerm2 is a long-established macOS-only terminal with its own extensive feature
-set and configuration model. Bloodtty is not a drop-in replacement for every
-iTerm2 workflow: it does not import iTerm2 settings, and its macOS feature set is
-younger. Bloodtty is a better fit if you also work on Linux, prefer plain TOML
-with Ghostty-compatible keys and themes, or want a small native AppKit + Metal
-app with signed appcast update checks and a Homebrew cask. If you depend on
-iTerm2-specific features or only use macOS, stay with iTerm2 unless Bloodtty
-covers what you need.
-
-### Why Bloodtty vs Alacritty?
-
-Alacritty is a focused, minimal GPU-accelerated terminal. It does not build in
-tabs, splits, a command palette, a settings UI, or shell integration; users
-typically pair it with a multiplexer such as tmux. Bloodtty includes tabs,
-resizable splits, tab drag reordering, rename/color tabs, a settings modal,
-command palette, inspector, shell integration for five shells, and
-Ghostty-compatible config and themes out of the box. If you want the smallest
-possible terminal and already live in tmux, Alacritty is a good fit. If you want
-those features built in with native macOS and Linux UI, try Bloodtty.
-
-### Why Bloodtty vs Kitty?
-
-Kitty is a mature, highly scriptable terminal with its own configuration format
-and ecosystem, and it originated the Kitty graphics protocol. Bloodtty implements
-Kitty graphics, Kitty keyboard protocol, truecolor, styled underlines, and OSC
-52 policy, but uses Ghostty-compatible TOML configuration and themes rather than
-`kitty.conf`, and targets native AppKit/Metal and Wayland/X11 UI. If you rely on
-Kitty's full feature set, remote-control features, or existing `kitty.conf`, stay
-with Kitty. If you want Ghostty-style configuration plus built-in native UI and a
-`+ssh` terminfo wrapper, try Bloodtty.
-
-### Why Bloodtty vs WezTerm?
-
-WezTerm is a GPU-accelerated terminal configured in Lua with built-in
-multiplexing. Bloodtty uses TOML plus Ghostty-compatible configuration, focuses
-on native platform UI (AppKit + Metal with vibrancy, AppleScript automation, Quick
-Look, and Quick Terminal on macOS; Wayland/X11 on Linux), and integrates `+ssh`
-terminfo forwarding and `+` info commands. If you rely on Lua configuration or
-WezTerm's multiplexer, WezTerm is the better fit. If you prefer declarative TOML,
-Ghostty compatibility, and native macOS/Linux interfaces, Bloodtty is aimed at
-you.
-
-### Is Bloodtty faster than Ghostty, Alacritty, Kitty, or WezTerm?
-
-We don't lead with cross-terminal speed claims. Bloodtty is a native executable
-on both platforms: AppKit + Metal on macOS and wgpu/Vulkan on Linux, with
-multithreaded PTY workers, synchronized rendering, and idle-efficient frame
-pacing. A single-machine local benchmark from the development cycle (Apple M5,
-December 2026, Bloodtty 0.1.0 dev build vs Ghostty 1.4.0) measured lower idle
-memory, faster CLI/GUI startup, and comparable or higher synthetic PTY
-throughput for Bloodtty. Those results are local, synthetic, and not
-independently audited. We will publish reproducible measurements against the
-final 1.0.0 artifacts before making performance claims.
-
-### Can I use my Ghostty config and themes?
-
-Yes. Bloodtty accepts, validates, imports, and hot-reloads 211 Ghostty config
-keys, loads Ghostty theme files, supports 88 Ghostty-compatible actions and
-default macOS/Linux keymaps, and provides `+explain-config`, `+validate-config`,
-and `+show-config`. Some Ghostty-only host features are recognized but not
-applied: custom shaders, background images, AppleScript automation on non-macOS,
-and GTK-specific settings.
-
----
-
 ## Configuration and features
 
 ### Where is the config file?
 
 Bloodtty reads TOML from `$XDG_CONFIG_HOME/bloodtty/config.toml`, falling back
 to `~/.config/bloodtty/config.toml`. Pass `--config <path>` to use another file.
-It accepts native `snake_case` keys and Ghostty-style hyphenated keys. Edits
+It accepts native `snake_case` keys and compatible hyphenated keys. Edits
 reload live, and the Settings dialog edits the same file while preserving
 comments. Useful commands:
 
@@ -184,7 +97,7 @@ autohide, and global hotkey.
 ### Does Quick Terminal work out of the box?
 
 You configure the hotkey in `config.toml` (`quick_terminal_hotkey` or
-Ghostty-style `quick-terminal-hotkey`); until you do, no global hotkey is bound.
+compatible `quick-terminal-hotkey`); until you do, no global hotkey is bound.
 Position (default `top`), autohide, screen, and size are configurable. On Linux
 the in-app Toggle Quick Terminal action opens a regular window in 1.0.
 
@@ -224,8 +137,8 @@ attributes and colors, and active terminal modes.
 
 Yes. Fonts, ligatures, and OpenType features are configurable, along with
 padding, cursor, scrollback, keybindings, and window decorations. Themes support
-live light/dark switching and custom Ghostty themes. 350 themes are bundled, and
-the picker can show additional installed Ghostty theme files.
+live light/dark switching and custom Bloodtty themes. 350 themes are bundled, and
+the picker can show additional installed theme files.
 
 ---
 

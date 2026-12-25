@@ -1135,6 +1135,112 @@ UI_LINUX_INTERNAL bool open_x11(LinuxShell *s) {
     return s->gpu != NULL;
 }
 
+static xkb_keysym_t x11_keysym_for_mac_vk(uint64_t vk) {
+    switch (vk) {
+        case 0u: return XKB_KEY_a; case 1u: return XKB_KEY_s; case 2u: return XKB_KEY_d; case 3u: return XKB_KEY_f;
+        case 4u: return XKB_KEY_h; case 5u: return XKB_KEY_g; case 6u: return XKB_KEY_z; case 7u: return XKB_KEY_x;
+        case 8u: return XKB_KEY_c; case 9u: return XKB_KEY_v; case 11u: return XKB_KEY_b; case 12u: return XKB_KEY_q;
+        case 13u: return XKB_KEY_w; case 14u: return XKB_KEY_e; case 15u: return XKB_KEY_r; case 16u: return XKB_KEY_y;
+        case 17u: return XKB_KEY_t; case 18u: return XKB_KEY_1; case 19u: return XKB_KEY_2; case 20u: return XKB_KEY_3;
+        case 21u: return XKB_KEY_4; case 22u: return XKB_KEY_6; case 23u: return XKB_KEY_5; case 24u: return XKB_KEY_equal;
+        case 25u: return XKB_KEY_9; case 26u: return XKB_KEY_7; case 27u: return XKB_KEY_minus; case 28u: return XKB_KEY_8;
+        case 29u: return XKB_KEY_0; case 30u: return XKB_KEY_bracketright; case 31u: return XKB_KEY_o; case 32u: return XKB_KEY_u;
+        case 33u: return XKB_KEY_bracketleft; case 34u: return XKB_KEY_i; case 35u: return XKB_KEY_p; case 36u: return XKB_KEY_Return;
+        case 37u: return XKB_KEY_l; case 38u: return XKB_KEY_j; case 39u: return XKB_KEY_apostrophe; case 40u: return XKB_KEY_k;
+        case 41u: return XKB_KEY_semicolon; case 42u: return XKB_KEY_backslash; case 43u: return XKB_KEY_comma; case 44u: return XKB_KEY_slash;
+        case 45u: return XKB_KEY_n; case 46u: return XKB_KEY_m; case 47u: return XKB_KEY_period; case 48u: return XKB_KEY_Tab;
+        case 49u: return XKB_KEY_space; case 50u: return XKB_KEY_grave; case 51u: return XKB_KEY_BackSpace; case 53u: return XKB_KEY_Escape;
+        case 54u: return XKB_KEY_Super_R; case 55u: return XKB_KEY_Super_L; case 56u: return XKB_KEY_Shift_L; case 57u: return XKB_KEY_Caps_Lock;
+        case 58u: return XKB_KEY_Alt_L; case 59u: return XKB_KEY_Control_L; case 60u: return XKB_KEY_Shift_R; case 61u: return XKB_KEY_Alt_R;
+        case 62u: return XKB_KEY_Control_R; case 96u: return XKB_KEY_F5; case 97u: return XKB_KEY_F6; case 98u: return XKB_KEY_F7;
+        case 99u: return XKB_KEY_F3; case 100u: return XKB_KEY_F8; case 101u: return XKB_KEY_F9; case 109u: return XKB_KEY_F10;
+        case 103u: return XKB_KEY_F11; case 111u: return XKB_KEY_F12; case 115u: return XKB_KEY_Home; case 116u: return XKB_KEY_Page_Up;
+        case 117u: return XKB_KEY_Delete; case 119u: return XKB_KEY_End; case 121u: return XKB_KEY_Page_Down; case 123u: return XKB_KEY_Left;
+        case 124u: return XKB_KEY_Right; case 125u: return XKB_KEY_Down; case 126u: return XKB_KEY_Up;
+        default: return XKB_KEY_NoSymbol;
+    }
+}
+
+static uint8_t x11_keycode_for_keysym(LinuxShell *s, xkb_keysym_t want) {
+    if (!s || want == XKB_KEY_NoSymbol) return 0u;
+    if (s->x11_syms && s->x11_syms_per_kc > 0u) {
+        for (uint32_t kc = s->x11_min_kc; kc <= s->x11_max_kc; kc++) {
+            const xcb_keysym_t *row = s->x11_syms + (size_t)(kc - s->x11_min_kc) * (size_t)s->x11_syms_per_kc;
+            for (uint8_t i = 0u; i < s->x11_syms_per_kc; i++) {
+                if (row[i] == (xcb_keysym_t)want) return (uint8_t)kc;
+            }
+        }
+    }
+    if (s->xkb_map) {
+        xkb_keycode_t lo = xkb_keymap_min_keycode(s->xkb_map), hi = xkb_keymap_max_keycode(s->xkb_map);
+        for (xkb_keycode_t kc = lo; kc <= hi; kc++) {
+            xkb_layout_index_t nl = xkb_keymap_num_layouts_for_key(s->xkb_map, kc);
+            for (xkb_layout_index_t l = 0u; l < nl; l++) {
+                xkb_level_index_t nv = xkb_keymap_num_levels_for_key(s->xkb_map, kc, l);
+                for (xkb_level_index_t v = 0u; v < nv; v++) {
+                    const xkb_keysym_t *syms = NULL;
+                    if (xkb_keymap_key_get_syms_by_level(s->xkb_map, kc, l, v, &syms) == 1 && syms && syms[0] == want)
+                        return (uint8_t)kc;
+                }
+            }
+        }
+    }
+    return 0u;
+}
+
+static uint16_t x11_hotkey_extra_masks[4] = { 0u, 1u << 1, 1u << 4, (1u << 1) | (1u << 4) };
+
+UI_LINUX_INTERNAL uint64_t x11_unregister_hotkey(LinuxShell *s, uint64_t id) {
+    if (!s || !s->xcb || !s->xroot) return 0u;
+    for (uint32_t i = 0u; i < s->x11_hk_count; i++) {
+        if (s->x11_hk_ids[i] != id) continue;
+        for (uint32_t m = 0u; m < 4u; m++) {
+            (void)xcb_ungrab_key_checked(s->xcb, s->x11_hk_kc[i], s->xroot,
+                (uint16_t)(s->x11_hk_mods[i] | x11_hotkey_extra_masks[m]));
+        }
+        s->x11_hk_ids[i] = s->x11_hk_ids[s->x11_hk_count - 1u];
+        s->x11_hk_kc[i] = s->x11_hk_kc[s->x11_hk_count - 1u];
+        s->x11_hk_mods[i] = s->x11_hk_mods[s->x11_hk_count - 1u];
+        s->x11_hk_count--;
+        xcb_flush(s->xcb);
+        return 1u;
+    }
+    return 0u;
+}
+
+UI_LINUX_INTERNAL uint64_t x11_register_hotkey(LinuxShell *s, uint64_t id, uint64_t key_code, uint64_t mods) {
+    if (!s || !s->xcb || !s->xroot) return 0u;
+    (void)x11_unregister_hotkey(s, id);
+    if (s->x11_hk_count >= 8u) return 0u;
+    uint16_t xmods = 0u;
+    if ((mods & 1u) != 0u) xmods |= (1u << 6);
+    if ((mods & 2u) != 0u) xmods |= (1u << 0);
+    if ((mods & 4u) != 0u) xmods |= (1u << 3);
+    if ((mods & 8u) != 0u) xmods |= (1u << 2);
+    xkb_keysym_t ks = x11_keysym_for_mac_vk(key_code);
+    uint8_t kc = x11_keycode_for_keysym(s, ks);
+    if (kc == 0u) return 0u;
+    for (uint32_t m = 0u; m < 4u; m++) {
+        xcb_void_cookie_t ck = xcb_grab_key_checked(s->xcb, 0, s->xroot,
+            (uint16_t)(xmods | x11_hotkey_extra_masks[m]), kc, XCB_GRAB_MODE_ASYNC, XCB_GRAB_MODE_ASYNC);
+        xcb_generic_error_t *err = xcb_request_check(s->xcb, ck);
+        if (err) {
+            free(err);
+            for (uint32_t k = 0u; k < m; k++) {
+                (void)xcb_ungrab_key_checked(s->xcb, kc, s->xroot,
+                    (uint16_t)(xmods | x11_hotkey_extra_masks[k]));
+            }
+            return 0u;
+        }
+    }
+    s->x11_hk_ids[s->x11_hk_count] = id;
+    s->x11_hk_kc[s->x11_hk_count] = kc;
+    s->x11_hk_mods[s->x11_hk_count] = xmods;
+    s->x11_hk_count++;
+    xcb_flush(s->xcb);
+    return 1u;
+}
+
 // X11's core modifier mask: Shift 1, Control 4, Mod1 (Alt) 8, Mod4 (Super) 64.
 UI_LINUX_INTERNAL void pump_x11(LinuxShell *s) {
     X11ClipState *cs = x11_clip_find(s);
@@ -1159,6 +1265,16 @@ UI_LINUX_INTERNAL void pump_x11(LinuxShell *s) {
             }
         } else if (type == XCB_KEY_PRESS) {
             const xcb_key_press_event_t *kp = (const xcb_key_press_event_t *)ev;
+            bool hotkey_fired = false;
+            for (uint32_t hi = 0u; hi < s->x11_hk_count; hi++) {
+                uint16_t relevant = (1u << 0) | (1u << 2) | (1u << 3) | (1u << 6);
+                if ((uint8_t)kp->detail == s->x11_hk_kc[hi] && (kp->state & relevant) == s->x11_hk_mods[hi]) {
+                    ui_linux_push(s, (HostEvent){ .kind = EV_HOTKEY, .a = (int32_t)s->x11_hk_ids[hi], .t_ns = mono_ns() });
+                    hotkey_fired = true;
+                    break;
+                }
+            }
+            if (hotkey_fired) { free(ev); continue; }
             bool is_rep = x11_repeat_consume_press(
                 &s->x11_has_rel, s->x11_last_rel_detail, s->x11_last_rel_time,
                 synthetic, (uint8_t)kp->detail, (uint32_t)kp->time, (uint32_t)XCB_CURRENT_TIME);
@@ -1444,6 +1560,9 @@ UI_LINUX_INTERNAL uint64_t x11_clipboard_read(LinuxShell *s, uint8_t *out, uint6
 }
 
 UI_LINUX_INTERNAL void teardown_x11(LinuxShell *s) {
+    while (s && s->xcb && s->x11_hk_count > 0u) {
+        (void)x11_unregister_hotkey(s, s->x11_hk_ids[0]);
+    }
     x11_clip_release(s);
     free(s->x11_syms);
     s->x11_syms = NULL;

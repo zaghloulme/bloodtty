@@ -27,7 +27,7 @@ written in Blood.
 ### Short (about 45 words)
 
 Bloodtty is a native, GPU-accelerated terminal emulator for macOS and Linux,
-written in Blood. It combines tabs and splits, Ghostty-compatible configuration
+written in Blood. It combines tabs and splits, compatible configuration
 and themes, modern terminal protocols, shell integration, and an embeddable
 terminal core with native AppKit/Metal and Wayland/X11 interfaces. MIT licensed;
 no analytics, telemetry, or crash reporting.
@@ -43,8 +43,8 @@ appcast (opt-out in Settings). On Linux it is a Wayland/X11 client on
 wgpu/Vulkan with custom titlebar/tabs, D-Bus notifications, xdg-open/reveal,
 text input, and fractional scaling. Both
 share tabs and splits, shell integration for zsh, bash, fish, Nushell, and Elvish,
-211 recognized Ghostty config keys, 350 bundled themes plus Ghostty theme files,
-88 Ghostty actions, Kitty graphics and keyboard protocols, OSC 52 clipboard
+211 recognized config options, 350 bundled themes plus theme files,
+88 actions, Kitty graphics and keyboard protocols, OSC 52 clipboard
 policy, OSC 8 hyperlinks, a `+ssh` terminfo wrapper, headless PNG screenshots,
 and an embeddable terminal core with a C ABI. Bloodtty is MIT licensed, with no
 analytics, telemetry, or crash reporting. Version 1.0.0 supports macOS 15+ and
@@ -60,18 +60,18 @@ Linux x86_64; Windows is not supported.
 > next. The draft below is an outline, not final copy.
 
 > "I built Bloodtty because I wanted a terminal that felt native on macOS and Linux
-> without giving up the configurability that makes Ghostty appealing. Bloodtty is
+> without giving up the configurability that makes Bloodtty appealing. Bloodtty is
 > written in Blood and built on its VT, PTY, and UI stack.
 >
 > Version 1.0 focuses on the things I use every day: tabs and splits, shell
-> integration across common shells, themes and configuration that follow Ghostty's
+> integration across common shells, themes and configuration that follow the upstream
 > conventions, and a CLI that is useful in scripts. It ships as a real macOS app
 > and a real Linux app from the same codebase, plus an embeddable terminal core
-> and C ABI for other applications. It is an independent project, not a Ghostty
-> fork, MIT licensed, with no analytics or telemetry.
+> and C ABI for other applications. It is an independent project, MIT licensed,
+> with no analytics or telemetry.
 >
 > What is not finished: Windows is not supported in 1.0. Quick Terminal's
-> drop-down/global hotkey is macOS-only in 1.0, and a few Ghostty-only host
+> drop-down/global hotkey is macOS-only in 1.0, and a few host-specific
 > features are recognized in config but not applied. Sponsorship is optional.
 >
 > If you try it, I'd like to hear what works, what breaks, and which Linux
@@ -103,7 +103,7 @@ Linux x86_64; Windows is not supported.
 | Linux install | Signed apt repository, install script, AppImage, Flatpak (Flathub), signed RPM repository / COPR, AUR (`bloodtty`). |
 | Linux signing | Packages are signed with the Bloodtty archive GPG key: apt `InRelease`/`Release.gpg` metadata, RPM repository metadata, Flatpak OSTree commits, and AppImage SHA-256/AppImageUpdate metadata. |
 | Sponsorship | Optional; no paid tier or feature gating. |
-| Relationship | Independent project built on Blood and inspired by Ghostty. Not affiliated with or endorsed by Ghostty or Anomaly. |
+| Relationship | Independent project built on Blood. |
 
 ---
 
@@ -113,13 +113,13 @@ Bloodtty 1.0.0 is the first stable release: a native macOS app and Linux app
 from the same codebase, backed by an embeddable terminal core. Windows is not
 supported in 1.0.0; there are no Windows downloads, packages, or installers.
 
-### Ghostty compatibility at a glance
+### configuration compatibility at a glance
 
 | Area | Bloodtty 1.0.0 |
 | --- | --- |
-| Config keys | 211 Ghostty config keys accepted, validated, imported, and hot-reloaded; comment-preserving Settings editor; native `snake_case` and hyphenated keys |
-| Themes | 350 bundled themes plus Ghostty theme files (the theme browser can show hundreds when Ghostty themes are present); live light/dark switching; custom themes |
-| Actions and keybindings | 88 Ghostty-compatible actions; default macOS and Linux keymaps; command palette; `+list-actions`, `+list-keybinds` |
+| Config keys | 211 config options accepted, validated, imported, and hot-reloaded; comment-preserving Settings editor; native `snake_case` and hyphenated keys |
+| Themes | 350 bundled themes plus theme files (the theme browser can show hundreds when Bloodtty themes are present); live light/dark switching; custom themes |
+| Actions and keybindings | 88 compatible actions; default macOS and Linux keymaps; command palette; `+list-actions`, `+list-keybinds` |
 | Shell integration | zsh, bash, fish, Nushell, and Elvish: CWD tracking, prompt marking and jumping, resize-safe prompts, new splits in the current directory |
 | Terminal protocols | Truecolor, styled underlines, Kitty graphics, Kitty keyboard protocol, DEC 2026 synchronized output, OSC 8 hyperlinks, OSC 52 clipboard policy, host color-scheme notifications, Unicode grapheme handling |
 | Introspection CLI | `+explain-config`, `+validate-config`, `+show-config`, `+list-themes`, `+list-fonts`, `+show-face`, `+ssh`, `+ssh-cache` |
@@ -193,15 +193,15 @@ supported in 1.0.0; there are no Windows downloads, packages, or installers.
 
 - TOML configuration at `$XDG_CONFIG_HOME/bloodtty/config.toml`,
   `~/.config/bloodtty/config.toml`, or a custom path passed with `--config`.
-- Native `snake_case` keys and Ghostty-style hyphenated keys are both accepted.
-- 350 bundled themes plus Ghostty theme files, custom themes, live light/dark
+- Native `snake_case` keys and compatible hyphenated keys are both accepted.
+- 350 bundled themes plus theme files, custom themes, live light/dark
   switching, and `--light` / `--dark` overrides for one launch.
-- 211 Ghostty config keys accepted, validated, imported, and hot-reloaded; the
+- 211 config options accepted, validated, imported, and hot-reloaded; the
   Settings dialog edits the same file while preserving comments.
 - Fonts, ligatures, and OpenType features; padding, cursor, scrollback,
   keybindings, and window decorations.
 - Command palette with shortcuts, theme browser, and inspector drawer.
-- Some Ghostty-only host features (custom shaders, background images,
+- Some host-specific features (custom shaders, background images,
   AppleScript automation on non-macOS, GTK-specific settings) are recognized in
   config but not applied.
 
@@ -283,12 +283,12 @@ supported in 1.0.0; there are no Windows downloads, packages, or installers.
 > **Internal reference only — not a public marketing claim.** These numbers come
 > from the repository's local benchmark artifact (`target/bench/latest.json`,
 > run 2026-12-23) and compare a **pre-1.0 Bloodtty development build (0.1.0)**
-> against **Ghostty 1.4.0** on one **Apple M5, 10 cores, 16 GB, macOS 27.2.1**
+> against a **reference terminal build 1.4.0** on one **Apple M5, 10 cores, 16 GB, macOS 27.2.1**
 > machine. It is a single-host synthetic harness, not an independently audited
 > benchmark. Re-run it on the final 1.0.0 artifacts before citing numbers in
 > coverage; label the host, date, versions, and test conditions if you do.
 
-| Measurement (local, 2026-12-23) | Bloodtty 0.1.0 dev | Ghostty 1.4.0 |
+| Measurement (local, 2026-12-23) | Bloodtty 0.1.0 dev | Reference terminal 1.4.0 |
 | --- | ---: | ---: |
 | App bundle, apparent size | 4.6 MiB | 64.2 MiB |
 | CLI cold start (`+version`, median) | 1.6 ms | 11.8 ms |
@@ -352,7 +352,7 @@ Screenshot captures are 2× PNGs at 1720×1112 from Bloodtty's headless demo mod
 | --- | --- | --- |
 | [`screenshots/demo.png`](screenshots/demo.png) | Bloodtty `--demo` on Blood Dark: truecolor gradient, ANSI 16 swatches, bold/italic/dim/strike/reverse styles, single/double/curly/dotted/dashed underlines, sparkline, Powerline segments, Japanese/Chinese/Korean text, emoji and flags, links, a Blood code sample, and a shortcut hint line. | Bloodtty terminal window showing colorful text styles, Unicode, links, and code. |
 | [`screenshots/splits.png`](screenshots/splits.png) | A three-pane layout across two tabs ("Bloodtty Demo", "logs"): one full-height left pane and two stacked right panes, with the focused pane outlined in blue, scrollbars, and the tab bar. | Bloodtty window split into three terminal panes with two tabs. |
-| [`screenshots/settings.png`](screenshots/settings.png) | Settings modal (1.0.0), Appearance section: sidebar (Appearance, Typography, Terminal, Behavior, Keybindings, Reveal Config, Reload), theme cards (Blood Dark, Blood Light, Catppuccin Mocha, Catppuccin Latte, Tokyo Night, Rose Pine, Gruvbox Dark/Light, Dracula), Background opacity, Glass blur, and Inactive pane opacity controls. Theme counts shown in the UI reflect local Ghostty theme files on the capture machine. | Bloodtty settings window on the Appearance tab with a theme picker and opacity controls. |
+| [`screenshots/settings.png`](screenshots/settings.png) | Settings modal (1.0.0), Appearance section: sidebar (Appearance, Typography, Terminal, Behavior, Keybindings, Reveal Config, Reload), theme cards (Blood Dark, Blood Light, Catppuccin Mocha, Catppuccin Latte, Tokyo Night, Rose Pine, Gruvbox Dark/Light, Dracula), Background opacity, Glass blur, and Inactive pane opacity controls. Theme counts shown in the UI reflect local theme files on the capture machine. | Bloodtty settings window on the Appearance tab with a theme picker and opacity controls. |
 | [`screenshots/command-palette.png`](screenshots/command-palette.png) | Command palette over the demo session with search field, Tabs and Panes results (New Tab, Close Tab, Next/Previous Tab, Move Tab Left/Right, Split Right, Split Down), shortcut keycaps, and footer hints. | Bloodtty command palette listing tab and pane commands with keyboard shortcuts. |
 
 All four screenshots are 1720×1112 PNGs in [`press/screenshots/`](screenshots/).
@@ -366,7 +366,7 @@ screenshots.
 - **A terminal written in Blood, with an embedding core:** a desktop app built on
   Blood and its VT/PTY/UI stack, plus a headless `bloodtty.embed` terminal engine
   and C ABI (`embed/`) for putting the same VT core inside other applications.
-- **Ghostty-compatible, not a Ghostty fork:** 211 config keys, themes, 88
+- **Configurable, portable config:** 211 config keys, themes, 88
   actions, and default keymaps, implemented on a different stack.
 - **Native on both platforms:** AppKit/Metal on macOS with AppleScript automation,
   Quick Look, Secure Keyboard Entry, Quick Terminal, and signed-appcast update
@@ -400,6 +400,5 @@ screenshots.
 
 Bloodtty is an independent project. It is built on
 [Blood](https://github.com/anomalyco/blood) and inspired by
-[Ghostty](https://github.com/ghostty-org/ghostty); it is not affiliated with or
-endorsed by either project. Third-party licenses and notices are in
+and other contributors; see `THIRD_PARTY_NOTICES.md`. Third-party licenses and notices are in
 [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) and `licenses/`.

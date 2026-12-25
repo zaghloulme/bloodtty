@@ -1,5 +1,50 @@
 #import <AppKit/AppKit.h>
 #import <Foundation/Foundation.h>
+#include <dlfcn.h>
+
+/* Sparkle 2 is loaded at runtime from Contents/Frameworks when bundled. */
+@interface SPUUpdater : NSObject
+- (void)checkForUpdatesInBackground;
+@end
+
+@interface SPUStandardUpdaterController : NSObject
+- (instancetype)initWithUpdaterDelegate:(id)updaterDelegate
+                     userDriverDelegate:(id)userDriverDelegate
+                       startingUpdater:(BOOL)startingUpdater;
+- (void)checkForUpdates:(id)sender;
+@property (nonatomic, readonly) SPUUpdater *updater;
+@end
+
+static SPUStandardUpdaterController *g_bt_sparkle_controller = nil;
+static bool g_bt_sparkle_checked = false;
+static bool g_bt_sparkle_loaded = false;
+
+static bool bt_sparkle_available(void) {
+    if (g_bt_sparkle_checked) return g_bt_sparkle_loaded;
+    g_bt_sparkle_checked = true;
+    NSString *fw_path = [[[NSBundle mainBundle] privateFrameworksPath] stringByAppendingPathComponent:@"Sparkle.framework"];
+    if (fw_path.length == 0) {
+        fw_path = [[[NSBundle mainBundle] bundlePath] stringByAppendingPathComponent:@"Contents/Frameworks/Sparkle.framework"];
+    }
+    if ([[NSFileManager defaultManager] fileExistsAtPath:fw_path]) {
+        (void)dlopen([fw_path fileSystemRepresentation], RTLD_NOW | RTLD_GLOBAL);
+        g_bt_sparkle_loaded = NSClassFromString(@"SPUStandardUpdaterController") != Nil;
+    }
+    return g_bt_sparkle_loaded;
+}
+
+static SPUStandardUpdaterController *bt_sparkle_controller(void) {
+    if (!bt_sparkle_available()) return nil;
+    if (g_bt_sparkle_controller == nil) {
+        Class cls = NSClassFromString(@"SPUStandardUpdaterController");
+        if (cls == Nil) return nil;
+        g_bt_sparkle_controller = [(SPUStandardUpdaterController *)[cls alloc]
+            initWithUpdaterDelegate:nil
+                 userDriverDelegate:nil
+                   startingUpdater:YES];
+    }
+    return g_bt_sparkle_controller;
+}
 
 static NSString *bt_local_name(NSString *name) {
     NSRange range = [name rangeOfString:@":"];
@@ -249,9 +294,37 @@ static int32_t bt_mac_check_for_updates_impl(int quiet) {
 }
 
 int32_t bt_mac_check_for_updates(void) {
+    if (bt_sparkle_available()) {
+        if (![NSThread isMainThread]) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                SPUStandardUpdaterController *ctrl = bt_sparkle_controller();
+                if (ctrl) [ctrl checkForUpdates:nil];
+            });
+            return 0;
+        }
+        SPUStandardUpdaterController *ctrl = bt_sparkle_controller();
+        if (ctrl) {
+            [ctrl checkForUpdates:nil];
+            return 0;
+        }
+    }
     return bt_mac_check_for_updates_impl(0);
 }
 
 int32_t bt_mac_check_for_updates_quiet(void) {
+    if (bt_sparkle_available()) {
+        if (![NSThread isMainThread]) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                SPUStandardUpdaterController *ctrl = bt_sparkle_controller();
+                if (ctrl) [ctrl.updater checkForUpdatesInBackground];
+            });
+            return 0;
+        }
+        SPUStandardUpdaterController *ctrl = bt_sparkle_controller();
+        if (ctrl != nil) {
+            [ctrl.updater checkForUpdatesInBackground];
+            return 0;
+        }
+    }
     return bt_mac_check_for_updates_impl(1);
 }

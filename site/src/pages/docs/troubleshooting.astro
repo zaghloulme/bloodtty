@@ -66,15 +66,15 @@ echo "$XDG_SESSION_TYPE  $WAYLAND_DISPLAY  $DISPLAY"`;
   <h3>Error while loading shared libraries</h3>
   <p>Install the declared runtime dependencies: <code>libwayland-client0</code>, <code>libxkbcommon0</code>, <code>libxcb1</code>, <code>libfontconfig1</code>, <code>libfreetype6</code>, <code>libharfbuzz0b</code>, <code>libvulkan1</code>. The install script tarball bundles <code>libwgpu_native.so</code> and sets up wrapper launchers — make sure you launch through the installed <code>bloodtty</code> wrapper, not the inner binary directly.</p>
   <h3>Wayland vs X11</h3>
-  <p>Check <code>echo $XDG_SESSION_TYPE</code>. Both Wayland and X11 sessions are supported. Quick Terminal's layer-shell drop-down and global hotkey are macOS-only in 1.0; on Linux use the in-app Toggle Quick Terminal action. Transparency depends on your compositor. See <a href="/docs/linux/">Linux notes</a>.</p>
+  <p>Check <code>echo $XDG_SESSION_TYPE</code>. Both Wayland and X11 sessions are supported. Quick Terminal has X11 global hotkeys and an in-app action on Wayland. Transparency depends on your compositor. See <a href="/docs/linux/">Linux notes</a>.</p>
 
   <h2 id="config">Config problems</h2>
   <ul>
     <li><strong>Run the validator:</strong> <code>bloodtty +validate-config</code> reports syntax errors and unknown keys with helpful messages.</li>
-    <li><strong>Unknown key warnings:</strong> Bloodtty accepts 211 Ghostty keys plus native snake_case aliases. If a key is still flagged, compare its spelling against the <a href="/docs/config/reference/">Option Reference</a>.</li>
+    <li><strong>Unknown key warnings:</strong> Bloodtty accepts 211 config keys plus native snake_case aliases. If a key is still flagged, compare its spelling against the <a href="/docs/config/reference/">Option Reference</a>.</li>
     <li><strong>Check the effective value:</strong> <code>bloodtty +explain-config --option=font-size</code> explains the option; <code>+show-config --changes-only</code> shows every non-default value.</li>
     <li><strong>Config not where you think:</strong> default path is <code>$XDG_CONFIG_HOME/bloodtty/config.toml</code> or <code>~/.config/bloodtty/config.toml</code>. If you launched with <code>--config</code>, that file wins.</li>
-    <li><strong>Ghostty import:</strong> if your Ghostty config uses a feature marked <span class="badge badge-warn">Recognized · host-specific</span> (custom shaders, background images, some titlebar/GTK keys), it imports cleanly but is not applied in 1.0. That's expected.</li>
+    <li><strong>Bloodtty import:</strong> if your config uses a feature marked <span class="badge badge-warn">Recognized · host-specific</span> (custom shaders, background images, some titlebar/GTK keys), it imports cleanly but is not applied in 1.0. That's expected.</li>
     <li><strong>Reload:</strong> save the file to hot-reload, or press <kbd>⌘</kbd><kbd>⇧</kbd><kbd>,</kbd> (macOS) / <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>,</kbd> (Linux). Some process-level options need a new window.</li>
   </ul>
 

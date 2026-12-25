@@ -10,7 +10,7 @@ const toc = [
   { id: 'system-integration', label: 'System integration' },
   { id: 'input-and-accessibility', label: 'Input & accessibility' },
   { id: 'updates', label: 'Updates & distribution' },
-  { id: 'compatibility', label: 'Ghostty option notes' },
+  { id: 'compatibility', label: 'Bloodtty option notes' },
 ];
 
 const config = `# ~/.config/bloodtty/config.toml
@@ -32,7 +32,7 @@ quick_terminal_position = "top"`;
     <li><strong>Metal rendering:</strong> the terminal grid, chrome and animations are rendered with Metal for low-latency, GPU-composited output and smooth resizing.</li>
     <li><strong>Universal binary:</strong> one app runs natively on Apple Silicon and Intel Macs.</li>
     <li><strong>Window state recovery:</strong> window geometry, tabs, splits and session layout can be restored across launches.</li>
-    <li><strong>Single app, shared core:</strong> 211 Ghostty-compatible options and 88 actions behave the same as on Linux.</li>
+    <li><strong>Single app, shared core:</strong> 211 compatible options and 88 actions behave the same as on Linux.</li>
   </ul>
 
   <h2 id="appearance">Vibrancy, glass &amp; appearance</h2>
@@ -62,7 +62,7 @@ quick_terminal_position = "top"`;
     </table>
   </div>
   <Callout type="note" title="Availability">
-    <p>AppleScript automation and Quick Look are macOS-only integrations and are not part of the Linux build. Some host-specific Ghostty options around them are recognized during config import; see the compatibility notes below.</p>
+    <p>AppleScript automation and Quick Look are macOS-only integrations and are not part of the Linux build. Some host-specific configuration options around them are recognized during config import; see the compatibility notes below.</p>
   </Callout>
 
   <h2 id="input-and-accessibility">Input &amp; accessibility</h2>
@@ -83,6 +83,6 @@ quick_terminal_position = "top"`;
     <li><strong>Signing:</strong> release builds use Developer ID signing, the hardened runtime, Apple notarization and stapling. Pre-notarization builds are ad-hoc signed.</li>
   </ul>
 
-  <h2 id="compatibility">Ghostty option notes</h2>
-  <p>Mac-specific configuration keys such as <code>macos-option-as-alt</code>, <code>macos-auto-secure-input</code>, <code>macos-icon</code>, <code>macos-window-shadow</code> and <code>macos-titlebar-proxy-icon</code> are part of the 211 recognized options. Some Ghostty-only host features — <code>macos-titlebar-style</code>, <code>macos-non-native-fullscreen</code>, <code>macos-dock-drop-behavior</code>, <code>macos-applescript</code> / <code>macos-shortcuts</code> toggles, custom shaders and background images — are recognized and round-tripped during import but not applied by Bloodtty 1.0. They carry a <span class="badge badge-warn">Recognized · host-specific</span> badge in the <a href="/docs/config/reference/#group-macos">Option Reference</a>.</p>
+  <h2 id="compatibility">Bloodtty option notes</h2>
+  <p>Mac-specific configuration keys such as <code>macos-option-as-alt</code>, <code>macos-auto-secure-input</code>, <code>macos-icon</code>, <code>macos-window-shadow</code> and <code>macos-titlebar-proxy-icon</code> are part of the 211 recognized options. Some Bloodtty-only host features — <code>macos-titlebar-style</code>, <code>macos-non-native-fullscreen</code>, <code>macos-dock-drop-behavior</code>, <code>macos-applescript</code> / <code>macos-shortcuts</code> toggles, custom shaders and background images — are recognized and round-tripped during import but not applied by Bloodtty 1.0. They carry a <span class="badge badge-warn">Recognized · host-specific</span> badge in the <a href="/docs/config/reference/#group-macos">Option Reference</a>.</p>
 </DocsLayout>

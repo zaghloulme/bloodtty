@@ -232,6 +232,8 @@ priv fn bt_chrome_bar_height(m: BtWinModel) -> f32 {
         if tab_count > 1u64 || tab_bar_cfg == "always" { CH_QUICK_TABBAR_H_PT } else { 0.0 }
     } else if m.top_inset > 0.0 {
         BT_TABBAR_H_PT
+    } else if m.platform is BtPlatform.Other {
+        if tab_bar_cfg == "never" { 0.0 } else { BT_TABBAR_H_PT }
     } else if tab_bar_cfg == "always" || (tab_bar_cfg != "never" && tab_count > 1u64) {
         BT_TABBAR_H_PT
     } else {
@@ -648,7 +650,7 @@ priv fn ch_theme_source_label(choice: BtThemeChoice) -> str {
     if choice.source == "user" {
         return "User"
     }
-    "Ghostty"
+    "Compatible"
 }
 
 priv fn ch_theme_spec_contains(spec: str, choice: BtThemeChoice) -> bool {
@@ -2511,6 +2513,16 @@ priv fn bt_settings_behavior(m: BtWinModel, pal: ChPalette, mut v: ui.View<BtMsg
 }
 
 priv fn bt_settings_keybindings(m: BtWinModel, pal: ChPalette, mut v: ui.View<BtMsg>) {
+    v.col("kb_edit", ui.Box.col(6.0)) { mut v =>
+        ch_section_label(mut v, pal, "Shortcuts")
+        v.text_box("kb_hint", "Edit [keys] in config.toml to change shortcuts. Saved changes reload live.", .Fill, .Hug, v.style(ui.Style {
+            color: .Some(ch_quiet(pal)), font: ui.Font.sized(11.5, ui.FACE_REGULAR),
+        }))
+        v.row("kb_actions", ui.Box { gap: 6.0, align: .Center }) { mut v =>
+            ch_config_action(mut v, pal, "Reveal config", "folder", .RevealConfig, false)
+            ch_config_action(mut v, pal, "Reload", "arrow.clockwise", .ReloadConfig, false)
+        }
+    }
     let entries: [BtPaletteEntry] = m.palette_entries.view_of()
     let start: u64 = 0
     let has_bindings = false
@@ -2676,7 +2688,7 @@ priv fn ch_settings_sidebar(
             ch_inset_divider(mut v, "line", pal)
             v.spacer("gap", .Fill, .Fixed { pt: 4.0 })
             if m.has_ghostty {
-                ch_config_action(mut v, pal, "Import Ghostty", "arrow.down.doc.fill", .ImportGhostty, compact)
+                ch_config_action(mut v, pal, "Import config", "arrow.down.doc.fill", .ImportGhostty, compact)
             }
             ch_config_action(mut v, pal, "Reveal Config", "folder", .RevealConfig, compact)
             ch_config_action(mut v, pal, "Reload", "arrow.clockwise", .ReloadConfig, compact)
@@ -2763,7 +2775,7 @@ priv fn ch_confirm_detail(kind: BtConfirmKind, running_count: u64, title: str) -
     if kind is .ImportGhostty {
         let fitted = ch_sanitize_long_middle(title, 96u64)
         let path = if fitted.is_empty() { "config.toml" } else { fitted }
-        return "Importing from Ghostty replaces “${path}” and saves the original as “${path}.bak”."
+        return "Importing replaces “${path}” and saves the original as “${path}.bak”."
     }
     let clean = ch_sanitize_title_bounded(title, 512u64)
     match kind {

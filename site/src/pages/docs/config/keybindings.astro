@@ -69,12 +69,12 @@ const configExample = `# Native Bloodtty TOML
 "alt+j" = "goto_split:down"
 "super+shift+enter" = "toggle_fullscreen"
 
-# Ghostty-style keybind = chord=action lines are also recognized
+# compatible keybind = chord=action lines are also recognized
 # keybind = ctrl+z=close_surface`;
 ---
 
-<DocsLayout title="Keybindings & Actions" description="Customize Bloodtty with Ghostty-compatible chords and actions. Browse default macOS and Linux keymaps and the complete 88-action reference." section="Configuration" toc={toc} editPath="/docs/config/keybindings.astro">
-  <p>Bloodtty supports flexible, Ghostty-compatible keybindings. Chords map to <strong>88 actions</strong>, each action can take parameters, and the same action names work in keybindings, the command palette and <code>bloodtty +list-actions</code>.</p>
+<DocsLayout title="Keybindings & Actions" description="Customize Bloodtty shortcuts and actions. Browse default macOS and Linux keymaps and the complete 88-action reference." section="Configuration" toc={toc} editPath="/docs/config/keybindings.astro">
+  <p>Bloodtty supports editable, configurable keybindings. Chords map to <strong>88 actions</strong>, each action can take parameters, and the same action names work in keybindings, the command palette and <code>bloodtty +list-actions</code>.</p>
 
   <h2 id="syntax">Keybinding syntax</h2>
   <p>A chord is a list of modifiers and a key joined with <code>+</code>, and an action may be followed by <code>:parameters</code>:</p>
@@ -99,7 +99,7 @@ super+equal=equalize_splits`} />
   <p>Special action families include <code>ignore</code> (consume the chord), <code>unbind</code> (remove an existing binding), key sequences, and key tables (<code>activate_key_table</code>, <code>activate_key_table_once</code>, <code>deactivate_key_table</code>, <code>deactivate_all_key_tables</code>). See the <a href="#actions">action reference</a> for every parameter and behavior.</p>
 
   <h2 id="configuring">Configuring keybindings</h2>
-  <p>Add bindings under a <code>[keys]</code> table in <code>config.toml</code>. Bindings you define override defaults with the same chord; bind an action to <code>unbind</code> to remove a default. Ghostty-style <code>keybind = chord=action</code> values are also recognized for compatibility and import.</p>
+  <p>Add bindings under a <code>[keys]</code> table in <code>config.toml</code>. Bindings you define override defaults with the same chord; bind an action to <code>unbind</code> to remove a default. compatible <code>keybind = chord=action</code> values are also recognized for compatibility and import.</p>
   <CodeBlock title="~/.config/bloodtty/config.toml" lang="toml" code={configExample} />
   <p>Inspect what is active on your machine at any time:</p>
   <CodeBlock title="Inspect keybindings and actions" lang="sh" code={`bloodtty +list-keybinds
@@ -113,7 +113,7 @@ bloodtty +explain-config --keybind new_split`} />
   </Callout>
 
   <h2 id="default-macos">Default keybindings (macOS)</h2>
-  <p>macOS ships <strong>93 default bindings</strong> modeled on native Mac conventions and Ghostty's defaults. The most used ones:</p>
+  <p>macOS ships <strong>93 default bindings</strong> modeled on native Mac conventions and the upstream defaults. The most used ones:</p>
   <div class="kb-defaults">
     {macGroups.map((g) => (
       <div class="kb-card">
@@ -152,7 +152,7 @@ bloodtty +explain-config --keybind new_split`} />
   <p>Run <code>bloodtty +list-keybinds --default</code> on your platform for the authoritative full list, including less common bindings such as find-next/previous and text editing shortcuts.</p>
 
   <h2 id="actions">Action reference (88)</h2>
-  <p>These are the 88 actions recognized by Bloodtty, matching Ghostty's action set. Each entry links directly to its anchor; <code>+list-actions --docs</code> prints the same reference in your terminal. Host-specific actions are accepted everywhere; their effect depends on the platform and desktop environment.</p>
+  <p>These are the 88 actions recognized by Bloodtty, matching the upstream action set. Each entry links directly to its anchor; <code>+list-actions --docs</code> prints the same reference in your terminal. Host-specific actions are accepted everywhere; their effect depends on the platform and desktop environment.</p>
   <div class="kb-filters">
     <label class="sr-only" for="action-filter">Filter actions</label>
     <input id="action-filter" type="search" placeholder="Filter 88 actions — try “split”, “clipboard”, “font”…" autocomplete="off" spellcheck="false" data-action-filter />

@@ -3,7 +3,7 @@ export const SITE = {
   url: 'https://bloodtty.org',
   title: 'Bloodtty — Native terminal for macOS and Linux',
   description:
-    'A fast, native, GPU-accelerated terminal emulator written in Blood. AppKit + Metal on macOS, Wayland + X11 on Linux, and Ghostty-compatible down to the keys.',
+    'A fast, native, GPU-accelerated terminal emulator written in Blood. AppKit + Metal on macOS, Wayland + X11 on Linux, and configurable, fast, and native.',
   github: 'https://github.com/zaghloulme/bloodtty',
   sponsors: 'https://github.com/sponsors/zaghloulme',
   releases: 'https://github.com/zaghloulme/bloodtty/releases',
@@ -14,7 +14,7 @@ export const SITE = {
   installScript: 'https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/install.sh',
   uninstallScript: 'https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/uninstall.sh',
   bloodUrl: 'https://github.com/anomalyco/blood',
-  ghosttyUrl: 'https://github.com/ghostty-org/ghostty',
+  bloodttyUrl: 'https://github.com/bloodtty-org/bloodtty',
   version: '1.0.0',
   currentRelease: '1.0.0',
   releaseDate: '2026-12-24',
@@ -35,9 +35,9 @@ export const ZIP_URL = `${SITE.releases}/download/v${SITE.version}/Bloodtty-${SI
 export const APPIMAGE_URL = `${SITE.releases}/download/v${SITE.version}/Bloodtty-${SITE.version}-x86_64.AppImage`;
 
 export const STATS = [
-  { value: '211', label: 'Ghostty config keys', sub: 'recognized, validated & imported' },
+  { value: '211', label: 'config options', sub: 'recognized, validated & imported' },
   { value: '350', label: 'bundled themes', sub: '42 complete palettes in the gallery' },
-  { value: '88', label: 'keybind actions', sub: 'Ghostty-compatible' },
+  { value: '88', label: 'keybind actions', sub: 'compatible' },
   { value: '0', label: 'telemetry', sub: 'no analytics, no cloud' },
 ] as const;
 
@@ -54,7 +54,7 @@ export const CAPABILITIES = [
   'Command palette',
   'Quick Terminal',
   'Embedding library',
-  'Ghostty config import',
+  'config import',
   'Live config reload',
   'Metal on macOS',
   'wgpu / Vulkan on Linux',
@@ -121,12 +121,12 @@ export const DOCS_NAV: DocSection[] = [
       {
         title: 'Overview',
         href: '/docs/config/',
-        description: 'TOML configuration, file locations, Ghostty compatibility, and live reload.',
+        description: 'TOML configuration, file locations, configuration compatibility, and live reload.',
       },
       {
         title: 'Option Reference',
         href: '/docs/config/reference/',
-        description: 'All 211 Ghostty-compatible configuration options with upstream docs.',
+        description: 'All 211 compatible configuration options with upstream docs.',
         badge: '211',
       },
       {
@@ -138,7 +138,7 @@ export const DOCS_NAV: DocSection[] = [
       {
         title: 'Themes',
         href: '/docs/config/themes/',
-        description: 'Built-in palettes, light/dark pairing, and custom Ghostty theme files.',
+        description: 'Built-in palettes, light/dark pairing, and custom theme files.',
       },
     ],
   },
@@ -261,7 +261,7 @@ export const RELEASES: Release[] = [
     status: 'released',
     date: 'v1.0.0 · current',
     summary:
-      'Bloodtty 1.0: Ghostty-class terminal behavior with native macOS and Linux apps, 350 bundled themes, a full 1.0 distribution, and a documented embedding surface.',
+      'Bloodtty 1.0: Bloodtty-class terminal behavior with native macOS and Linux apps, 350 bundled themes, a full 1.0 distribution, and a documented embedding surface.',
     sections: [
       {
         title: 'Performance & rendering',
@@ -291,9 +291,9 @@ export const RELEASES: Release[] = [
       {
         title: 'Customization & compatibility',
         items: [
-          '211 Ghostty configuration options accepted, validated, imported and hot-reloaded, with a comment-preserving Settings editor.',
-          '350 bundled themes plus custom Ghostty theme files, live light/dark switching, and a live preview gallery with 42 complete palettes.',
-          '88 Ghostty-compatible actions, default macOS and Linux keymaps, command palette, right-click context menu, and the +list-themes / +list-keybinds / +list-actions / +validate-config tooling.',
+          '211 configuration options accepted, validated, imported and hot-reloaded, with a comment-preserving Settings editor.',
+          '350 bundled themes plus custom theme files, live light/dark switching, and a live preview gallery with 42 complete palettes.',
+          '88 compatible actions, default macOS and Linux keymaps, command palette, right-click context menu, and the +list-themes / +list-keybinds / +list-actions / +validate-config tooling.',
         ],
       },
       {
@@ -314,14 +314,14 @@ export const RELEASES: Release[] = [
     status: 'released',
     date: 'December 24, 2026',
     summary:
-      'The first public Bloodtty build: a native macOS and Linux terminal written in Blood, with Ghostty-style configuration, tabs, splits, themes, shell integration and SSH support.',
+      'The first public Bloodtty build: a native macOS and Linux terminal written in Blood, with compatible configuration, tabs, splits, themes, shell integration and SSH support.',
     sections: [
       {
         title: 'Highlights',
         items: [
           'Native macOS AppKit + Metal app and Linux Wayland/X11 + Vulkan build.',
           'Tabs, resizable splits, command palette, settings modal, inspector drawer and right-click menu.',
-          'Ghostty-compatible configuration, themes, keybindings and actions, plus TOML config with live reload.',
+          'compatible configuration, themes, keybindings and actions, plus TOML config with live reload.',
           'OSC 52 clipboard policy, Kitty graphics, shell integration, SSH terminfo wrapper, and + info commands.',
           'MIT licensed, public CI releases, SHA-256 checksums, and no telemetry.',
         ],

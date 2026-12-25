@@ -76,6 +76,7 @@
 #define EV_BLUR   12u
 #define EV_FOCUS  13u
 #define EV_MODS   14u
+#define EV_HOTKEY 11u
 
 // HostEvent.mods, as the Mac host sends them.
 #define MOD_PRIMARY 1u
@@ -173,6 +174,12 @@ typedef struct LinuxShell {
     bool                  rep_active;
     uint32_t              rep_key;
     uint64_t              rep_next_ns;
+
+    // X11 global hotkeys (limited slots; one app usually registers one).
+    uint64_t          x11_hk_ids[8];
+    xcb_keycode_t     x11_hk_kc[8];
+    uint16_t          x11_hk_mods[8];
+    uint32_t          x11_hk_count;
 
     // X11
     xcb_connection_t *xcb;
@@ -302,5 +309,7 @@ UI_LINUX_INTERNAL uint64_t x11_toggle_fullscreen(LinuxShell *s);
 UI_LINUX_INTERNAL void     x11_set_title(LinuxShell *s);
 UI_LINUX_INTERNAL void     x11_set_theme(LinuxShell *s);
 UI_LINUX_INTERNAL uint64_t fill_x11_display(LinuxShell *s, bool at_pointer, UiDisplayMetrics *out);
+UI_LINUX_INTERNAL uint64_t x11_register_hotkey(LinuxShell *s, uint64_t id, uint64_t key_code, uint64_t mods);
+UI_LINUX_INTERNAL uint64_t x11_unregister_hotkey(LinuxShell *s, uint64_t id);
 
 #endif // UI_LINUX_HAS_SHELL

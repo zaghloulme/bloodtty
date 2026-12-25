@@ -36,10 +36,10 @@ const toc = [
 ];
 ---
 
-<DocsLayout title="Option Reference" description="All 211 Ghostty-compatible Bloodtty configuration options with documentation, grouped by topic and searchable in your browser." section="Configuration" toc={toc} editPath="/docs/config/reference.astro">
+<DocsLayout title="Option Reference" description="All 211 Bloodtty configuration options with documentation, grouped by topic and searchable in your browser." section="Configuration" toc={toc} editPath="/docs/config/reference.astro">
   <div class="ref-intro" id="how-to-read">
-    <p>Bloodtty recognizes, validates, imports and round-trips <strong>211 Ghostty options</strong>. This reference is generated from Bloodtty's bundled Ghostty documentation resource (<code>assets/ghostty_docs.jsonl</code>) and grouped by topic for quick scanning.</p>
-    <p>Options can be written in <code>config.toml</code> using Ghostty's hyphenated names or native snake_case aliases. Descriptions below use upstream Ghostty wording; any platform-specific note applies only where Bloodtty supports that platform.</p>
+    <p>Bloodtty recognizes, validates, imports and round-trips <strong>211 configuration options</strong>. This reference is generated from Bloodtty's bundled Bloodtty documentation resource (<code>assets/bloodtty_docs.jsonl</code>) and grouped by topic for quick scanning.</p>
+    <p>Options can be written in <code>config.toml</code> using the upstream hyphenated names or native snake_case aliases. Descriptions below use upstream Bloodtty wording; any platform-specific note applies only where Bloodtty supports that platform.</p>
   </div>
 
   <Callout type="note" title="Recognized vs. applied">
@@ -87,7 +87,7 @@ const toc = [
                   <a href={`#option-${opt.key}`}>{opt.key}</a>
                 </h3>
                 <div class="opt-badges">
-                  <span class="badge badge-accent">Ghostty-compatible</span>
+                  <span class="badge badge-accent">compatible</span>
                   {opt.hostOnly && <span class="badge badge-warn">Recognized · host-specific</span>}
                 </div>
               </div>

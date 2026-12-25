@@ -29,12 +29,12 @@ const groups = [
   },
   {
     icon: 'command',
-    title: 'Customization & Ghostty compatibility',
+    title: 'Customization & configuration compatibility',
     items: [
-      '211 Ghostty config keys recognized, validated, imported and hot-reloaded',
-      'Native TOML config plus Ghostty config import and round-trip',
-      '350 bundled themes plus Ghostty theme files and light/dark pairing',
-      '88 Ghostty-compatible actions and default macOS/Linux keymaps',
+      '211 config options recognized, validated, imported and hot-reloaded',
+      'Native TOML config plus config import and round-trip',
+      '350 bundled themes plus theme files and light/dark pairing',
+      '88 compatible actions and default macOS/Linux keymaps',
       'Command palette, inspector and comment-preserving Settings editor',
       'CLI: +validate-config, +explain-config, +list-themes, +list-keybinds',
     ],
@@ -77,7 +77,7 @@ const groups = [
 ];
 ---
 
-<BaseLayout title="Features" description="Everything in Bloodtty: native GPU rendering, tabs and splits, 211 Ghostty-compatible options, 88 actions, themes, modern protocols, shell integration, SSH and embedding.">
+<BaseLayout title="Features" description="Everything in Bloodtty: native GPU rendering, tabs and splits, 211 compatible options, 88 actions, themes, modern protocols, shell integration, SSH and embedding.">
   <section class="page-hero">
     <div class="wrap">
       <div style="max-width: 820px;">
@@ -143,7 +143,7 @@ const groups = [
         <div class="split-copy reveal">
           <p class="eyebrow">Zero friction</p>
           <h2>Your dotfiles don't need a migration plan.</h2>
-          <p>Bloodtty reads Ghostty-compatible config keys, theme files, actions and keybindings. Point it at your existing preferences or keep a small native TOML file — both coexist, validate with clear warnings, and hot-reload when saved.</p>
+          <p>Bloodtty reads compatible config keys, theme files, actions and keybindings. Point it at your existing preferences or keep a small native TOML file — both coexist, validate with clear warnings, and hot-reload when saved.</p>
           <CodeBlock title="One line is enough to start" lang="toml" code={`# ~/.config/bloodtty/config.toml
 theme = "Tokyo Night"
 font_size = 14
@@ -182,7 +182,7 @@ shell_integration = "detect"`} />
               ['GPU-native UI', 'Metal / AppKit', 'wgpu / Vulkan (Wayland + X11)'],
               ['Tabs, splits, drag-reorder tabs', 'Yes', 'Yes'],
               ['Right-click menu, settings, command palette, inspector', 'Yes', 'Yes'],
-              ['Ghostty config, 350 bundled themes, 88 actions', 'Yes', 'Yes'],
+              ['config, 350 bundled themes, 88 actions', 'Yes', 'Yes'],
               ['Shell integration', 'zsh, bash, fish, Nushell, Elvish', 'zsh, bash, fish, Nushell, Elvish'],
               ['Kitty graphics, Kitty keyboard, OSC 52/8, DEC 2026', 'Yes', 'Yes'],
               ['+ssh terminfo wrapper & clipboard forwarding', 'Yes', 'Yes'],

@@ -4461,7 +4461,7 @@ priv fn bt_open_window_ex(
     app.pre_spawn_attempted = false
     let (theme, _, is_dark) = bt_resolve_active_theme(app.cfg, app.theme_override, app.system_dark)
     let top_inset: f32 = if is_quick { 0.0 } else { dm_top_inset_pt(app.platform, app.is_headless) }
-    let init_bar_h: f32 = if !is_quick && top_inset > 0.0 { BT_TABBAR_H_PT } else { 0.0 }
+    let init_bar_h: f32 = if !is_quick && (top_inset > 0.0 || app.platform is BtPlatform.Other) { BT_TABBAR_H_PT } else { 0.0 }
     let defaults: ui.terminal.CellMetrics = ui.terminal.CellMetrics.default_mono()
     let win_w: f32 = cols.to_f32() * defaults.cell_w + (defaults.pad_x + app.cfg.padding_x) * 2.0
     let win_h: f32 = rows.to_f32() * defaults.cell_h + (defaults.pad_y + app.cfg.padding_y) * 2.0 + init_bar_h
@@ -5272,10 +5272,6 @@ priv fn bt_sync_hotkey(
                 }
             }
         }
-        bt_check_resident_liveness(mut app)
-        return
-    }
-    if !(app.platform is BtPlatform.MacOs) {
         bt_check_resident_liveness(mut app)
         return
     }
@@ -6763,7 +6759,7 @@ priv fn bt_exec_action(
         .ResetWindowSize => {
             if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
                 let top_inset: f32 = if app.wins[wi].model.is_quick { 0.0 } else { dm_top_inset_pt(app.platform, app.is_headless) }
-                let init_bar_h: f32 = if !app.wins[wi].model.is_quick && top_inset > 0.0 { BT_TABBAR_H_PT } else { 0.0 }
+                let init_bar_h: f32 = if !app.wins[wi].model.is_quick && (top_inset > 0.0 || app.platform is BtPlatform.Other) { BT_TABBAR_H_PT } else { 0.0 }
                 let metrics: ui.terminal.CellMetrics = bt_measure_metrics(app.wins[wi].sh, app.cfg, app.wins[wi].reg_face, app.is_headless)
                 let w_pt: u32 = dm_ceil_u32(app.default_cols.to_f32() * metrics.cell_w + (metrics.pad_x + app.cfg.padding_x) * 2.0)
                 let h_pt: u32 = dm_ceil_u32(app.default_rows.to_f32() * metrics.cell_h + (metrics.pad_y + app.cfg.padding_y) * 2.0 + init_bar_h)
@@ -7116,7 +7112,7 @@ priv fn bt_handle_msg(
             let imported: Result<BtConfig, str> = cio_import_ghostty(mut app.cfg_store, false)
             match move imported {
                 .Ok(next_cfg) => {
-                    bt_apply_imported_config(mut app, win_id, move next_cfg, "Imported Ghostty config", mux, now_ns)
+                    bt_apply_imported_config(mut app, win_id, move next_cfg, "Imported config", mux, now_ns)
                 }
                 .Err(err_msg) => {
                     if err_msg == CIO_ERR_EXISTS {
@@ -7380,7 +7376,7 @@ priv fn bt_handle_msg(
                         let imported: Result<BtConfig, str> = cio_import_ghostty(mut app.cfg_store, true)
                         match move imported {
                             .Ok(next_cfg) => {
-                                bt_apply_imported_config(mut app, win_id, move next_cfg, "Imported Ghostty config (saved .bak)", mux, now_ns)
+                                bt_apply_imported_config(mut app, win_id, move next_cfg, "Imported config (saved .bak)", mux, now_ns)
                             }
                             .Err(err_msg) => {
                                 bt_sync_config_meta(mut app)

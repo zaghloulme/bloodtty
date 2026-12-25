@@ -7,7 +7,7 @@ Linux x86_64 · **License:** MIT · **Website:** <https://bloodtty.org> ·
 
 Bloodtty 1.0.0 is the first stable release of Bloodtty, a fast, native,
 GPU-accelerated terminal emulator for macOS and Linux, written in
-[Blood](https://github.com/anomalyco/blood). It pairs a Ghostty-compatible
+[Blood](https://github.com/anomalyco/blood). It pairs a compatible
 terminal with native AppKit/Metal and Wayland/X11 apps, full package-manager
 distribution and signed updates, and an embeddable terminal core with a C ABI.
 
@@ -25,9 +25,9 @@ installers.
   Keyboard Entry. Wayland + X11 on Linux via wgpu/Vulkan, with custom
   titlebar/tabs, D-Bus notifications, xdg-open/reveal, text input, and
   fractional scaling.
-- **Ghostty compatibility.** 211 Ghostty config keys accepted, validated,
-  imported, and hot-reloaded; 350 bundled themes plus Ghostty theme files; 88
-  Ghostty-compatible actions and default macOS/Linux keymaps. TOML config with
+- **configuration compatibility.** 211 config options accepted, validated,
+  imported, and hot-reloaded; 350 bundled themes plus theme files; 88
+  compatible actions and default macOS/Linux keymaps. TOML config with
   live reload and a comment-preserving Settings editor.
 - **Built for daily terminal work.** Multiple windows, tabs, horizontal and
   vertical splits with resize/zoom/equalize, drag tab reordering, rename/color
@@ -123,17 +123,17 @@ installers.
 
 - TOML configuration at `$XDG_CONFIG_HOME/bloodtty/config.toml`,
   `~/.config/bloodtty/config.toml`, or a custom path passed with `--config`.
-- Native `snake_case` keys and Ghostty-style hyphenated keys are both accepted.
-- 211 Ghostty config keys accepted, validated, imported, and hot-reloaded;
+- Native `snake_case` keys and compatible hyphenated keys are both accepted.
+- 211 config options accepted, validated, imported, and hot-reloaded;
   edited files reload live, and the Settings dialog edits the same file while
   preserving comments.
-- 350 bundled themes plus Ghostty theme files (hundreds of themes available in
-  the browser when Ghostty themes are present), custom themes, live light/dark
+- 350 bundled themes plus theme files (hundreds of themes available in
+  the browser when Bloodtty themes are present), custom themes, live light/dark
   switching, and `--light` / `--dark` overrides for one launch.
 - Fonts, ligatures, and OpenType features; padding, cursor, scrollback,
   keybindings, and window decorations.
 - Command palette, theme browser, and inspector drawer.
-- Some Ghostty-only host features (custom shaders, background images,
+- Some host-specific host features (custom shaders, background images,
   AppleScript automation on non-macOS, GTK-specific settings) are recognized in
   config but not applied.
 
@@ -488,7 +488,7 @@ Homebrew cask).
   depends on the Wayland/X11 compositor.
 - **Quick Terminal on Linux:** the layer-shell drop-down and global hotkey are
   macOS-only in 1.0; Linux supports the in-app Toggle Quick Terminal action.
-- **Ghostty-only host features:** custom shaders, background images,
+- **host-specific host features:** custom shaders, background images,
   AppleScript automation on non-macOS, and GTK-specific settings are recognized
   in config but not applied.
 - **SSH:** `+ssh` wraps the system `ssh` client; it does not replace SSH config
@@ -511,13 +511,10 @@ Homebrew cask).
 Bloodtty is MIT licensed, Copyright (c) 2026 Zaghloul. See
 [`LICENSE`](https://github.com/zaghloulme/bloodtty/blob/main/LICENSE).
 
-It is built on [Blood](https://github.com/anomalyco/blood) and inspired by
-[Ghostty](https://github.com/ghostty-org/ghostty). Bloodtty is an independent
-project and is not affiliated with or endorsed by Ghostty or Anomaly.
-Third-party licenses and notices are in
+It is built on [Blood](https://github.com/anomalyco/blood). Third-party licenses
+and notices are in
 [`THIRD_PARTY_NOTICES.md`](https://github.com/zaghloulme/bloodtty/blob/main/THIRD_PARTY_NOTICES.md)
-and the repository's `licenses/` directory, including Blood, Ghostty
-documentation used for `+explain-config`, and wgpu-native.
+and the repository's `licenses/` directory, including Blood and wgpu-native.
 
 - Website: <https://bloodtty.org>
 - Download: <https://bloodtty.org/download>

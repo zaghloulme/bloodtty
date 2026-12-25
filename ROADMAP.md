@@ -1,6 +1,6 @@
 # Bloodtty Roadmap
 
-Bloodtty targets macOS and Linux. The 1.0 release focuses on Ghostty-class
+Bloodtty targets macOS and Linux. The 1.0 release focuses on Bloodtty-class
 performance, native platform feel, modern terminal protocols, and painless
 installation and updates.
 
@@ -19,7 +19,7 @@ installation and updates.
   resize, zoom/equalize, drag reorder, rename and color tabs, prompt titles.
 - **Shell integration:** zsh, bash, fish, Nushell, Elvish — CWD tracking,
   prompt marks/jump, resize-safe prompts, new splits in current directory.
-- **Customization:** full Ghostty config compatibility, hundreds of bundled
+- **Customization:** full config compatibility, hundreds of bundled
   themes, custom themes, live light/dark switching, fonts and ligatures,
   opacity/background effects, padding, cursor, scrollback, keybindings,
   live config reload.

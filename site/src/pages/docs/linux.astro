@@ -54,7 +54,7 @@ BLOODTTY_PREFIX=$HOME/.local                # custom prefix for installers`;
       <tbody>
         <tr><td>Window decorations</td><td>Bloodtty draws a custom titlebar and tabs; client-side decorations are used consistently under Wayland.</td></tr>
         <tr><td>Fractional scaling</td><td>Respects compositor scale and fractional-scale protocols where exposed; text is rasterized at the effective scale.</td></tr>
-        <tr><td>Quick Terminal</td><td>In-app Toggle Quick Terminal action opens a dedicated window. The layer-shell drop-down and system-wide global hotkey are macOS-only in 1.0.</td></tr>
+        <tr><td>Quick Terminal</td><td>X11 supports a system-wide hotkey via <code>quick_terminal_hotkey</code>; Wayland uses the in-app <code>toggle_quick_terminal</code> action.</td></tr>
         <tr><td>Transparency/blur</td><td>Depends on the compositor; background opacity works where compositor transparency is supported. Native vibrancy/glass blur is macOS-only.</td></tr>
         <tr><td>Clipboard</td><td>Wayland clipboard + primary selection supported; OSC 52 policies apply.</td></tr>
         <tr><td>Text input</td><td>X11/Wayland text input is supported; compose/IME behavior depends on the desktop environment.</td></tr>
@@ -62,12 +62,12 @@ BLOODTTY_PREFIX=$HOME/.local                # custom prefix for installers`;
     </table>
   </div>
 
-  <div class="doc-callout note"><div class="callout-body"><span class="callout-title">1.0 platform notes</span>Linux AT-SPI accessibility and clipboard file/PNG transfers are not enabled in 1.0. The Quick Terminal drop-down and system-wide global hotkey are macOS-only in 1.0; on Linux, the <code>toggle_quick_terminal</code> action opens an in-app window.</div></div>
+  <div class="doc-callout note"><div class="callout-body"><span class="callout-title">1.0 platform notes</span>Linux has a persistent top bar with tabs and actions. X11 supports system-wide Quick Terminal hotkeys; Wayland uses the in-app <code>toggle_quick_terminal</code> action. Clipboard file/PNG and file dialogs use <code>wl-clipboard</code>/<code>xclip</code> and <code>zenity</code>/<code>kdialog</code> when installed. AT-SPI accessibility is not enabled in 1.0.</div></div>
 
   <h2 id="x11">X11 notes</h2>
   <ul>
     <li>Runs as a regular X11 client via XCB with the same wgpu/Vulkan renderer.</li>
-    <li>Quick Terminal opens as an in-app window from the command palette or a keybinding; there is no system-wide drop-down hotkey on Linux in 1.0.</li>
+    <li>Quick Terminal supports an X11 system-wide hotkey via <code>quick_terminal_hotkey</code>, or the in-app action from the command palette/keybinding.</li>
     <li>Global shortcuts and transparency depend on your window manager/compositor (e.g. Picom for transparency).</li>
     <li>Set <code>x11-instance-name</code> if you launch multiple profiles and need distinct WM classes.</li>
     <li>Fractional scaling is controlled by Xft.dpi / desktop scaling settings; keep integer scale where possible for crispest glyphs.</li>
@@ -109,7 +109,7 @@ BLOODTTY_PREFIX=$HOME/.local                # custom prefix for installers`;
   <h3>Fractional scaling looks soft under X11</h3>
   <p>Set a consistent <code>Xft.dpi</code> or use a Wayland session where fractional-scale protocols are available.</p>
   <h3>Quick Terminal hotkey does nothing</h3>
-  <p>System-wide Quick Terminal hotkeys and the layer-shell drop-down are macOS-only in 1.0. On Linux, bind <code>toggle_quick_terminal</code> and use the in-app action. See <a href="/docs/features/quick-terminal/">Quick Terminal</a>.</p>
+  <p>On X11, check <code>quick_terminal_hotkey</code> in config.toml. On Wayland, bind <code>toggle_quick_terminal</code> and use the in-app action. See <a href="/docs/features/quick-terminal/">Quick Terminal</a>.</p>
   <h3>More help</h3>
   <p>Visit <a href="/docs/troubleshooting/">Troubleshooting</a> or file an issue with your distro, display server, <code>vulkaninfo --summary</code> output and <code>bloodtty +version</code>.</p>
 </DocsLayout>

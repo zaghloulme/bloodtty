@@ -37,6 +37,12 @@ and standard library.
 Bloodtty is an independent project and is not affiliated with or endorsed by
 Ghostty or Anomaly.
 
+## Sparkle
+
+- **Project:** [sparkle-project/Sparkle](https://github.com/sparkle-project/Sparkle)
+- **Used for:** macOS auto-update framework embedded in `Bloodtty.app`
+- **License:** MIT-style Sparkle license; see `licenses/sparkle/LICENSE`
+
 ## wgpu-native
 
 - **Project:** [gfx-rs/wgpu-native](https://github.com/gfx-rs/wgpu-native)

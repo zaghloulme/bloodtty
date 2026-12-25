@@ -19,11 +19,11 @@ FAQ, brand files, and screenshots.
 
 | Path | What it is | Use it for |
 | --- | --- | --- |
-| [`press-kit.md`](press-kit.md) | Boilerplate (one-line, short, long), founder note placeholder, key facts, Ghostty-parity feature list, embedding core, measured-highlights disclaimer, brand notes, screenshot descriptions, contacts | Background for writers, reviewers, and interview prep |
+| [`press-kit.md`](press-kit.md) | Boilerplate (one-line, short, long), founder note placeholder, key facts, Bloodtty-parity feature list, embedding core, measured-highlights disclaimer, brand notes, screenshot descriptions, contacts | Background for writers, reviewers, and interview prep |
 | [`social-launch.md`](social-launch.md) | Ready-to-post copy for X, Bluesky, and Mastodon threads; Hacker News title and first comment; Reddit posts for r/terminal, r/programming, r/macapps, r/linux; Product Hunt listing and maker comment; alt text bank; posting checklist | Launch-day posting by the maintainer (nothing is posted automatically) |
 | [`launch-storyboard.md`](launch-storyboard.md) | 72-second 1080p60 launch film script with timestamps, on-screen text, optional VO, captions/SRT, music cues, capture setup, 60-second cut, 9:16 vertical cut, and GIF plan | Video and GIF production |
 | [`release-notes-v1.0.md`](release-notes-v1.0.md) | Polished 1.0.0 release notes: highlights, feature details, downloads, package availability, install commands for every channel, checksums, signing and update behavior, upgrade notes, known limitations, credits | GitHub Release body, website changelog, newsletter |
-| [`faq.md`](faq.md) | Answers on Ghostty/iTerm2/Alacritty/Kitty/WezTerm comparisons, Windows, notarization/signing, telemetry and update checks, embedding, config, and support | Reviewer questions, community replies, website FAQ |
+| [`faq.md`](faq.md) | Answers on Bloodtty/iTerm2/Alacritty/Kitty/WezTerm comparisons, Windows, notarization/signing, telemetry and update checks, embedding, config, and support | Reviewer questions, community replies, website FAQ |
 | [`screenshots/`](screenshots/) | Four 1720×1112 PNG screenshots | Articles, posts, galleries, Product Hunt |
 | [`brand/`](brand/) | Icon, rounded icon, mark, wordmark, and social card in PNG and SVG, copied byte-for-byte from `assets/logo/` | Headers, thumbnails, avatars, link previews |
 | [`media/`](media/) | Launch film, 1920×1080 poster, and GIFs produced alongside this kit (`bloodtty-launch.mp4`, `poster.png`, `tabs.gif`) | Social video, embeds, README demos |
@@ -118,7 +118,7 @@ Full details and source citations: [`press-kit.md`](press-kit.md).
   `site/src/data/site.ts`.
 - Measured highlights in [`press-kit.md`](press-kit.md#measured-highlights-internal-reference)
   come from `target/bench/latest.json` (run 2026-12-23, Apple M5, macOS 27.2.1,
-  Bloodtty 0.1.0 dev build vs Ghostty 1.4.0). They are explicitly labeled
+  development-cycle build). They are explicitly labeled
   internal and must be re-measured on 1.0.0 before public use.
 - Screenshots are courtesy of Bloodtty; use them unaltered with attribution
   ("Screenshot courtesy of Bloodtty"). Brand assets are provided for editorial

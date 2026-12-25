@@ -7,7 +7,7 @@ import Icon from '../../../components/Icon.astro';
 const toc = [
   { id: 'what-it-is', label: 'What is Quick Terminal?' },
   { id: 'macos', label: 'On macOS: drop-down + global hotkey' },
-  { id: 'linux', label: 'On Linux: in-app Toggle Quick Terminal' },
+  { id: 'linux', label: 'On Linux: X11 hotkey + in-app action' },
   { id: 'configuration', label: 'Configuration' },
   { id: 'limitations', label: 'Limitations & troubleshooting' },
 ];
@@ -22,7 +22,7 @@ quick_terminal_size = "100%,45%"    # width/height or single size
 quick_terminal_animation_duration = 0.18`;
 ---
 
-<DocsLayout title="Quick Terminal" description="Bloodtty Quick Terminal: a drop-down terminal with a global hotkey on macOS. On Linux, the Toggle Quick Terminal action opens an in-app window." section="Features" toc={toc} editPath="/docs/features/quick-terminal.astro">
+<DocsLayout title="Quick Terminal" description="Bloodtty Quick Terminal: a drop-down terminal on macOS, X11 global hotkey and in-app action on Linux." section="Features" toc={toc} editPath="/docs/features/quick-terminal.astro">
   <p>Quick Terminal is a dedicated terminal that stays out of your tab and split layout — ready for a quick command, then gone again. Its behavior is intentionally different on each platform in 1.0.</p>
 
   <div class="qt-grid">
@@ -34,9 +34,9 @@ quick_terminal_animation_duration = 0.18`;
     </div>
     <div class="qt-card">
       <span class="qt-icon"><Icon name="linux" size={18} /></span>
-      <h3>Linux · In-app Quick Terminal</h3>
-      <p>The <code>toggle_quick_terminal</code> action opens a dedicated Quick Terminal window from inside Bloodtty (command palette, menu, or a keybinding you set). It runs the same terminal core with Wayland/X11 + Vulkan.</p>
-      <span class="badge badge-accent">In-app action only in 1.0</span>
+      <h3>Linux · X11 hotkey + in-app</h3>
+      <p>On X11, set <code>quick_terminal_hotkey</code> for a system-wide hotkey. On Wayland and X11 alike, <code>toggle_quick_terminal</code> opens a dedicated window from Bloodtty.</p>
+      <span class="badge badge-accent">Native window on Linux</span>
     </div>
   </div>
 
@@ -56,8 +56,8 @@ quick_terminal_animation_duration = 0.18`;
     <p>Try <code>quick_terminal_hotkey = "alt+space"</code> or another chord not claimed by Spotlight or your launcher. Re-save the config to register a changed hotkey.</p>
   </Callout>
 
-  <h2 id="linux">On Linux: in-app Toggle Quick Terminal</h2>
-  <p>On Linux in 1.0, Quick Terminal opens as an in-app window through the <code>toggle_quick_terminal</code> action. It is not a layer-shell drop-down and there is no system-wide global hotkey; those capabilities are macOS-only in 1.0.</p>
+  <h2 id="linux">On Linux: X11 global hotkey + in-app action</h2>
+  <p>On X11, configure <code>quick_terminal_hotkey</code> (for example <code>ctrl+grave</code>) to toggle the Quick Terminal globally. On Wayland, use the <code>toggle_quick_terminal</code> action from the command palette or a keybinding while Bloodtty is focused.</p>
   <ul>
     <li>Open the command palette (<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>P</kbd>) and choose <strong>Toggle Quick Terminal</strong>.</li>
     <li>Or bind a key in <code>[keys]</code>, for example <code>"ctrl+shift+grave" = "toggle_quick_terminal"</code>. The binding works while Bloodtty has focus.</li>
@@ -71,18 +71,18 @@ quick_terminal_animation_duration = 0.18`;
     <table>
       <thead><tr><th>Key</th><th>Values</th><th>Behavior in 1.0</th></tr></thead>
       <tbody>
-        <tr><td><code>quick_terminal_hotkey</code></td><td>chord string</td><td><strong>macOS:</strong> global shortcut to show/hide the drop-down. <strong>Linux:</strong> no system-wide hotkey.</td></tr>
-        <tr><td><code>quick-terminal-position</code></td><td><code>top</code>, <code>bottom</code>, <code>left</code>, <code>right</code>, <code>center</code></td><td>Drop-down edge/size on macOS; accepted and preserved for Ghostty compatibility, with platform behavior on Linux limited to the in-app window.</td></tr>
+        <tr><td><code>quick_terminal_hotkey</code></td><td>chord string</td><td><strong>macOS:</strong> global shortcut. <strong>Linux X11:</strong> global shortcut. <strong>Wayland:</strong> use the in-app action.</td></tr>
+        <tr><td><code>quick-terminal-position</code></td><td><code>top</code>, <code>bottom</code>, <code>left</code>, <code>right</code>, <code>center</code></td><td>Drop-down edge/size on macOS; accepted and preserved for configuration compatibility, with platform behavior on Linux limited to the in-app window.</td></tr>
         <tr><td><code>quick-terminal-autohide</code></td><td><code>true</code> / <code>false</code></td><td>Hide the macOS drop-down automatically when focus is lost.</td></tr>
         <tr><td><code>quick-terminal-screen</code></td><td><code>main</code>, <code>mouse</code>, <code>macos-menu-bar</code></td><td>macOS display selection for the drop-down.</td></tr>
         <tr><td><code>quick-terminal-size</code></td><td>percent or pixels</td><td>Size of the macOS drop-down, e.g. <code>100%,45%</code> or <code>600px</code>.</td></tr>
         <tr><td><code>quick-terminal-animation-duration</code></td><td>seconds</td><td>Slide/fade duration; 0 disables animation.</td></tr>
         <tr><td><code>quick-terminal-space-behavior</code></td><td><code>move</code>, <code>remain</code></td><td>macOS Spaces behavior.</td></tr>
-        <tr><td><code>quick-terminal-keyboard-interactivity</code></td><td><code>none</code>, <code>on-demand</code>, <code>exclusive</code></td><td>Recognized Ghostty option; Ghostty layer-shell specific behavior is not applied in Bloodtty 1.0.</td></tr>
+        <tr><td><code>quick-terminal-keyboard-interactivity</code></td><td><code>none</code>, <code>on-demand</code>, <code>exclusive</code></td><td>Recognized Bloodtty option; Bloodtty layer-shell specific behavior is not applied in Bloodtty 1.0.</td></tr>
       </tbody>
     </table>
   </div>
-  <p>All eight keys are part of the 211-option Ghostty compatibility set; inspect them in the <a href="/docs/config/reference/#group-terminal">Option Reference</a> or run <code>bloodtty +explain-config --option=quick-terminal-hotkey</code>.</p>
+  <p>All eight keys are part of the 211-option configuration compatibility set; inspect them in the <a href="/docs/config/reference/#group-terminal">Option Reference</a> or run <code>bloodtty +explain-config --option=quick-terminal-hotkey</code>.</p>
 
   <h2 id="limitations">Limitations &amp; troubleshooting</h2>
   <ul>
@@ -90,7 +90,7 @@ quick_terminal_animation_duration = 0.18`;
     <li><strong>macOS hotkey conflicts:</strong> another app or launcher may already own the chord. Pick a different combination and save the config.</li>
     <li><strong>Autohide feels aggressive:</strong> set <code>quick-terminal-autohide = false</code> to keep the drop-down visible until you toggle it off.</li>
     <li><strong>Wrong monitor on macOS:</strong> set <code>quick-terminal-screen = "mouse"</code> to appear on the display under the pointer.</li>
-    <li><strong>Layer-shell keyboard flags:</strong> <code>quick-terminal-keyboard-interactivity</code> is recognized for Ghostty compatibility but has no effect in 1.0.</li>
+    <li><strong>Layer-shell keyboard flags:</strong> <code>quick-terminal-keyboard-interactivity</code> is recognized for configuration compatibility but has no effect in 1.0.</li>
   </ul>
 </DocsLayout>
 

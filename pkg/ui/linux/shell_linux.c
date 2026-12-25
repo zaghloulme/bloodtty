@@ -1132,7 +1132,7 @@ uint64_t blood_ui_capabilities(void) {
     return 0uLL;
 #endif
 #if UI_LINUX_HAS_WGPU
-    uint64_t caps = UI_CAP_UI_SCALE;
+    uint64_t caps = UI_CAP_UI_SCALE | UI_CAP_HOTKEYS;
     // UI_CAP_A11Y stays gated off until a real org.a11y.Bus AT-SPI2 adapter with object
     // registration and siiva{sv} signals is wired (UI_LINUX_A11Y_ENABLED == 0).
 #if UI_LINUX_HAS_ATSPI && UI_LINUX_A11Y_ENABLED
@@ -1594,11 +1594,16 @@ float blood_ui_ui_scale(uint64_t host) {
     return ui_scale_of(s);
 }
 
-// Capability-gated hooks (return 0 cleanly while their UI_CAP_* bits are unset on Linux).
 uint64_t blood_ui_register_hotkey(uint64_t host, uint64_t id, uint64_t key_code, uint64_t mods) {
-    (void)host; (void)id; (void)key_code; (void)mods; return 0u;
+    BORROW_SHELL(s, host);
+    if (!s || s->dead || s->kind != UI_SURFACE_XCB) return 0u;
+    return x11_register_hotkey(s, id, key_code, mods);
 }
-uint64_t blood_ui_unregister_hotkey(uint64_t host, uint64_t id) { (void)host; (void)id; return 0u; }
+uint64_t blood_ui_unregister_hotkey(uint64_t host, uint64_t id) {
+    BORROW_SHELL(s, host);
+    if (!s || s->dead || s->kind != UI_SURFACE_XCB) return 0u;
+    return x11_unregister_hotkey(s, id);
+}
 uint64_t blood_ui_set_glass(uint64_t host, const GlassKnobs *knobs, uint64_t count) {
     (void)host; (void)knobs; (void)count; return 0u;
 }

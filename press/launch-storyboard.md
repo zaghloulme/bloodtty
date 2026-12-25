@@ -168,7 +168,7 @@ card. Every on-screen action gets at most a soft UI tick or a short whoosh.
   - 0:29.0–0:32.0 (small, top right): `Same app, same config`
 - **Optional VO:** "On Linux, a native Wayland and X11 client on Vulkan."
   (0:20.5–0:24.5)
-- **Captions:** "On Linux, Bloodtty runs as a native Wayland and X11 client on
+- **Captions:** Burned-in open captions plus a matching `.srt`.
   Vulkan."
 - **Music/SFX:** Beat continues; one short filter sweep across the 0:26 cut; soft
   tick on tab/split creation; no extra whooshes.
@@ -221,17 +221,17 @@ card. Every on-screen action gets at most a soft UI tick or a short whoosh.
   the text resize. Cut to the command palette (Cmd+Shift+P / Ctrl+Shift+P),
   type `split`, and run `Split Right` for a quick final beat.
 - **On-screen text:**
-  - 0:40.2–0:43.8: `350 bundled themes + Ghostty theme files`
-  - 0:44.2–0:47.8: `TOML config · live reload · 211 Ghostty keys`
+  - 0:40.2–0:43.8: `350 bundled themes + theme files`
+  - 0:44.2–0:47.8: `TOML config · live reload · 211 config keys`
   - 0:46.8–0:48.0 (small): `Command palette`
-- **Optional VO:** "Already use Ghostty? Two hundred and eleven config keys,
+- **Optional VO:** "Already use Bloodtty? Two hundred and eleven config keys,
   themes, and actions carry over." (0:40.4–0:45.2) — read "211" as "two hundred
   and eleven."
-- **Captions:** "350 bundled themes plus Ghostty theme files. 211 Ghostty config
+- **Captions:** "350 bundled themes plus theme files. 211 config
   keys carry over, with live reload."
 - **Music/SFX:** Arpeggio continues; soft shimmer on each theme change (very low);
   keyboard ticks while editing config.
-- **Vertical:** Theme grid close-up for 3 s ("Ghostty-compatible themes"), then
+- **Vertical:** Theme grid close-up for 3 s ("compatible themes"), then
   config edit close-up for 4 s ("Live reload"). The command palette appears in
   the `palette-splits.gif` and can be one quick shot if time allows.
 
@@ -299,7 +299,7 @@ card. Every on-screen action gets at most a soft UI tick or a short whoosh.
   - `MIT · macOS + Linux · No analytics or telemetry`
 - **Optional VO:** "Bloodtty 1.0. Free and open source. Download at bloodtty dot
   org." (1:03.0–1:07.5)
-- **Captions:** Same as VO; add "Not affiliated with Ghostty or Anomaly." as a
+- **Captions:** Same as VO. Add attribution notes only where required.
   small legal line in the description or end card (optional on screen).
 - **Music/SFX:** Final chord lands at 1:02.0; fade to silence by 1:12.0. No
   whooshes on text lines.
@@ -320,7 +320,7 @@ gaps between scenes. Read "211" as "two hundred and eleven."
 | 0:10.4–0:16.2 | On macOS, it's AppKit and Metal: native tabs, splits, vibrancy, and a quick terminal on a global hotkey. |
 | 0:20.5–0:24.5 | On Linux, a native Wayland and X11 client on Vulkan. |
 | 0:32.4–0:37.6 | Truecolor, styled underlines, Unicode, search, Kitty graphics. The terminal features you expect. |
-| 0:40.4–0:45.2 | Already use Ghostty? Two hundred and eleven config keys, themes, and actions carry over. |
+| 0:40.4–0:45.2 | Already use Bloodtty? Two hundred and eleven config keys, themes, and actions carry over. |
 | 0:48.4–0:53.2 | Plus a CLI built for scripts and SSH, with headless screenshots. |
 | 0:56.2–0:59.2 | No analytics. No telemetry. No crash reporting. |
 | 1:03.0–1:07.5 | Bloodtty 1.0. Free and open source. Download at bloodtty dot org. |
@@ -355,7 +355,7 @@ Truecolor, styled underlines, Unicode, search, and Kitty graphics.
 
 6
 00:00:40,300 --> 00:00:45,400
-350 bundled themes plus Ghostty theme files. 211 Ghostty config keys, with live reload.
+350 bundled themes plus theme files. 211 config options, with live reload.
 
 7
 00:00:48,200 --> 00:00:53,500
@@ -412,7 +412,7 @@ captions 42–48 px; minimum 60% contrast; one idea per screen.
 | 0:00–0:03 | Black; large cream cursor types `bloodtty`; red droplet snaps in | `Native terminal.` then `macOS + Linux` |
 | 0:03–0:11 | macOS crops: split opening (Cmd+D, Cmd+Shift+D), quick terminal dropping from the top | `macOS · AppKit + Metal` / `Tabs, splits, quick terminal` |
 | 0:11–0:19 | Linux crops: real `wayland / wayland-0` output and split; then real `x11 / :0` output and split | `Linux · Wayland + X11` / `wgpu / Vulkan` |
-| 0:19–0:27 | Core close-up: underlines/sparkline scroll, then Settings theme grid + live theme switch | `Truecolor · Unicode · Kitty graphics` / `350 themes + Ghostty config` |
+| 0:19–0:27 | Core close-up: underlines/sparkline scroll, then Settings theme grid + live theme switch | `Truecolor · Unicode · Kitty graphics` / `350 themes + config` |
 | 0:27–0:35 | `+ssh` close-up showing `xterm-bloodtty`; then headless PNG pop; then quick typographic card | `+ssh · xterm-bloodtty` / `Headless PNG screenshots` / `No analytics. No telemetry. No crash reporting.` |
 | 0:35–0:45 | End card: icon + wordmark, "Bloodtty 1.0", URL, GitHub line; tiny cursor blink; hold last 6 s | `Bloodtty 1.0` / `bloodtty.org` / `Free & open source (MIT)` |
 
@@ -435,7 +435,7 @@ Keep MP4/WebM versions for sites that prefer video.
 | --- | --- | --- | --- | --- |
 | `gif/splits.gif` | 6 s | New tab (Cmd+T), split right (Cmd+D), split down (Cmd+Shift+D), one command typed, drag-reorder the tab. Label: `Tabs & splits`. | ≤ 6 MB | README hero, GitHub release, social replies |
 | `gif/quick-terminal.gif` | 5 s | macOS: hotkey drops quick terminal from top, runs `bloodtty +version`, hotkey hides it. Label: `Quick terminal (macOS)` + small `configured hotkey`. | ≤ 4 MB | README features, X/Bluesky/Mastodon follow-up, r/macapps |
-| `gif/themes.gif` | 6 s | Settings Appearance grid: Blood Dark → Catppuccin Mocha → Gruvbox Light → Blood Dark with live preview. Label: `350 bundled themes + Ghostty themes`. | ≤ 6 MB | README, site, Product Hunt comment |
+| `gif/themes.gif` | 6 s | Settings Appearance grid: Blood Dark → Catppuccin Mocha → Gruvbox Light → Blood Dark with live preview. Label: `350 bundled themes + Bloodtty themes`. | ≤ 6 MB | README, site, Product Hunt comment |
 | `gif/palette-splits.gif` | 5 s | Command palette (Cmd+Shift+P), type `split`, run Split Right, pane opens. Label: `Command palette`. | ≤ 4 MB | Site features, r/terminal, Mastodon |
 | `gif/linux-wayland.gif` | 6 s | Wayland session: `echo $WAYLAND_DISPLAY`, open tab/split with Ctrl+Shift shortcuts, switch theme once. Label: `Linux · Wayland`. | ≤ 6 MB | r/linux, Linux section of site, release notes |
 | `gif/cli-ssh.gif` | 6 s | `+validate-config`, then `+ssh -- demo-host`, then `echo $TERM` → `xterm-bloodtty`. Label: `+ssh · xterm-bloodtty`. | ≤ 4 MB | r/terminal, r/programming, README CLI section |

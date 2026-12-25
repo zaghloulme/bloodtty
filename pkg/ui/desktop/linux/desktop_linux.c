@@ -4,7 +4,10 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <poll.h>
 #include <pthread.h>
+#include <signal.h>
+#include <time.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -49,7 +52,6 @@ typedef struct {
 static pthread_mutex_t g_slots_mu = PTHREAD_MUTEX_INITIALIZER;
 static DesktopSlot g_slots[DESKTOP_SLOT_CAP];
 
-#if DESKTOP_LINUX_HAS_DBUS
 static bool desktop_slot_store(const uint8_t *data, size_t len, uint64_t max_len, uint64_t *out_token, uint64_t *out_len) {
     if (out_token != NULL) *out_token = 0u;
     if (out_len != NULL) *out_len = 0u;
@@ -82,7 +84,6 @@ static bool desktop_slot_store(const uint8_t *data, size_t len, uint64_t max_len
     if (out_len != NULL) *out_len = (uint64_t)len;
     return true;
 }
-#endif
 
 uint64_t blood_ui_desktop_result_copy(uint64_t token, uint8_t *out, uint64_t out_cap) {
     if (token == 0u || out == NULL || out_cap == 0u) return 0u;
@@ -615,6 +616,472 @@ static int32_t notif_dbus_poll(uint64_t *out_token, uint64_t *out_len) {
 }
 #endif
 
+
+static void desktop_sleep_ms(unsigned ms) {
+    struct timespec ts = { .tv_sec = (time_t)(ms / 1000u), .tv_nsec = (long)(ms % 1000u) * 1000000L };
+    while (nanosleep(&ts, &ts) < 0 && errno == EINTR) {}
+}
+
+static const char *desktop_clip_program(const char *wl_name, const char *x_name, char out[4096]) {
+    const char *wd = getenv("WAYLAND_DISPLAY");
+    const char *disp = getenv("DISPLAY");
+    if (wd && wd[0] && desktop_find_program(wl_name, out, 4096)) return "wl";
+    if (disp && disp[0] && desktop_find_program(x_name, out, 4096)) return "x11";
+    if (desktop_find_program(wl_name, out, 4096)) return "wl";
+    if (desktop_find_program(x_name, out, 4096)) return "x11";
+    return NULL;
+}
+
+static int32_t desktop_spawn_capture(
+    const char *prog, char *const argv[], const uint8_t *input, size_t input_len,
+    uint8_t **out, size_t *out_len, size_t max_out
+) {
+    if (out) *out = NULL;
+    if (out_len) *out_len = 0u;
+    if (!prog || !out || !out_len) return BLOOD_DESKTOP_ERR_FAILED;
+    int inpipe[2] = { -1, -1 };
+    int outpipe[2] = { -1, -1 };
+    if (pipe(inpipe) != 0) return BLOOD_DESKTOP_ERR_FAILED;
+    if (pipe(outpipe) != 0) { close(inpipe[0]); close(inpipe[1]); return BLOOD_DESKTOP_ERR_FAILED; }
+    pid_t pid = fork();
+    if (pid < 0) {
+        close(inpipe[0]); close(inpipe[1]); close(outpipe[0]); close(outpipe[1]);
+        return BLOOD_DESKTOP_ERR_FAILED;
+    }
+    if (pid == 0) {
+        (void)dup2(inpipe[0], STDIN_FILENO);
+        (void)dup2(outpipe[1], STDOUT_FILENO);
+        int dn = open("/dev/null", O_WRONLY);
+        if (dn >= 0) { (void)dup2(dn, STDERR_FILENO); if (dn > STDERR_FILENO) close(dn); }
+        close(inpipe[0]); close(inpipe[1]); close(outpipe[0]); close(outpipe[1]);
+        if (access(prog, X_OK) == 0) {
+            execv(prog, argv);
+        } else {
+            execvp(prog, argv);
+        }
+        _exit(127);
+    }
+    close(inpipe[0]);
+    close(outpipe[1]);
+    uint8_t *buf = NULL;
+    size_t len = 0u, cap = 0u;
+    size_t in_off = 0u;
+    bool in_open = input_len > 0u;
+    if (!in_open) close(inpipe[1]);
+    int out_fd = outpipe[0];
+    (void)fcntl(inpipe[1], F_SETFL, fcntl(inpipe[1], F_GETFL, 0) | O_NONBLOCK);
+    (void)fcntl(out_fd, F_SETFL, fcntl(out_fd, F_GETFL, 0) | O_NONBLOCK);
+    int elapsed = 0;
+    bool too_big = false;
+    while (in_open || out_fd >= 0) {
+        struct pollfd pfds[2];
+        nfds_t nfds = 0u;
+        int in_idx = -1, out_idx = -1;
+        if (in_open) {
+            pfds[nfds].fd = inpipe[1]; pfds[nfds].events = POLLOUT; pfds[nfds].revents = 0;
+            in_idx = (int)nfds++;
+        }
+        if (out_fd >= 0) {
+            pfds[nfds].fd = out_fd; pfds[nfds].events = POLLIN; pfds[nfds].revents = 0;
+            out_idx = (int)nfds++;
+        }
+        int pr = poll(pfds, nfds, 200);
+        elapsed += 200;
+        if (pr < 0 && errno != EINTR) break;
+        if (elapsed > 4000) break;
+        if (in_idx >= 0 && (pfds[in_idx].revents & (POLLOUT | POLLERR | POLLHUP))) {
+            ssize_t wr = write(inpipe[1], input + in_off, input_len - in_off);
+            if (wr > 0) {
+                in_off += (size_t)wr;
+                if (in_off >= input_len) { close(inpipe[1]); in_open = false; }
+            } else if (wr < 0 && errno != EAGAIN && errno != EWOULDBLOCK) {
+                close(inpipe[1]); in_open = false;
+            }
+        }
+        if (out_idx >= 0 && (pfds[out_idx].revents & (POLLIN | POLLHUP | POLLERR))) {
+            uint8_t tmp[8192];
+            ssize_t rd = read(out_fd, tmp, sizeof tmp);
+            if (rd > 0) {
+                if (len + (size_t)rd > max_out) {
+                    too_big = true;
+                    close(out_fd); out_fd = -1;
+                    continue;
+                }
+                if (len + (size_t)rd > cap) {
+                    size_t ncap = cap ? cap : 4096u;
+                    while (ncap < len + (size_t)rd) ncap *= 2u;
+                    if (ncap > max_out) ncap = max_out;
+                    uint8_t *nb = realloc(buf, ncap);
+                    if (!nb) { too_big = true; close(out_fd); out_fd = -1; continue; }
+                    buf = nb; cap = ncap;
+                }
+                memcpy(buf + len, tmp, (size_t)rd);
+                len += (size_t)rd;
+            } else if (rd == 0 || (rd < 0 && errno != EAGAIN && errno != EWOULDBLOCK)) {
+                close(out_fd); out_fd = -1;
+            }
+        }
+        if ((out_fd >= 0) && (pfds[out_idx].revents & POLLNVAL)) { close(out_fd); out_fd = -1; }
+    }
+    if (in_open) close(inpipe[1]);
+    if (out_fd >= 0) close(out_fd);
+    int status = 0;
+    bool exited = false;
+    for (int i = 0; i < 30; i++) {
+        pid_t w = waitpid(pid, &status, WNOHANG);
+        if (w == pid) { exited = true; break; }
+        if (w < 0 && errno != EINTR) break;
+        desktop_sleep_ms(20);
+    }
+    if (!exited) { (void)kill(pid, SIGKILL); (void)waitpid(pid, &status, 0); }
+    if (too_big || !exited) { free(buf); return BLOOD_DESKTOP_ERR_FAILED; }
+    if (WIFEXITED(status) && WEXITSTATUS(status) == 127) { free(buf); return BLOOD_DESKTOP_ERR_NO_APP; }
+    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) { free(buf); return BLOOD_DESKTOP_ERR_FAILED; }
+    *out = buf;
+    *out_len = len;
+    return BLOOD_DESKTOP_OK;
+}
+
+static bool desktop_uri_encode_path(const char *path, char **out) {
+    if (!path || path[0] != '/') return false;
+    size_t n = strlen(path);
+    if (!desktop_valid_utf8((const uint8_t *)path, n)) return false;
+    size_t need = 8u;
+    for (size_t i = 0; i < n; i++) {
+        unsigned char c = (unsigned char)path[i];
+        bool plain = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+            || c == '/' || c == '-' || c == '_' || c == '.' || c == '~';
+        need += plain ? 1u : 3u;
+    }
+    char *buf = malloc(need + 1u);
+    if (!buf) return false;
+    memcpy(buf, "file://", 7u);
+    size_t p = 7u;
+    for (size_t i = 0; i < n; i++) {
+        unsigned char c = (unsigned char)path[i];
+        bool plain = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+            || c == '/' || c == '-' || c == '_' || c == '.' || c == '~';
+        if (plain) buf[p++] = (char)c;
+        else { snprintf(buf + p, 4u, "%%%02X", c); p += 3u; }
+    }
+    buf[p] = '\0';
+    *out = buf;
+    return true;
+}
+
+static int desktop_hexv(unsigned char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+
+static bool desktop_uri_decode_file(const char *uri, size_t len, char **out) {
+    while (len > 0u && (uri[len - 1u] == '\r' || uri[len - 1u] == '\n' || uri[len - 1u] == ' ')) len--;
+    if (len < 8u || strncmp(uri, "file://", 7u) != 0) return false;
+    size_t start = 7u;
+    if (len >= 16u && strncmp(uri + 7u, "localhost/", 10u) == 0) start = 16u;
+    if (start >= len || uri[start] != '/') return false;
+    char *buf = malloc(len - start + 1u);
+    if (!buf) return false;
+    size_t p = 0u;
+    for (size_t i = start; i < len; i++) {
+        unsigned char c = (unsigned char)uri[i];
+        if (c == '%') {
+            if (i + 2u >= len) { free(buf); return false; }
+            int a = desktop_hexv((unsigned char)uri[i + 1u]);
+            int b = desktop_hexv((unsigned char)uri[i + 2u]);
+            if (a < 0 || b < 0) { free(buf); return false; }
+            c = (unsigned char)((a << 4) | b);
+            i += 2u;
+        }
+        if (c == 0u) { free(buf); return false; }
+        buf[p++] = (char)c;
+    }
+    buf[p] = '\0';
+    if (!desktop_valid_utf8((const uint8_t *)buf, p)) { free(buf); return false; }
+    *out = buf;
+    return true;
+}
+
+static int32_t desktop_clip_files_write_impl(const uint8_t *paths_nul, uint64_t paths_nul_len) {
+    if (!paths_nul || paths_nul_len == 0u || paths_nul_len > BLOOD_DESKTOP_MAX_RESULT_BYTES) return BLOOD_DESKTOP_ERR_INVALID_ARG;
+    if (paths_nul[paths_nul_len - 1u] != 0u) return BLOOD_DESKTOP_ERR_INVALID_ARG;
+    size_t cap = (size_t)paths_nul_len * 4u + 16u;
+    char *list = malloc(cap);
+    if (!list) return BLOOD_DESKTOP_ERR_FAILED;
+    size_t out_len = 0u;
+    size_t off = 0u;
+    bool any = false;
+    while (off < paths_nul_len) {
+        size_t seg = 0u;
+        while (off + seg < paths_nul_len && paths_nul[off + seg] != 0u) seg++;
+        if (seg == 0u) { free(list); return BLOOD_DESKTOP_ERR_INVALID_ARG; }
+        char *path = malloc(seg + 1u);
+        if (!path) { free(list); return BLOOD_DESKTOP_ERR_FAILED; }
+        memcpy(path, paths_nul + off, seg); path[seg] = '\0';
+        char *uri = NULL;
+        if (!desktop_uri_encode_path(path, &uri)) { free(path); free(list); return BLOOD_DESKTOP_ERR_INVALID_ARG; }
+        free(path);
+        size_t ul = strlen(uri);
+        if (out_len + ul + 2u > cap) {
+            while (out_len + ul + 2u > cap) cap *= 2u;
+            char *nl = realloc(list, cap);
+            if (!nl) { free(uri); free(list); return BLOOD_DESKTOP_ERR_FAILED; }
+            list = nl;
+        }
+        memcpy(list + out_len, uri, ul); out_len += ul;
+        list[out_len++] = '\n';
+        free(uri);
+        any = true;
+        off += seg + 1u;
+    }
+    if (!any) { free(list); return BLOOD_DESKTOP_ERR_INVALID_ARG; }
+    char prog[4096];
+    const char *kind = desktop_clip_program("wl-copy", "xclip", prog);
+    if (!kind) { free(list); return BLOOD_DESKTOP_ERR_UNSUPPORTED; }
+    int32_t rc;
+    if (strcmp(kind, "wl") == 0) {
+        char *argv[] = { prog, (char *)"--type", (char *)"text/uri-list", NULL };
+        rc = desktop_spawn_capture(prog, argv, (const uint8_t *)list, out_len, &(uint8_t *){ 0 }, &(size_t){ 0 }, 1024u);
+    } else {
+        char *argv[] = { prog, (char *)"-selection", (char *)"clipboard", (char *)"-t", (char *)"text/uri-list", (char *)"-i", NULL };
+        rc = desktop_spawn_capture(prog, argv, (const uint8_t *)list, out_len, &(uint8_t *){ 0 }, &(size_t){ 0 }, 1024u);
+    }
+    free(list);
+    return rc == BLOOD_DESKTOP_OK ? BLOOD_DESKTOP_OK : (rc == BLOOD_DESKTOP_ERR_NO_APP ? BLOOD_DESKTOP_ERR_UNSUPPORTED : BLOOD_DESKTOP_ERR_FAILED);
+}
+
+static int32_t desktop_clip_files_read_impl(uint64_t *out_token, uint64_t *out_len) {
+    if (!out_token || !out_len || out_token == out_len) return BLOOD_DESKTOP_ERR_INVALID_ARG;
+    *out_token = 0u; *out_len = 0u;
+    char prog[4096];
+    const char *kind = desktop_clip_program("wl-paste", "xclip", prog);
+    if (!kind) return BLOOD_DESKTOP_ERR_UNSUPPORTED;
+    uint8_t *data = NULL; size_t data_len = 0u;
+    int32_t rc;
+    if (strcmp(kind, "wl") == 0) {
+        char *argv[] = { prog, (char *)"--type", (char *)"text/uri-list", NULL };
+        rc = desktop_spawn_capture(prog, argv, NULL, 0u, &data, &data_len, (size_t)BLOOD_DESKTOP_MAX_RESULT_BYTES);
+    } else {
+        char *argv[] = { prog, (char *)"-selection", (char *)"clipboard", (char *)"-o", (char *)"-t", (char *)"text/uri-list", NULL };
+        rc = desktop_spawn_capture(prog, argv, NULL, 0u, &data, &data_len, (size_t)BLOOD_DESKTOP_MAX_RESULT_BYTES);
+    }
+    if (rc != BLOOD_DESKTOP_OK || !data || data_len == 0u) { free(data); return rc == BLOOD_DESKTOP_OK ? BLOOD_DESKTOP_OK : (rc == BLOOD_DESKTOP_ERR_NO_APP ? BLOOD_DESKTOP_ERR_UNSUPPORTED : BLOOD_DESKTOP_ERR_FAILED); }
+    uint8_t *result = malloc(data_len + 1u);
+    if (!result) { free(data); return BLOOD_DESKTOP_ERR_FAILED; }
+    size_t result_len = 0u;
+    size_t pos = 0u;
+    while (pos < data_len) {
+        size_t eol = pos;
+        while (eol < data_len && data[eol] != '\n') eol++;
+        if (eol > pos && data[pos] != '#') {
+            char *path = NULL;
+            if (desktop_uri_decode_file((const char *)data + pos, eol - pos, &path)) {
+                size_t pl = strlen(path);
+                if (result_len + pl + 1u <= (size_t)BLOOD_DESKTOP_MAX_RESULT_BYTES) {
+                    memcpy(result + result_len, path, pl); result_len += pl;
+                    result[result_len++] = '\0';
+                }
+                free(path);
+            }
+        }
+        pos = eol + 1u;
+    }
+    free(data);
+    if (result_len == 0u) { free(result); return BLOOD_DESKTOP_OK; }
+    bool stored = desktop_slot_store(result, result_len, BLOOD_DESKTOP_MAX_RESULT_BYTES, out_token, out_len);
+    free(result);
+    return stored ? BLOOD_DESKTOP_OK : BLOOD_DESKTOP_ERR_FAILED;
+}
+
+static int32_t desktop_clip_png_write_impl(const uint8_t *png, uint64_t png_len) {
+    if (!png || png_len == 0u || png_len > BLOOD_DESKTOP_MAX_CLIPBOARD_PNG_BYTES) return BLOOD_DESKTOP_ERR_INVALID_ARG;
+    static const uint8_t sig[8] = { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n' };
+    if (png_len < 8u || memcmp(png, sig, 8u) != 0) return BLOOD_DESKTOP_ERR_INVALID_ARG;
+    char prog[4096];
+    const char *kind = desktop_clip_program("wl-copy", "xclip", prog);
+    if (!kind) return BLOOD_DESKTOP_ERR_UNSUPPORTED;
+    uint8_t *dummy = NULL; size_t dummy_len = 0u;
+    int32_t rc;
+    if (strcmp(kind, "wl") == 0) {
+        char *argv[] = { prog, (char *)"--type", (char *)"image/png", NULL };
+        rc = desktop_spawn_capture(prog, argv, png, (size_t)png_len, &dummy, &dummy_len, 1024u);
+    } else {
+        char *argv[] = { prog, (char *)"-selection", (char *)"clipboard", (char *)"-t", (char *)"image/png", (char *)"-i", NULL };
+        rc = desktop_spawn_capture(prog, argv, png, (size_t)png_len, &dummy, &dummy_len, 1024u);
+    }
+    free(dummy);
+    return rc == BLOOD_DESKTOP_OK ? BLOOD_DESKTOP_OK : (rc == BLOOD_DESKTOP_ERR_NO_APP ? BLOOD_DESKTOP_ERR_UNSUPPORTED : BLOOD_DESKTOP_ERR_FAILED);
+}
+
+static int32_t desktop_clip_png_read_impl(uint64_t *out_token, uint64_t *out_len) {
+    if (!out_token || !out_len || out_token == out_len) return BLOOD_DESKTOP_ERR_INVALID_ARG;
+    *out_token = 0u; *out_len = 0u;
+    char prog[4096];
+    const char *kind = desktop_clip_program("wl-paste", "xclip", prog);
+    if (!kind) return BLOOD_DESKTOP_ERR_UNSUPPORTED;
+    uint8_t *data = NULL; size_t data_len = 0u;
+    int32_t rc;
+    if (strcmp(kind, "wl") == 0) {
+        char *argv[] = { prog, (char *)"--type", (char *)"image/png", NULL };
+        rc = desktop_spawn_capture(prog, argv, NULL, 0u, &data, &data_len, (size_t)BLOOD_DESKTOP_MAX_CLIPBOARD_PNG_BYTES);
+    } else {
+        char *argv[] = { prog, (char *)"-selection", (char *)"clipboard", (char *)"-o", (char *)"-t", (char *)"image/png", NULL };
+        rc = desktop_spawn_capture(prog, argv, NULL, 0u, &data, &data_len, (size_t)BLOOD_DESKTOP_MAX_CLIPBOARD_PNG_BYTES);
+    }
+    if (rc != BLOOD_DESKTOP_OK || !data || data_len < 8u) { free(data); return rc == BLOOD_DESKTOP_OK ? BLOOD_DESKTOP_OK : (rc == BLOOD_DESKTOP_ERR_NO_APP ? BLOOD_DESKTOP_ERR_UNSUPPORTED : BLOOD_DESKTOP_ERR_FAILED); }
+    static const uint8_t sig[8] = { 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n' };
+    if (memcmp(data, sig, 8u) != 0) { free(data); return BLOOD_DESKTOP_OK; }
+    bool stored = desktop_slot_store(data, data_len, BLOOD_DESKTOP_MAX_CLIPBOARD_PNG_BYTES, out_token, out_len);
+    free(data);
+    return stored ? BLOOD_DESKTOP_OK : BLOOD_DESKTOP_ERR_FAILED;
+}
+
+static int32_t desktop_file_dialog_capture(char *argv[], uint8_t **out, size_t *out_len, size_t max_out) {
+    char prog[4096];
+    if (!desktop_find_program(argv[0], prog, sizeof prog)) return BLOOD_DESKTOP_ERR_NO_APP;
+    argv[0] = prog;
+    int32_t rc = desktop_spawn_capture(prog, argv, NULL, 0u, out, out_len, max_out);
+    if (rc == BLOOD_DESKTOP_ERR_NO_APP) return BLOOD_DESKTOP_ERR_NO_APP;
+    if (rc != BLOOD_DESKTOP_OK) return BLOOD_DESKTOP_CANCELLED;
+    return BLOOD_DESKTOP_OK;
+}
+
+static int32_t desktop_open_files_impl(
+    const uint8_t *title, uint64_t title_len,
+    const uint8_t *prompt, uint64_t prompt_len,
+    const uint8_t *dir, uint64_t dir_len,
+    const uint8_t *exts_nl, uint64_t exts_nl_len,
+    uint32_t flags, uint64_t *out_token, uint64_t *out_len
+) {
+    (void)prompt; (void)prompt_len; (void)exts_nl; (void)exts_nl_len;
+    if (!out_token || !out_len || out_token == out_len) return BLOOD_DESKTOP_ERR_INVALID_ARG;
+    *out_token = 0u; *out_len = 0u;
+    if ((flags & (BLOOD_DESKTOP_OPEN_FILES | BLOOD_DESKTOP_OPEN_DIRS)) == 0u) return BLOOD_DESKTOP_ERR_INVALID_ARG;
+    char *title_s = NULL, *dir_s = NULL;
+    int32_t rc = desktop_copy_utf8(title, title_len, BLOOD_DESKTOP_MAX_INPUT_BYTES, true, BLOOD_DESKTOP_ERR_INVALID_ARG, &title_s);
+    if (rc != BLOOD_DESKTOP_OK) return rc;
+    rc = desktop_copy_utf8(dir, dir_len, BLOOD_DESKTOP_MAX_INPUT_BYTES, true, BLOOD_DESKTOP_ERR_INVALID_ARG, &dir_s);
+    if (rc != BLOOD_DESKTOP_OK) { free(title_s); return rc; }
+    bool dirs = (flags & BLOOD_DESKTOP_OPEN_DIRS) != 0u && (flags & BLOOD_DESKTOP_OPEN_FILES) == 0u;
+    bool multi = (flags & BLOOD_DESKTOP_OPEN_MULTI) != 0u;
+    char title_arg[8192];
+    snprintf(title_arg, sizeof title_arg, "--title=%s", title_s && title_s[0] ? title_s : "Select");
+    char *argv[16];
+    int ai = 0;
+    const char *prog_name = NULL;
+    char zpath[4096], kpath[4096];
+    bool have_z = desktop_find_program("zenity", zpath, sizeof zpath);
+    bool have_k = desktop_find_program("kdialog", kpath, sizeof kpath);
+    if (have_z) prog_name = "zenity";
+    else if (have_k) prog_name = "kdialog";
+    else { free(title_s); free(dir_s); return BLOOD_DESKTOP_ERR_UNSUPPORTED; }
+    argv[ai++] = (char *)prog_name;
+    char *dir_arg_dup = NULL;
+    if (have_z) {
+        argv[ai++] = (char *)"--file-selection";
+        argv[ai++] = title_arg;
+        if (dir_s && dir_s[0]) {
+            char df[8192]; snprintf(df, sizeof df, "--filename=%s", dir_s);
+            dir_arg_dup = strdup(df); if (dir_arg_dup) argv[ai++] = dir_arg_dup;
+        }
+        if (dirs) argv[ai++] = (char *)"--directory";
+        if (multi) argv[ai++] = (char *)"--multiple";
+        argv[ai++] = (char *)"--separator=\n";
+    } else {
+        argv[ai++] = (char *)"--title"; argv[ai++] = title_s ? title_s : (char *)"Select";
+        argv[ai++] = dirs ? (char *)"--getexistingdirectory" : (char *)"--getopenfilename";
+        argv[ai++] = dir_s && dir_s[0] ? dir_s : (char *)"";
+        if (!dirs && multi) { argv[ai++] = (char *)"--multiple"; argv[ai++] = (char *)"--separate-output"; }
+    }
+    argv[ai] = NULL;
+    uint8_t *data = NULL; size_t data_len = 0u;
+    rc = desktop_file_dialog_capture(argv, &data, &data_len, (size_t)BLOOD_DESKTOP_MAX_RESULT_BYTES);
+    free(dir_arg_dup);
+    free(title_s); free(dir_s);
+    if (rc != BLOOD_DESKTOP_OK) { free(data); return rc; }
+    if (!data || data_len == 0u) { free(data); return BLOOD_DESKTOP_CANCELLED; }
+    uint8_t *nul = malloc(data_len + 1u);
+    if (!nul) { free(data); return BLOOD_DESKTOP_ERR_FAILED; }
+    size_t nul_len = 0u, pos = 0u;
+    bool any = false;
+    while (pos < data_len) {
+        size_t eol = pos;
+        while (eol < data_len && data[eol] != '\n') eol++;
+        size_t end = eol;
+        while (end > pos && (data[end - 1u] == '\r')) end--;
+        if (end > pos && data[pos] == '/') {
+            size_t sl = end - pos;
+            if (nul_len + sl + 1u <= (size_t)BLOOD_DESKTOP_MAX_RESULT_BYTES) {
+                memcpy(nul + nul_len, data + pos, sl);
+                nul_len += sl;
+                nul[nul_len++] = '\0';
+                any = true;
+            }
+        }
+        pos = eol + 1u;
+    }
+    free(data);
+    if (!any) { free(nul); return BLOOD_DESKTOP_CANCELLED; }
+    bool stored = desktop_slot_store(nul, nul_len, BLOOD_DESKTOP_MAX_RESULT_BYTES, out_token, out_len);
+    free(nul);
+    return stored ? BLOOD_DESKTOP_OK : BLOOD_DESKTOP_ERR_FAILED;
+}
+
+static int32_t desktop_save_file_impl(
+    const uint8_t *title, uint64_t title_len,
+    const uint8_t *prompt, uint64_t prompt_len,
+    const uint8_t *dir, uint64_t dir_len,
+    const uint8_t *default_name, uint64_t default_name_len,
+    const uint8_t *exts_nl, uint64_t exts_nl_len,
+    uint64_t *out_token, uint64_t *out_len
+) {
+    (void)prompt; (void)prompt_len; (void)exts_nl; (void)exts_nl_len;
+    if (!out_token || !out_len || out_token == out_len) return BLOOD_DESKTOP_ERR_INVALID_ARG;
+    *out_token = 0u; *out_len = 0u;
+    char *title_s = NULL, *dir_s = NULL, *name_s = NULL;
+    int32_t rc = desktop_copy_utf8(title, title_len, BLOOD_DESKTOP_MAX_INPUT_BYTES, true, BLOOD_DESKTOP_ERR_INVALID_ARG, &title_s);
+    if (rc != BLOOD_DESKTOP_OK) return rc;
+    rc = desktop_copy_utf8(dir, dir_len, BLOOD_DESKTOP_MAX_INPUT_BYTES, true, BLOOD_DESKTOP_ERR_INVALID_ARG, &dir_s);
+    if (rc != BLOOD_DESKTOP_OK) { free(title_s); return rc; }
+    rc = desktop_copy_utf8(default_name, default_name_len, BLOOD_DESKTOP_MAX_INPUT_BYTES, true, BLOOD_DESKTOP_ERR_INVALID_ARG, &name_s);
+    if (rc != BLOOD_DESKTOP_OK) { free(title_s); free(dir_s); return rc; }
+    char full[8192];
+    if (dir_s && dir_s[0]) snprintf(full, sizeof full, "%s/%s", dir_s, name_s && name_s[0] ? name_s : "Untitled");
+    else snprintf(full, sizeof full, "%s", name_s ? name_s : "");
+    char title_arg[8192]; snprintf(title_arg, sizeof title_arg, "--title=%s", title_s && title_s[0] ? title_s : "Save");
+    char file_arg[8300]; snprintf(file_arg, sizeof file_arg, "--filename=%s", full);
+    char zpath[4096], kpath[4096];
+    bool have_z = desktop_find_program("zenity", zpath, sizeof zpath);
+    bool have_k = desktop_find_program("kdialog", kpath, sizeof kpath);
+    if (!have_z && !have_k) { free(title_s); free(dir_s); free(name_s); return BLOOD_DESKTOP_ERR_UNSUPPORTED; }
+    char *argv[16]; int ai = 0;
+    if (have_z) {
+        argv[ai++] = (char *)"zenity";
+        argv[ai++] = (char *)"--file-selection";
+        argv[ai++] = (char *)"--save";
+        argv[ai++] = (char *)"--confirm-overwrite";
+        argv[ai++] = title_arg;
+        argv[ai++] = file_arg;
+    } else {
+        argv[ai++] = (char *)"kdialog";
+        argv[ai++] = (char *)"--title"; argv[ai++] = title_s ? title_s : (char *)"Save";
+        argv[ai++] = (char *)"--getsavefilename";
+        argv[ai++] = full;
+    }
+    argv[ai] = NULL;
+    uint8_t *data = NULL; size_t data_len = 0u;
+    rc = desktop_file_dialog_capture(argv, &data, &data_len, (size_t)BLOOD_DESKTOP_MAX_RESULT_BYTES);
+    free(title_s); free(dir_s); free(name_s);
+    if (rc != BLOOD_DESKTOP_OK) { free(data); return rc; }
+    while (data_len > 0u && (data[data_len - 1u] == '\n' || data[data_len - 1u] == '\r')) data_len--;
+    if (!data || data_len == 0u || data[0] != '/') { free(data); return BLOOD_DESKTOP_CANCELLED; }
+    bool stored = desktop_slot_store(data, data_len, BLOOD_DESKTOP_MAX_RESULT_BYTES, out_token, out_len);
+    free(data);
+    return stored ? BLOOD_DESKTOP_OK : BLOOD_DESKTOP_ERR_FAILED;
+}
+
 int32_t blood_ui_desktop_open_files(
     const uint8_t *title, uint64_t title_len,
     const uint8_t *prompt, uint64_t prompt_len,
@@ -624,14 +1091,7 @@ int32_t blood_ui_desktop_open_files(
     uint64_t *out_token,
     uint64_t *out_len
 ) {
-    (void)title; (void)title_len;
-    (void)prompt; (void)prompt_len;
-    (void)dir; (void)dir_len;
-    (void)exts_nl; (void)exts_nl_len;
-    (void)flags;
-    if (out_token != NULL) *out_token = 0u;
-    if (out_len != NULL) *out_len = 0u;
-    return BLOOD_DESKTOP_ERR_UNSUPPORTED;
+    return desktop_open_files_impl(title, title_len, prompt, prompt_len, dir, dir_len, exts_nl, exts_nl_len, flags, out_token, out_len);
 }
 
 int32_t blood_ui_desktop_save_file(
@@ -643,14 +1103,7 @@ int32_t blood_ui_desktop_save_file(
     uint64_t *out_token,
     uint64_t *out_len
 ) {
-    (void)title; (void)title_len;
-    (void)prompt; (void)prompt_len;
-    (void)dir; (void)dir_len;
-    (void)default_name; (void)default_name_len;
-    (void)exts_nl; (void)exts_nl_len;
-    if (out_token != NULL) *out_token = 0u;
-    if (out_len != NULL) *out_len = 0u;
-    return BLOOD_DESKTOP_ERR_UNSUPPORTED;
+    return desktop_save_file_impl(title, title_len, prompt, prompt_len, dir, dir_len, default_name, default_name_len, exts_nl, exts_nl_len, out_token, out_len);
 }
 
 int32_t blood_ui_desktop_set_dock_badge(uint32_t has_label, const uint8_t *label, uint64_t label_len) {
@@ -817,25 +1270,17 @@ int32_t blood_ui_desktop_poll_notification_click(uint64_t *out_token, uint64_t *
 }
 
 int32_t blood_ui_desktop_clipboard_read_files(uint64_t *out_token, uint64_t *out_len) {
-    if (out_token != NULL) *out_token = 0u;
-    if (out_len != NULL) *out_len = 0u;
-    return BLOOD_DESKTOP_ERR_UNSUPPORTED;
+    return desktop_clip_files_read_impl(out_token, out_len);
 }
 
 int32_t blood_ui_desktop_clipboard_write_files(const uint8_t *paths_nul, uint64_t paths_nul_len) {
-    (void)paths_nul;
-    (void)paths_nul_len;
-    return BLOOD_DESKTOP_ERR_UNSUPPORTED;
+    return desktop_clip_files_write_impl(paths_nul, paths_nul_len);
 }
 
 int32_t blood_ui_desktop_clipboard_read_png(uint64_t *out_token, uint64_t *out_len) {
-    if (out_token != NULL) *out_token = 0u;
-    if (out_len != NULL) *out_len = 0u;
-    return BLOOD_DESKTOP_ERR_UNSUPPORTED;
+    return desktop_clip_png_read_impl(out_token, out_len);
 }
 
 int32_t blood_ui_desktop_clipboard_write_png(const uint8_t *png, uint64_t png_len) {
-    (void)png;
-    (void)png_len;
-    return BLOOD_DESKTOP_ERR_UNSUPPORTED;
+    return desktop_clip_png_write_impl(png, png_len);
 }

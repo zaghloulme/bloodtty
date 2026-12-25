@@ -390,7 +390,7 @@ priv fn bt_fmt_cli_named_colors(with_ansi: bool) -> str {
 
 priv fn bt_explain_option_text(name: str) -> Option<str> needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
     match name {
-        "theme" => .Some("The color theme to use. Supports the built-in themes, Ghostty theme files found in\n~/.config/ghostty/themes and the Ghostty resources themes directory, and\nlight:NAME,dark:NAME pairs for appearance-aware selection."),
+        "theme" => .Some("The color theme to use. Supports built-in themes, custom theme files in\n~/.config/bloodtty/themes, and light:NAME,dark:NAME pairs for appearance-aware\nselection."),
         "font-family" | "font_family" => .Some("The primary monospace font family. Leave empty to use the system monospace font."),
         "font-size" | "font_size" => .Some("Font size in points. Values are clamped to 6.0..72.0."),
         "line-height" | "line_height" => .Some("Line height multiplier applied to the measured cell height (0.8..2.5)."),
@@ -461,7 +461,7 @@ priv fn bt_cli_action_help(cmd: BtCliCmd) -> str {
     match cmd {
         .Version => "The version command displays version and build information.\n",
         .Help => dm_help_text(),
-        .ListThemes => "The list-themes command lists built-in and Ghostty-compatible themes.\n\nFlags:\n  --path                 Append the absolute theme file path\n  --plain                Force a plain listing\n  --color=dark|light|all Filter themes by color scheme\n",
+        .ListThemes => "The list-themes command lists built-in and custom themes.\n\nFlags:\n  --path                 Append the absolute theme file path\n  --plain                Force a plain listing\n  --color=dark|light|all Filter themes by color scheme\n",
         .ListKeybinds => "The list-keybinds command lists the effective keybindings.\n\nFlags:\n  --default              Use default keybindings\n  --docs                 Include action documentation\n  --plain                Force plain output\n",
         .ListActions => "The list-actions command lists all keybind actions.\n\nFlags:\n  --docs                 Include action documentation\n",
         .ListColors => "The list-colors command lists the named CSS/X11 RGB colors.\n\nFlags:\n  --plain                Forces plain output\n  --theme <name>         Show a theme's colors instead\n  --ansi                 Include ANSI color swatches\n",

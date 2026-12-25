@@ -66,8 +66,8 @@ DB_DIR="${BLOODTTY_DB:-$OUT_DIR/build-linux/db}"
 if [[ ! -d "$DB_DIR" ]]; then
   (cd "$REPO_ROOT" && "$BLOOD_BIN" --db "$DB_DIR" load --stage-only .)
 fi
-(cd "$REPO_ROOT" && "$BLOOD_BIN" --db "$DB_DIR" build --opt=z --lto=full --strip-blame bloodtty.cli.main -o "$STAGE/libexec/bloodtty")
-(cd "$REPO_ROOT" && "$BLOOD_BIN" --db "$DB_DIR" build --opt=z --lto=full --strip-blame bloodtty.main -o "$STAGE/libexec/bloodtty-gui")
+(cd "$REPO_ROOT" && "$BLOOD_BIN" --db "$DB_DIR" build --opt=3 --lto=full --strip-blame bloodtty.cli.main -o "$STAGE/libexec/bloodtty")
+(cd "$REPO_ROOT" && "$BLOOD_BIN" --db "$DB_DIR" build --opt=3 --lto=full --strip-blame bloodtty.main -o "$STAGE/libexec/bloodtty-gui")
 chmod 0755 "$STAGE/libexec/bloodtty" "$STAGE/libexec/bloodtty-gui"
 
 cp -f "$REPO_ROOT/assets/ghostty_docs.z" "$STAGE/ghostty_docs.z"

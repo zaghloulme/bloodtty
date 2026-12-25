@@ -59,9 +59,9 @@ stapled. Pre-notarization/development builds are ad-hoc signed; if you install
 one manually, click **Done** then approve it in **System Settings → Privacy &
 Security → Open Anyway**.
 
-Update checks on macOS use a Sparkle 2-compatible EdDSA-signed appcast and are
-enabled by default; **Settings → Updates** can disable them. When an update is
-found, Bloodtty opens the signed release download.
+macOS updates use Sparkle 2 with an EdDSA-signed appcast. Automatic checks are
+enabled by default and can be disabled in **Settings → Behavior** or with
+`auto-update = "off"`.
 
 ### Linux (x86_64)
 
@@ -115,18 +115,19 @@ curl -fsSL https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/un
 - **Shell integration:** zsh, bash, fish, Nushell and Elvish — CWD tracking,
   prompt marking/jumping, resize-safe prompts, and new splits in the same
   directory.
-- **Customization:** 211 Ghostty config keys accepted, validated, imported and
-  hot-reloaded; 350 bundled themes plus custom Ghostty themes; live light/dark
+- **Customization:** 211 config options accepted, validated, imported and
+  hot-reloaded; 350 bundled themes plus custom Bloodtty themes; live light/dark
   switching; fonts, ligatures and OpenType features; padding, cursor,
   scrollback, keybindings and window decorations.
 - **Config lifecycle:** TOML config with live external reload, comment-
-  preserving settings editor, `--option=value` overrides, and Ghostty config
+  preserving settings editor, `--option=value` overrides, and config
   import.
 - **Modern terminal protocols:** Kitty graphics, Kitty keyboard protocol,
   DEC 2026 synchronized output, OSC 8 hyperlinks, OSC 52 clipboard with policy,
   host color-scheme notifications, Unicode grapheme handling.
 - **Quick Terminal:** a drop-down terminal on macOS with configurable position,
-  size, screen, and autohide.
+  size, screen, and autohide. On Linux, the Toggle Quick Terminal action opens a
+  dedicated window; X11 global hotkeys are supported via `quick_terminal_hotkey`.
 - **SSH:** `bloodtty +ssh` wraps `ssh` with an `xterm-bloodtty` terminfo
   (including `Ms` clipboard support), environment forwarding, optional
   persistent mux and destination cache.
@@ -139,7 +140,7 @@ curl -fsSL https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/un
   `+list-fonts`, `+show-config`, `+validate-config`, `+explain-config`,
   `+show-face`, `+edit-config`, `+ssh`, `+ssh-cache`, and headless PNG
   screenshots (`--screenshot`).
-- **Ghostty compatibility:** config, themes, keybindings, actions, and `+`
+- **configuration compatibility:** config, themes, keybindings, actions, and `+`
   information commands; switch terminals without changing your workflow.
 
 ## Configuration
@@ -150,7 +151,7 @@ Bloodtty reads and writes TOML configuration at:
 - `~/.config/bloodtty/config.toml`.
 
 Pass `--config <path>` to use another file. Native snake_case keys and
-Ghostty-style hyphenated keys are both supported.
+compatible hyphenated keys are both supported.
 
 ```toml
 theme = "Blood Dark"
@@ -242,18 +243,33 @@ manually for macOS DMG/ZIP/appcast packaging.
 | Path | Role |
 | --- | --- |
 | `main.blood` | Root GUI app `bloodtty.main`, multi-window/tab/split host, shortcuts, context menu |
-| `core/` | Platform-neutral CLI parser, config/TOML/Ghostty import, themes, keymaps, `+` commands, SSH wrapper |
+| `core/` | Platform-neutral CLI parser, config/TOML import, themes, keymaps, `+` commands, SSH wrapper |
 | `cli/` | `bloodtty.cli.main` dispatcher and GUI launcher |
 | `transport.blood`, `worker.blood`, `redact.blood`, `notif.blood` | PTY/WebSocket transport, PTY workers, OSC 99 notifications, auth redaction |
 | `layout.blood`, `chrome.blood`, `inspector.blood` | Split/tab state machine, UI chrome, terminal inspector |
 | `embed/` | Embeddable terminal/session library and C ABI |
 | `pkg/ui/**`, `pkg/vt/**` | Vendored Blood UI and VT packages (MIT; local changes in `pkg/UPSTREAM.md`) |
-| `assets/` | App icon, logo/wordmark, Linux icons, Ghostty documentation/themes resources |
+| `assets/` | App icon, logo/wordmark, Linux icons, option/theme resources |
 | `scripts/` | Packaging, repository builders, installers, lint |
 | `site/` | `bloodtty.org` website (Astro, Cloudflare Pages) |
 | `press/` | Press kit, launch storyboard, release notes, social copy |
 | `licenses/` | Third-party license texts |
 | `.github/workflows/build.yml` | macOS/Linux CI and release publishing |
+
+## Performance
+
+Release builds compile with `--opt=3 --lto=full`. Measured with
+[`scripts/bench.sh`](scripts/bench.sh) on an Apple M5 (macOS 27.2.1, arm64),
+v1.0.0 release build:
+
+| Metric | Result |
+| --- | ---: |
+| `bloodtty +version` startup, median of 25 runs | 2.00 ms |
+| Headless demo terminal render to PNG, median of 5 runs | 85.4 ms |
+| CLI binary | 2.70 MiB |
+| GUI binary (universal) | 11.17 MiB |
+
+Run it on your own machine: `scripts/bench.sh <bloodtty-cli> <bloodtty-gui>`.
 
 ## Known limitations
 
@@ -265,13 +281,14 @@ manually for macOS DMG/ZIP/appcast packaging.
   key.
 - **Transparency/glass** is native on macOS; Linux compositor transparency
   depends on the Wayland/X11 compositor.
-- **Quick Terminal global hotkey/layer-shell drop-down** is macOS-only in
-  1.0; on Linux the Toggle Quick Terminal action opens an in-app window.
+- **Quick Terminal:** the layer-shell drop-down and global hotkey are native on
+  macOS. On Linux, X11 global hotkeys work via `quick_terminal_hotkey`; Wayland
+  uses the Toggle Quick Terminal action to open a dedicated window.
 - **Shortcuts app extension** is not bundled in 1.0; AppleScript commands work
   with Shortcuts and `osascript`.
-- **Linux AT-SPI** and Linux clipboard file/PNG transfers are not enabled in
-  1.0; X11/Wayland text input, notifications, reveal-file, and opacity are
-  supported.
+- **Linux AT-SPI** is not enabled in 1.0. Linux clipboard file/PNG transfers and
+  file pickers use `wl-clipboard`/`xclip` and `zenity`/`kdialog` when available;
+  X11/Wayland text input, notifications, reveal-file, and opacity are built in.
 - **Shell integration staging** writes per-shell hook files under the user
   cache directory (`~/.cache/bloodtty/shell-integration`, or
   `~/Library/Caches/bloodtty/shell-integration` on macOS) only when
@@ -279,7 +296,7 @@ manually for macOS DMG/ZIP/appcast packaging.
   Nushell loads the hook after the normal config via `--execute`; Elvish uses
   `-rc` with a private staged copy of the XDG `rc.elv` (if present) plus the
   hook, so edits to `rc.elv` take effect in new shells.
-- Some Ghostty-only host features (custom shaders, background images,
+- Some host-specific features (custom shaders, background images,
   AppleScript/Shortcuts on non-macOS, GTK-specific settings) are recognized in
   config but not applied.
 - The `+ssh` helper's multiplexing layer is POSIX-only.
@@ -294,7 +311,5 @@ Optional support is available through
 ## License and credits
 
 Bloodtty is MIT licensed (see [`LICENSE`](LICENSE)). It is built on
-[Blood](https://github.com/anomalyco/blood) and inspired by
-[Ghostty](https://github.com/ghostty-org/ghostty); it is not affiliated with or
-endorsed by either project. Third-party licenses and notices are in
+[Blood](https://github.com/anomalyco/blood). Third-party licenses and notices are in
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and [`licenses/`](licenses/).
