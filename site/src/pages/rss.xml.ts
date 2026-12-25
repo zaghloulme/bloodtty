@@ -11,7 +11,7 @@ export const GET: APIRoute = () => {
       .map((s) => `## ${s.title}\n\n${s.items.map((i) => `- ${i.replace(/<[^>]+>/g, '')}`).join('\n')}`)
       .join('\n\n');
     const link = `${SITE.url}/releases/#v${release.version.replace(/\./g, '-')}`;
-    const pubDate = release.version === '1.0.0' ? 'Thu, 24 Dec 2026 12:00:00 +0000' : 'Thu, 24 Dec 2026 16:41:16 +0000';
+    const pubDate = release.version === '1.0.1' ? 'Fri, 25 Dec 2026 18:00:00 +0000' : release.version === '1.0.0' ? 'Fri, 25 Dec 2026 12:00:00 +0000' : 'Thu, 24 Dec 2026 16:41:16 +0000';
     return `    <item>\n      <title>${esc(`Bloodtty ${release.version} — ${release.label}`)}</title>\n      <link>${link}</link>\n      <guid isPermaLink="false">bloodtty-${release.tag}</guid>\n      <pubDate>${pubDate}</pubDate>\n      <description>${esc(release.summary)}</description>\n      <content:encoded><![CDATA[<p>${esc(release.summary)}</p><pre>${esc(body)}</pre>]]></content:encoded>\n    </item>`;
   }).join('\n');
 

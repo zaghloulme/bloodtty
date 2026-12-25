@@ -1,7 +1,7 @@
 namespace bloodtty
 
-pub const VERSION_TRIPLE: str = "1.0.0"
-pub const VERSION: str = "bloodtty 1.0.0"
+pub const VERSION_TRIPLE: str = "1.0.1"
+pub const VERSION: str = "bloodtty 1.0.1"
 
 priv const dm_DEFAULT_COLS: u64 = 100u64
 priv const dm_DEFAULT_ROWS: u64 = 30u64

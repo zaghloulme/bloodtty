@@ -15,9 +15,9 @@ export const SITE = {
   uninstallScript: 'https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/uninstall.sh',
   bloodUrl: 'https://github.com/anomalyco/blood',
   bloodttyUrl: 'https://github.com/bloodtty-org/bloodtty',
-  version: '1.0.0',
-  currentRelease: '1.0.0',
-  releaseDate: '2026-12-24',
+  version: '1.0.1',
+  currentRelease: '1.0.1',
+  releaseDate: '2026-12-25',
   license: 'MIT',
 } as const;
 
@@ -111,7 +111,7 @@ export const DOCS_NAV: DocSection[] = [
       {
         title: 'Release Notes',
         href: '/docs/install/release-notes/',
-        description: 'What is new in Bloodtty 1.0.0 and the initial 0.1.0 release.',
+        description: 'What is new in Bloodtty 1.0.1, 1.0.0 and the initial 0.1.0 release.',
       },
     ],
   },
@@ -255,11 +255,39 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
-    version: '1.0.0',
-    tag: 'v1.0.0',
+    version: '1.0.1',
+    tag: 'v1.0.1',
     label: 'Current release',
     status: 'released',
-    date: 'v1.0.0 · current',
+    date: 'v1.0.1 · current',
+    summary:
+      'Bloodtty 1.0.1 fixes Linux UI responsiveness by removing blocking desktop theme probes, prefers high-performance Vulkan adapters, and adds a clear software-Vulkan warning. Mac builds are signed, notarized and use Sparkle 2 automatic updates.',
+    sections: [
+      {
+        title: 'Linux performance',
+        items: [
+          'Removed periodic <code>gsettings</code>/<code>gdbus</code> theme polling that spawned subprocesses on the UI thread; Linux now reads GTK settings directly.',
+          'Vulkan adapter selection prefers high-performance adapters and warns when only a CPU/software Vulkan device (lavapipe/llvmpipe) is available.',
+          'Set <code>BLOODTTY_GPU_INFO=1</code> to log the selected Vulkan adapter, and <code>BLOODTTY_SYSTEM_APPEARANCE=dark|light</code> to set system appearance without probing.',
+        ],
+      },
+      {
+        title: 'Release and packaging',
+        items: [
+          'Release builds compile with <code>--opt=3 --lto=full</code> on macOS and Linux.',
+          'macOS: Developer ID signed, hardened-runtime, notarized, stapled DMG/ZIP with Sparkle 2 automatic updates and a Homebrew cask.',
+          'Linux: persistent top bar, X11 global Quick Terminal hotkey, clipboard file/PNG transfer and native file dialogs.',
+        ],
+      },
+    ],
+    links: [{ label: 'Download v1.0.1', href: '/download/' }],
+  },
+  {
+    version: '1.0.0',
+    tag: 'v1.0.0',
+    label: '1.0 launch',
+    status: 'released',
+    date: 'v1.0.0',
     summary:
       'Bloodtty 1.0: Bloodtty-class terminal behavior with native macOS and Linux apps, 350 bundled themes, a full 1.0 distribution, and a documented embedding surface.',
     sections: [
@@ -337,7 +365,7 @@ export const MARKETING_PAGES = [
   { title: 'Features', href: '/features/', description: 'Everything inside Bloodtty: native rendering, splits, themes, protocols and SSH.' },
   { title: 'Themes Gallery', href: '/themes/', description: 'Preview every built-in Bloodtty color theme with real palettes.' },
   { title: 'Roadmap', href: '/roadmap/', description: 'What ships in Bloodtty 1.0 and what comes next.' },
-  { title: 'Releases & Changelog', href: '/releases/', description: 'Bloodtty release notes for v1.0.0 and v0.1.0.' },
+  { title: 'Releases & Changelog', href: '/releases/', description: 'Bloodtty release notes for v1.0.1, v1.0.0 and v0.1.0.' },
   { title: 'Press Kit', href: '/press/', description: 'Logos, screenshots, colors, boilerplate and brand guidelines.' },
   { title: 'Privacy', href: '/privacy/', description: 'No telemetry, no analytics, no cloud.' },
   { title: 'Code Signing', href: '/code-signing/', description: 'How Bloodtty release artifacts are signed and verified.' },

@@ -215,7 +215,7 @@ scripts/lint.sh
 
 ```sh
 scripts/package-mac.sh --arch universal --out target/release/mac
-scripts/package-mac-release.sh --version 1.0.0 --out target/release
+scripts/package-mac-release.sh --version 1.0.1 --out target/release
 ```
 
 **Linux x86_64** (Clang 19+, Wayland/XCB/xkbcommon/FreeType/HarfBuzz/
@@ -223,7 +223,7 @@ Fontconfig dev packages, Vulkan driver, wgpu-native v29 headers and library in
 `/usr/local` or `WGPU_NATIVE_LIB`):
 
 ```sh
-scripts/package-linux.sh --version 1.0.0 --out target/release
+scripts/package-linux.sh --version 1.0.1 --out target/release
 ```
 
 The release workflow builds signed apt/RPM/Flatpak repositories, AppImage,
@@ -232,7 +232,7 @@ and [`CODE_SIGNING.md`](CODE_SIGNING.md).
 
 ### Cutting a release
 
-Push a tag such as `v1.0.0`. The `release` workflow builds and smoke-tests Linux,
+Push a tag such as `v1.0.1`. The `release` workflow builds and smoke-tests Linux,
 signs the apt/RPM/Flatpak repositories, builds the AppImage, deploys the
 repository trees to Cloudflare Pages, and publishes archives, checksums and
 repository metadata to GitHub Releases. The `macos` workflow is dispatched

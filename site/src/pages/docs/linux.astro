@@ -24,7 +24,9 @@ vulkaninfo --summary`;
 const env = `# Environment variables understood by packaged Linux builds
 BLOODTTY_RESOURCES_DIR=/path/to/resources   # themes, docs, icons
 WGPU_NATIVE_LIB=/path/to/libwgpu_native.so  # when building from source
-BLOODTTY_PREFIX=$HOME/.local                # custom prefix for installers`;
+BLOODTTY_PREFIX=$HOME/.local                # custom prefix for installers
+BLOODTTY_GPU_INFO=1                         # print selected Vulkan adapter
+BLOODTTY_SYSTEM_APPEARANCE=dark             # dark or light; skip GTK theme file lookup`;
 ---
 
 <DocsLayout title="Linux: Wayland & X11" description="Bloodtty on Linux uses Wayland or X11 with wgpu/Vulkan, FreeType, HarfBuzz and Fontconfig. Requirements, compositor notes, packages and troubleshooting." section="Linux" toc={toc} editPath="/docs/linux.astro">
@@ -58,6 +60,7 @@ BLOODTTY_PREFIX=$HOME/.local                # custom prefix for installers`;
         <tr><td>Transparency/blur</td><td>Depends on the compositor; background opacity works where compositor transparency is supported. Native vibrancy/glass blur is macOS-only.</td></tr>
         <tr><td>Clipboard</td><td>Wayland clipboard + primary selection supported; OSC 52 policies apply.</td></tr>
         <tr><td>Text input</td><td>X11/Wayland text input is supported; compose/IME behavior depends on the desktop environment.</td></tr>
+        <tr><td>GPU</td><td>Hardware Vulkan is strongly recommended. CPU Vulkan (lavapipe/llvmpipe) works but is much slower; Bloodtty logs a warning when it falls back to a software adapter.</td></tr>
       </tbody>
     </table>
   </div>
@@ -102,6 +105,7 @@ BLOODTTY_PREFIX=$HOME/.local                # custom prefix for installers`;
   <ul>
     <li>Install a Vulkan driver (<code>mesa-vulkan-drivers</code>) and confirm <code>vulkaninfo --summary</code> lists a device.</li>
     <li>On minimal or headless systems, lavapipe (CPU Vulkan) can be used; install the Mesa Vulkan drivers package.</li>
+    <li><strong>Sluggish rendering / high CPU:</strong> Bloodtty warns on stderr if it selected a software Vulkan adapter. Run <code>BLOODTTY_GPU_INFO=1 bloodtty-gui</code> and check <code>vulkaninfo --summary</code> for a hardware GPU; if only llvmpipe/lavapipe is listed, install your GPU's Vulkan driver.</li>
     <li>If you built from source, ensure wgpu-native v29 is discoverable via <code>WGPU_NATIVE_LIB</code> or installed under <code>/usr/local</code>.</li>
   </ul>
   <h3>Missing shared libraries</h3>

@@ -500,6 +500,7 @@ UiGpu *ui_gpu_create(const UiSurface *surf, uint32_t width_pt, uint32_t height_p
     WGPURequestAdapterOptions aopts = WGPU_REQUEST_ADAPTER_OPTIONS_INIT;
     aopts.backendType = WGPUBackendType_Vulkan;
     aopts.compatibleSurface = g->surface;
+    aopts.powerPreference = WGPUPowerPreference_HighPerformance;
     AdapterWait *aw = calloc(1, sizeof(*aw));
     if (!aw) { ui_gpu_destroy(g); return NULL; }
     atomic_init(&aw->refs, 2u);
@@ -522,6 +523,23 @@ UiGpu *ui_gpu_create(const UiSurface *surf, uint32_t width_pt, uint32_t height_p
     }
     adapter_wait_release(aw);
     if (!g->adapter) { ui_gpu_destroy(g); return NULL; }
+
+    WGPUAdapterInfo ainfo = WGPU_ADAPTER_INFO_INIT;
+    if (wgpuAdapterGetInfo(g->adapter, &ainfo) == WGPUStatus_Success) {
+        const char *log_gpu = getenv("BLOODTTY_GPU_INFO");
+        if (ainfo.adapterType == WGPUAdapterType_CPU) {
+            fprintf(stderr, "ui wgpu: warning: using software Vulkan adapter (%.*s %.*s); install a GPU Vulkan driver for hardware acceleration\n",
+                (int)ainfo.vendor.length, ainfo.vendor.data ? ainfo.vendor.data : "",
+                (int)ainfo.device.length, ainfo.device.data ? ainfo.device.data : "");
+        } else if (log_gpu && log_gpu[0]) {
+            const char *kind = ainfo.adapterType == WGPUAdapterType_DiscreteGPU ? "discrete" :
+                (ainfo.adapterType == WGPUAdapterType_IntegratedGPU ? "integrated" : "unknown");
+            fprintf(stderr, "ui wgpu: %s Vulkan adapter (%.*s %.*s)\n", kind,
+                (int)ainfo.vendor.length, ainfo.vendor.data ? ainfo.vendor.data : "",
+                (int)ainfo.device.length, ainfo.device.data ? ainfo.device.data : "");
+        }
+        wgpuAdapterInfoFreeMembers(ainfo);
+    }
 
     WGPUDeviceDescriptor ddesc = WGPU_DEVICE_DESCRIPTOR_INIT;
     ddesc.uncapturedErrorCallbackInfo.callback = on_error;

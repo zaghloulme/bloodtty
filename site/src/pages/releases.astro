@@ -4,13 +4,13 @@ import Icon from '../components/Icon.astro';
 import { RELEASES, SITE } from '../data/site';
 ---
 
-<BaseLayout title="Releases & Changelog" description="Bloodtty releases and changelog: Bloodtty 1.0.0 launch notes and the initial 0.1.0 public release." type="article">
+<BaseLayout title="Releases & Changelog" description="Bloodtty releases and changelog: Bloodtty 1.0.1, 1.0.0 and the initial 0.1.0 public release." type="article">
   <section class="page-hero">
     <div class="wrap">
       <div style="max-width:820px;">
         <p class="eyebrow">Releases &amp; changelog</p>
         <h1>What's new in <span class="serif">Bloodtty.</span></h1>
-        <p class="lead">Release notes for Bloodtty 1.0.0 and the initial 0.1.0 public release. Every tagged build is published with <code>SHA256SUMS.txt</code> on GitHub Releases.</p>
+        <p class="lead">Release notes for Bloodtty 1.0.1, 1.0.0 and the initial 0.1.0 public release. Every tagged build is published with <code>SHA256SUMS.txt</code> on GitHub Releases.</p>
         <div class="hero-ctas">
           <a href={SITE.releases} class="btn btn-primary" target="_blank" rel="noopener noreferrer"><Icon name="arrow-up-right" size={16} /> GitHub Releases</a>
           <a href="/rss.xml" class="btn btn-secondary"><Icon name="rss" size={16} /> RSS feed</a>
@@ -24,10 +24,10 @@ import { RELEASES, SITE } from '../data/site';
     <div class="wrap-narrow">
       <div class="timeline">
         {RELEASES.map((release) => (
-          <article class:list={['release-card', 'reveal', { current: release.version === '1.0.0' }]} id={`v${release.version.replace(/\./g, '-')}`}>
+          <article class:list={['release-card', 'reveal', { current: release.version === SITE.version }]} id={`v${release.version.replace(/\./g, '-')}`}>
             <div class="release-head">
               <span class="release-version">v{release.version}</span>
-              <span class:list={['badge', release.version === '1.0.0' ? 'badge-accent' : 'badge-green']}>{release.label}</span>
+              <span class:list={['badge', release.version === SITE.version ? 'badge-accent' : 'badge-green']}>{release.label}</span>
               <span class="release-date">{release.date}</span>
             </div>
             <p>{release.summary}</p>
@@ -58,7 +58,7 @@ import { RELEASES, SITE } from '../data/site';
       <div class="info-card" style="margin-top:28px;">
         <span class="info-icon"><Icon name="info" size={17} /></span>
         <h3>About versioning</h3>
-        <p>Bloodtty follows semantic versioning: <code>MAJOR.MINOR.PATCH</code>. v1.0.0 is the current release; v0.1.0 was the first public build. Release artifacts are produced only by public CI from tagged commits, with macOS Developer ID signing and notarization and Linux GPG-signed repositories part of the v1.0 distribution. See <a href="/code-signing/" style="color:var(--accent-bright);text-decoration:underline;text-underline-offset:3px;">code signing</a> and <a href="/docs/install/release-notes/">docs release notes</a>.</p>
+        <p>Bloodtty follows semantic versioning: <code>MAJOR.MINOR.PATCH</code>. v{SITE.version} is the current release; v0.1.0 was the first public build. Release artifacts are produced only by public CI from tagged commits, with macOS Developer ID signing and notarization and Linux GPG-signed repositories part of the v1.0 distribution. See <a href="/code-signing/" style="color:var(--accent-bright);text-decoration:underline;text-underline-offset:3px;">code signing</a> and <a href="/docs/install/release-notes/">docs release notes</a>.</p>
       </div>
     </div>
   </section>
