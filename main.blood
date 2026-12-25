@@ -38,7 +38,6 @@ priv shareable extern service BtLaunchSys {
 }
 
 priv shareable extern service BtLinuxSys {
-    @target(os = "linux")
     fn software_renderer(host: u64) -> u64 = "blood_ui_linux_software_renderer"
 }
 

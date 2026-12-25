@@ -16,7 +16,12 @@ int bt_quit_requested(void) {
     return bt_quit_flag != 0 ? 1 : 0;
 }
 
-#if !defined(__APPLE__)
+#if defined(__APPLE__)
+uint64_t blood_ui_linux_software_renderer(uint64_t host) {
+    (void)host;
+    return 0;
+}
+#else
 int32_t bt_mac_check_for_updates(void) {
     return -1;
 }
