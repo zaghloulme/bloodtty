@@ -217,7 +217,13 @@ fi
 
 [[ -f "$OUT_DIR/summary" ]] || die "Flatpak repo is missing summary"
 [[ -s "$OUT_DIR/summary.sig" ]] || die "Flatpak repo summary is not signed (summary.sig missing)"
-gpg --batch --verify "$OUT_DIR/summary.sig" "$OUT_DIR/summary" >/dev/null 2>&1 || die "Flatpak repo summary signature verification failed"
+if ! gpg --batch --homedir="$GNUPGHOME" --verify "$OUT_DIR/summary.sig" "$OUT_DIR/summary" >"$WORK/flatpak-verify.out" 2>"$WORK/flatpak-verify.err"; then
+  cat "$WORK/flatpak-verify.out" >&2 || true
+  cat "$WORK/flatpak-verify.err" >&2 || true
+  gpg --batch --homedir="$GNUPGHOME" --list-keys >&2 || true
+  ls -l "$OUT_DIR/summary" "$OUT_DIR/summary.sig" >&2 || true
+  die "Flatpak repo summary signature verification failed"
+fi
 
 gpg --batch --armor --export "$SIGN_ID" > "$OUT_DIR/bloodtty-flatpak.asc" || die "failed to export Flatpak GPG key"
 gpg --batch --export "$SIGN_ID" > "$OUT_DIR/bloodtty-flatpak.gpg" || die "failed to export Flatpak GPG key"
