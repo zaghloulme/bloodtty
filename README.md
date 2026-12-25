@@ -41,7 +41,7 @@ Gatekeeper warning):
 curl -fsSL https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/install.sh | bash
 ```
 
-**Homebrew cask** (published for notarized releases):
+**Homebrew cask:**
 
 ```sh
 brew install --cask zaghloulme/tap/bloodtty
@@ -49,14 +49,14 @@ brew install --cask zaghloulme/tap/bloodtty
 
 Homebrew 7 removed `--no-quarantine` and disables unsigned casks that fail
 Gatekeeper checks, so a Homebrew tap (`zaghloulme/homebrew-tap`) is published
-only for notarized releases. Use the install script or direct download until
-then. See [`packaging/README.md`](packaging/README.md) for the macOS release,
-notarization, Sparkle appcast/update-check, and cask flow.
+only for notarized releases. See [`packaging/README.md`](packaging/README.md)
+for the macOS release, notarization, Sparkle appcast/update-check, and cask
+flow.
 
 **Manual download:** `Bloodtty-<version>-macos-universal.dmg` or `.zip`.
 Official macOS builds are Developer ID signed, hardened-runtime, notarized and
-stapled. Pre-notarization/development builds are ad-hoc signed; if you install
-one manually, click **Done** then approve it in **System Settings → Privacy &
+stapled. Local development builds are ad-hoc signed; if you install one
+manually, click **Done** then approve it in **System Settings → Privacy &
 Security → Open Anyway**.
 
 macOS updates use Sparkle 2 with an EdDSA-signed appcast. Automatic checks are
@@ -276,7 +276,7 @@ Run it on your own machine: `scripts/bench.sh <bloodtty-cli> <bloodtty-gui>`.
 - **Platforms:** Bloodtty 1.0 officially supports macOS 15+ and Linux x86_64.
   Windows is not supported.
 - **Signing:** Official macOS releases use Developer ID signing and
-  notarization; pre-notarization builds are ad-hoc signed and need the standard
+  notarization; local development builds are ad-hoc signed and need the standard
   Open Anyway approval. Linux packages are signed with the Bloodtty archive GPG
   key.
 - **Transparency/glass** is native on macOS; Linux compositor transparency

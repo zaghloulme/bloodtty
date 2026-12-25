@@ -40,17 +40,17 @@ shasum -a 256 -c SHA256SUMS.txt`;
 
 <DocsLayout title="Binaries & Packages" description="Install Bloodtty on macOS 15+ and Linux x86_64 using official binaries, install scripts, package managers, or the signed v1.0 distribution channels." section="Install" toc={toc} editPath="/docs/install/index.astro">
   <Callout type="note" title="v1.0 distribution">
-    <p>Bloodtty <strong>1.0.0</strong> is the current release. The install script, DMG/zip, Homebrew cask (once notarized), AppImage, signed apt/RPM/Flatpak repositories (once signing credentials are configured), and AUR packages are part of the v1.0 distribution. Release archives and <code>SHA256SUMS.txt</code> are published on <a href={SITE.releases} target="_blank" rel="noopener noreferrer">GitHub Releases</a>.</p>
+    <p>Bloodtty <strong>1.0.0</strong> is the current release. The install script, DMG/zip, Homebrew cask, AppImage, signed apt/RPM/Flatpak repositories, and AUR packages are part of the v1.0 distribution. Release archives and <code>SHA256SUMS.txt</code> are published on <a href={SITE.releases} target="_blank" rel="noopener noreferrer">GitHub Releases</a>.</p>
   </Callout>
 
   <h2 id="macos">macOS</h2>
-  <p>Bloodtty for macOS is a <strong>universal binary</strong> for Apple Silicon and Intel, requiring <strong>macOS 15 or later</strong>. Official v1.0 builds are Developer ID signed, built with the hardened runtime, notarized with Apple <code>notarytool</code> and stapled before publication. Pre-notarization or development builds are ad-hoc signed.</p>
+  <p>Bloodtty for macOS is a <strong>universal binary</strong> for Apple Silicon and Intel, requiring <strong>macOS 15 or later</strong>. Official v1.0 builds are Developer ID signed, built with the hardened runtime, notarized with Apple <code>notarytool</code> and stapled before publication. Local development builds are ad-hoc signed.</p>
 
   <CodeBlock title="Install script (recommended)" lang="sh" code={INSTALL_CMD} />
   <p>The script verifies SHA-256, installs <code>Bloodtty.app</code>, installs the <code>bloodtty</code> launcher and avoids the Gatekeeper browser-quarantine prompt. You can review it before running: <a href={`${SITE.github}/blob/main/scripts/install.sh`} target="_blank" rel="noopener noreferrer">scripts/install.sh</a>.</p>
 
   <h3 id="homebrew">Homebrew cask</h3>
-  <p>The Homebrew cask belongs to the v1.0 distribution and is published once notarized builds are available. Homebrew 7 disables unsigned casks that fail Gatekeeper checks.</p>
+  <p>The Homebrew cask is published for the notarized v1.0 build. Homebrew 7 disables unsigned casks that fail Gatekeeper checks.</p>
   <CodeBlock title="Homebrew cask (v1.0 distribution)" lang="sh" code={BREW_CMD} />
 
   <h3 id="manual-macos">DMG and zip</h3>
@@ -59,10 +59,10 @@ shasum -a 256 -c SHA256SUMS.txt`;
     <li><a href={DMG_URL} target="_blank" rel="noopener noreferrer">Bloodtty-{SITE.version}-macos-universal.dmg</a> — open, drag Bloodtty to Applications.</li>
     <li><a href={ZIP_URL} target="_blank" rel="noopener noreferrer">Bloodtty-{SITE.version}-macos-universal.zip</a> — unzip and move <code>Bloodtty.app</code> to Applications.</li>
   </ul>
-  <Callout type="warn" title="If a pre-notarization build is blocked">
-    <p>Click <strong>Done</strong> (not Move to Trash), then open <strong>System Settings → Privacy &amp; Security</strong> and choose <strong>Open Anyway</strong>. The install script avoids this by downloading over <code>curl</code> after verifying the checksum.</p>
+  <Callout type="note" title="Verified by Gatekeeper">
+    <p>Official builds are notarized and stapled, so macOS opens them without a warning. Local development builds are ad-hoc signed and need <strong>System Settings → Privacy &amp; Security → Open Anyway</strong>.</p>
   </Callout>
-  <p>Update checks on macOS use a Sparkle 2-compatible EdDSA-signed appcast and are enabled by default. <strong>Settings → Updates</strong> can disable them (or set <code>auto-update = "off"</code>); when an update is found, Bloodtty opens the signed release download. A manual <strong>Check for Updates…</strong> action is also available.</p>
+  <p>Update checks on macOS use Sparkle 2 with an EdDSA-signed appcast and are enabled by default. They can be disabled in <strong>Settings → Behavior</strong> or with <code>auto-update = "off"</code>. A manual <strong>Check for Updates…</strong> action is also available.</p>
 
   <h2 id="linux">Linux</h2>
   <p>Official Linux builds target <strong>x86_64</strong> on Wayland or X11. The bundled <code>libwgpu_native.so</code> is the official wgpu-native v29.0.1.1 release library.</p>

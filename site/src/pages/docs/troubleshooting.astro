@@ -49,7 +49,7 @@ echo "$XDG_SESSION_TYPE  $WAYLAND_DISPLAY  $DISPLAY"`;
 
   <h2 id="macos-launch">macOS: app will not open</h2>
   <h3>“Bloodtty Not Opened” or Gatekeeper warning</h3>
-  <p>Pre-notarization builds are ad-hoc signed. If you downloaded a DMG/zip with a browser, click <strong>Done</strong> (not Move to Trash), then go to <strong>System Settings → Privacy &amp; Security</strong> and choose <strong>Open Anyway</strong>. The install script avoids this by downloading with <code>curl</code> after verifying SHA-256 and clearing quarantine on the installed bundle.</p>
+  <p>Official builds are notarized and stapled, so they open without a warning. Local development builds are ad-hoc signed; if you downloaded one with a browser, click <strong>Done</strong> (not Move to Trash), then go to <strong>System Settings → Privacy &amp; Security</strong> and choose <strong>Open Anyway</strong>.</p>
   <h3>“bloodtty” command not found</h3>
   <p>The install script places a launcher in your bin directory. Ensure that directory is on <code>PATH</code> in your shell profile, or open <code>Bloodtty.app</code> directly. Re-running the install script prints the exact locations it used.</p>
   <h3>Requires macOS 15 or later</h3>

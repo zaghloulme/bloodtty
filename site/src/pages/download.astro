@@ -60,7 +60,7 @@ const channels = [
                 <h2><Icon name="apple" size={19} style="display:inline;vertical-align:-2px;margin-right:6px;" /> macOS 15+ · universal</h2>
                 <span class="badge badge-accent">Apple Silicon + Intel</span>
               </div>
-              <p>One universal app bundle with AppKit + Metal, native vibrancy/glass, Quick Terminal, IME, accessibility, AppleScript automation, Quick Look and signed appcast update checks. Current 1.0.0 builds are ad-hoc signed; signed and notarized releases use the Developer ID + notarization pipeline.</p>
+              <p>One universal app bundle with AppKit + Metal, native vibrancy/glass, Quick Terminal, IME, accessibility, AppleScript automation, Quick Look and Sparkle automatic updates. 1.0.0 builds are Developer ID signed, hardened-runtime, notarized and stapled.</p>
               <div class="dl-actions">
                 <a href={DMG_URL} class="btn btn-primary" target="_blank" rel="noopener noreferrer"><Icon name="download" size={16} /> Download DMG</a>
                 <a href={ZIP_URL} class="btn btn-secondary" target="_blank" rel="noopener noreferrer"><Icon name="file" size={16} /> Download ZIP</a>
@@ -82,12 +82,12 @@ const channels = [
                 <h3>Homebrew cask</h3>
                 <span class="badge">v1.0 distribution</span>
               </div>
-              <p>Published for notarized releases as part of the v1.0 distribution. Homebrew 7 disables unsigned casks that fail Gatekeeper checks, so the cask follows notarization.</p>
+              <p>Installs the notarized universal app and updates through Homebrew.</p>
               <CodeBlock title="Homebrew" lang="sh" code={BREW_CMD} />
             </div>
 
-            <Callout type="warn" title="Pre-notarization development builds">
-              <p>If a browser-downloaded build says “Bloodtty Not Opened”, click <strong>Done</strong> (not Move to Trash), then open <strong>System Settings → Privacy &amp; Security → Open Anyway</strong>. The install script and notarized v1.0 builds avoid this.</p>
+            <Callout type="note" title="Signed and notarized">
+              <p>macOS verifies the Developer ID signature and Apple notarization ticket automatically. Local development builds are ad-hoc signed and need <strong>System Settings → Privacy &amp; Security → Open Anyway</strong>.</p>
             </Callout>
           </div>
 

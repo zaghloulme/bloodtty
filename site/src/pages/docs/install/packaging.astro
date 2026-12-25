@@ -26,7 +26,7 @@ const checksums = `find . -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' -printf '
       <tbody>
         <tr><td>Install script</td><td>macOS, Linux</td><td>Ready</td><td>Re-run script</td></tr>
         <tr><td>DMG + zip</td><td>macOS universal</td><td>v1.0 release asset</td><td>Sparkle 2-compatible signed appcast</td></tr>
-        <tr><td>Homebrew cask</td><td>macOS</td><td>v1.0 distribution (after notarization)</td><td><code>brew upgrade</code></td></tr>
+        <tr><td>Homebrew cask</td><td>macOS</td><td>v1.0 notarized release</td><td><code>brew upgrade</code></td></tr>
         <tr><td>apt repository</td><td>Debian / Ubuntu</td><td>v1.0 distribution</td><td><code>apt upgrade</code></td></tr>
         <tr><td>AppImage</td><td>Linux x86_64</td><td>v1.0 distribution</td><td>AppImageUpdate metadata</td></tr>
         <tr><td>Flatpak (Flathub)</td><td>Linux x86_64</td><td>v1.0 distribution</td><td>Flathub / OSTree</td></tr>
@@ -43,7 +43,7 @@ const checksums = `find . -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' -printf '
     <li><code>Bloodtty-&lt;version&gt;-macos-universal.zip</code> — zipped app bundle used by the install script and Homebrew cask.</li>
     <li>Checksums consumed by CI when writing <code>SHA256SUMS.txt</code>.</li>
   </ul>
-  <p>The app bundle embeds the icon, Info.plist metadata, themes and docs resources. Signed release builds use Developer ID signing with the hardened runtime, <code>notarytool</code> notarization and stapling. The Sparkle 2-compatible signed appcast (<code>appcast.xml</code>) is signed with an EdDSA key; the public key ships in the app, the private key lives only in GitHub Actions secrets.</p>
+  <p>The app bundle embeds the icon, Info.plist metadata, themes and docs resources. Signed release builds use Developer ID signing with the hardened runtime, <code>notarytool</code> notarization and stapling. The app embeds Sparkle 2 and checks an EdDSA-signed appcast (<code>appcast.xml</code>); the public key ships in the app, the private key lives only in GitHub Actions secrets.</p>
 
   <h2 id="linux-artifacts">Linux artifacts &amp; repositories</h2>
   <ul>

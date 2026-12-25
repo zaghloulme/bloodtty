@@ -3,14 +3,13 @@
 ## macOS
 
 macOS releases are built in the public GitHub Actions workflow from tagged
-source in this repository. The release tooling supports Developer ID
-hardened-runtime signing with a secure timestamp, Apple notarization with
-`notarytool`, ticket stapling, a polished DMG, a Sparkle 2-compatible signed
-`appcast.xml`, a native **Check for Updates…** action, and Homebrew cask
-publication. At present pre-notarization bundles are ad-hoc signed and have not
-been notarized by Apple. Development and pre-notarization builds are clearly
-marked as such; when installing an ad-hoc DMG/zip from a browser, approve it
-with **Done → System Settings → Privacy & Security → Open Anyway**.
+source in this repository. Official v1.0.0 builds are signed with a Developer ID
+Application certificate (Team ID `L5NFSWU858`) using the hardened runtime and a
+secure timestamp, notarized by Apple with `notarytool`, and stapled. Each
+release includes a polished DMG, a Sparkle 2-compatible signed `appcast.xml`,
+and a native **Check for Updates…** action with automatic update checks.
+Development builds remain ad-hoc signed; if installing one from a browser,
+approve it with **Done → System Settings → Privacy & Security → Open Anyway**.
 
 The install script downloads over `curl` (which does not add the quarantine
 attribute) after verifying SHA-256 and clears any stale quarantine attribute on

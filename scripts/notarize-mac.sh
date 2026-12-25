@@ -126,6 +126,24 @@ else
   KEY_FILE="$KEY_TEMP"
 fi
 
+staple_and_verify() {
+  local target="$1"
+  local label="$2"
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    if xcrun stapler staple "$target"; then
+      for attempt in 1 2 3; do
+        if xcrun stapler validate "$target"; then
+          return 0
+        fi
+        sleep 3
+      done
+    fi
+    sleep 5
+  done
+  die "stapler failed for $label after retries"
+}
+
 notary_submit() {
   local file="$1"
   local label="$2"
@@ -181,8 +199,7 @@ if [[ "$DMG_ONLY" == "0" ]]; then
   APP_ZIP="$TMP_DIR/$(basename "$APP" .app)-notarization.zip"
   ditto -c -k --keepParent "$APP" "$APP_ZIP"
   notary_submit "$APP_ZIP" "app"
-  xcrun stapler staple "$APP"
-  xcrun stapler validate "$APP"
+  staple_and_verify "$APP" "app"
   codesign --verify --deep --strict --verbose=2 "$APP"
   spctl_out="$(spctl -a -vv -t exec "$APP" 2>&1)" || {
     printf '%s\n' "$spctl_out" >&2
@@ -197,8 +214,7 @@ if [[ -n "$DMG" ]]; then
   codesign --force --sign "$SIGN_ID" --timestamp "$DMG"
   codesign --verify --verbose=2 "$DMG"
   notary_submit "$DMG" "dmg"
-  xcrun stapler staple "$DMG"
-  xcrun stapler validate "$DMG"
+  staple_and_verify "$DMG" "dmg"
   codesign --verify --verbose=2 "$DMG"
   spctl_out="$(spctl -a -vv -t open --context context:primary-signature "$DMG" 2>&1)" || {
     printf '%s\n' "$spctl_out" >&2

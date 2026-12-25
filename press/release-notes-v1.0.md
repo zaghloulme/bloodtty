@@ -257,15 +257,11 @@ in `/usr/local/bin` if writable, otherwise `~/.local/bin`.
 [`Bloodtty-1.0.0-macos-universal.dmg`](https://github.com/zaghloulme/bloodtty/releases/download/v1.0.0/Bloodtty-1.0.0-macos-universal.dmg),
 open it, and drag **Bloodtty** to Applications.
 
-Official macOS release builds will be Developer ID signed, hardened-runtime,
-notarized with Apple's `notarytool`, and stapled once the Apple Developer
-Program membership is funded. The 1.0.0 macOS artifacts published before that
-membership is active are ad-hoc signed pre-notarization builds; if you install
-one from a browser, click **Done** (not Move to Trash) when macOS reports that
-Bloodtty was not opened, then approve it in **System Settings → Privacy &
-Security → Open Anyway** once.
+Official macOS release builds are Developer ID signed, hardened-runtime,
+notarized with Apple's `notarytool`, and stapled. Local development builds are
+ad-hoc signed and need **System Settings → Privacy & Security → Open Anyway**.
 
-**Auto-updates:** macOS builds check an EdDSA-signed Sparkle 2-compatible appcast
+**Auto-updates:** macOS builds use Sparkle 2 and check an EdDSA-signed appcast
 (`bloodtty.org/appcast.xml`). Update checks are on by default and can be turned
 off in Settings.
 
@@ -383,9 +379,8 @@ Homebrew cask).
 ### macOS
 
 - **Signing:** Official release builds use a Developer ID Application
-  certificate, the hardened runtime, Apple's `notarytool`, and stapling.
-  Development and pre-notarization builds are ad-hoc signed and clearly marked;
-  manual browser installs of those builds need the standard **Open Anyway**
+  certificate, the hardened runtime, Apple's `notarytool`, and stapling. Local
+  development builds are ad-hoc signed and need the standard **Open Anyway**
   approval. Homebrew casks are published only for notarized releases.
 - **Updates:** a Sparkle 2-compatible EdDSA-signed `appcast.xml`. The public key is
   distributed in the app and at `bloodtty.org/appcast.xml`; the private key is
@@ -459,10 +454,9 @@ Homebrew cask).
   continue to load. Back up `config.toml`, quit 0.1.0, install 1.0.0 through your
   preferred channel, and run `bloodtty +validate-config` to review any warnings.
 - **macOS packaging change:** 1.0.0 introduces notarized release builds, the
-  Homebrew cask, and signed appcast update checks. If you are replacing a pre-notarization
-  or ad-hoc build, install the 1.0.0 release through the DMG, Homebrew, or the
-  install script and remove the old app. A manually downloaded pre-notarization
-  build may still require **Open Anyway** once.
+  Homebrew cask, and Sparkle automatic updates. If you are replacing an older
+  ad-hoc build, install the 1.0.0 release through the DMG, Homebrew, or the
+  install script and remove the old app.
 - **Update checks:** 1.0.0 checks for updates by default against official feeds.
   To disable update checks, turn them off in Settings.
 - **Linux packages:** move from a manual tarball to the signed apt repository,
@@ -480,14 +474,14 @@ Homebrew cask).
 - **Platforms:** Bloodtty 1.0 officially supports macOS 15+ and Linux x86_64.
   Windows is not supported. Official Linux builds are x86_64 only.
 - **Signing:** Official macOS release builds are Developer ID signed,
-  hardened-runtime, notarized, and stapled. Development/pre-notarization builds
-  are ad-hoc signed, clearly marked, and need the standard **Open Anyway**
-  approval. Homebrew casks are published only for notarized releases. Linux
-  packages are signed with the Bloodtty archive GPG key.
+  hardened-runtime, notarized, and stapled. Local development builds are ad-hoc
+  signed and need the standard **Open Anyway** approval. Homebrew casks are
+  published only for notarized releases. Linux packages are signed with the
+  Bloodtty archive GPG key.
 - **Transparency/glass:** native on macOS; on Linux, compositor transparency
   depends on the Wayland/X11 compositor.
-- **Quick Terminal on Linux:** the layer-shell drop-down and global hotkey are
-  macOS-only in 1.0; Linux supports the in-app Toggle Quick Terminal action.
+- **Quick Terminal on Linux:** X11 supports a system-wide hotkey via
+  `quick_terminal_hotkey`; Wayland uses the in-app Toggle Quick Terminal action.
 - **host-specific host features:** custom shaders, background images,
   AppleScript automation on non-macOS, and GTK-specific settings are recognized
   in config but not applied.
