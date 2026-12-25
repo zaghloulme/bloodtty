@@ -12,6 +12,9 @@
 UI_LINUX_DEP_LIB("wayland-client");
 UI_LINUX_DEP_LIB("xkbcommon");
 UI_LINUX_DEP_LIB("xcb");
+#if UI_LINUX_HAS_DBUS
+UI_LINUX_DEP_LIB("dbus-1");
+#endif
 #if defined(__has_include)
 #  if __has_include(<xcb/randr.h>)
 #    define UI_LINUX_HAS_XRANDR 1
@@ -539,6 +542,7 @@ UI_LINUX_INTERNAL void key_down(LinuxShell *s, uint32_t key) {
 #ifdef UI_LINUX_SHELL_UNITY
 #include "wayland_linux.c"
 #include "x11_linux.c"
+#include "portal_linux.c"
 #endif
 
 // --- Shared dispatch -------------------------------------------------------------------------
@@ -1098,6 +1102,7 @@ static void destroy_shell(LinuxShell *s, bool save_png) {
     s->a11y = NULL;
     pthread_mutex_unlock(&g_linux_a11y_mu);
 #endif
+    portal_teardown(s);
     ui_gpu_destroy(s->gpu);
     teardown_wayland(s);
     teardown_x11(s);
@@ -1138,7 +1143,16 @@ uint64_t blood_ui_capabilities(void) {
     return 0uLL;
 #endif
 #if UI_LINUX_HAS_WGPU
-    uint64_t caps = UI_CAP_UI_SCALE | UI_CAP_HOTKEYS;
+    uint64_t caps = UI_CAP_UI_SCALE;
+    const char *wl = getenv("WAYLAND_DISPLAY");
+    if (!(wl && wl[0])) {
+        caps |= UI_CAP_HOTKEYS;
+    }
+#if UI_LINUX_HAS_DBUS
+    else {
+        caps |= UI_CAP_HOTKEYS;
+    }
+#endif
     // UI_CAP_A11Y stays gated off until a real org.a11y.Bus AT-SPI2 adapter with object
     // registration and siiva{sv} signals is wired (UI_LINUX_A11Y_ENABLED == 0).
 #if UI_LINUX_HAS_ATSPI && UI_LINUX_A11Y_ENABLED
@@ -1410,6 +1424,7 @@ void blood_ui_set_logical_size(uint64_t host, uint32_t w_pt, uint32_t h_pt) {
     s->h_pt = h_pt;
     configure_x11_window_size(s);
     resize_gpu_for_shell(s);
+    sync_wayland_layer_size(s);
     pthread_mutex_lock(&s->mu);
     linux_patch_synthetic_resize_locked(host, s);
     pthread_mutex_unlock(&s->mu);
@@ -1592,6 +1607,7 @@ uint64_t blood_ui_set_ui_scale(uint64_t host, uint64_t scale_milli) {
     sync_x11_min_size(s);
     configure_x11_window_size(s);
     resize_gpu_for_shell(s);
+    sync_wayland_layer_size(s);
     return 1u;
 }
 
@@ -1602,13 +1618,17 @@ float blood_ui_ui_scale(uint64_t host) {
 
 uint64_t blood_ui_register_hotkey(uint64_t host, uint64_t id, uint64_t key_code, uint64_t mods) {
     BORROW_SHELL(s, host);
-    if (!s || s->dead || s->kind != UI_SURFACE_XCB) return 0u;
-    return x11_register_hotkey(s, id, key_code, mods);
+    if (!s || s->dead) return 0u;
+    if (s->kind == UI_SURFACE_XCB) return x11_register_hotkey(s, id, key_code, mods);
+    if (s->kind == UI_SURFACE_WAYLAND) return portal_register_hotkey(s, id, key_code, mods);
+    return 0u;
 }
 uint64_t blood_ui_unregister_hotkey(uint64_t host, uint64_t id) {
     BORROW_SHELL(s, host);
-    if (!s || s->dead || s->kind != UI_SURFACE_XCB) return 0u;
-    return x11_unregister_hotkey(s, id);
+    if (!s || s->dead) return 0u;
+    if (s->kind == UI_SURFACE_XCB) return x11_unregister_hotkey(s, id);
+    if (s->kind == UI_SURFACE_WAYLAND) return portal_unregister_hotkey(s, id);
+    return 0u;
 }
 uint64_t blood_ui_set_glass(uint64_t host, const GlassKnobs *knobs, uint64_t count) {
     (void)host; (void)knobs; (void)count; return 0u;

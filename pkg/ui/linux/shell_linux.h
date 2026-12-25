@@ -10,6 +10,7 @@
 #if UI_LINUX_HAS_SHELL
 #include "third_party/xdg-shell-client-protocol.h"
 #include "third_party/xdg-decoration-unstable-v1-client-protocol.h"
+#include "third_party/wlr-layer-shell-unstable-v1-client-protocol.h"
 #if UI_LINUX_HAS_TEXT_INPUT
 #include "third_party/text-input-unstable-v3-client-protocol.h"
 #endif
@@ -145,6 +146,15 @@ typedef struct LinuxShell {
     struct wl_surface    *wl_surf;
     struct xdg_surface   *xdg_surf;
     struct xdg_toplevel  *xdg_top;
+    struct zwlr_layer_shell_v1   *layer_shell;
+    uint32_t                      layer_shell_ver;
+    struct zwlr_layer_surface_v1 *layer_surf;
+    bool                          is_layer;
+    bool                          layer_config_dirty;
+    uint32_t                      layer_last_w;
+    uint32_t                      layer_last_h;
+    uint32_t                      layer_last_anchor;
+    void                         *portal_hotkey;
 #if UI_LINUX_HAS_TEXT_INPUT
     struct zwp_text_input_manager_v3 *ti_mgr;
     struct zwp_text_input_v3         *ti;
@@ -292,9 +302,15 @@ UI_LINUX_INTERNAL uint64_t wayland_set_visible(LinuxShell *s);
 UI_LINUX_INTERNAL uint64_t wayland_toggle_fullscreen(LinuxShell *s);
 UI_LINUX_INTERNAL void     wayland_set_title(LinuxShell *s);
 UI_LINUX_INTERNAL uint64_t fill_wayland_display(const LinuxShell *s, UiDisplayMetrics *out);
+UI_LINUX_INTERNAL void     sync_wayland_layer_size(LinuxShell *s);
 #if UI_LINUX_HAS_TEXT_INPUT
 UI_LINUX_INTERNAL uint64_t wayland_sync_ime_cursor(LinuxShell *s, UiImeCursor next);
 #endif
+
+// XDG Desktop Portal GlobalShortcuts (portal_linux.c), Wayland global hotkeys.
+UI_LINUX_INTERNAL uint64_t portal_register_hotkey(LinuxShell *s, uint64_t id, uint64_t key_code, uint64_t mods);
+UI_LINUX_INTERNAL uint64_t portal_unregister_hotkey(LinuxShell *s, uint64_t id);
+UI_LINUX_INTERNAL void     portal_teardown(LinuxShell *s);
 
 // X11/XCB backend (x11_linux.c).
 UI_LINUX_INTERNAL void     configure_x11_window_size(LinuxShell *s);
@@ -311,5 +327,6 @@ UI_LINUX_INTERNAL void     x11_set_theme(LinuxShell *s);
 UI_LINUX_INTERNAL uint64_t fill_x11_display(LinuxShell *s, bool at_pointer, UiDisplayMetrics *out);
 UI_LINUX_INTERNAL uint64_t x11_register_hotkey(LinuxShell *s, uint64_t id, uint64_t key_code, uint64_t mods);
 UI_LINUX_INTERNAL uint64_t x11_unregister_hotkey(LinuxShell *s, uint64_t id);
+UI_LINUX_INTERNAL xkb_keysym_t x11_keysym_for_mac_vk(uint64_t vk);
 
 #endif // UI_LINUX_HAS_SHELL
