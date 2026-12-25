@@ -31,9 +31,16 @@ if [[ -z "$WRANGLER" ]]; then
   fi
 fi
 export CLOUDFLARE_ACCOUNT_ID="${CLOUDFLARE_ACCOUNT_ID:-9f64617326dad745f6f5d78618a7501e}"
-if [[ -z "${CLOUDFLARE_API_TOKEN:-}" && -f "$HOME/Library/Preferences/.wrangler/config/default.toml" ]]; then
-  CLOUDFLARE_API_TOKEN="$(sed -nE 's/^oauth_token = "([^"]+)".*/\1/p' "$HOME/Library/Preferences/.wrangler/config/default.toml" | head -n 1)"
-  export CLOUDFLARE_API_TOKEN
+if [[ -z "${CLOUDFLARE_API_TOKEN:-}" ]]; then
+  for cfg in "$HOME/.wrangler/config/default.toml" "$HOME/Library/Preferences/.wrangler/config/default.toml"; do
+    if [[ -f "$cfg" ]]; then
+      CLOUDFLARE_API_TOKEN="$(sed -nE 's/^oauth_token = "([^"]+)".*/\1/p' "$cfg" | head -n 1)"
+      if [[ -n "$CLOUDFLARE_API_TOKEN" ]]; then
+        export CLOUDFLARE_API_TOKEN
+        break
+      fi
+    fi
+  done
 fi
 export WRANGLER_HIDE_BANNER=true
 cd "$ROOT"

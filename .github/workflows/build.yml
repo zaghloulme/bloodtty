@@ -290,8 +290,13 @@ jobs:
           fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
+          name: linux
           path: dist
-          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos
+          path: dist
+        continue-on-error: true
       - uses: actions/download-artifact@v4
         with:
           name: linux-repos
