@@ -1,8 +1,7 @@
 # Bloodtty Roadmap
 
-Bloodtty targets macOS and Linux. The 1.0 release focuses on fast native
-performance, native platform feel, modern terminal protocols, and painless
-installation and updates.
+Bloodtty targets macOS and Linux. The 1.0 release covers native performance,
+platform integration, terminal protocols, and packaging.
 
 ## 1.0 — shipping now
 
@@ -19,7 +18,7 @@ installation and updates.
   resize, zoom/equalize, drag reorder, rename and color tabs, prompt titles.
 - **Shell integration:** zsh, bash, fish, Nushell, Elvish — CWD tracking,
   prompt marks/jump, resize-safe prompts, new splits in current directory.
-- **Customization:** full config compatibility, hundreds of bundled
+- **Customization:** 211 config options, hundreds of bundled
   themes, custom themes, live light/dark switching, fonts and ligatures,
   opacity/background effects, padding, cursor, scrollback, keybindings,
   live config reload.
@@ -34,7 +33,7 @@ installation and updates.
 - **Distribution:** macOS signed/notarized DMG/zip, Homebrew cask, automatic
   update checks via a Sparkle 2 signed appcast; Linux signed apt
   repository, AppImage, Flatpak, RPM and AUR, with package-manager updates.
-- **Compatibility:** Git, SSH, Docker, Node.js, Python, Vim/Neovim, tmux,
+- **Terminal support:** Git, SSH, Docker, Node.js, Python, Vim/Neovim, tmux,
   Claude Code, Codex CLI, and standard xterm behavior.
 
 ## After 1.0

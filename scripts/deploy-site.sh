@@ -7,17 +7,6 @@ cd "$ROOT/site"
 if [[ ! -d node_modules ]]; then
   npm ci
 fi
-mkdir -p public/media
-cp -f "$ROOT/scripts/install.sh" public/install.sh
-cp -f "$ROOT/scripts/uninstall.sh" public/uninstall.sh
-chmod 0755 public/install.sh public/uninstall.sh
-if [[ -f "$ROOT/press/media/bloodtty-launch.mp4" ]]; then
-  cp -f "$ROOT/press/media/bloodtty-launch.mp4" public/media/bloodtty-launch.mp4
-fi
-if [[ -f "$ROOT/press/media/poster.png" ]]; then
-  cp -f "$ROOT/press/media/poster.png" public/media/poster.png
-fi
-
 npm run build
 
 WRANGLER="${WRANGLER_BIN:-}"

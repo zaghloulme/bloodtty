@@ -3,7 +3,7 @@ export const SITE = {
   url: 'https://bloodtty.org',
   title: 'Bloodtty — Native terminal for macOS and Linux',
   description:
-    'A fast, native, GPU-accelerated terminal emulator written in Blood. AppKit + Metal on macOS; Wayland, X11 and Vulkan on Linux.',
+    'A native terminal emulator written in Blood. AppKit + Metal on macOS; Wayland, X11 and Vulkan on Linux.',
   github: 'https://github.com/zaghloulme/bloodtty',
   releases: 'https://github.com/zaghloulme/bloodtty/releases',
   releasesLatest: 'https://github.com/zaghloulme/bloodtty/releases/latest',
@@ -35,7 +35,7 @@ export const APPIMAGE_URL = `${SITE.releases}/download/v${SITE.version}/Bloodtty
 export const STATS = [
   { value: '211', label: 'config options', sub: 'recognized, validated & imported' },
   { value: '350', label: 'bundled themes', sub: '42 complete palettes in the gallery' },
-  { value: '88', label: 'keybind actions', sub: 'compatible' },
+  { value: '88', label: 'keybind actions', sub: 'configurable' },
   { value: '0', label: 'telemetry', sub: 'no analytics, no cloud' },
 ] as const;
 
@@ -119,12 +119,12 @@ export const DOCS_NAV: DocSection[] = [
       {
         title: 'Overview',
         href: '/docs/config/',
-        description: 'TOML configuration, file locations, configuration compatibility, and live reload.',
+        description: 'TOML configuration, file locations, configuration support, and live reload.',
       },
       {
         title: 'Option Reference',
         href: '/docs/config/reference/',
-        description: 'All 211 compatible configuration options with upstream docs.',
+        description: 'All 211 configuration options with upstream docs.',
         badge: '211',
       },
       {
@@ -342,7 +342,7 @@ export const RELEASES: Release[] = [
         items: [
           'macOS 15+ universal app for Apple Silicon and Intel: native menus, vibrancy/glass, IME, accessibility, notifications, Quick Terminal, AppleScript automation, Quick Look, window restore and Secure Keyboard Entry.',
           'Linux x86_64: custom titlebar and tabs, XDG open/reveal, D-Bus notifications, fractional scaling, X11/Wayland text input, and an in-app Toggle Quick Terminal action.',
-          'Distribution: macOS DMG/zip, Homebrew cask and Sparkle 2-compatible signed appcast update checks with a Settings toggle; signed apt repository, AppImage, Flatpak (Flathub), RPM/COPR and AUR packages on Linux.',
+          'Distribution: macOS DMG/zip, Homebrew cask and Sparkle 2 signed appcast update checks with a Settings toggle; signed apt repository, AppImage, Flatpak (Flathub), RPM/COPR and AUR packages on Linux.',
         ],
       },
       {
@@ -355,17 +355,17 @@ export const RELEASES: Release[] = [
         ],
       },
       {
-        title: 'Customization & compatibility',
+        title: 'Customization',
         items: [
           '211 configuration options accepted, validated, imported and hot-reloaded, with a comment-preserving Settings editor.',
           '350 bundled themes plus custom theme files, live light/dark switching, and a live preview gallery with 42 complete palettes.',
-          '88 compatible actions, default macOS and Linux keymaps, command palette, right-click context menu, and the +list-themes / +list-keybinds / +list-actions / +validate-config tooling.',
+          '88 actions, default macOS and Linux keymaps, command palette, right-click context menu, and the +list-themes / +list-keybinds / +list-actions / +validate-config tooling.',
         ],
       },
       {
         title: 'Security & embedding',
         items: [
-          'No telemetry, analytics, or crash reporting. macOS updates check a Sparkle 2-compatible signed appcast and can be disabled in Settings.',
+          'No telemetry, analytics, or crash reporting. macOS updates check a Sparkle 2 signed appcast and can be disabled in Settings.',
           'Safe paste, password-prompt detection, clipboard read/write policies, Secure Keyboard Entry, and signed release metadata.',
           'Embeddable terminal/session library and C ABI documented under embed/.',
         ],
@@ -380,14 +380,14 @@ export const RELEASES: Release[] = [
     status: 'released',
     date: 'December 24, 2026',
     summary:
-      'The first public Bloodtty build: a native macOS and Linux terminal written in Blood, with compatible configuration, tabs, splits, themes, shell integration and SSH support.',
+      'The first public Bloodtty build: a native macOS and Linux terminal written in Blood, with configuration, tabs, splits, themes, shell integration and SSH support.',
     sections: [
       {
         title: 'Highlights',
         items: [
           'Native macOS AppKit + Metal app and Linux Wayland/X11 + Vulkan build.',
           'Tabs, resizable splits, command palette, settings modal, inspector drawer and right-click menu.',
-          'Compatible configuration, themes, keybindings and actions, plus TOML config with live reload.',
+          'Configuration, themes, keybindings and actions, plus TOML config with live reload.',
           'OSC 52 clipboard policy, Kitty graphics, shell integration, SSH terminfo wrapper, and + info commands.',
           'MIT licensed, public CI releases, SHA-256 checksums, and no telemetry.',
         ],
@@ -398,7 +398,7 @@ export const RELEASES: Release[] = [
 ];
 
 export const MARKETING_PAGES = [
-  { title: 'Home', href: '/', description: 'Bloodtty — a fast, native, GPU-accelerated terminal with a pulse.' },
+  { title: 'Home', href: '/', description: 'Bloodtty — a native terminal emulator for macOS and Linux.' },
   { title: 'Download', href: '/download/', description: 'Install Bloodtty on macOS and Linux.' },
   { title: 'Features', href: '/features/', description: 'Everything inside Bloodtty: native rendering, splits, themes, protocols and SSH.' },
   { title: 'Themes Gallery', href: '/themes/', description: 'Preview every built-in Bloodtty color theme with real palettes.' },

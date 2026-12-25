@@ -40,7 +40,7 @@ const bundle = (themesData as any[]).slice();
 ---
 
 <DocsLayout title="Themes" description="Bloodtty ships 350 bundled color themes, reads theme files, supports automatic light and dark theme pairing, and lets you author custom themes." section="Configuration" toc={toc} editPath="/docs/config/themes.astro">
-  <p>Bloodtty treats color as a first-class feature. Pick any built-in palette with one line of config, pair a light and dark theme that switch automatically with the system appearance, or load compatible theme files from disk.</p>
+  <p>Bloodtty treats color as a core feature. Pick any built-in palette with one line of config, pair a light and dark theme that switch automatically with the system appearance, or load theme files from disk.</p>
 
   <div style="display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 8px;">
     <a href="/themes/" class="btn btn-primary"><Icon name="palette" size={16} /> Open the theme gallery</a>
@@ -62,7 +62,7 @@ const bundle = (themesData as any[]).slice();
   </div>
 
   <h2 id="listing-themes">Listing available themes</h2>
-  <p>Use <code>+list-themes</code> to see built-in and compatible themes found on your machine. Filter by appearance, print file paths, or inspect the colors of a specific theme:</p>
+  <p>Use <code>+list-themes</code> to see built-in and themes found on your machine. Filter by appearance, print file paths, or inspect the colors of a specific theme:</p>
   <CodeBlock title="Theme CLI commands" lang="sh" code={`bloodtty +list-themes
 bloodtty +list-themes --color dark
 bloodtty +list-themes --color light
@@ -98,7 +98,7 @@ theme = "light:Catppuccin Latte,dark:Catppuccin Mocha"`} />
   <p>To reference a theme by name, place the file in one of these directories (Bloodtty checks user directories first):</p>
   <ul>
     <li><code>$XDG_CONFIG_HOME/bloodtty/themes/</code> or <code>~/.config/bloodtty/themes/</code></li>
-    <li>macOS: <code>~/Library/Application Support/com.anomaly.bloodtty/themes/</code> and compatible legacy theme directories</li>
+    <li>macOS: <code>~/Library/Application Support/com.anomaly.bloodtty/themes/</code> and legacy theme directories</li>
     <li>Resource directory: <code>$BLOODTTY_RESOURCES_DIR/themes</code> when <code>BLOODTTY_RESOURCES_DIR</code> is set</li>
   </ul>
   <p>The filename (without needing an extension) is the theme name. Name matching is case-insensitive.</p>

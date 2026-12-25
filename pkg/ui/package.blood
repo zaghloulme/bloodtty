@@ -1,6 +1,6 @@
 /// `ui`: the retained UI toolkit, over the pure routing, document, handoff and render kernels; `tests`
 /// holds its tests; runnable examples live in the nested `ui.examples` package under `examples/`.
-/// `ffi` is the native host: `blood build` of any program in or depending on `ui` compiles `mac/*.m` (ARC only) on macOS, `linux/*.c` (Wayland/X11 + wgpu/Vulkan + HarfBuzz/FreeType) on Linux, or `win/*.c` (Win32/DirectComposition + D3D12 + DirectWrite + IMM32 + UIA) on Windows.
+/// `ffi` is the native host: `blood build` of any program in or depending on `ui` compiles `mac/*.m` (ARC only) on macOS or `linux/*.c` (Wayland/X11 + wgpu/Vulkan + HarfBuzz/FreeType) on Linux.
 Package {
     name: "ui"
     caps: []
@@ -42,13 +42,6 @@ Package {
                 "optional=dbus-1",
             ]
             ld_flags: ["-L/usr/local/lib", "-Wl,-rpath,/usr/local/lib"]
-        }
-        // Zero-external-DLL Windows native desktop shell: owned D3D12 + DirectWrite + Win32/DComp + UIA.
-        windows: Link {
-            c_sources: ["win/d3d12_win.c", "win/text_win.c", "win/shell_win.c", "win/uia_win.c"]
-            include_dirs: ["win", "mac"]
-            c_flags: ["-std=c23", "-DWIN32_LEAN_AND_MEAN", "-DNOMINMAX", "-DUNICODE", "-D_UNICODE", "-DCOBJMACROS"]
-            libs: ["d3d12", "dxgi", "dwrite", "dcomp", "dwmapi", "imm32", "ole32", "oleaut32", "dxguid", "user32", "gdi32"]
         }
     } }
     batches: [

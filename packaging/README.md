@@ -115,13 +115,9 @@ leave the checked-in templates untouched. Use `--skip-apt`,
 `--skip-appimage`, `--skip-flatpak`, `--skip-rpm`, or `--skip-aur` to run
 individual components on a host that lacks one toolchain.
 
-A standalone GitHub Actions template that consumes the `linux` build artifact
-and uploads the generated tree is in
-[`packaging/workflows/release-linux.yml`](workflows/release-linux.yml). It is
-intentionally outside `.github/workflows`; the main integrator can copy or
-call it from the release workflow. Required secrets: `LINUX_GPG_KEY_ID`,
-`LINUX_GPG_PRIVATE_KEY` (ASCII-armored secret key), and optionally
-`LINUX_GPG_PASSPHRASE`.
+The Linux release workflow is `.github/workflows/release.yml`. Required
+secrets: `LINUX_GPG_KEY_ID`, `LINUX_GPG_PRIVATE_KEY` (ASCII-armored secret
+key), and optionally `LINUX_GPG_PASSPHRASE`.
 
 ### Hosting layout
 
@@ -229,8 +225,6 @@ This directory contains the macOS release tooling around
   and signature verification (including an independent OpenSSL check when
   OpenSSL 3+ is available).
 - `packaging/homebrew/bloodtty.rb` is the cask template.
-- `packaging/github-workflows/macos-release.yml` is an optional workflow
-  snippet showing secrets, appcast upload, and cask publication.
 
 ### Local ad-hoc build
 
@@ -395,10 +389,8 @@ records that status. `--allow-unnotarized` is only for local template tests.
 The template still warns that Homebrew 7 rejects unsigned casks and points
 ad-hoc users to `scripts/install.sh`.
 
-The optional workflow snippet in
-`packaging/github-workflows/macos-release.yml` shows the Apple/Sparkle secrets,
-appcast artifact upload, checksum generation, and cask update job using
-`HOMEBREW_TAP_TOKEN`.
+The macOS workflow is `.github/workflows/macos.yml`; tag releases also build
+and sign macOS in `.github/workflows/release.yml`.
 
 ### Install script snippet
 

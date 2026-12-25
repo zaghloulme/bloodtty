@@ -62,7 +62,7 @@ quick_terminal_animation_duration = 0.18`;
   <ul>
     <li>Open the command palette (<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>P</kbd>) and choose <strong>Toggle Quick Terminal</strong>.</li>
     <li>Or bind a key in <code>[keys]</code>, for example <code>"ctrl+shift+grave" = "toggle_quick_terminal"</code>. The binding works while Bloodtty has focus on both Wayland and X11.</li>
-    <li>Wayland layer-shell Quick Terminal always anchors top; <code>quick-terminal-position</code> is honored on macOS and preserved for compatibility on Linux. <code>quick-terminal-size</code> is honored.</li>
+    <li>Wayland layer-shell Quick Terminal always anchors top; <code>quick-terminal-position</code> is honored on macOS and preserved on Linux. <code>quick-terminal-size</code> is honored.</li>
     <li>Portal global shortcuts vary by desktop: KDE Plasma, GNOME 48+ and some wlroots compositors support them; if registration is unavailable, use the in-app action.</li>
     <li>Transparency, decoration and fractional scaling follow your desktop environment and Bloodtty's Linux window settings.</li>
   </ul>
@@ -84,7 +84,7 @@ quick_terminal_animation_duration = 0.18`;
       </tbody>
     </table>
   </div>
-  <p>All eight keys are part of the 211-option configuration compatibility set; inspect them in the <a href="/docs/config/reference/#group-terminal">Option Reference</a> or run <code>bloodtty +explain-config --option=quick-terminal-hotkey</code>.</p>
+  <p>All eight keys are part of the 211-option configuration support set; inspect them in the <a href="/docs/config/reference/#group-terminal">Option Reference</a> or run <code>bloodtty +explain-config --option=quick-terminal-hotkey</code>.</p>
 
   <h2 id="limitations">Limitations &amp; troubleshooting</h2>
   <ul>

@@ -15,7 +15,7 @@ const toc = [
 
 <DocsLayout title="About Bloodtty" description="What Bloodtty is, the principles it is built on, and how the native macOS and Linux apps share one terminal core." section="About" toc={toc} editPath="/docs/about/">
   <h2 id="what-is-bloodtty">What is Bloodtty?</h2>
-  <p>Bloodtty is a standalone, native terminal emulator for <strong>macOS and Linux</strong>, written in <a href={SITE.bloodUrl} target="_blank" rel="noopener noreferrer">Blood</a>. It pairs a compatible terminal core with genuinely native desktop UI: AppKit and Metal on macOS, Wayland/X11 and wgpu/Vulkan on Linux.</p>
+  <p>Bloodtty is a standalone, native terminal emulator for <strong>macOS and Linux</strong>, written in <a href={SITE.bloodUrl} target="_blank" rel="noopener noreferrer">Blood</a>. It pairs a terminal core with native desktop UI: AppKit and Metal on macOS, Wayland/X11 and wgpu/Vulkan on Linux.</p>
   <p>The goal is simple: give developers the speed of a modern GPU terminal, the convenience of a feature-rich one, and the feel of a native desktop app — without asking them to rebuild their workflow or give up their existing configuration.</p>
 
   <div class="doc-cards">
@@ -35,7 +35,7 @@ const toc = [
   <ul>
     <li><strong>Native first.</strong> Menus, shortcuts, window behavior, IME, accessibility and rendering follow each platform instead of forcing one cross-platform toolkit on everyone.</li>
     <li><strong>Zero configuration.</strong> Defaults are chosen so most people never need to open a config file. Configuration is there for taste, not repair work.</li>
-    <li><strong>Configuration compatibility.</strong> 211 configuration options, 88 actions, default keybindings and theme files are recognized, validated, imported and round-tripped. Switching terminals should not mean rewriting dotfiles.</li>
+    <li><strong>Configuration support.</strong> 211 configuration options, 88 actions, default keybindings and theme files are recognized, validated, imported and round-tripped. Switching terminals should not mean rewriting dotfiles.</li>
     <li><strong>GPU-native rendering.</strong> Metal on macOS and wgpu/Vulkan on Linux, with multithreaded PTY workers, synchronized rendering and idle-efficient frame pacing.</li>
     <li><strong>No telemetry.</strong> No analytics, no crash reporting, no accounts and no Bloodtty cloud. Update checks run only against official release feeds and can be disabled in Settings.</li>
     <li><strong>Open source.</strong> MIT licensed, developed in public, built by CI from tagged commits.</li>
@@ -47,7 +47,7 @@ const toc = [
     <table>
       <thead><tr><th>Layer</th><th>What it does</th></tr></thead>
       <tbody>
-        <tr><td><code>core/</code></td><td>CLI parser, TOML config, compatible config import, themes, keymaps, 88 actions, <code>+</code> information commands and the SSH wrapper.</td></tr>
+        <tr><td><code>core/</code></td><td>CLI parser, TOML config, config import, themes, keymaps, 88 actions, <code>+</code> information commands and the SSH wrapper.</td></tr>
         <tr><td><code>pkg/vt</code>, <code>pkg/ui</code></td><td>VT emulation and UI stack (vendored Blood packages, MIT). On Linux the UI layer targets Wayland/X11 with wgpu/Vulkan, FreeType, HarfBuzz and Fontconfig.</td></tr>
         <tr><td>Session &amp; UI shell</td><td>PTY workers, tabs, splits, chrome, command palette, settings, inspector, notifications and transport.</td></tr>
         <tr><td><code>embed/</code></td><td>Embeddable terminal/session library and C ABI for other applications.</td></tr>

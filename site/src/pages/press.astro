@@ -35,7 +35,7 @@ const shots = [
 
 const facts = [
   ['Name', 'Bloodtty'],
-  ['What it is', 'Fast, native, GPU-accelerated terminal emulator'],
+  ['What it is', 'Native terminal emulator'],
   ['Written in', 'Blood (toolchain 0.0.21)'],
   ['Platforms', 'macOS 15+ (universal), Linux x86_64 (Wayland + X11)'],
   ['Rendering', 'AppKit + Metal (macOS); wgpu / Vulkan (Linux)'],
@@ -45,22 +45,22 @@ const facts = [
   ['Maintainer', 'Zaghloul (@zaghloulme)'],
   ['Website', 'https://bloodtty.org'],
   ['Source', 'https://github.com/zaghloulme/bloodtty'],
-  ['Compatibility', '211 config options, 88 actions, theme files'],
+  ['Config & themes', '211 options, 88 actions, 350 themes'],
 ];
 ---
 
-<BaseLayout title="Press Kit" description="Bloodtty press kit: logos, app icon, screenshots, launch film, color palette, boilerplate copy and facts for media and community posts.">
+<BaseLayout title="Press Kit" description="Bloodtty press kit: logos, screenshots, demo video, boilerplate copy and facts.">
   <section class="page-hero">
     <div class="wrap">
       <div style="max-width:820px;">
         <p class="eyebrow">Press kit</p>
-        <h1>Everything you need to <span class="serif">cover Bloodtty.</span></h1>
-        <p class="lead">Logos, app icons, real screenshots, the launch film, brand colors and ready-to-publish boilerplate. Use them freely in articles, videos and community posts about Bloodtty.</p>
+        <h1>Press <span class="serif">kit.</span></h1>
+        <p class="lead">Logos, screenshots, demo video, boilerplate and facts.</p>
         <div class="hero-ctas">
           <a href="/press/bloodtty-press-kit.zip" class="btn btn-primary btn-lg"><Icon name="download" size={17} /> Download press kit (.zip)</a>
           <a href="#brand" class="btn btn-secondary btn-lg">Jump to brand assets</a>
         </div>
-        <p style="margin-top:14px;font-size:13px;color:var(--muted);">Contains SVG/PNG logos, screenshots, the launch film poster and this fact sheet. Prefer individual files below.</p>
+        <p style="margin-top:14px;font-size:13px;color:var(--muted);">Contains SVG/PNG logos, screenshots, demo video poster and written material.</p>
       </div>
     </div>
   </section>
@@ -112,8 +112,8 @@ const facts = [
     <div class="wrap">
       <div class="section-head reveal" style="margin-bottom:24px;">
         <p class="eyebrow">Screenshots &amp; film</p>
-        <h2 class="section-title" style="font-size:clamp(1.8rem,3vw,2.5rem);">Real captures, 1720 × 1112</h2>
-        <p class="section-lead">Captured from the app. Use unmodified; captions are optional. The launch film is available as MP4 with a 16:9 poster.</p>
+        <h2 class="section-title" style="font-size:clamp(1.8rem,3vw,2.5rem);">Screenshots</h2>
+        <p class="section-lead">Captured from the app at 1720 × 1112.</p>
       </div>
       <div class="press-shots">
         {shots.map((s) => (
@@ -127,13 +127,13 @@ const facts = [
         ))}
       </div>
       <div class="film-asset reveal">
-        <img src="/media/poster.png" alt="Bloodtty launch film poster" loading="lazy" />
+        <img src="/media/poster.png" alt="Bloodtty demo video poster" loading="lazy" />
         <div>
-          <span class="badge badge-accent">Launch film · 16:9</span>
-          <h3>Bloodtty launch film</h3>
-          <p>MP4 (H.264) with 16:9 poster. Embed or link freely when covering Bloodtty.</p>
+          <span class="badge badge-accent">Demo video · 16:9</span>
+          <h3>Bloodtty demo</h3>
+          <p>MP4 (H.264) with 16:9 poster.</p>
           <div style="display:flex;flex-wrap:wrap;gap:8px;">
-            <a href="/media/bloodtty-launch.mp4" download class="btn btn-primary btn-sm"><Icon name="play" size={13} /> Download MP4</a>
+            <a href="/media/bloodtty-demo.mp4" download class="btn btn-primary btn-sm"><Icon name="play" size={13} /> Download MP4</a>
             <a href="/media/poster.png" download class="btn btn-secondary btn-sm"><Icon name="download" size={14} /> Download poster</a>
           </div>
         </div>
@@ -145,19 +145,19 @@ const facts = [
     <div class="wrap-narrow">
       <div class="section-head reveal" style="margin-bottom:22px;">
         <p class="eyebrow">Boilerplate</p>
-        <h2 class="section-title" style="font-size:clamp(1.8rem,3vw,2.5rem);">Copy, paste, publish.</h2>
+        <h2 class="section-title" style="font-size:clamp(1.8rem,3vw,2.5rem);">Boilerplate</h2>
       </div>
       <div class="boilerplate-box reveal">
-        <h3>One line <button type="button" class="copy-btn" data-copy="Bloodtty is a fast, native, GPU-accelerated terminal emulator for macOS and Linux, written in Blood."><Icon name="copy" size={12} /><span>Copy</span></button></h3>
-        <p>Bloodtty is a fast, native, GPU-accelerated terminal emulator for macOS and Linux, written in Blood.</p>
+        <h3>One line <button type="button" class="copy-btn" data-copy="Bloodtty is a native terminal emulator for macOS and Linux, written in Blood."><Icon name="copy" size={12} /><span>Copy</span></button></h3>
+        <p>Bloodtty is a native terminal emulator for macOS and Linux, written in Blood.</p>
       </div>
       <div class="boilerplate-box reveal">
-        <h3>Short <button type="button" class="copy-btn" data-copy="Bloodtty is a fast, native, GPU-accelerated terminal emulator for macOS and Linux, written in Blood. It pairs AppKit + Metal on macOS with Wayland/X11 + wgpu/Vulkan on Linux, and recognizes 211 configuration keys alongside 350 bundled themes, 88 actions, modern terminal protocols, shell integration and an SSH terminfo wrapper. It is MIT licensed with zero telemetry."><Icon name="copy" size={12} /><span>Copy</span></button></h3>
-        <p>Bloodtty is a fast, native, GPU-accelerated terminal emulator for macOS and Linux, written in Blood. It pairs AppKit + Metal on macOS with Wayland/X11 + wgpu/Vulkan on Linux, and recognizes 211 configuration keys alongside 350 bundled themes, 88 actions, modern terminal protocols, shell integration and an SSH terminfo wrapper. It is MIT licensed with zero telemetry.</p>
+        <h3>Short <button type="button" class="copy-btn" data-copy="Bloodtty is a native terminal emulator for macOS and Linux, written in Blood. It pairs AppKit + Metal on macOS with Wayland/X11 + wgpu/Vulkan on Linux, and recognizes 211 configuration keys alongside 350 bundled themes, 88 actions, modern terminal protocols, shell integration and an SSH terminfo wrapper. It is MIT licensed with no telemetry."><Icon name="copy" size={12} /><span>Copy</span></button></h3>
+        <p>Bloodtty is a native terminal emulator for macOS and Linux, written in Blood. It pairs AppKit + Metal on macOS with Wayland/X11 + wgpu/Vulkan on Linux, and recognizes 211 configuration keys alongside 350 bundled themes, 88 actions, modern terminal protocols, shell integration and an SSH terminfo wrapper. It is MIT licensed with no telemetry.</p>
       </div>
       <div class="boilerplate-box reveal">
-        <h3>About <button type="button" class="copy-btn" data-copy="Bloodtty is a fast, native, GPU-accelerated terminal emulator written in Blood for macOS 15+ and Linux x86_64. On macOS it uses AppKit and Metal with native vibrancy, Quick Terminal, AppleScript automation, Quick Look and Sparkle 2 automatic updates (disable in Settings); on Linux it uses Wayland/X11 with wgpu/Vulkan, FreeType, HarfBuzz and Fontconfig. Bloodtty is built for configuration compatibility: 211 configuration options, 88 actions, default keybindings and theme files are recognized, validated, imported and hot-reloaded. It supports tabs, resizable splits, a command palette, 350 bundled themes, Kitty graphics and keyboard protocols, DEC 2026 synchronized output, OSC 8 hyperlinks, OSC 52 clipboard policy, shell integration for zsh, bash, fish, Nushell and Elvish, and an SSH wrapper with xterm-bloodtty terminfo. The 1.0 distribution includes macOS DMG/zip and Homebrew cask, plus signed apt, AppImage, Flatpak, RPM/COPR and AUR packages on Linux. Bloodtty collects no telemetry, is MIT licensed, and lives at bloodtty.org."><Icon name="copy" size={12} /><span>Copy</span></button></h3>
-        <p>Bloodtty is a fast, native, GPU-accelerated terminal emulator written in Blood for macOS 15+ and Linux x86_64. On macOS it uses AppKit and Metal with native vibrancy, Quick Terminal, AppleScript automation, Quick Look and Sparkle 2 automatic updates (disable in Settings); on Linux it uses Wayland/X11 with wgpu/Vulkan, FreeType, HarfBuzz and Fontconfig. Bloodtty is built for configuration compatibility: 211 configuration options, 88 actions, default keybindings and theme files are recognized, validated, imported and hot-reloaded. It supports tabs, resizable splits, a command palette, 350 bundled themes, Kitty graphics and keyboard protocols, DEC 2026 synchronized output, OSC 8 hyperlinks, OSC 52 clipboard policy, shell integration for zsh, bash, fish, Nushell and Elvish, and an SSH wrapper with xterm-bloodtty terminfo. The 1.0 distribution includes macOS DMG/zip and Homebrew cask, plus signed apt, AppImage, Flatpak, RPM/COPR and AUR packages on Linux. Bloodtty collects no telemetry, is MIT licensed, and lives at bloodtty.org.</p>
+        <h3>About <button type="button" class="copy-btn" data-copy="Bloodtty is a native terminal emulator written in Blood for macOS 15+ and Linux x86_64. On macOS it uses AppKit and Metal with native vibrancy, Quick Terminal, AppleScript automation, Quick Look and Sparkle 2 updates. On Linux it uses Wayland/X11 with wgpu/Vulkan, FreeType, HarfBuzz and Fontconfig, AT-SPI2 accessibility, and signed apt, RPM and Flatpak repositories, AppImage, tarball and .deb packages. It supports tabs, splits, a command palette, 350 bundled themes, Kitty graphics, synchronized output, OSC 8 hyperlinks, OSC 52 clipboard policy, shell integration for zsh, bash, fish, Nushell and Elvish, and an SSH wrapper with xterm-bloodtty terminfo. MIT licensed; no telemetry."><Icon name="copy" size={12} /><span>Copy</span></button></h3>
+        <p>Bloodtty is a native terminal emulator written in Blood for macOS 15+ and Linux x86_64. On macOS it uses AppKit and Metal with native vibrancy, Quick Terminal, AppleScript automation, Quick Look and Sparkle 2 updates. On Linux it uses Wayland/X11 with wgpu/Vulkan, FreeType, HarfBuzz and Fontconfig, AT-SPI2 accessibility, and signed apt, RPM and Flatpak repositories, AppImage, tarball and .deb packages. It supports tabs, splits, a command palette, 350 bundled themes, Kitty graphics, synchronized output, OSC 8 hyperlinks, OSC 52 clipboard policy, shell integration for zsh, bash, fish, Nushell and Elvish, and an SSH wrapper with xterm-bloodtty terminfo. MIT licensed; no telemetry.</p>
       </div>
 
       <div class="info-card" style="margin-top:28px;">
@@ -175,7 +175,7 @@ const facts = [
       <div class="info-card" style="margin-top:14px;">
         <span class="info-icon"><Icon name="shield" size={17} /></span>
         <h3>Usage guidelines</h3>
-        <p>Use the unmodified logos to refer to Bloodtty. Don't imply sponsorship, endorsement or partnership with Bloodtty or Blood unless it exists. Don't alter the mark's colors or proportions, and don't use the icon as your own product icon. When mentioning compatibility, note that Bloodtty is an independent project built on Blood and is not affiliated with or endorsed by Blood's maintainers. For corrections or interview requests, open an issue or reach the maintainer on <a href={SITE.github} target="_blank" rel="noopener noreferrer" style="color:var(--accent-bright);text-decoration:underline;text-underline-offset:3px;">GitHub</a>.</p>
+        <p>Use the unmodified logos when referring to Bloodtty. Don't imply endorsement by Bloodtty or Blood, alter the marks, or use them as your own product icon. Bloodtty is an independent project built on Blood. For corrections or questions, open an issue on <a href={SITE.github} target="_blank" rel="noopener noreferrer" style="color:var(--accent-bright);text-decoration:underline;text-underline-offset:3px;">GitHub</a>.</p>
       </div>
     </div>
   </section>

@@ -26,7 +26,7 @@ bloodtty --cmd "printf '\\e[38;2;255;86;102mtruecolor\\e[0m\\n'" --screenshot /t
 ---
 
 <DocsLayout title="Terminal API (VT)" description="Bloodtty's VT emulation surface: ANSI/ECMA-48 and xterm compatibility, OSC 52, OSC 8, OSC 133/7, Kitty graphics and keyboard, synchronized output and debugging tools." section="Terminal API (VT) & Embedding" toc={toc} editPath="/docs/vt.astro">
-  <p>Bloodtty's terminal engine lives in <code>pkg/vt</code>, a platform-neutral VT parser and screen model derived from Blood's VT stack. It implements ANSI/ECMA-48 and xterm-compatible emulation tuned for the tools developers run every day: shells, tmux, Git, editors, Docker, Python, Node.js, AI coding agents and full-screen TUIs.</p>
+  <p>Bloodtty's terminal engine lives in <code>pkg/vt</code>, a platform-neutral VT parser and screen model derived from Blood's VT stack. It implements ANSI/ECMA-48 and xterm-compatible emulation tuned for the tools developers run every day: shells, tmux, Git, editors, Docker, Python, Node.js, CLI tools and full-screen TUIs.</p>
 
   <h2 id="overview">Overview</h2>
   <div class="table-wrap">
@@ -53,7 +53,7 @@ bloodtty --cmd "printf '\\e[38;2;255;86;102mtruecolor\\e[0m\\n'" --screenshot /t
     <li><strong>C1 controls:</strong> handled defensively; malformed or oversized sequences are bounded so a hostile program cannot overflow parser limits.</li>
   </ul>
   <Callout type="note" title="Configurable VT switches">
-    <p>A few compatibility knobs are exposed as options: <code>vt-kam-allowed</code>, <code>vt-window-resize-allowed</code>, <code>vt-xt-checksum-extension</code>, <code>vt-xt-checksum-report</code> and <code>grapheme-width-method</code>. See the <a href="/docs/config/reference/#group-config">Option Reference</a> for upstream descriptions.</p>
+    <p>A few VT options are exposed as options: <code>vt-kam-allowed</code>, <code>vt-window-resize-allowed</code>, <code>vt-xt-checksum-extension</code>, <code>vt-xt-checksum-report</code> and <code>grapheme-width-method</code>. See the <a href="/docs/config/reference/#group-config">Option Reference</a> for upstream descriptions.</p>
   </Callout>
 
   <h2 id="osc">OSC commands</h2>
@@ -88,7 +88,7 @@ bloodtty --cmd "printf '\\e[38;2;255;86;102mtruecolor\\e[0m\\n'" --screenshot /t
     <li>Kitty keyboard protocol for unambiguous modifiers and event types.</li>
     <li>Bracketed paste mode with safe-paste sanitization and confirmation overlay.</li>
     <li>SGR mouse reporting, alternate scroll mode, motion tracking and tmux extended modes.</li>
-    <li>Configurable key remapping (<code>key-remap</code>) and 88 compatible actions for host-level shortcuts.</li>
+    <li>Configurable key remapping (<code>key-remap</code>) and 88 actions for host-level shortcuts.</li>
   </ul>
 
   <h2 id="terminfo">Terminfo &amp; TERM</h2>

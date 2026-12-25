@@ -39,7 +39,7 @@ const toc = [
 <DocsLayout title="Option Reference" description="All 211 Bloodtty configuration options with documentation, grouped by topic and searchable in your browser." section="Configuration" toc={toc} editPath="/docs/config/reference.astro">
   <div class="ref-intro" id="how-to-read">
     <p>Bloodtty recognizes, validates, imports and round-trips <strong>211 configuration options</strong>. This reference is generated from the bundled option documentation resource and grouped by topic for quick scanning.</p>
-    <p>Options can be written in <code>config.toml</code> using the upstream hyphenated names or native snake_case aliases. Descriptions are adapted from the upstream option reference (see <code>THIRD_PARTY_NOTICES.md</code>); options marked host-specific are recognized for compatibility but their host feature is not applied in Bloodtty.</p>
+    <p>Options can be written in <code>config.toml</code> using the upstream hyphenated names or native snake_case aliases. Descriptions are adapted from the upstream option reference (see <code>THIRD_PARTY_NOTICES.md</code>); options marked host-specific are recognized but their host feature is not applied in Bloodtty.</p>
   </div>
 
   <Callout type="note" title="Recognized vs. applied">
@@ -87,7 +87,7 @@ const toc = [
                   <a href={`#option-${opt.key}`}>{opt.key}</a>
                 </h3>
                 <div class="opt-badges">
-                  <span class="badge badge-accent">compatible</span>
+                  <span class="badge badge-accent">config</span>
                   {opt.hostOnly && <span class="badge badge-warn">Recognized · host-specific</span>}
                 </div>
               </div>

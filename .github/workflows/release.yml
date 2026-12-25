@@ -280,9 +280,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           NOTES_ARGS=(--generate-notes)
-          if [[ "$TAG" == "v1.0.0" && -f press/release-notes-v1.0.md ]]; then
-            NOTES_ARGS=(--notes-file press/release-notes-v1.0.md)
-          elif [[ -f "press/release-notes-${TAG}.md" ]]; then
+          if [[ -f "press/release-notes-${TAG}.md" ]]; then
             NOTES_ARGS=(--notes-file "press/release-notes-${TAG}.md")
           fi
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Bloodtty ${TAG#v}" "${NOTES_ARGS[@]}"

@@ -1,6 +1,6 @@
 # `ui`
 
-Retained UI toolkit layered over `abi`, `ui.authority`, `ui.doc`, `ui.handoff`, `ui.render_plan`, and `ui.tokens` (`caps: []`). Namespaces: `ui`, `ui.engine`, `ui.kit`, `ui.motion`, `ui.canvas`, and `ui.ios` (runnable examples live in the nested `ui.examples` package). Native builds link the target OS host from `mac/`, `linux/`, or `win/`.
+Retained UI toolkit layered over `abi`, `ui.authority`, `ui.doc`, `ui.handoff`, `ui.render_plan`, and `ui.tokens` (`caps: []`). Namespaces: `ui`, `ui.engine`, `ui.kit`, `ui.motion`, `ui.canvas`, and `ui.ios` (runnable examples live in the nested `ui.examples` package). Native builds link the target OS host from `mac/` or `linux/`.
 
 ## Key files
 

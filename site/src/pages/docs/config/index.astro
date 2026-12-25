@@ -8,7 +8,7 @@ const toc = [
   { id: 'file-location', label: 'File location' },
   { id: 'configuration-format', label: 'Configuration format' },
   { id: 'example', label: 'A small example' },
-  { id: 'bloodtty-compatibility', label: 'Configuration compatibility' },
+  { id: 'bloodtty-compatibility', label: 'Configuration support' },
   { id: 'settings-and-reload', label: 'Settings & live reload' },
   { id: 'cli-helpers', label: 'CLI helpers' },
   { id: 'command-line-overrides', label: 'Command-line overrides' },
@@ -60,7 +60,7 @@ const configKeys = [
 ];
 ---
 
-<DocsLayout title="Configuration Overview" description="Bloodtty is designed to work out of the box with zero configuration. When you do want to change something, it reads TOML with full configuration compatibility." section="Configuration" toc={toc} editPath="/docs/config/index.astro">
+<DocsLayout title="Configuration Overview" description="Bloodtty is designed to work out of the box with zero configuration. When you do want to change something, it reads TOML with full configuration support." section="Configuration" toc={toc} editPath="/docs/config/index.astro">
   <p>Bloodtty works with no config file. Defaults cover themes, shell integration, keybindings and protocols; create the file only when you want to change something.</p>
 
   <h2 id="file-location">File location</h2>
@@ -76,11 +76,11 @@ const configKeys = [
   <p>Bloodtty uses <strong>TOML</strong> with <code>key = value</code> pairs, comments starting with <code>#</code>, and arrays or tables where an option repeats. Two naming styles are accepted:</p>
   <ul>
     <li><strong>Native snake_case keys</strong> such as <code>font_size</code>, <code>background_opacity</code>, <code>unfocused_split_opacity</code>, <code>window_inherit_cwd</code>.</li>
-    <li><strong>Compatible hyphenated keys</strong> such as <code>font-size</code>, <code>background-opacity</code>, <code>clipboard-read</code>, <code>window-padding-x</code>.</li>
+    <li><strong>Hyphenated keys</strong> such as <code>font-size</code>, <code>background-opacity</code>, <code>clipboard-read</code>, <code>window-padding-x</code>.</li>
   </ul>
   <p>String values are quoted in TOML. Booleans use <code>true</code>/<code>false</code> and numbers are written without quotes. Keybindings can live in a native <code>[keys]</code> table mapping a chord to an action:</p>
   <CodeBlock title="TOML keybindings" lang="toml" code={`[keys]\n"super+d" = "new_split:right"\n"super+shift+d" = "new_split:down"`} />
-  <p>Compatible <code>keybind = chord=action</code> lines are also recognized when importing or reading compatible configuration.</p>
+  <p><code>keybind = chord=action</code> lines are also recognized when importing or reading configuration.</p>
 
   <h2 id="example">A small example</h2>
   <CodeBlock title="~/.config/bloodtty/config.toml" lang="toml" code={example} />
@@ -96,14 +96,14 @@ const configKeys = [
   </div>
   <p>Every recognized option is listed with its upstream documentation in the <a href="/docs/config/reference/">Option Reference</a>.</p>
 
-  <h2 id="bloodtty-compatibility">Configuration compatibility</h2>
+  <h2 id="bloodtty-compatibility">Configuration support</h2>
   <p>Bloodtty aims to fit into existing terminal workflows on macOS and Linux. It recognizes, validates, imports and round-trips <strong>211 configuration keys</strong>, <strong>88 actions</strong>, default macOS keybindings, theme files and the <code>+</code> information commands.</p>
-  <CodeBlock title="Compatible keys work unchanged" lang="ini" code={bloodttyExample} />
-  <p>Compatible config files are auto-detected at standard legacy locations when importing or opening Settings. Unrecognized keys produce validation warnings instead of silently breaking your config.</p>
+  <CodeBlock title="Existing keys work unchanged" lang="ini" code={bloodttyExample} />
+  <p>Existing config files are auto-detected at standard legacy locations when importing or opening Settings. Unrecognized keys produce validation warnings instead of silently breaking your config.</p>
   <Callout type="note" title="Recognized vs. applied">
     <p>All 211 keys are recognized and preserved. A small number of host-specific features — custom shaders, background images, <code>macos-titlebar-style</code>, and GTK-specific settings — are recognized during import but not applied in 1.0.2. These are marked with a <span class="badge badge-warn">Recognized · host-specific</span> badge in the <a href="/docs/config/reference/">Option Reference</a>. Features described only for other platforms are not part of Bloodtty's macOS and Linux releases.</p>
   </Callout>
-  <p>Some native Bloodtty defaults intentionally differ from the compatible upstream behavior: new tabs, splits and windows start in <code>~</code> by default (<code>tab_inherit_cwd = false</code>, <code>split_inherit_cwd = false</code>, <code>window_inherit_cwd = false</code>). The upstream <code>*-inherit-working-directory</code> keys are still recognized and preserved; enable shell integration and CWD inheritance if you prefer the upstream behavior.</p>
+  <p>Some native Bloodtty defaults intentionally differ from the upstream behavior: new tabs, splits and windows start in <code>~</code> by default (<code>tab_inherit_cwd = false</code>, <code>split_inherit_cwd = false</code>, <code>window_inherit_cwd = false</code>). The upstream <code>*-inherit-working-directory</code> keys are still recognized and preserved; enable shell integration and CWD inheritance if you prefer the upstream behavior.</p>
 
   <h2 id="settings-and-reload">Settings &amp; live reload</h2>
   <p>Bloodtty watches the config file and hot-reloads changes when you save it. You can also reload manually:</p>

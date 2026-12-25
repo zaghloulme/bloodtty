@@ -2,7 +2,7 @@
 
 <img src="assets/logo/bloodtty-wordmark.svg" alt="bloodtty" width="560">
 
-**A fast, native, GPU-accelerated terminal emulator written in [Blood](https://github.com/anomalyco/blood).**
+**A native terminal emulator written in [Blood](https://github.com/anomalyco/blood).**
 
 [Website](https://bloodtty.org) · [Download](https://bloodtty.org/download) · [Docs](https://bloodtty.org/docs)
 
@@ -10,10 +10,8 @@
 
 ## About
 
-Bloodtty is a standalone, native terminal emulator for **macOS and Linux**
-built on Blood's VT, PTY and UI stack. It aims to give developers the speed of
-a modern GPU terminal, the convenience of a feature-rich one, and the feel of a
-native desktop application — without asking you to rebuild your workflow.
+Bloodtty is a native terminal emulator for **macOS and Linux**, built on
+Blood's VT, PTY and UI stack.
 
 - **macOS:** AppKit + Metal app bundle, native menus and keyboard conventions,
   vibrancy/glass, IME, accessibility, notifications, Quick Terminal, AppleScript
@@ -148,7 +146,7 @@ curl -fsSL https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/un
   `+list-fonts`, `+show-config`, `+validate-config`, `+explain-config`,
   `+show-face`, `+edit-config`, `+ssh`, `+ssh-cache`, and headless PNG
   screenshots (`--screenshot`).
-- **Configuration compatibility:** config, themes, keybindings, actions, and `+`
+- **Configuration support:** config, themes, keybindings, actions, and `+`
   information commands; switch terminals without changing your workflow.
 
 ## Configuration
@@ -159,7 +157,7 @@ Bloodtty reads and writes TOML configuration at:
 - `~/.config/bloodtty/config.toml`.
 
 Pass `--config <path>` to use another file. Native snake_case keys and
-compatible hyphenated keys are both supported.
+hyphenated keys are both supported.
 
 ```toml
 theme = "Blood Dark"
@@ -260,9 +258,9 @@ manually for macOS DMG/ZIP/appcast packaging.
 | `assets/` | App icon, logo/wordmark, Linux icons, option/theme resources |
 | `scripts/` | Packaging, repository builders, installers, lint |
 | `site/` | `bloodtty.org` website (Astro, Cloudflare Pages) |
-| `press/` | Press kit, launch storyboard, release notes, social copy |
+| `press/` | Press kit, FAQ, current release notes, demo media |
 | `licenses/` | Third-party license texts |
-| `.github/workflows/build.yml` | macOS/Linux CI and release publishing |
+| `.github/workflows/` | CI (`build.yml`), tag releases (`release.yml`), manual macOS packaging (`macos.yml`) |
 
 ## Performance
 

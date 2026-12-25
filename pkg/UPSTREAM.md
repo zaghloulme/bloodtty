@@ -18,9 +18,8 @@ License: MIT (`Copyright (c) 2026 Anomaly`), see `pkg/UPSTREAM-LICENSE`.
 - `pkg/ui/{host/abi.blood,ui_host_abi_gen.h,window/shell.blood}`: add
   `Window.set_translucent`; `pkg/ui/linux/shell_linux.c` and
   `pkg/ui/win/shell_win.c` provide the matching host stub.
-- `pkg/ui/linux/{shell_linux.c,shell_linux.h,wayland_linux.c,x11_linux.c}` and
-  `pkg/ui/win/shell_win.c`: right/middle mouse button events for the context
-  menu.
+- `pkg/ui/linux/{shell_linux.c,shell_linux.h,wayland_linux.c,x11_linux.c}`:
+  right/middle mouse button events for the context menu.
 - `pkg/ui/linux/{a11y_linux.c,shell_linux.c,shell_linux.h,ui_linux.h,wayland_linux.c,x11_linux.c}`:
   enable AT-SPI2 accessibility over libdbus with the accessible tree, focus,
   actions, text, announcements, and cache registration.

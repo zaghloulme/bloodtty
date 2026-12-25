@@ -45,12 +45,12 @@ printf '\\e[38;2;255;86;102m█\\e[38;2;130;198;255m█\\e[38;2;186;226;154m█\
   </div>
 
   <h2 id="kitty-graphics">Kitty graphics protocol</h2>
-  <p>Applications can transmit images (PNG, RGB, RGBA and shared-memory transfers) and place them into the terminal grid. Bloodtty handles image storage limits through the compatible <code>image-storage-limit</code> option so a runaway program can't exhaust memory. Image display works on both macOS (Metal) and Linux (wgpu/Vulkan).</p>
+  <p>Applications can transmit images (PNG, RGB, RGBA and shared-memory transfers) and place them into the terminal grid. Bloodtty handles image storage limits through the <code>image-storage-limit</code> option so a runaway program can't exhaust memory. Image display works on both macOS (Metal) and Linux (wgpu/Vulkan).</p>
   <p>Try it with any Kitty-graphics capable tool such as <code>kitty +kitten icat image.png</code> if the Kitty CLI is installed, or an editor/plugin that supports the protocol.</p>
 
   <h2 id="kitty-keyboard">Kitty keyboard protocol</h2>
   <p>The Kitty keyboard protocol lets full-screen apps request richer key information: press/release/repeat events, unambiguous Ctrl/Alt/Shift combinations, and alternate keys for non-Latin layouts. Bloodtty negotiates the protocol per application, so apps that don't ask for it keep classic xterm input behavior.</p>
-  <p>This makes modal editors, TUIs and terminal-based AI coding agents behave correctly with shortcuts like <kbd>Ctrl</kbd><kbd>Enter</kbd> or <kbd>Shift</kbd><kbd>Enter</kbd>.</p>
+  <p>This makes modal editors, TUIs and terminal-based CLI tools behave correctly with shortcuts like <kbd>Ctrl</kbd><kbd>Enter</kbd> or <kbd>Shift</kbd><kbd>Enter</kbd>.</p>
 
   <h2 id="synchronized-output">Synchronized output (DEC 2026)</h2>
   <p>Programs wrap a burst of output in <code>CSI ? 2026 h</code> … <code>CSI ? 2026 l</code> to ask the terminal to buffer updates and present them together. Combined with Bloodtty's GPU rendering and synchronized rendering pipeline, this eliminates flicker in full-screen apps and fast scrolling.</p>
