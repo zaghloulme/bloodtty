@@ -102,6 +102,7 @@ struct UiGpu {
     WGPUTextureFormat   view_fmt;
     WGPUCompositeAlphaMode alpha_mode;
     bool                translucent;
+    bool                software;
     bool                surface_ok;
     bool                surface_configured;
     bool                headless;
@@ -120,6 +121,35 @@ struct UiGpu {
 
 static WGPUStringView sv(const char *s) {
     return (WGPUStringView){ .data = s, .length = s ? strlen(s) : 0 };
+}
+
+static bool sv_contains_ci(WGPUStringView s, const char *needle) {
+    if (!s.data || s.length == 0u || !needle || !needle[0]) return false;
+    size_t nl = strlen(needle);
+    if ((size_t)s.length < nl) return false;
+    for (size_t i = 0u; i + nl <= (size_t)s.length; i++) {
+        size_t j = 0u;
+        while (j < nl) {
+            unsigned char a = (unsigned char)s.data[i + j];
+            unsigned char b = (unsigned char)needle[j];
+            if (a >= 'A' && a <= 'Z') a = (unsigned char)(a + 32u);
+            if (b >= 'A' && b <= 'Z') b = (unsigned char)(b + 32u);
+            if (a != b) break;
+            j++;
+        }
+        if (j == nl) return true;
+    }
+    return false;
+}
+
+static bool adapter_is_software(const WGPUAdapterInfo *ai) {
+    if (ai->adapterType == WGPUAdapterType_CPU) return true;
+    if (ai->adapterType != WGPUAdapterType_Unknown) return false;
+    return sv_contains_ci(ai->device, "llvmpipe") || sv_contains_ci(ai->device, "lavapipe") ||
+           sv_contains_ci(ai->device, "softpipe") || sv_contains_ci(ai->device, "swiftshader") ||
+           sv_contains_ci(ai->description, "llvmpipe") || sv_contains_ci(ai->description, "lavapipe") ||
+           sv_contains_ci(ai->description, "softpipe") || sv_contains_ci(ai->description, "swiftshader") ||
+           sv_contains_ci(ai->device, "software") || sv_contains_ci(ai->description, "software");
 }
 
 static uint64_t now_ns(void) {
@@ -527,8 +557,9 @@ UiGpu *ui_gpu_create(const UiSurface *surf, uint32_t width_pt, uint32_t height_p
     WGPUAdapterInfo ainfo = WGPU_ADAPTER_INFO_INIT;
     if (wgpuAdapterGetInfo(g->adapter, &ainfo) == WGPUStatus_Success) {
         const char *log_gpu = getenv("BLOODTTY_GPU_INFO");
-        if (ainfo.adapterType == WGPUAdapterType_CPU) {
-            fprintf(stderr, "ui wgpu: warning: using software Vulkan adapter (%.*s %.*s); install a GPU Vulkan driver for hardware acceleration\n",
+        g->software = adapter_is_software(&ainfo);
+        if (g->software) {
+            fprintf(stderr, "ui wgpu: warning: using software Vulkan adapter (%.*s %.*s); using lightweight effects at 30 fps (install a GPU Vulkan driver for full quality)\n",
                 (int)ainfo.vendor.length, ainfo.vendor.data ? ainfo.vendor.data : "",
                 (int)ainfo.device.length, ainfo.device.data ? ainfo.device.data : "");
         } else if (log_gpu && log_gpu[0]) {
@@ -599,6 +630,10 @@ bool ui_gpu_set_translucent(UiGpu *g, bool translucent) {
     if (g->headless) {
         g->translucent = translucent;
         return true;
+    }
+    if (g->software) {
+        g->translucent = false;
+        return !translucent;
     }
     if (!g->surface) return false;
     if (g->translucent == translucent) return true;
@@ -718,6 +753,11 @@ static void draw(WGPURenderPassEncoder rp, WGPURenderPipeline pso, uint32_t firs
 // preserving exact painter's order.
 static void draw_quads(UiGpu *g, WGPURenderPassEncoder rp, uint32_t first, uint32_t count) {
     if (count == 0) return;
+    if (g->software) {
+        wgpuRenderPassEncoderSetPipeline(rp, g->quad_pso);
+        wgpuRenderPassEncoderDraw(rp, 6, count, 0, first);
+        return;
+    }
     uint32_t i = first, end = first + count;
     while (i < end) {
         bool is_vib = g->quads[i].kind == 1u;
@@ -1054,7 +1094,9 @@ uint64_t ui_gpu_render_scene(
         WGPUExtent3D ext = { UI_ATLAS_DIM, dy1 - dy0, 1 };
         wgpuQueueWriteTexture(g->queue, &dst, ui_text_atlas(g->text) + (size_t)dy0 * UI_ATLAS_DIM, (size_t)(dy1 - dy0) * UI_ATLAS_DIM, &lay, &ext);
     }
-    FrameUniforms u = { .viewport_pt = { (float)g->width_pt, (float)g->height_pt }, .scale = g->scale, .frame_ix = g->frame_ix++ };
+    uint32_t frame_ix = (g->frame_ix++) & 0x7FFFFFFFu;
+    FrameUniforms u = { .viewport_pt = { (float)g->width_pt, (float)g->height_pt }, .scale = g->scale,
+                        .frame_ix = frame_ix | (g->software ? 0x80000000u : 0u) };
     wgpuQueueWriteBuffer(g->queue, g->uni_buf, 0, &u, sizeof(u));
     if (qn) wgpuQueueWriteBuffer(g->queue, g->quad_buf, 0, g->quads, (size_t)qn * sizeof(QuadInst));
     if (in_n) wgpuQueueWriteBuffer(g->queue, g->image_buf, 0, g->imgs, (size_t)in_n * sizeof(ImageInst));
@@ -1330,6 +1372,10 @@ static bool write_png(const char *path, const uint8_t *rgba, uint32_t w, uint32_
     return ok;
 }
 
+bool ui_gpu_is_software(const UiGpu *g) {
+    return g && g->software;
+}
+
 UiText *ui_gpu_text(UiGpu *g) {
     return g ? g->text : NULL;
 }
@@ -1575,6 +1621,11 @@ uint32_t ui_gpu_upload_image(UiGpu *g, uint32_t image, const uint8_t *rgba, uint
 
 void ui_gpu_release_image(UiGpu *g, uint32_t image) {
     (void)g; (void)image;
+}
+
+bool ui_gpu_is_software(const UiGpu *g) {
+    (void)g;
+    return false;
 }
 
 UiText *ui_gpu_text(UiGpu *g) {

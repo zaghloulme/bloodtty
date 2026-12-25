@@ -60,7 +60,7 @@ BLOODTTY_SYSTEM_APPEARANCE=dark             # dark or light; skip GTK theme file
         <tr><td>Transparency/blur</td><td>Depends on the compositor; background opacity works where compositor transparency is supported. Native vibrancy/glass blur is macOS-only.</td></tr>
         <tr><td>Clipboard</td><td>Wayland clipboard + primary selection supported; OSC 52 policies apply.</td></tr>
         <tr><td>Text input</td><td>X11/Wayland text input is supported; compose/IME behavior depends on the desktop environment.</td></tr>
-        <tr><td>GPU</td><td>Hardware Vulkan is strongly recommended. CPU Vulkan (lavapipe/llvmpipe) works but is much slower; Bloodtty logs a warning when it falls back to a software adapter.</td></tr>
+        <tr><td>GPU</td><td>Hardware Vulkan is strongly recommended. CPU Vulkan (lavapipe/llvmpipe) works automatically with a lightweight renderer (simplified effects, no vibrancy/translucency, 30 fps pacing) and a one-time stderr warning.</td></tr>
       </tbody>
     </table>
   </div>
@@ -105,7 +105,7 @@ BLOODTTY_SYSTEM_APPEARANCE=dark             # dark or light; skip GTK theme file
   <ul>
     <li>Install a Vulkan driver (<code>mesa-vulkan-drivers</code>) and confirm <code>vulkaninfo --summary</code> lists a device.</li>
     <li>On minimal or headless systems, lavapipe (CPU Vulkan) can be used; install the Mesa Vulkan drivers package.</li>
-    <li><strong>Sluggish rendering / high CPU:</strong> Bloodtty warns on stderr if it selected a software Vulkan adapter. Run <code>BLOODTTY_GPU_INFO=1 bloodtty-gui</code> and check <code>vulkaninfo --summary</code> for a hardware GPU; if only llvmpipe/lavapipe is listed, install your GPU's Vulkan driver.</li>
+    <li><strong>Sluggish rendering / high CPU:</strong> Bloodtty warns on stderr if it selected a software Vulkan adapter and automatically enables its lightweight 30 fps path. Run <code>BLOODTTY_GPU_INFO=1 bloodtty-gui</code> and check <code>vulkaninfo --summary</code> for a hardware GPU; if only llvmpipe/lavapipe is listed, install your GPU's Vulkan driver for full effects and smoother pacing.</li>
     <li>If you built from source, ensure wgpu-native v29 is discoverable via <code>WGPU_NATIVE_LIB</code> or installed under <code>/usr/local</code>.</li>
   </ul>
   <h3>Missing shared libraries</h3>

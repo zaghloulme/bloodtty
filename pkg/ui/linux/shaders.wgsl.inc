@@ -84,6 +84,10 @@ fn f16x4(v: vec2<u32>) -> vec4<f32> {
     return vec4<f32>(unpack2x16float(v.x), unpack2x16float(v.y));
 }
 
+fn cpu_renderer() -> bool {
+    return (u.frame_ix & 0x80000000u) != 0u;
+}
+
 fn to_ndc(pt: vec2<f32>) -> vec4<f32> {
     let vp = max(u.viewport_pt, vec2<f32>(1.0));
     return vec4<f32>((pt.x / vp.x) * 2.0 - 1.0, 1.0 - (pt.y / vp.y) * 2.0, 0.0, 1.0);
@@ -208,6 +212,7 @@ fn ign_dither(pixel_pos: vec2<f32>) -> f32 {
 // Scale linear-space IGN dither by the local inverse sRGB OETF derivative (dL/dE) so noise
 // stays within +-0.5 sRGB LSB across the ramp instead of amplifying by 12.92x near black.
 fn ign_dither_srgb(pixel_pos: vec2<f32>, premul: vec4<f32>) -> vec3<f32> {
+    if (cpu_renderer()) { return premul.rgb; }
     let d = ign_dither(pixel_pos);
     let unpre = premul.rgb / max(premul.a, 1e-6);
     let slope = clamp(2.27488 * pow(max(unpre, vec3<f32>(0.0031308)), vec3<f32>(7.0 / 12.0)),
@@ -226,7 +231,7 @@ fn quad_vs(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -
     let q = quads[iid];
     let sh = f16x4(q.shadow);
     // Only a plain rect casts a shadow: a glass quad keeps its rim light in the shadow lanes.
-    let pad = select(1.5, sh.x * 2.4 + abs(sh.y) + 2.0, q.kind == 0u && sh.x > 0.01 && sh.w > 0.001);
+    let pad = select(1.5, sh.x * 2.4 + abs(sh.y) + 2.0, q.kind == 0u && !cpu_renderer() && sh.x > 0.01 && sh.w > 0.001);
     let lo = q.rect.xy - vec2<f32>(pad);
     let hi = q.rect.xy + q.rect.zw + vec2<f32>(pad);
     var corners = array<vec2<f32>, 6>(
@@ -244,6 +249,7 @@ fn quad_vs(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -
 fn quad_fs(in: QuadVOut) -> @location(0) vec4<f32> {
     let q = quads[in.iid];
     let fill = f16x4(q.fill);
+    let lowq = cpu_renderer();
     let aa = 0.5 / max(u.scale, 1.0);
     var clip_cov = 1.0;
     if ((q.flags & 32u) != 0u) {
@@ -259,7 +265,7 @@ fn quad_fs(in: QuadVOut) -> @location(0) vec4<f32> {
     let r4 = f16x4(q.radii);
     let rad = quad_corner_radius(p, r4);
     let max_rad = max(max(r4.x, r4.y), max(r4.z, r4.w));
-    let d = sdf_rrect(p, half_sz, rad, (q.flags & 1u) != 0u);
+    let d = sdf_rrect(p, half_sz, rad, (q.flags & 1u) != 0u && !lowq);
     // Sharp axis-aligned rectangles (panes, 1px hairlines, scrims) use exact coverage so adjacent
     // opaque panes keep alpha 1.0 with no translucent AA seams.
     var fill_cov = clamp(0.5 - d / (2.0 * aa), 0.0, 1.0);
@@ -277,6 +283,12 @@ fn quad_fs(in: QuadVOut) -> @location(0) vec4<f32> {
         let ur = p / max(half_sz, vec2<f32>(1e-4));
         let d2 = dot(ur, ur);
         if (d2 >= 1.0) { discard; }
+        if (lowq) {
+            let fall = (1.0 - d2) * (1.0 - d2);
+            let out_col = fill * (fall * clip_cov);
+            if (out_col.a <= 0.0005) { discard; }
+            return out_col;
+        }
         let s0 = f16x4(q.shadow).x;
         let sigma = select(0.45, s0, s0 > 0.01);
         let k = 0.5 / (sigma * sigma);
@@ -290,6 +302,19 @@ fn quad_fs(in: QuadVOut) -> @location(0) vec4<f32> {
     // glow spread, glow strength; shadow: rim sheen, corner catch-light, top-down wash.
     if (q.kind == 2u || q.kind == 3u) {
         if (fill_cov <= 0.0005) { discard; }
+        if (lowq) {
+            let rim = f16x4(q.border);
+            let rim_ink = f16x4(q.second_ink);
+            var col = fill * fill_cov;
+            let ring = clamp(fill_cov - clamp(0.5 - (d + max(rim.x, 0.5)) / (2.0 * aa), 0.0, 1.0), 0.0, 1.0);
+            if (ring > 0.0005 && rim_ink.w > 0.0005) {
+                let bc = rim_ink * ring;
+                col = bc + col * (1.0 - clamp(bc.a, 0.0, 1.0));
+            }
+            col = col * clip_cov;
+            if (col.a <= 0.0005) { discard; }
+            return col;
+        }
         let rim = f16x4(q.border);
         let lit = f16x4(q.shadow);
         let rim_ink = f16x4(q.second_ink);
@@ -348,6 +373,11 @@ fn quad_fs(in: QuadVOut) -> @location(0) vec4<f32> {
         let ty = clamp((in.pt.y - q.rect.y) / max(q.rect.w, 1.0), 0.0, 1.0);
         let t = select(tx, ty, gsh.x > 0.5);
         let grad = mix(fill, f16x4(q.second_ink), t);
+        if (lowq) {
+            let gcol = grad * (fill_cov * clip_cov);
+            if (gcol.a <= 0.0005) { discard; }
+            return gcol;
+        }
         var ra = 0.0;
         if (gb.x > 0.01 && gsh.y > 0.001) {
             let ring = clamp(fill_cov - clamp(0.5 - (d + gb.x) / (2.0 * aa), 0.0, 1.0), 0.0, 1.0);
@@ -360,7 +390,7 @@ fn quad_fs(in: QuadVOut) -> @location(0) vec4<f32> {
     // 1. Wallace analytical Gaussian box shadow (drawn outside and behind the box).
     var out_col = vec4<f32>(0.0);
     let shadow = f16x4(q.shadow);
-    let has_shadow = shadow.x > 0.01 && shadow.w > 0.001;
+    let has_shadow = !lowq && shadow.x > 0.01 && shadow.w > 0.001;
     if (has_shadow) {
         let sp = p - vec2<f32>(0.0, shadow.y);
         out_col = vec4<f32>(0.0, 0.0, 0.0, shadow_rounded_box(sp, half_sz, shadow_corner_radius(sp, r4, shadow.x), shadow.x, max_rad <= 0.01) * shadow.w);
@@ -518,8 +548,13 @@ fn glyph_fs(in: GlyphVOut) -> @location(0) vec4<f32> {
         cov = mix(mix(c00, c10, in.frac.x), mix(c01, c11, in.frac.x), in.frac.y);
     }
     if (cov <= 0.002) { discard; }
-    // Unpremultiply the linear run colour to judge polarity, then apply polarity-aware coverage.
     let lin = in.color;
+    if (cpu_renderer()) {
+        let boosted_cov = cov * coverage_scale;
+        if (boosted_cov <= 0.002) { discard; }
+        return lin * boosted_cov;
+    }
+    // Unpremultiply the linear run colour to judge polarity, then apply polarity-aware coverage.
     let alpha = max(lin.a, 1e-6);
     let luminance = clamp(dot(lin.rgb / alpha, vec3<f32>(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
     let boosted = txb_text_coverage(cov, luminance, pol) * coverage_scale;

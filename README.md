@@ -86,8 +86,9 @@ and AUR (`bloodtty`). See [bloodtty.org/download](https://bloodtty.org/download)
 for copy-paste commands for every channel.
 
 Bloodtty needs a working Vulkan driver (for example `mesa-vulkan-drivers` for
-Intel/AMD integrated graphics or CPU rendering). The Linux builds bundle
-`libwgpu_native.so`; the `.deb`/RPM declare the required desktop libraries.
+Intel/AMD integrated graphics or CPU rendering); software Vulkan automatically
+switches to a lightweight reduced-effects 30 fps renderer. The Linux builds
+bundle `libwgpu_native.so`; the `.deb`/RPM declare the required desktop libraries.
 
 ### Uninstall
 
