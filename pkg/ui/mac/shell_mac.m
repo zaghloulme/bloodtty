@@ -2195,6 +2195,8 @@ static void notify_fullscreen_transition_failed(uint64_t handle, NSWindow *windo
     if (should_wake) post_wakeup_event();
 }
 
+static void ui_mac_align_traffic_lights(NSWindow *win);
+
 // Per-window delegate routing focus, close, failed full-screen transitions, and display-link
 // ticks strictly to its own shell.
 @interface UiWinDelegate : NSObject <NSWindowDelegate>
@@ -2229,22 +2231,38 @@ static void notify_fullscreen_transition_failed(uint64_t handle, NSWindow *windo
             post_wakeup_event();
         }
     }
+    if (win) ui_mac_align_traffic_lights(win);
     if (resync) sync_close_menu_for_key_window(win);
 }
 - (void)windowDidBecomeKey:(NSNotification *)n {
     (void)n;
     bool have = false;
     bool tabbed = false;
+    NSWindow *win = nil;
     {
         BORROW_SHELL(s, self.shellHandle);
         if (s) {
             have = true;
             tabbed = s->tabbed;
+            win = s->window;
             inbox_push(s, (HostEvent){ .kind = UI_EV_FOCUS, .t_ns = shell_now_ns(s) });
             post_wakeup_event();
         }
     }
+    if (win) ui_mac_align_traffic_lights(win);
     if (have) sync_close_menu_item(tabbed);
+}
+- (void)windowDidResize:(NSNotification *)n {
+    ui_mac_align_traffic_lights(n.object);
+}
+- (void)windowDidChangeScreen:(NSNotification *)n {
+    ui_mac_align_traffic_lights(n.object);
+}
+- (void)windowDidEnterFullScreen:(NSNotification *)n {
+    ui_mac_align_traffic_lights(n.object);
+}
+- (void)windowDidExitFullScreen:(NSNotification *)n {
+    ui_mac_align_traffic_lights(n.object);
 }
 - (BOOL)windowShouldClose:(NSWindow *)sender {
     (void)sender;
@@ -2840,6 +2858,7 @@ uint64_t blood_ui_set_visible(uint64_t host, uint64_t visible) {
             [NSApp activateIgnoringOtherApps:YES];
         }
         if (visible && !s->no_key && s->metal_view) [s->window makeFirstResponder:s->metal_view];
+        if (visible && !s->is_panel && s->window) ui_mac_align_traffic_lights(s->window);
     }
     return 1;
 }
@@ -3180,6 +3199,55 @@ static NSView *shell_hit_view(const MacShell *s, NSPoint win_pt) {
     return [root hitTest:local_pt];
 }
 
+// The Bloodtty custom tab bar occupies the top 38pt of a standard window.
+static const CGFloat kUiMacTopBarHeightPt = 38.0;
+
+static void ui_mac_align_traffic_lights(NSWindow *win) {
+    if (!win || [win isKindOfClass:[NSPanel class]]) return;
+    if ((win.styleMask & NSWindowStyleMaskFullScreen) != 0) return;
+    NSView *theme = win.contentView ? win.contentView.superview : nil;
+    if (theme) [theme layoutSubtreeIfNeeded];
+    CGFloat win_h = win.frame.size.height;
+    if (!(win_h > 0.0)) return;
+    CGFloat target_from_top = kUiMacTopBarHeightPt * 0.5;
+    NSWindowButton buttons[3] = { NSWindowCloseButton, NSWindowMiniaturizeButton, NSWindowZoomButton };
+    for (int i = 0; i < 3; i++) {
+        NSButton *b = [win standardWindowButton:buttons[i]];
+        if (!b || b.hidden || !b.superview) continue;
+        NSRect in_win = [b convertRect:b.bounds toView:nil];
+        CGFloat center_from_top = win_h - NSMidY(in_win);
+        CGFloat shift = center_from_top - target_from_top;
+        if (fabs(shift) > 0.25) {
+            NSRect f = b.frame;
+            f.origin.y += shift;
+            b.frame = f;
+        }
+    }
+}
+
+static bool ui_mac_point_in_traffic_light(NSWindow *win, NSPoint win_pt) {
+    if (!win) return false;
+    NSWindowButton buttons[3] = { NSWindowCloseButton, NSWindowMiniaturizeButton, NSWindowZoomButton };
+    for (int i = 0; i < 3; i++) {
+        NSButton *b = [win standardWindowButton:buttons[i]];
+        if (!b || b.hidden || !b.superview) continue;
+        NSPoint pt = [b convertPoint:win_pt fromView:nil];
+        if (NSPointInRect(pt, b.bounds)) return true;
+    }
+    return false;
+}
+
+static void ui_mac_titlebar_double_click(NSWindow *win) {
+    if (!win) return;
+    NSString *action = [[NSUserDefaults standardUserDefaults] stringForKey:@"AppleActionOnDoubleClick"];
+    if (!action || action.length == 0u) action = @"Maximize";
+    if ([action caseInsensitiveCompare:@"Minimize"] == NSOrderedSame) {
+        [win performMiniaturize:nil];
+    } else if ([action caseInsensitiveCompare:@"None"] != NSOrderedSame) {
+        [win performZoom:nil];
+    }
+}
+
 static uint64_t blood_ui_poll_impl(
     uint64_t host, uint64_t wait_ms, HostEvent *ev_buf, uint64_t ev_cap,
     UiLiveEventFn on_live, uint64_t ctx
@@ -3291,9 +3359,23 @@ static uint64_t blood_ui_poll_impl(
                             }
                         }
                     } else if (t == NSEventTypeLeftMouseDown) {
+                        bool native_titlebar_double_click = false;
+                        if (!dst->is_panel && dst->metal_view && !overlay_active &&
+                            !(dst->window.styleMask & NSWindowStyleMaskFullScreen) &&
+                            e.clickCount >= 2 && dst->window) {
+                            NSPoint bar_pt = [dst->metal_view convertPoint:e.locationInWindow fromView:nil];
+                            if (bar_pt.y >= 0.0 && bar_pt.y <= kUiMacTopBarHeightPt &&
+                                !ui_mac_point_in_traffic_light(dst->window, e.locationInWindow)) {
+                                ui_mac_titlebar_double_click(dst->window);
+                                native_titlebar_double_click = true;
+                            }
+                        }
                         NSView *hit_v = (overlay_active || has_sibling) ? shell_hit_view(dst, e.locationInWindow) : nil;
                         bool over_overlay = overlay_active && hit_v == dst->overlay_metal_view;
-                        if (over_overlay) {
+                        if (native_titlebar_double_click) {
+                            end_shell_borrow(dst);
+                            dst = NULL;
+                        } else if (over_overlay) {
                             dst->left_drag_owner = 1u;
                             dst->left_drag_sibling = nil;
                             dst->pointer_on_sibling = false;

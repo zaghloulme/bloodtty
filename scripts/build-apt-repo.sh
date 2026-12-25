@@ -383,9 +383,9 @@ for name in Packages Packages.gz; do
   rel="$COMPONENT/binary-$ARCH/$name"
   abs="$DIST_DIR/$rel"
   size="$(wc -c < "$abs" | tr -d ' ')"
-  printf '%s %s %s\n' "$(hash_file md5 "$abs")" "$size" "$rel" >> "$MD5_LINES"
-  printf '%s %s %s\n' "$(hash_file sha256 "$abs")" "$size" "$rel" >> "$SHA256_LINES"
-  printf '%s %s %s\n' "$(hash_file sha512 "$abs")" "$size" "$rel" >> "$SHA512_LINES"
+  printf ' %s %s %s\n' "$(hash_file md5 "$abs")" "$size" "$rel" >> "$MD5_LINES"
+  printf ' %s %s %s\n' "$(hash_file sha256 "$abs")" "$size" "$rel" >> "$SHA256_LINES"
+  printf ' %s %s %s\n' "$(hash_file sha512 "$abs")" "$size" "$rel" >> "$SHA512_LINES"
 done
 
 EPOCH="${SOURCE_DATE_EPOCH:-$(date -u +%s)}"

@@ -8,7 +8,6 @@ const STATIC_ROUTES = [
   '/themes/',
   '/roadmap/',
   '/releases/',
-  '/sponsor/',
   '/press/',
   '/privacy/',
   '/code-signing/',

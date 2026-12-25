@@ -4,13 +4,13 @@ export interface Props {
   caret?: boolean;
   class?: string;
 }
-const { href = '/', caret = true, class: className = '' } = Astro.props;
+const { href = '/', caret = false, class: className = '' } = Astro.props;
 ---
 
-<a href={href} class:list={['brand', className]} aria-label="Bloodtty home">
-  <img src="/brand/bloodtty-icon-rounded.svg" alt="" width="30" height="30" class="brand-icon" />
-  <span class="brand-word" aria-hidden="true">
-    <span class="brand-blood">blood</span><span class="brand-tty">tty</span>
-  </span>
-  {caret && <span class="brand-caret" aria-hidden="true"></span>}
+<a href={href} class:list={['brand', 'ed-brand', className]} aria-label="Bloodtty home">
+  <svg class="ed-brand-drop" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 1.8c1.1 2.7 8.7 9.6 8.7 14.2a8.7 8.7 0 0 1-17.4 0C3.3 11.4 10.9 4.5 12 1.8Z" fill="currentColor"></path>
+  </svg>
+  <span class="ed-brand-word" aria-hidden="true">BLOODTTY</span>
+  {caret && <span class="ed-caret" aria-hidden="true"></span>}
 </a>

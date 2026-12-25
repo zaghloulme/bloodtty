@@ -7,11 +7,10 @@ source in this repository. The release tooling supports Developer ID
 hardened-runtime signing with a secure timestamp, Apple notarization with
 `notarytool`, ticket stapling, a polished DMG, a Sparkle 2-compatible signed
 `appcast.xml`, a native **Check for Updates…** action, and Homebrew cask
-publication. At present the bundles are ad-hoc signed and have not been
-notarized by Apple, because Apple Developer Program membership is funded
-through [sponsorships](SPONSORS.md). Development and pre-notarization builds
-are clearly marked as such; when installing an ad-hoc DMG/zip from a browser,
-approve it with **Done → System Settings → Privacy & Security → Open Anyway**.
+publication. At present pre-notarization bundles are ad-hoc signed and have not
+been notarized by Apple. Development and pre-notarization builds are clearly
+marked as such; when installing an ad-hoc DMG/zip from a browser, approve it
+with **Done → System Settings → Privacy & Security → Open Anyway**.
 
 The install script downloads over `curl` (which does not add the quarantine
 attribute) after verifying SHA-256 and clears any stale quarantine attribute on
@@ -26,9 +25,8 @@ the private key is stored only in GitHub Actions secrets. Automatic checks are
 enabled by default and can be disabled in Settings → Behavior or with
 `auto-update = "off"`.
 
-Once the Apple Developer Program fee is funded, macOS releases are signed with
-a Developer ID Application certificate, built with the hardened runtime,
-notarized with Apple's `notarytool`, and stapled before publication. See
+Signed macOS releases use a Developer ID Application certificate, the hardened
+runtime, Apple's `notarytool`, and stapling before publication. See
 [`packaging/README.md`](packaging/README.md) for the required repository
 secrets, Sparkle Ed25519 signing key, appcast generation, and Homebrew tap
 update flow.

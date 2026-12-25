@@ -59,7 +59,7 @@ Attach `brand/bloodtty-social.png` to post 1 with the alt text from the bank.
 
 **8/9**
 
-> Status: macOS release builds are Developer ID signed, hardened-runtime, notarized, and stapled; dev/pre-notarization builds are ad-hoc signed. Windows is not supported in 1.0. The $99/year Apple Developer membership and release infrastructure are sponsor-funded.
+> Status: macOS release builds are Developer ID signed, hardened-runtime, notarized, and stapled; dev/pre-notarization builds are ad-hoc signed. Windows is not supported in 1.0. Sponsorship is optional.
 
 **9/9**
 
@@ -172,8 +172,7 @@ stay on the first and last posts.
 > builds are ad-hoc signed and need Open Anyway. Linux packages are signed with
 > the project GPG key across apt, RPM, and Flatpak; AppImages carry checksums and
 > AppImageUpdate metadata. macOS update checks use a Sparkle 2-compatible EdDSA-signed
-> appcast. Sponsorship funds the $99/year Apple Developer Program membership and
-> repository hosting. There is no analytics, telemetry, or crash reporting;
+> appcast. There is no analytics, telemetry, or crash reporting;
 > update checks are on by default against the official feeds and can be disabled
 > in Settings.
 >

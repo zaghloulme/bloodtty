@@ -440,9 +440,7 @@ Homebrew cask).
   [`SECURITY.md`](https://github.com/zaghloulme/bloodtty/blob/main/SECURITY.md)
   and
   [`CODE_SIGNING.md`](https://github.com/zaghloulme/bloodtty/blob/main/CODE_SIGNING.md).
-- The project's first funding goal is the $99/year Apple Developer Program
-  membership, followed by release infrastructure (signed apt/RPM/Flatpak
-  repositories, Sparkle appcast, and bloodtty.org). Sponsorship is through
+- Optional sponsorship is available through
   [GitHub Sponsors](https://github.com/sponsors/zaghloulme).
 
 > **Checksums:** The authoritative checksum list is the CI-generated

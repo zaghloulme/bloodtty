@@ -22,11 +22,9 @@ affiliated with or endorsed by Ghostty or Anomaly.
 
 ### Is it free?
 
-Yes. Bloodtty is MIT licensed, with no paid tier and no feature gating. Optional
-sponsorship through [GitHub Sponsors](https://github.com/sponsors/zaghloulme)
-funds the $99/year Apple Developer Program membership for notarization and
-release infrastructure (signed apt/RPM/Flatpak repositories, the Sparkle
-appcast, and bloodtty.org).
+Yes. Bloodtty is MIT licensed, with no paid tier and no feature gating.
+Optional sponsorship is available through
+[GitHub Sponsors](https://github.com/sponsors/zaghloulme).
 
 ### What platforms are supported in 1.0.0?
 
@@ -244,8 +242,7 @@ Yes for official release builds. The code-signing policy is:
   you install one of those from a browser, click **Done**, then approve it in
   **System Settings → Privacy & Security → Open Anyway** once.
 
-The $99/year Apple Developer Program membership and release infrastructure are
-funded through sponsorships. Check the release page or
+Sponsorship is optional. Check the release page or
 <https://bloodtty.org/download> to confirm the signing status of a specific
 build.
 

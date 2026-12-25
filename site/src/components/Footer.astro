@@ -1,71 +1,57 @@
 ---
 import Logo from './Logo.astro';
-import Icon from './Icon.astro';
 import { SITE } from '../data/site';
 
 const year = new Date().getFullYear();
 const columns = [
   {
-    title: 'Product',
+    title: 'product',
     links: [
-      { label: 'Features', href: '/features/' },
-      { label: 'Themes', href: '/themes/' },
-      { label: 'Download', href: '/download/' },
-      { label: 'Releases & Changelog', href: '/releases/' },
-      { label: 'Roadmap', href: '/roadmap/' },
+      { label: 'features', href: '/features/' },
+      { label: 'themes', href: '/themes/' },
+      { label: 'download', href: '/download/' },
+      { label: 'releases', href: '/releases/' },
+      { label: 'roadmap', href: '/roadmap/' },
     ],
   },
   {
-    title: 'Documentation',
+    title: 'docs',
     links: [
-      { label: 'Docs Home', href: '/docs/' },
-      { label: 'Configuration', href: '/docs/config/' },
-      { label: 'Option Reference', href: '/docs/config/reference/' },
-      { label: 'Keybindings & Actions', href: '/docs/config/keybindings/' },
-      { label: 'Troubleshooting', href: '/docs/troubleshooting/' },
+      { label: 'documentation', href: '/docs/' },
+      { label: 'configuration', href: '/docs/config/' },
+      { label: 'option reference', href: '/docs/config/reference/' },
+      { label: 'keybindings', href: '/docs/config/keybindings/' },
+      { label: 'troubleshooting', href: '/docs/troubleshooting/' },
     ],
   },
   {
-    title: 'Project',
+    title: 'project',
     links: [
-      { label: 'GitHub', href: SITE.github, external: true },
-      { label: 'Sponsor', href: '/sponsor/' },
-      { label: 'Press Kit', href: '/press/' },
-      { label: 'Releases', href: SITE.releases, external: true },
-      { label: 'RSS Feed', href: '/rss.xml' },
-    ],
-  },
-  {
-    title: 'Legal & Trust',
-    links: [
-      { label: 'Privacy', href: '/privacy/' },
-      { label: 'Security', href: '/security/' },
-      { label: 'Code Signing', href: '/code-signing/' },
+      { label: 'github', href: SITE.github, external: true },
+      { label: 'press kit', href: '/press/' },
+      { label: 'security', href: '/security/' },
+      { label: 'code signing', href: '/code-signing/' },
     ],
   },
 ];
 ---
 
-<footer class="site-footer">
-  <div class="wrap">
-    <div class="footer-grid">
-      <div class="footer-brand">
+<footer class="site-footer ed-footer">
+  <div class="ed-wrap">
+    <div class="ed-footer-grid">
+      <div class="ed-footer-brand">
         <Logo />
-        <p>A fast, native, GPU-accelerated terminal written in Blood. Built for macOS and Linux, with no telemetry and no compromises.</p>
-        <div class="footer-badges">
-          <span class="pill"><span class="pulse-dot"></span> v1.0.0 for macOS + Linux</span>
-          <span class="pill">MIT License</span>
-          <span class="pill">macOS + Linux</span>
-        </div>
+        <p>A fast, native, GPU-accelerated terminal emulator written in Blood.<br>macOS and Linux. MIT licensed. Zero telemetry.</p>
+        <p class="ed-footer-status"><span class="ed-pulse"></span> v1.0.0 · macOS + Linux</p>
       </div>
       {columns.map((col) => (
-        <div class="footer-col">
+        <div class="ed-footer-col">
           <h3>{col.title}</h3>
           <ul>
             {col.links.map((link) => (
               <li>
                 <a href={link.href} target={'external' in link && link.external ? '_blank' : undefined} rel={'external' in link && link.external ? 'noopener noreferrer' : undefined}>
-                  {link.label}
+                  {link.label}{'external' in link && link.external ? ' ↗' : ''}
                 </a>
               </li>
             ))}
@@ -73,9 +59,9 @@ const columns = [
         </div>
       ))}
     </div>
-    <div class="footer-bottom">
-      <div>© {year} Bloodtty · Built in <a href={SITE.bloodUrl} target="_blank" rel="noopener noreferrer">Blood</a> · Inspired by <a href={SITE.ghosttyUrl} target="_blank" rel="noopener noreferrer">Ghostty</a>, not affiliated with either project.</div>
-      <div class="footer-status"><Icon name="shield" size={14} /> 0 telemetry <span class="dot-sep">·</span> <a href={SITE.github} target="_blank" rel="noopener noreferrer">github.com/zaghloulme/bloodtty</a></div>
+    <div class="ed-footer-bottom">
+      <span>© {year} Bloodtty · written in <a href={SITE.bloodUrl} target="_blank" rel="noopener noreferrer">Blood</a> · inspired by <a href={SITE.ghosttyUrl} target="_blank" rel="noopener noreferrer">Ghostty</a></span>
+      <span><a href="/privacy/">privacy</a> · <a href="/rss.xml">rss</a> · <a href={SITE.github} target="_blank" rel="noopener noreferrer">github.com/zaghloulme/bloodtty</a></span>
     </div>
   </div>
 </footer>

@@ -5,7 +5,6 @@ import CodeBlock from '../../../components/CodeBlock.astro';
 import Icon from '../../../components/Icon.astro';
 
 const toc = [
-  { id: 'zero-configuration-philosophy', label: 'Zero configuration philosophy' },
   { id: 'file-location', label: 'File location' },
   { id: 'configuration-format', label: 'Configuration format' },
   { id: 'example', label: 'A small example' },
@@ -62,14 +61,7 @@ const configKeys = [
 ---
 
 <DocsLayout title="Configuration Overview" description="Bloodtty is designed to work out of the box with zero configuration. When you do want to change something, it reads TOML with full Ghostty compatibility." section="Configuration" toc={toc} editPath="/docs/config/index.astro">
-  <h2 id="zero-configuration-philosophy">Zero configuration philosophy</h2>
-  <p>Bloodtty is designed to work out of the box with no configuration for most people. It ships with sensible defaults, 350 bundled themes, native platform UI, automatic shell detection and modern terminal protocols enabled. There is no required setup step after installation.</p>
-  <p>We keep challenging ourselves to eliminate <em>necessary</em> configuration. If you find yourself needing to configure something other than a subjective preference like your theme, and you think it should be a default, <a href="https://github.com/zaghloulme/bloodtty/discussions" target="_blank" rel="noopener noreferrer">open a discussion</a>.</p>
-  <div class="zero-config">
-    <span class="zc-label"><Icon name="sparkles" size={13} /> Try it bare first</span>
-    <h3>Your first config line can wait.</h3>
-    <p>Install Bloodtty, open it, and use it. If you're coming from Ghostty, your existing config already works — Bloodtty recognizes all 211 Ghostty options. Start with just a theme, and add lines only when you actually want them.</p>
-  </div>
+  <p>Bloodtty works with no config file. Defaults cover themes, shell integration, keybindings and protocols; create the file only when you want to change something.</p>
 
   <h2 id="file-location">File location</h2>
   <p>Bloodtty reads and writes a single TOML configuration file:</p>

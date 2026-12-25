@@ -41,7 +41,7 @@ Gatekeeper warning):
 curl -fsSL https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/install.sh | bash
 ```
 
-**Homebrew cask** (published once macOS notarization is funded):
+**Homebrew cask** (published for notarized releases):
 
 ```sh
 brew install --cask zaghloulme/tap/bloodtty
@@ -226,14 +226,16 @@ scripts/package-linux.sh --version 1.0.0 --out target/release
 ```
 
 The release workflow builds signed apt/RPM/Flatpak repositories, AppImage,
-Homebrew cask, and the Sparkle appcast; see [`CONTRIBUTING.md`](CONTRIBUTING.md)
+Homebrew cask, and the Sparkle-compatible appcast; see [`CONTRIBUTING.md`](CONTRIBUTING.md)
 and [`CODE_SIGNING.md`](CODE_SIGNING.md).
 
 ### Cutting a release
 
-Push a tag such as `v1.0.0`. The `build` workflow runs lint plus macOS and
-Linux builds, smoke tests, package/install tests, and publishes the archives,
-checksums and repository metadata to GitHub Releases and `bloodtty.org`.
+Push a tag such as `v1.0.0`. The `release` workflow builds and smoke-tests Linux,
+signs the apt/RPM/Flatpak repositories, builds the AppImage, deploys the
+repository trees to Cloudflare Pages, and publishes archives, checksums and
+repository metadata to GitHub Releases. The `macos` workflow is dispatched
+manually for macOS DMG/ZIP/appcast packaging.
 
 ## Project layout
 
@@ -257,10 +259,10 @@ checksums and repository metadata to GitHub Releases and `bloodtty.org`.
 
 - **Platforms:** Bloodtty 1.0 officially supports macOS 15+ and Linux x86_64.
   Windows is not supported.
-- **Signing:** macOS releases are Developer ID signed and notarized once the
-  Apple Developer Program membership is active; dev/pre-notarization builds
-  need the standard Open Anyway approval. Linux packages are signed with the
-  Bloodtty archive GPG key.
+- **Signing:** Official macOS releases use Developer ID signing and
+  notarization; pre-notarization builds are ad-hoc signed and need the standard
+  Open Anyway approval. Linux packages are signed with the Bloodtty archive GPG
+  key.
 - **Transparency/glass** is native on macOS; Linux compositor transparency
   depends on the Wayland/X11 compositor.
 - **Quick Terminal global hotkey/layer-shell drop-down** is macOS-only in
@@ -285,12 +287,9 @@ checksums and repository metadata to GitHub Releases and `bloodtty.org`.
 ## Sponsors and code signing
 
 Bloodtty is maintained by [@zaghloulme](https://github.com/zaghloulme).
-Sponsorships fund the $99/year Apple Developer Program membership for
-notarization and release infrastructure. See [`SPONSORS.md`](SPONSORS.md) and
-[`CODE_SIGNING.md`](CODE_SIGNING.md).
-
-[GitHub Sponsors](https://github.com/sponsors/zaghloulme) is the primary way to
-support the project.
+Optional support is available through
+[GitHub Sponsors](https://github.com/sponsors/zaghloulme); see
+[`SPONSORS.md`](SPONSORS.md) and [`CODE_SIGNING.md`](CODE_SIGNING.md).
 
 ## License and credits
 

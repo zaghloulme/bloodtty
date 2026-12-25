@@ -175,6 +175,7 @@ grep -q '^Valid-Until: ' "$RELEASE" || die "Release missing Valid-Until"
 grep -q '^MD5Sum:$' "$RELEASE" || die "Release missing MD5Sum"
 grep -q '^SHA256:$' "$RELEASE" || die "Release missing SHA256"
 grep -q '^SHA512:$' "$RELEASE" || die "Release missing SHA512"
+grep -Eq '^ [0-9a-f]{32} [0-9]+ main/binary-amd64/Packages$' "$RELEASE" || die "Release checksum lines must be space-indented"
 
 for name in Packages Packages.gz; do
   rel="main/binary-amd64/$name"

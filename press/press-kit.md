@@ -72,9 +72,7 @@ Linux x86_64; Windows is not supported.
 >
 > What is not finished: Windows is not supported in 1.0. Quick Terminal's
 > drop-down/global hotkey is macOS-only in 1.0, and a few Ghostty-only host
-> features are recognized in config but not applied. Sponsorship funds the $99/year Apple
-> Developer Program membership and the release infrastructure behind signed
-> builds, repositories, and updates.
+> features are recognized in config but not applied. Sponsorship is optional.
 >
 > If you try it, I'd like to hear what works, what breaks, and which Linux
 > compositor or driver you are on.
@@ -104,7 +102,7 @@ Linux x86_64; Windows is not supported.
 | macOS install | DMG/ZIP, install script, Homebrew cask (`brew install --cask zaghloulme/tap/bloodtty`). |
 | Linux install | Signed apt repository, install script, AppImage, Flatpak (Flathub), signed RPM repository / COPR, AUR (`bloodtty`). |
 | Linux signing | Packages are signed with the Bloodtty archive GPG key: apt `InRelease`/`Release.gpg` metadata, RPM repository metadata, Flatpak OSTree commits, and AppImage SHA-256/AppImageUpdate metadata. |
-| Funding goals | $99/year Apple Developer Program membership for notarization, plus release infrastructure (signed apt/RPM/Flatpak repositories, Sparkle appcast, bloodtty.org). |
+| Sponsorship | Optional; no paid tier or feature gating. |
 | Relationship | Independent project built on Blood and inspired by Ghostty. Not affiliated with or endorsed by Ghostty or Anomaly. |
 
 ---
@@ -377,10 +375,8 @@ screenshots.
 - **Complete distribution and update story:** notarized macOS DMG/ZIP, Homebrew
   cask, Sparkle 2-compatible EdDSA appcast; signed apt repository, AppImage, Flatpak
   (Flathub), RPM/COPR, and AUR on Linux.
-- **Indie and transparently funded:** MIT licensed, no analytics/telemetry/crash
-  reporting, update checks on by default and opt-out in Settings, with a
-  $99/year Apple Developer Program goal and release infrastructure funded through
-  sponsors.
+- **Indie and open:** MIT licensed, no analytics/telemetry/crash reporting,
+  update checks on by default and opt-out in Settings.
 
 ---
 

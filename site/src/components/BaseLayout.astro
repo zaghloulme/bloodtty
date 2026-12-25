@@ -1,9 +1,7 @@
 ---
-import '@fontsource-variable/instrument-sans';
 import '@fontsource-variable/jetbrains-mono';
-import '@fontsource/instrument-serif/latin-400.css';
-import '@fontsource/instrument-serif/latin-400-italic.css';
 import '../styles/global.css';
+import '../styles/editorial.css';
 import Header from './Header.astro';
 import Footer from './Footer.astro';
 import SearchModal from './SearchModal.astro';
@@ -58,8 +56,8 @@ const ld = jsonLd ?? {
     <link rel="canonical" href={canonical} />
     {noindex && <meta name="robots" content="noindex" />}
     <meta name="generator" content={Astro.generator} />
-    <meta name="theme-color" content="#07080d" />
-    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#0a0a0a" />
+    <meta name="color-scheme" content="dark" />
     <meta name="author" content="Zaghloul" />
     <meta name="keywords" content="Bloodtty, terminal emulator, GPU terminal, macOS terminal, Linux terminal, Ghostty compatible, Metal, Vulkan, Wayland, X11, Blood language" />
 
@@ -90,12 +88,8 @@ const ld = jsonLd ?? {
       (function () {
         var d = document.documentElement;
         d.classList.add('js');
-        try {
-          var stored = localStorage.getItem('bt-theme');
-          var theme = stored === 'light' || stored === 'dark' ? stored : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
-          d.setAttribute('data-theme', theme);
-          d.style.colorScheme = theme;
-        } catch (e) {}
+        d.setAttribute('data-theme', 'dark');
+        d.style.colorScheme = 'dark';
       })();
     </script>
     <script type="application/ld+json" set:html={JSON.stringify(ld)} />
@@ -122,30 +116,6 @@ const ld = jsonLd ?? {
         }
         window.addEventListener('scroll', onScroll, { passive: true });
         onScroll();
-
-        // Theme toggle
-        var themeMeta = doc.querySelector('meta[name="theme-color"]');
-        function syncThemeUi() {
-          var theme = root.getAttribute('data-theme') || 'dark';
-          doc.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
-            btn.setAttribute('aria-label', theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
-            btn.setAttribute('title', theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
-            btn.setAttribute('aria-pressed', theme === 'light' ? 'true' : 'false');
-          });
-          if (themeMeta) themeMeta.setAttribute('content', theme === 'light' ? '#f7f3ed' : '#07080d');
-        }
-        function setTheme(theme) {
-          root.setAttribute('data-theme', theme);
-          root.style.colorScheme = theme;
-          try { localStorage.setItem('bt-theme', theme); } catch (e) {}
-          syncThemeUi();
-        }
-        doc.addEventListener('click', function (e) {
-          var btn = e.target.closest('[data-theme-toggle]');
-          if (!btn) return;
-          setTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
-        });
-        syncThemeUi();
 
         // Mobile menu
         var menuBtn = doc.querySelector('[data-menu-toggle]');

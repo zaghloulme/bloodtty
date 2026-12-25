@@ -1,218 +1,98 @@
 ---
 import BaseLayout from '../../components/BaseLayout.astro';
-import Icon from '../../components/Icon.astro';
 import { DOCS_NAV, SITE, INSTALL_CMD } from '../../data/site';
-
-const featured = [
-  { title: 'Configuration', href: '/docs/config/', icon: 'command', desc: 'TOML config, Ghostty compatibility, live reload, and all 211 options.' },
-  { title: 'Keybindings & Actions', href: '/docs/config/keybindings/', icon: 'key', desc: 'Default macOS and Linux keymaps, chord syntax, and all 88 actions.' },
-  { title: 'Color Themes', href: '/docs/config/themes/', icon: 'palette', desc: '350 bundled themes, light/dark pairing, and custom Ghostty theme files.' },
-  { title: 'Terminal API (VT)', href: '/docs/vt/', icon: 'code', desc: 'Supported control sequences, modern protocols, and debugging tools.' },
-];
 ---
 
-<BaseLayout title="Bloodtty Docs — Documentation" description="Bloodtty documentation: install on macOS and Linux, configure 211 Ghostty-compatible options, keybindings, themes, shell integration, SSH, embedding and troubleshooting.">
-  <section class="docs-home-hero">
-    <div class="warm-glow" aria-hidden="true"></div>
-    <div class="wrap-narrow">
-      <p class="eyebrow">Bloodtty Docs</p>
-      <h1 class="page-title">A fast terminal, <span class="serif">warmly documented.</span></h1>
-      <p class="lead">Bloodtty is a fast, feature-rich, native terminal emulator for macOS and Linux that renders on the GPU, feels at home on your desktop, and works out of the box with zero configuration.</p>
-
-      <div class="hero-ctas">
-        <a href="/download/" class="btn btn-primary btn-lg"><Icon name="download" size={17} /> Download Bloodtty</a>
-        <button type="button" class="btn btn-secondary btn-lg" data-search-open><Icon name="search" size={17} /> Search docs <kbd style="margin-left:6px;font-family:var(--font-mono);font-size:10.5px;opacity:.75;">⌘K</kbd></button>
-        <a href="/docs/install/" class="btn btn-ghost btn-lg">Installation guide <Icon name="arrow-right" size={16} class="arrow" /></a>
+<BaseLayout title="Bloodtty Docs" description="Bloodtty documentation: install, configuration, keybindings, themes, shell integration, SSH, embedding and troubleshooting." bodyClass="docs-page">
+  <section class="page-hero">
+    <div class="wrap">
+      <p class="eyebrow">Docs</p>
+      <h1>Bloodtty Docs</h1>
+      <p class="lead">Install Bloodtty on macOS or Linux, configure it, and look up options, keybindings, protocols and embedding.</p>
+      <div class="ed-inline-links" style="margin-top:24px;">
+        <a href="/docs/install/">Install</a>
+        <a href="/docs/config/">Configuration</a>
+        <a href="/docs/config/reference/">Option reference</a>
+        <a href="/docs/config/keybindings/">Keybindings</a>
+        <a href="/docs/config/themes/">Themes</a>
       </div>
-
-      <div class="zero-config reveal">
-        <span class="zc-label"><Icon name="sparkles" size={13} /> The zero configuration philosophy</span>
-        <h3>Install it. Open it. That's the setup.</h3>
-        <p>Bloodtty is designed to be excellent with no configuration at all. It ships with sane defaults, 350 bundled themes, native fonts and full Ghostty compatibility — so you only write a config line when you actually want to change something.</p>
-        <p>If you're used to feeling like you <em>have</em> to configure your terminal, try Bloodtty bare first. Keep your config tiny, keep your dotfiles honest, and if you think something non-subjective should simply be the default, <a href={SITE.discussions} target="_blank" rel="noopener noreferrer" style="color:var(--accent-bright);text-decoration:underline;text-underline-offset:3px;">open a discussion</a>.</p>
-      </div>
-
-      <div class="quick-install">
-        <div class="qi-row">
-          <span class="badge badge-accent">macOS 15+ · universal</span>
-          <span class="badge">Linux x86_64 · Wayland / X11</span>
-          <span class="badge">v1.0.0</span>
-        </div>
-        <div class="install-chip" style="width:100%;">
-          <span class="prompt">$</span>
-          <span class="install-text" style="flex:1;">{INSTALL_CMD}</span>
-          <button type="button" class="copy-btn" data-copy={INSTALL_CMD} aria-label="Copy install command"><Icon name="copy" size={12} /><span>Copy</span></button>
-        </div>
-      </div>
-
-      <div class="docs-home-section">
-        <h2><Icon name="star" size={17} style="color:var(--accent-bright);" /> Featured documentation</h2>
-        <div class="docs-home-grid">
-          {featured.map((card) => (
-            <a class="doc-card" href={card.href}>
-              <span class="doc-card-icon"><Icon name={card.icon} size={17} /></span>
-              <span class="doc-card-title">{card.title}</span>
-              <span class="doc-card-desc">{card.desc}</span>
-            </a>
-          ))}
-        </div>
+      <div class="ed-install-box" style="margin-top:24px;">
+        <span class="ed-prompt">$</span>
+        <code>{INSTALL_CMD}</code>
+        <button type="button" class="ed-copy-btn" data-copy={INSTALL_CMD} aria-label="Copy install command"><span>copy</span></button>
       </div>
     </div>
   </section>
 
-  <section style="padding: 10px 0 96px;">
-    <div class="wrap-narrow">
-      <div class="docs-home-section" style="margin-top: 28px;">
-        <h2><Icon name="book" size={17} style="color:var(--accent-bright);" /> Browse the docs</h2>
-        <div class="browse-grid">
-          {DOCS_NAV.map((group) => (
-            <div class="browse-card">
-              <h3>{group.title} <span class="count">{group.items.length}</span></h3>
-              <ul>
-                {group.items.map((item) => (
-                  <li>
-                    <a href={item.href}>{item.title}{item.badge && <span class="badge">{item.badge}</span>}</a>
-                    <p>{item.description}</p>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
+  <section class="section">
+    <div class="wrap">
+      <div class="docs-index-grid">
+        {DOCS_NAV.map((group) => (
+          <div class="docs-index-col">
+            <h2>{group.title}</h2>
+            <ul>
+              {group.items.map((item) => (
+                <li>
+                  <a href={item.href}>{item.title}{item.badge && <span class="badge">{item.badge}</span>}</a>
+                  <p>{item.description}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
       </div>
-
-      <div class="help-strip">
-        <div>
-          <h3>Need a hand?</h3>
-          <p>Start with <a href="/docs/troubleshooting/">Troubleshooting</a>, then open an issue or discussion on GitHub. Found a security issue? Report it privately.</p>
-        </div>
-        <div class="help-actions">
-          <a href={SITE.github} class="btn btn-secondary btn-sm" target="_blank" rel="noopener noreferrer"><Icon name="code" size={14} /> GitHub</a>
-          <a href="/docs/troubleshooting/" class="btn btn-primary btn-sm"><Icon name="wrench" size={14} /> Troubleshooting</a>
-        </div>
-      </div>
+      <p class="ed-checksums" style="margin-top:40px;">Source and issues on <a href={SITE.github} target="_blank" rel="noopener noreferrer">GitHub</a>. Found a mistake? <a href={`${SITE.github}/issues/new`} target="_blank" rel="noopener noreferrer">Open an issue</a>.</p>
     </div>
   </section>
 </BaseLayout>
 
 <style>
-  .page-title {
-    margin: 16px 0 16px;
-    font-size: clamp(2.6rem, 5.6vw, 4.6rem);
-    line-height: 0.98;
-    letter-spacing: -0.052em;
-    font-weight: 650;
-  }
-  .docs-home-hero .lead {
-    max-width: 64ch;
-    font-size: clamp(1.05rem, 1.4vw, 1.22rem);
-    line-height: 1.65;
-    color: var(--text-2);
-  }
-  .quick-install {
-    margin-top: 22px;
-    padding: 14px;
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    background: var(--surface);
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .qi-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .browse-grid {
+  .docs-index-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    gap: 0 56px;
   }
-  .browse-card {
-    padding: 18px;
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    background: var(--surface);
+  .docs-index-col {
+    padding: 22px 0 8px;
+    border-top: 1px solid var(--border);
   }
-  .browse-card h3 {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 10px;
+  .docs-index-col h2 {
+    margin: 0 0 16px;
+    color: var(--accent);
     font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.11em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
-  .browse-card h3 .count {
+    font-size: 10.5px;
     font-weight: 500;
-    color: var(--faint);
-    letter-spacing: 0.02em;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
   }
-  .browse-card ul {
+  .docs-index-col ul {
     list-style: none;
+    margin: 0;
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 11px;
+    gap: 14px;
   }
-  .browse-card a {
+  .docs-index-col a {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    font-size: 14.5px;
-    font-weight: 600;
-    color: var(--text);
-    letter-spacing: -0.012em;
-  }
-  .browse-card a:hover {
-    color: var(--accent-bright);
-  }
-  .browse-card p {
-    margin-top: 2px;
-    font-size: 12.75px;
-    line-height: 1.55;
-    color: var(--muted);
-  }
-  .help-strip {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 16px;
-    margin-top: 28px;
-    padding: 22px;
-    border: 1px solid var(--border);
-    border-radius: 16px;
-    background: var(--surface);
-  }
-  .help-strip h3 {
-    font-size: 1.15rem;
-    letter-spacing: -0.02em;
-    margin-bottom: 4px;
-  }
-  .help-strip p {
-    font-size: 13.5px;
-    color: var(--text-2);
-    max-width: 56ch;
-  }
-  .help-strip p a {
-    color: var(--accent-bright);
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-  .help-actions {
-    display: flex;
-    flex-wrap: wrap;
     gap: 8px;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .docs-index-col a:hover {
+    color: var(--accent);
+  }
+  .docs-index-col p {
+    margin: 2px 0 0;
+    color: var(--muted);
+    font-size: 11.5px;
+    line-height: 1.55;
   }
   @media (max-width: 760px) {
-    .browse-grid {
-      grid-template-columns: minmax(0, 1fr);
+    .docs-index-grid {
+      grid-template-columns: 1fr;
     }
   }
 </style>

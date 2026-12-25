@@ -100,7 +100,7 @@ notes are in [`press-kit.md`](press-kit.md#brand-assets).
 | Linux signing | Packages signed with the Bloodtty archive GPG key (apt/RPM/Flatpak OSTree); AppImages carry checksums and AppImageUpdate metadata. |
 | Packages in 1.0.0 | macOS DMG/ZIP, Homebrew cask, install script; Linux signed apt repo, AppImage, Flatpak (Flathub), RPM/COPR, AUR (`bloodtty`), install script |
 | Embedding | `bloodtty.embed` in `embed/`: headless terminal engine with pure-Blood API, optional PTY session, and C ABI (static/shared library) |
-| Sponsor goals | $99/year Apple Developer Program membership plus release infrastructure (signed repositories, Sparkle appcast, website) |
+| Sponsorship | Optional; no paid tier or feature gating |
 
 Full details and source citations: [`press-kit.md`](press-kit.md).
 

@@ -50,10 +50,11 @@ scripts/package-linux.sh --version 1.0.0
 
 ```
 
-The CI workflow in `.github/workflows/build.yml` builds and smoke-tests macOS
-and Linux for every change. Releases are cut by pushing a `vX.Y.Z` tag; the
-workflow uploads the platform archives, AppImage/repository metadata, and
-`SHA256SUMS.txt` to the GitHub Release.
+`.github/workflows/build.yml` runs lint and Linux smoke tests on every push and
+pull request. Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`, which
+builds and signs the Linux repositories and AppImage, deploys them to Cloudflare
+Pages, and publishes the GitHub release. `.github/workflows/macos.yml` is a
+manual workflow for macOS packaging and Intel smoke tests.
 
 ## Platform notes
 

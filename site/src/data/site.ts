@@ -65,7 +65,6 @@ export const NAV_LINKS = [
   { title: 'Themes', href: '/themes/' },
   { title: 'Docs', href: '/docs/' },
   { title: 'Releases', href: '/releases/' },
-  { title: 'Sponsor', href: '/sponsor/' },
 ] as const;
 
 export type DocItem = {
@@ -339,7 +338,6 @@ export const MARKETING_PAGES = [
   { title: 'Themes Gallery', href: '/themes/', description: 'Preview every built-in Bloodtty color theme with real palettes.' },
   { title: 'Roadmap', href: '/roadmap/', description: 'What ships in Bloodtty 1.0 and what comes next.' },
   { title: 'Releases & Changelog', href: '/releases/', description: 'Bloodtty release notes for v1.0.0 and v0.1.0.' },
-  { title: 'Sponsor', href: '/sponsor/', description: 'Fund the $99/year Apple Developer Program for macOS notarization.' },
   { title: 'Press Kit', href: '/press/', description: 'Logos, screenshots, colors, boilerplate and brand guidelines.' },
   { title: 'Privacy', href: '/privacy/', description: 'No telemetry, no analytics, no cloud.' },
   { title: 'Code Signing', href: '/code-signing/', description: 'How Bloodtty release artifacts are signed and verified.' },
