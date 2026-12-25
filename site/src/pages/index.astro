@@ -3,7 +3,7 @@ import BaseLayout from '../components/BaseLayout.astro';
 import { SITE, INSTALL_CMD } from '../data/site';
 ---
 
-<BaseLayout title={SITE.title} description={SITE.description} bodyClass="ed-home">
+<BaseLayout title={SITE.title} description={SITE.description} bodyClass="ed-home" hideFooter>
   <section class="ed-hero">
     <div class="ed-wrap">
       <h1 class="ed-title">BLOOD<span>TTY</span></h1>
@@ -32,18 +32,5 @@ import { SITE, INSTALL_CMD } from '../data/site';
     </div>
   </section>
 
-  <section class="ed-showcase">
-    <div class="ed-wrap">
-      <img class="ed-home-shot" src="/screenshots/demo.png" alt="Bloodtty terminal window" width="1720" height="1112" />
-    </div>
-  </section>
 
-  <section class="ed-info">
-    <div class="ed-wrap ed-info-grid">
-      <div><span>macOS</span><strong>AppKit + Metal</strong></div>
-      <div><span>Linux</span><strong>Wayland + X11 · Vulkan</strong></div>
-      <div><span>Config</span><strong>211 options · 350 themes</strong></div>
-      <div><span>License</span><strong>MIT · no telemetry</strong></div>
-    </div>
-  </section>
 </BaseLayout>

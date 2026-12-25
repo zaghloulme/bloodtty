@@ -14,6 +14,7 @@ export interface Props {
   type?: 'website' | 'article';
   noindex?: boolean;
   bodyClass?: string;
+  hideFooter?: boolean;
   jsonLd?: Record<string, unknown>;
 }
 
@@ -24,6 +25,7 @@ const {
   type = 'website',
   noindex = false,
   bodyClass = '',
+  hideFooter = false,
   jsonLd,
 } = Astro.props;
 
@@ -100,7 +102,7 @@ const ld = jsonLd ?? {
     <main id="main">
       <slot />
     </main>
-    <Footer />
+    {!hideFooter && <Footer />}
     <SearchModal />
 
     <script is:inline>
