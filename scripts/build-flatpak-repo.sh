@@ -217,18 +217,23 @@ fi
 
 [[ -f "$OUT_DIR/summary" ]] || die "Flatpak repo is missing summary"
 [[ -s "$OUT_DIR/summary.sig" ]] || die "Flatpak repo summary is not signed (summary.sig missing)"
-if ! gpg --batch --homedir="$GNUPGHOME" --verify "$OUT_DIR/summary.sig" "$OUT_DIR/summary" >"$WORK/flatpak-verify.out" 2>"$WORK/flatpak-verify.err"; then
-  cat "$WORK/flatpak-verify.out" >&2 || true
-  cat "$WORK/flatpak-verify.err" >&2 || true
-  gpg --batch --homedir="$GNUPGHOME" --list-keys >&2 || true
-  ls -l "$OUT_DIR/summary" "$OUT_DIR/summary.sig" >&2 || true
-  die "Flatpak repo summary signature verification failed"
-fi
-
 gpg --batch --armor --export "$SIGN_ID" > "$OUT_DIR/bloodtty-flatpak.asc" || die "failed to export Flatpak GPG key"
 gpg --batch --export "$SIGN_ID" > "$OUT_DIR/bloodtty-flatpak.gpg" || die "failed to export Flatpak GPG key"
 [[ -s "$OUT_DIR/bloodtty-flatpak.gpg" ]] || die "exported Flatpak GPG key is empty"
 cp -f "$OUT_DIR/bloodtty-flatpak.asc" "$OUT_DIR/bloodtty.asc"
+
+VERIFY_REMOTE="bloodtty-verify-$$"
+flatpak remote-delete --user --force "$VERIFY_REMOTE" >/dev/null 2>&1 || true
+if ! flatpak remote-add --user --gpg-import="$OUT_DIR/bloodtty-flatpak.gpg" "$VERIFY_REMOTE" "file://$OUT_DIR" >"$WORK/flatpak-remote.log" 2>&1; then
+  cat "$WORK/flatpak-remote.log" >&2 || true
+  die "Flatpak repository could not be added with the exported GPG key"
+fi
+if ! flatpak remote-ls --user --app "$VERIFY_REMOTE" >"$WORK/flatpak-ls.log" 2>&1 || ! grep -q "org.bloodtty.Bloodtty" "$WORK/flatpak-ls.log"; then
+  cat "$WORK/flatpak-ls.log" >&2 || true
+  flatpak remote-delete --user --force "$VERIFY_REMOTE" >/dev/null 2>&1 || true
+  die "Flatpak repo summary signature verification failed"
+fi
+flatpak remote-delete --user --force "$VERIFY_REMOTE" >/dev/null 2>&1 || true
 GPG_B64="$(base64 < "$OUT_DIR/bloodtty-flatpak.gpg" | tr -d '\n')"
 cat > "$OUT_DIR/bloodtty.flatpakrepo" <<EOF
 [Flatpak Repo]
