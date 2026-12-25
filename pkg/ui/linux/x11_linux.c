@@ -1135,7 +1135,7 @@ UI_LINUX_INTERNAL bool open_x11(LinuxShell *s) {
     return s->gpu != NULL;
 }
 
-static xkb_keysym_t x11_keysym_for_mac_vk(uint64_t vk) {
+UI_LINUX_INTERNAL xkb_keysym_t x11_keysym_for_mac_vk(uint64_t vk) {
     switch (vk) {
         case 0u: return XKB_KEY_a; case 1u: return XKB_KEY_s; case 2u: return XKB_KEY_d; case 3u: return XKB_KEY_f;
         case 4u: return XKB_KEY_h; case 5u: return XKB_KEY_g; case 6u: return XKB_KEY_z; case 7u: return XKB_KEY_x;

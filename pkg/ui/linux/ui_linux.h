@@ -37,6 +37,9 @@ typedef uint16_t blood_f16x2 __attribute__((vector_size(4)));
 #  if defined(UI_LINUX_HAS_SHELL) && __has_include(<dbus/dbus.h>)
 #    define UI_LINUX_HAS_ATSPI 1
 #  endif
+#  if defined(UI_LINUX_HAS_SHELL) && __has_include(<dbus/dbus.h>)
+#    define UI_LINUX_HAS_DBUS 1
+#  endif
 #  if defined(UI_LINUX_HAS_WAYLAND_PROTO) && __has_include("third_party/text-input-unstable-v3-client-protocol.h")
 #    define UI_LINUX_HAS_TEXT_INPUT 1
 #  endif
@@ -56,6 +59,9 @@ typedef uint16_t blood_f16x2 __attribute__((vector_size(4)));
 #endif
 #ifndef UI_LINUX_HAS_ATSPI
 #  define UI_LINUX_HAS_ATSPI 0
+#endif
+#ifndef UI_LINUX_HAS_DBUS
+#  define UI_LINUX_HAS_DBUS 0
 #endif
 #ifndef UI_LINUX_HAS_TEXT_INPUT
 #  define UI_LINUX_HAS_TEXT_INPUT 0

@@ -613,6 +613,80 @@ static void surf_configure(void *d, struct xdg_surface *xs, uint32_t ser) {
 }
 static const struct xdg_surface_listener surf_l = { .configure = surf_configure };
 
+static void wayland_layer_geometry(LinuxShell *s, uint32_t *w_out, uint32_t *h_out, uint32_t *anchor_out) {
+    float ui_sc = ui_scale_of(s);
+    long lw = lroundf((float)s->w_pt * ui_sc);
+    long lh = lroundf((float)s->h_pt * ui_sc);
+    uint32_t w = lw < 1L ? 1u : (lw > 16384L ? 16384u : (uint32_t)lw);
+    uint32_t h = lh < 1L ? 1u : (lh > 16384L ? 16384u : (uint32_t)lh);
+    uint32_t anchor = ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP;
+    UiDisplayMetrics dm;
+    if (fill_wayland_display(s, &dm)) {
+        float vis_w = dm.visible[2];
+        if (vis_w > 1.0f && (float)s->w_pt + 1.5f >= vis_w) {
+            w = 0u;
+            anchor = ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP
+                   | ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT
+                   | ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT;
+        }
+    }
+    *w_out = w;
+    *h_out = h;
+    *anchor_out = anchor;
+}
+
+static bool wayland_layer_apply_geometry(LinuxShell *s) {
+    if (!s || !s->layer_surf) return false;
+    uint32_t w = 0u, h = 0u, anchor = 0u;
+    wayland_layer_geometry(s, &w, &h, &anchor);
+    if (s->layer_last_w == w && s->layer_last_h == h && s->layer_last_anchor == anchor) return false;
+    zwlr_layer_surface_v1_set_size(s->layer_surf, w, h);
+    zwlr_layer_surface_v1_set_anchor(s->layer_surf, anchor);
+    s->layer_last_w = w;
+    s->layer_last_h = h;
+    s->layer_last_anchor = anchor;
+    s->layer_config_dirty = true;
+    return true;
+}
+
+static void layer_configure(void *d, struct zwlr_layer_surface_v1 *ls, uint32_t ser, uint32_t w, uint32_t h) {
+    LinuxShell *s = d;
+    zwlr_layer_surface_v1_ack_configure(ls, ser);
+    s->layer_config_dirty = false;
+    s->configured = true;
+    float ui_sc = ui_scale_of(s);
+    uint32_t nw = s->w_pt, nh = s->h_pt;
+    if (w > 0u) {
+        long rw = lroundf((float)w / ui_sc);
+        if (rw >= 1L && rw <= 16384L) nw = (uint32_t)rw;
+    }
+    if (h > 0u) {
+        long rh = lroundf((float)h / ui_sc);
+        if (rh >= 1L && rh <= 16384L) nh = (uint32_t)rh;
+    }
+    set_size(s, nw, nh);
+}
+
+static void layer_closed(void *d, struct zwlr_layer_surface_v1 *ls) {
+    (void)ls;
+    LinuxShell *s = d;
+    s->configured = false;
+    ui_linux_push(s, (HostEvent){ .kind = EV_QUIT, .t_ns = mono_ns() });
+}
+
+static const struct zwlr_layer_surface_v1_listener layer_l = {
+    .configure = layer_configure,
+    .closed = layer_closed,
+};
+
+UI_LINUX_INTERNAL void sync_wayland_layer_size(LinuxShell *s) {
+    if (!s || !s->layer_surf || !s->wl_surf || !s->wl_dpy) return;
+    if (!wayland_layer_apply_geometry(s)) return;
+    s->configured = false;
+    wl_surface_commit(s->wl_surf);
+    if (wl_display_flush(s->wl_dpy) < 0 && errno != EAGAIN) shell_die(s);
+}
+
 #if UI_LINUX_HAS_TEXT_INPUT
 static void ti_copy_str(char *dst, uint32_t *len_out, const char *src) {
     if (!src) {
@@ -714,6 +788,10 @@ static void reg_global(void *d, struct wl_registry *reg, uint32_t name, const ch
     } else if (strcmp(iface, xdg_wm_base_interface.name) == 0 && !s->xdg_base) {
         s->xdg_base = wl_registry_bind(reg, name, &xdg_wm_base_interface, ver < 2u ? ver : 2u);
         if (s->xdg_base) xdg_wm_base_add_listener(s->xdg_base, &wm_l, s);
+    } else if (strcmp(iface, zwlr_layer_shell_v1_interface.name) == 0 && !s->layer_shell) {
+        uint32_t bind_ver = ver < 4u ? ver : 4u;
+        s->layer_shell = wl_registry_bind(reg, name, &zwlr_layer_shell_v1_interface, bind_ver);
+        if (s->layer_shell) s->layer_shell_ver = bind_ver;
     } else if (strcmp(iface, zxdg_decoration_manager_v1_interface.name) == 0 && !s->deco_mgr) {
         s->deco_mgr = wl_registry_bind(reg, name, &zxdg_decoration_manager_v1_interface, 1);
 #if UI_LINUX_HAS_TEXT_INPUT
@@ -771,6 +849,7 @@ UI_LINUX_INTERNAL void teardown_wayland(LinuxShell *s) {
     if (s->deco) { zxdg_toplevel_decoration_v1_destroy(s->deco); s->deco = NULL; }
     if (s->xdg_top) { xdg_toplevel_destroy(s->xdg_top); s->xdg_top = NULL; }
     if (s->xdg_surf) { xdg_surface_destroy(s->xdg_surf); s->xdg_surf = NULL; }
+    if (s->layer_surf) { zwlr_layer_surface_v1_destroy(s->layer_surf); s->layer_surf = NULL; }
     wayland_drop_frame(s);
     if (s->wl_surf) { wl_surface_destroy(s->wl_surf); s->wl_surf = NULL; }
     release_wl_keyboard(s);
@@ -794,6 +873,17 @@ UI_LINUX_INTERNAL void teardown_wayland(LinuxShell *s) {
     s->active_out = 0;
     s->has_active_out = false;
     if (s->deco_mgr) { zxdg_decoration_manager_v1_destroy(s->deco_mgr); s->deco_mgr = NULL; }
+    if (s->layer_shell) {
+        if (s->layer_shell_ver >= 3u) zwlr_layer_shell_v1_destroy(s->layer_shell);
+        else wl_proxy_destroy((struct wl_proxy *)s->layer_shell);
+        s->layer_shell = NULL;
+    }
+    s->layer_shell_ver = 0u;
+    s->is_layer = false;
+    s->layer_config_dirty = false;
+    s->layer_last_w = 0u;
+    s->layer_last_h = 0u;
+    s->layer_last_anchor = 0u;
     if (s->xdg_base) { xdg_wm_base_destroy(s->xdg_base); s->xdg_base = NULL; }
     if (s->wl_comp) { wl_compositor_destroy(s->wl_comp); s->wl_comp = NULL; }
     s->wl_comp_ver = 0u;
@@ -816,7 +906,8 @@ UI_LINUX_INTERNAL bool open_wayland(LinuxShell *s) {
     if (!s->wl_reg) goto fail;
     wl_registry_add_listener(s->wl_reg, &reg_l, s);
     if (wl_display_roundtrip(s->wl_dpy) < 0 || wl_display_roundtrip(s->wl_dpy) < 0) goto fail;
-    if (!s->wl_comp || !s->xdg_base) goto fail;
+    bool use_layer = s->is_panel && s->layer_shell != NULL;
+    if (!s->wl_comp || (!s->xdg_base && !use_layer)) goto fail;
     int32_t sc = 1;
     if (s->wl_comp_ver >= 3u) {
         for (uint32_t i = 0; i < s->out_n; i++) if (s->out_scale[i] > sc) sc = s->out_scale[i];
@@ -832,24 +923,43 @@ UI_LINUX_INTERNAL bool open_wayland(LinuxShell *s) {
         wl_surface_set_buffer_scale(s->wl_surf, sc);
         s->wl_buffer_scale = sc;
     }
-    s->xdg_surf = xdg_wm_base_get_xdg_surface(s->xdg_base, s->wl_surf);
-    if (!s->xdg_surf) goto fail;
-    xdg_surface_add_listener(s->xdg_surf, &surf_l, s);
-    s->xdg_top = xdg_surface_get_toplevel(s->xdg_surf);
-    if (!s->xdg_top) goto fail;
-    xdg_toplevel_add_listener(s->xdg_top, &top_l, s);
-    char app_id[256];
-    app_id_of(s->title, app_id, sizeof(app_id));
-    xdg_toplevel_set_title(s->xdg_top, s->title);
-    xdg_toplevel_set_app_id(s->xdg_top, app_id);
-    if (s->deco_mgr) {
-        s->deco = zxdg_decoration_manager_v1_get_toplevel_decoration(s->deco_mgr, s->xdg_top);
-        if (s->deco) {
-            zxdg_toplevel_decoration_v1_add_listener(s->deco, &deco_l, s);
-            uint32_t mode = s->is_panel
-                ? ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE
-                : ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE;
-            zxdg_toplevel_decoration_v1_set_mode(s->deco, mode);
+    if (use_layer) {
+        s->is_layer = true;
+        s->layer_last_w = UINT32_MAX;
+        s->layer_last_h = UINT32_MAX;
+        s->layer_last_anchor = UINT32_MAX;
+        s->layer_surf = zwlr_layer_shell_v1_get_layer_surface(
+            s->layer_shell, s->wl_surf, NULL, ZWLR_LAYER_SHELL_V1_LAYER_TOP, "bloodtty"
+        );
+        if (!s->layer_surf) goto fail;
+        zwlr_layer_surface_v1_add_listener(s->layer_surf, &layer_l, s);
+        zwlr_layer_surface_v1_set_exclusive_zone(s->layer_surf, -1);
+        zwlr_layer_surface_v1_set_margin(s->layer_surf, 0, 0, 0, 0);
+        uint32_t kbd = s->no_key
+            ? ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE
+            : ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE;
+        zwlr_layer_surface_v1_set_keyboard_interactivity(s->layer_surf, kbd);
+        (void)wayland_layer_apply_geometry(s);
+    } else {
+        s->xdg_surf = xdg_wm_base_get_xdg_surface(s->xdg_base, s->wl_surf);
+        if (!s->xdg_surf) goto fail;
+        xdg_surface_add_listener(s->xdg_surf, &surf_l, s);
+        s->xdg_top = xdg_surface_get_toplevel(s->xdg_surf);
+        if (!s->xdg_top) goto fail;
+        xdg_toplevel_add_listener(s->xdg_top, &top_l, s);
+        char app_id[256];
+        app_id_of(s->title, app_id, sizeof(app_id));
+        xdg_toplevel_set_title(s->xdg_top, s->title);
+        xdg_toplevel_set_app_id(s->xdg_top, app_id);
+        if (s->deco_mgr) {
+            s->deco = zxdg_decoration_manager_v1_get_toplevel_decoration(s->deco_mgr, s->xdg_top);
+            if (s->deco) {
+                zxdg_toplevel_decoration_v1_add_listener(s->deco, &deco_l, s);
+                uint32_t mode = s->is_panel
+                    ? ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE
+                    : ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE;
+                zxdg_toplevel_decoration_v1_set_mode(s->deco, mode);
+            }
         }
     }
 #if UI_LINUX_HAS_TEXT_INPUT
@@ -988,12 +1098,13 @@ UI_LINUX_INTERNAL uint64_t wayland_set_visible(LinuxShell *s) {
         wl_surface_commit(s->wl_surf);
         if (wl_display_flush(s->wl_dpy) < 0 && errno != EAGAIN) { shell_die(s); return 0; }
         s->configured = false;
-    } else if (!s->configured) {
+    } else if (!s->configured || s->layer_config_dirty) {
+        if (s->is_layer) (void)wayland_layer_apply_geometry(s);
         wl_surface_commit(s->wl_surf);
-        for (int i = 0; i < 50 && !s->configured; i++) {
+        for (int i = 0; i < 50 && (!s->configured || s->layer_config_dirty); i++) {
             if (wl_display_roundtrip(s->wl_dpy) < 0) { ui_shell_core_set_visible(&s->core, false); shell_die(s); return 0; }
         }
-        if (!s->configured) { ui_shell_core_set_visible(&s->core, false); return 0; }
+        if (!s->configured || s->layer_config_dirty) { ui_shell_core_set_visible(&s->core, false); return 0; }
     }
     return 1;
 }
