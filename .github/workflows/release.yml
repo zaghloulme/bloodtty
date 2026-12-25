@@ -170,10 +170,76 @@ jobs:
           done
 
 
+  macos:
+    name: macOS universal
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: macos-15
+    env:
+      BLOODTTY_SIGN_ID: ${{ secrets.BLOODTTY_SIGN_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPSTORE_API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+      APPSTORE_API_ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+      APPSTORE_API_KEY_BASE64: ${{ secrets.APPSTORE_API_KEY_BASE64 }}
+      SPARKLE_ED25519_PRIVATE_KEY: ${{ secrets.SPARKLE_ED25519_PRIVATE_KEY }}
+      SPARKLE_PUBLIC_ED_KEY: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}
+      BLOODTTY_FEED_URL: https://github.com/zaghloulme/bloodtty/releases/latest/download/appcast.xml
+      MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blood 0.0.21
+        run: |
+          curl -fsSL https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh -o "$RUNNER_TEMP/install-blood.sh"
+          sh "$RUNNER_TEMP/install-blood.sh" --version 0.0.21
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+      - name: Import Developer ID certificate
+        if: env.MACOS_CERTIFICATE_P12 != ''
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/bloodtty-signing.keychain-db"
+          KEYCHAIN_PASS="$(openssl rand -hex 24)"
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN"
+          printf '%s' "$MACOS_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -P "$MACOS_CERTIFICATE_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$KEYCHAIN_PASS" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/cert.p12"
+      - name: Resolve version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Build, sign, notarize, and package
+        run: |
+          args=(--version "$VERSION" --build-number "${GITHUB_RUN_NUMBER:-1}" --out "$RUNNER_TEMP/dist" --require-notarize)
+          scripts/package-mac-release.sh "${args[@]}"
+      - name: Test macOS installer
+        run: |
+          cd "$RUNNER_TEMP/dist"
+          shasum -a 256 "Bloodtty-$VERSION-macos-universal.zip" > "$RUNNER_TEMP/checksums.txt"
+          cd "$GITHUB_WORKSPACE"
+          BLOODTTY_INSTALL_DIR="$RUNNER_TEMP/installed-app" BLOODTTY_BIN_DIR="$RUNNER_TEMP/installed-bin" scripts/install.sh --version "$VERSION" --archive "$RUNNER_TEMP/dist/Bloodtty-$VERSION-macos-universal.zip" --checksums "$RUNNER_TEMP/checksums.txt"
+          "$RUNNER_TEMP/installed-bin/bloodtty" +version | grep "$VERSION"
+          test -f "$RUNNER_TEMP/installed-app/Bloodtty.app/Contents/Resources/Bloodtty.sdef"
+          BLOODTTY_INSTALL_DIR="$RUNNER_TEMP/installed-app" BLOODTTY_BIN_DIR="$RUNNER_TEMP/installed-bin" scripts/uninstall.sh
+          test ! -e "$RUNNER_TEMP/installed-app/Bloodtty.app"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: |
+            ${{ runner.temp }}/dist/Bloodtty-*-macos-universal.zip
+            ${{ runner.temp }}/dist/Bloodtty-*-macos-universal.dmg
+            ${{ runner.temp }}/dist/appcast.xml
+            ${{ runner.temp }}/dist/appcast-metadata.json
+          if-no-files-found: error
+
+
   publish:
     name: Publish GitHub release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [linux, linux-repos]
+    needs: [linux, linux-repos, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -191,7 +257,6 @@ jobs:
         with:
           name: macos
           path: dist
-        continue-on-error: true
       - uses: actions/download-artifact@v4
         with:
           name: linux-repos
