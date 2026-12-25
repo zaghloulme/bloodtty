@@ -1,7 +1,7 @@
 export const SITE = {
   name: 'Bloodtty',
   url: 'https://bloodtty.org',
-  title: 'Bloodtty — A terminal with a pulse.',
+  title: 'Bloodtty — Native terminal for macOS and Linux',
   description:
     'A fast, native, GPU-accelerated terminal emulator written in Blood. AppKit + Metal on macOS, Wayland + X11 on Linux, and Ghostty-compatible down to the keys.',
   github: 'https://github.com/zaghloulme/bloodtty',
