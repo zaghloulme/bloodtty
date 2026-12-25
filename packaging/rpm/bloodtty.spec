@@ -1,5 +1,5 @@
 %global debug_package %{nil}
-%{!?bloodtty_version:%global bloodtty_version 1.0.1}
+%{!?bloodtty_version:%global bloodtty_version 1.0.2}
 
 Name:           bloodtty
 Version:        %{bloodtty_version}
@@ -83,6 +83,9 @@ cp -R share/icons/hicolor/. %{buildroot}%{_datadir}/icons/hicolor/
 %doc README.md THIRD_PARTY_NOTICES.md licenses
 
 %changelog
+* Fri Dec 25 2026 Zaghloul <https://github.com/zaghloulme> - 1.0.2-1
+- Wayland layer-shell quick terminal, portal shortcuts, AT-SPI2 accessibility, and performance fixes.
+
 * Fri Dec 25 2026 Zaghloul <https://github.com/zaghloulme> - 1.0.1-1
 - Linux performance and release updates.
 

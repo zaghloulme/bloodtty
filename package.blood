@@ -1,6 +1,6 @@
 Package {
     name: "bloodtty"
-    version: "1.0.1"
+    version: "1.0.2"
     src: "."
     entry: "bloodtty.main"
     deps: [

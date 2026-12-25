@@ -78,6 +78,6 @@ const linuxDeps = `sudo apt-get install -y --no-install-recommends \\
   <p>The packaged Linux build bundles <code>libwgpu_native.so</code> and uses small wrapper launchers that set <code>LD_LIBRARY_PATH</code> and <code>BLOODTTY_RESOURCES_DIR</code>. The <code>.deb</code> declares the desktop library dependencies listed above.</p>
 
   <h2 id="cutting-a-release">Cutting a release</h2>
-  <p>Pushing a tag such as <code>v1.0.1</code> starts the release workflow. It runs lint, builds macOS and Linux, executes smoke tests and installer tests, signs repository metadata where configured, and publishes archives, <code>SHA256SUMS.txt</code> and update metadata to GitHub Releases and bloodtty.org.</p>
+  <p>Pushing a tag such as <code>v1.0.2</code> starts the release workflow. It runs lint, builds macOS and Linux, executes smoke tests and installer tests, signs repository metadata where configured, and publishes archives, <code>SHA256SUMS.txt</code> and update metadata to GitHub Releases and bloodtty.org.</p>
   <p>Next: read <a href="/docs/install/packaging/">Packaging</a> for the full artifact and signing matrix, or <a href="/docs/install/release-notes/">Release Notes</a> for what is in {SITE.version}.</p>
 </DocsLayout>

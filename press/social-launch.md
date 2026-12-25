@@ -1,6 +1,6 @@
-# Bloodtty 1.0.1 — Social Launch Copy
+# Bloodtty 1.0.2 — Social Launch Copy
 
-Ready-to-post copy for the 1.0.1 release. **Nothing here has been posted.** The
+Ready-to-post copy for the 1.0.2 release. **Nothing here has been posted.** The
 maintainer posts from personal accounts. Links point to <https://bloodtty.org>;
 swap in the GitHub release URL where it fits better.
 
@@ -29,7 +29,7 @@ Attach `brand/bloodtty-social.png` to post 1 with the alt text from the bank.
 
 **1/9**
 
-> Bloodtty 1.0.1 is out: a fast, native, GPU-accelerated terminal for macOS and Linux, written in Blood. Tabs, splits, shell integration, compatible config and themes, and an embeddable terminal core. MIT licensed. https://bloodtty.org
+> Bloodtty 1.0.2 is out: a fast, native, GPU-accelerated terminal for macOS and Linux, written in Blood. Tabs, splits, shell integration, compatible config and themes, and an embeddable terminal core. MIT licensed. https://bloodtty.org
 
 **2/9**
 
@@ -59,7 +59,7 @@ Attach `brand/bloodtty-social.png` to post 1 with the alt text from the bank.
 
 **8/9**
 
-> Status: macOS release builds are Developer ID signed, hardened-runtime, notarized, and stapled; local development builds are ad-hoc signed. Windows is not supported in 1.0.1.
+> Status: macOS release builds are Developer ID signed, hardened-runtime, notarized, and stapled; local development builds are ad-hoc signed. Windows is not supported in 1.0.2.
 
 **9/9**
 
@@ -75,11 +75,11 @@ Attach `brand/bloodtty-social.png` to post 1 with alt text.
 
 **1/6**
 
-> Bloodtty 1.0.1 is out: a fast, native, GPU-accelerated terminal emulator for macOS and Linux, written in Blood. Tabs, splits, shell integration, compatible config and themes, and an embeddable core. MIT licensed. https://bloodtty.org
+> Bloodtty 1.0.2 is out: a fast, native, GPU-accelerated terminal emulator for macOS and Linux, written in Blood. Tabs, splits, shell integration, compatible config and themes, and an embeddable core. MIT licensed. https://bloodtty.org
 
 **2/6**
 
-> Native on both: AppKit + Metal on macOS with vibrancy, Quick Terminal, AppleScript automation, Quick Look, and Secure Keyboard Entry. Wayland + X11 on Linux via wgpu/Vulkan, with D-Bus notifications, X11 global Quick Terminal hotkeys, and an in-app Toggle Quick Terminal action.
+> Native on both: AppKit + Metal on macOS with vibrancy, Quick Terminal, AppleScript automation, Quick Look, and Secure Keyboard Entry. Wayland + X11 on Linux via wgpu/Vulkan, with D-Bus notifications, AT-SPI2 accessibility, Wayland layer-shell Quick Terminal, portal global shortcuts, and X11 global Quick Terminal hotkeys.
 
 **3/6**
 
@@ -91,7 +91,7 @@ Attach `brand/bloodtty-social.png` to post 1 with alt text.
 
 **5/6**
 
-> Install: macOS DMG/ZIP, Homebrew cask, or script. Linux signed apt repo, AppImage, Flatpak, RPM/COPR, AUR, or script. macOS release builds are Developer ID signed and notarized; local development builds are ad-hoc signed. Windows is not supported in 1.0.1.
+> Install: macOS DMG/ZIP, Homebrew cask, or script. Linux signed apt repo, AppImage, Flatpak, RPM/COPR, AUR, or script. macOS release builds are Developer ID signed and notarized; local development builds are ad-hoc signed. Windows is not supported in 1.0.2.
 
 **6/6**
 
@@ -106,7 +106,7 @@ stay on the first and last posts.
 
 **1/6**
 
-> Bloodtty 1.0.1 is out: a fast, native, GPU-accelerated terminal emulator for macOS and Linux, written in Blood. Tabs, splits, shell integration, compatible configuration and themes, and an embeddable terminal core. MIT licensed. https://bloodtty.org #TerminalEmulator #macOS #Linux #OpenSource #FOSS
+> Bloodtty 1.0.2 is out: a fast, native, GPU-accelerated terminal emulator for macOS and Linux, written in Blood. Tabs, splits, shell integration, compatible configuration and themes, and an embeddable terminal core. MIT licensed. https://bloodtty.org #TerminalEmulator #macOS #Linux #OpenSource #FOSS
 
 **2/6**
 
@@ -126,7 +126,7 @@ stay on the first and last posts.
 
 **6/6**
 
-> Distribution: macOS notarized DMG/ZIP, Homebrew cask and install script; Linux signed apt repo, AppImage, Flatpak (Flathub), RPM/COPR, AUR and install script. Local development macOS builds are ad-hoc signed. Windows is not supported in 1.0.1. Download, checksums, release notes: https://bloodtty.org · https://github.com/zaghloulme/bloodtty #FOSS
+> Distribution: macOS notarized DMG/ZIP, Homebrew cask and install script; Linux signed apt repo, AppImage, Flatpak (Flathub), RPM/COPR, AUR and install script. Local development macOS builds are ad-hoc signed. Windows is not supported in 1.0.2. Download, checksums, release notes: https://bloodtty.org · https://github.com/zaghloulme/bloodtty #FOSS
 
 ---
 
@@ -143,7 +143,7 @@ stay on the first and last posts.
 **First comment from the maintainer**
 
 > Hi HN, I'm Zaghloul. I've been building Bloodtty, a terminal emulator written in
-> Blood (https://github.com/anomalyco/blood). The 1.0 line is stable, and 1.0.1 is the current maintenance release.
+> Blood (https://github.com/anomalyco/blood). The 1.0 line is stable, and 1.0.2 is the current maintenance release.
 > It runs on macOS and Linux; Windows is not supported.
 >
 > What it is: a native app on both platforms. On macOS it's AppKit + Metal with
@@ -151,7 +151,7 @@ stay on the first and last posts.
 > AppleScript automation, Quick Look, window restore, and Secure Keyboard Entry.
 > On Linux it's a Wayland/X11 client on wgpu/Vulkan (FreeType/HarfBuzz/Fontconfig)
 > with D-Bus notifications, custom titlebar/tabs, fractional scaling, X11 global
-> Quick Terminal hotkeys, and an in-app Toggle Quick Terminal action.
+> Quick Terminal hotkeys, Wayland layer-shell Quick Terminal, portal global shortcuts, and an in-app Toggle Quick Terminal action.
 > The CLI, config, themes, keymaps, and shell integration live in a
 > platform-neutral Blood core.
 >
@@ -174,7 +174,7 @@ stay on the first and last posts.
 > update checks are on by default against the official feeds and can be disabled
 > in Settings.
 >
-> Limitations: Windows is not supported in 1.0.1. Quick Terminal's layer-shell
+> Limitations: Windows is not supported in 1.0.2. Quick Terminal's layer-shell
 > drop-down is macOS-only; on Linux, X11 supports global hotkeys via
 > `quick_terminal_hotkey` and the in-app Toggle Quick Terminal action opens a
 > dedicated window on X11 and Wayland. Some host-specific features (custom
@@ -193,7 +193,7 @@ stay on the first and last posts.
 > Downloads and SHA256SUMS.txt: https://github.com/zaghloulme/bloodtty/releases
 >
 > Linux: signed apt repository, AppImage, Flatpak (Flathub), RPM/COPR, AUR, or
-> the install script. Official builds are x86_64 in 1.0.1 and need a working Vulkan
+> the install script. Official builds are x86_64 in 1.0.2 and need a working Vulkan
 > driver. apt, Flatpak, and AppImage update metadata can be turned off in
 > Settings.
 >
@@ -214,13 +214,13 @@ out over several days and answer questions in each thread.
 
 **Title**
 
-> Bloodtty 1.0.1 – a native GPU terminal for macOS and Linux with compatible config
+> Bloodtty 1.0.2 – a native GPU terminal for macOS and Linux with compatible config
 
 **Body**
 
 > I'm the maintainer of Bloodtty, an open-source terminal emulator written in
-> Blood. 1.0.1 is out for macOS (AppKit + Metal) and Linux (Wayland/X11 on
-> wgpu/Vulkan). Windows is not supported in 1.0.1.
+> Blood. 1.0.2 is out for macOS (AppKit + Metal) and Linux (Wayland/X11 on
+> wgpu/Vulkan). Windows is not supported in 1.0.2.
 >
 > Terminal-relevant bits: multiple windows, tabs, horizontal/vertical splits with
 > resize/zoom/equalize, drag tab reordering, rename/color tabs, prompt titles,
@@ -263,12 +263,12 @@ out over several days and answer questions in each thread.
 
 **Title**
 
-> Show r/programming: Bloodtty 1.0.1 – a terminal emulator written in Blood
+> Show r/programming: Bloodtty 1.0.2 – a terminal emulator written in Blood
 
 **Body**
 
 > I'm the author of Bloodtty, a terminal emulator written in Blood
-> (https://github.com/anomalyco/blood). 1.0.1 ships for macOS and Linux; Windows is
+> (https://github.com/anomalyco/blood). 1.0.2 ships for macOS and Linux; Windows is
 > not supported.
 >
 > Implementation notes: the app is split into a platform-neutral `core/` package
@@ -303,9 +303,9 @@ out over several days and answer questions in each thread.
 > SHA-256 and AppImageUpdate metadata. Update checks are on by default and
 > opt-out in Settings. There is no analytics, telemetry, or crash reporting.
 >
-> Limitations: Quick Terminal's layer-shell drop-down is macOS-only; on Linux,
-> X11 supports global hotkeys via `quick_terminal_hotkey` and the in-app Toggle
-> Quick Terminal action opens a dedicated window on X11 and Wayland. Some
+> Limitations: Wayland Quick Terminal requires layer-shell and a GlobalShortcuts
+> portal for hotkeys; fallback is the in-app Toggle Quick Terminal action. On X11,
+> use `quick_terminal_hotkey`. Some
 > host-specific features (custom shaders, background images, non-macOS
 > AppleScript automation, GTK-specific settings) are recognized in config but not
 > applied. The +ssh mux layer is POSIX-only.
@@ -319,17 +319,18 @@ out over several days and answer questions in each thread.
 
 **Title**
 
-> Bloodtty 1.0.1 – native AppKit/Metal terminal for macOS (universal), with compatible config and themes
+> Bloodtty 1.0.2 – native AppKit/Metal terminal for macOS (universal), with compatible config and themes
 
 **Body**
 
 > I'm the maintainer of Bloodtty, a native terminal emulator for macOS 15+ and
 > Linux. The macOS app is universal (Apple Silicon + Intel), built with
-> AppKit + Metal, and 1.0.1 is out now.
+> AppKit + Metal, and 1.0.2 is out now.
 >
 > macOS features: native menus and keyboard conventions, vibrancy/glass and
 > background opacity, unfocused split opacity, native IME, accessibility, native
-> notifications, Quick Terminal (drop-down terminal with configurable position,
+> notifications, Quick Terminal (on macOS a configurable drop-down; on Wayland
+> layer-shell + portal hotkeys; on X11 global hotkeys; with configurable position,
 > size, screen, and autohide), AppleScript automation (usable from Shortcuts), Quick Look
 > preview, window state restore, and Secure Keyboard Entry with automatic secure
 > input. File/URL opening and Finder reveal work for local file links.
@@ -350,7 +351,7 @@ out over several days and answer questions in each thread.
 > EdDSA-signed appcast. Local development builds are ad-hoc signed and need the
 > standard Open Anyway approval if downloaded manually.
 >
-> Caveats: Windows is not supported in 1.0.1. Some host-specific features
+> Caveats: Windows is not supported in 1.0.2. Some host-specific features
 > (custom shaders, background images, GTK-specific settings) are recognized but
 > not applied. There is no analytics, telemetry, or crash reporting; update
 > checks are on by default and can be turned off in Settings.
@@ -364,15 +365,15 @@ out over several days and answer questions in each thread.
 
 **Title**
 
-> Bloodtty 1.0.1 – native Wayland/X11 terminal on Vulkan, compatible config, signed apt repo, AppImage, Flatpak, RPM, AUR
+> Bloodtty 1.0.2 – native Wayland/X11 terminal on Vulkan, compatible config, signed apt repo, AppImage, Flatpak, RPM, AUR
 
 **Body**
 
 > I'm the maintainer of Bloodtty, a GPU-accelerated terminal emulator written in
-> Blood. 1.0.1 is out for Linux x86_64 (Wayland and X11 via wgpu/Vulkan) and macOS.
-> Windows is not supported in 1.0.1.
+> Blood. 1.0.2 is out for Linux x86_64 (Wayland and X11 via wgpu/Vulkan) and macOS.
+> Windows is not supported in 1.0.2.
 >
-> Linux support in 1.0.1: native Wayland and X11 clients, FreeType/HarfBuzz/
+> Linux support in 1.0.2: native Wayland and X11 clients, FreeType/HarfBuzz/
 > Fontconfig text, custom titlebar and tabs, tabs and resizable splits, drag tab
 > reordering, rename/color tabs, right-click menu, settings modal, command
 > palette, inspector drawer. Shell integration for zsh, bash, fish, Nushell, and
@@ -381,12 +382,12 @@ out over several days and answer questions in each thread.
 > detection, Kitty graphics, Kitty keyboard protocol, DEC 2026, OSC 8, D-Bus
 > notifications, xdg-open/reveal, accessibility, and fractional scaling.
 >
-> Quick Terminal's layer-shell drop-down is macOS-only. On Linux, X11 supports
-> a system-wide hotkey via `quick_terminal_hotkey`; the in-app Toggle Quick
-> Terminal action opens a dedicated window on X11 and Wayland. Compositor
-> transparency depends on the compositor.
+> On Wayland, Quick Terminal uses a layer-shell drop-down and XDG Desktop Portal
+> global shortcuts where available; X11 supports a system-wide hotkey via
+> `quick_terminal_hotkey`; the in-app Toggle Quick Terminal action is the
+> fallback. Compositor transparency depends on the compositor.
 >
-> Packages in 1.0.1: a signed apt repository, `.deb`, AppImage, Flatpak (Flathub),
+> Packages in 1.0.2: a signed apt repository, `.deb`, AppImage, Flatpak (Flathub),
 > signed RPM repository / COPR, AUR (`bloodtty`), install script (installs to
 > `~/.local` with desktop launcher), and tarball. Copy-paste commands for every
 > channel are at https://bloodtty.org/download.
@@ -449,7 +450,7 @@ out over several days and answer questions in each thread.
 > I wanted compatible configurability in an app that feels native on both
 > platforms: AppKit and Metal on macOS, Wayland/X11 and wgpu/Vulkan on Linux.
 >
-> Version 1.0.1 includes tabs and splits, shell integration for zsh/bash/fish/
+> Version 1.0.2 includes tabs and splits, shell integration for zsh/bash/fish/
 > Nushell/Elvish, a command palette and settings modal, 350 bundled themes plus
 > theme files, 211 recognized config options, Kitty graphics and
 > keyboard protocols, OSC 52 clipboard controls, a +ssh terminfo wrapper, and an
@@ -459,7 +460,7 @@ out over several days and answer questions in each thread.
 > Homebrew cask, and signed appcast update checks; signed apt repo, AppImage, Flatpak,
 > RPM/COPR, and AUR on Linux. Local development macOS builds are ad-hoc signed.
 > There is no analytics, telemetry, or crash reporting; update checks can be
-> turned off in Settings. Windows is not supported in 1.0.1.
+> turned off in Settings. Windows is not supported in 1.0.2.
 >
 > Download and release notes: https://bloodtty.org
 >
@@ -518,7 +519,7 @@ no network connections at all. Update checks are on by default against the
 official signed feeds and can be disabled in Settings; there is no analytics,
 telemetry, or crash reporting. If asked about performance, point to the
 structural facts (native executables, Metal/wgpu, multithreaded PTY workers,
-synchronized rendering) and say reproducible 1.0.1 benchmarks will follow; do
+synchronized rendering) and say reproducible 1.0.2 benchmarks will follow; do
 not quote the internal dev-machine numbers from `press-kit.md` publicly.
 
 **Suggested order:** publish the release and verify downloads → personal

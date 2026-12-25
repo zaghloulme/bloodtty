@@ -12,9 +12,9 @@ installation and updates.
   state restore, Quick Terminal, AppleScript automation, Quick
   Look preview, Secure Keyboard Entry and automatic secure input.
 - **Linux:** Wayland/X11 + Vulkan, custom titlebar/tabs, xdg-open/reveal,
-  D-Bus notifications, text input, fractional scaling, X11 global Quick Terminal
-  hotkeys via `quick_terminal_hotkey`, and an in-app Toggle Quick Terminal action
-  on Wayland and X11 (the layer-shell drop-down is macOS-only in 1.0).
+  D-Bus notifications, AT-SPI2 accessibility, text input, fractional scaling,
+  Wayland layer-shell Quick Terminal with XDG Desktop Portal global shortcuts,
+  and X11 global Quick Terminal hotkeys via `quick_terminal_hotkey`.
 - **Tabs and splits:** multi-window, tabs, horizontal/vertical splits,
   resize, zoom/equalize, drag reorder, rename and color tabs, prompt titles.
 - **Shell integration:** zsh, bash, fish, Nushell, Elvish — CWD tracking,

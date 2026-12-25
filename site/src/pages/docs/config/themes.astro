@@ -50,7 +50,7 @@ const bundle = (themesData as any[]).slice();
   <h2 id="built-in-themes">350 bundled themes</h2>
   <p>Bloodtty bundles <strong>350 themes</strong>. The gallery on this site previews 42 of them with complete, real color data from the source, and the app also discovers custom theme files. Select any theme with the <code>theme</code> option:</p>
   <CodeBlock title="~/.config/bloodtty/config.toml" lang="toml" code={`theme = "Tokyo Night"`} />
-  <p>Bloodtty <strong>1.0.1</strong> ships <strong>350 bundled themes</strong>. The {bundle.length} complete palettes below ({bundle.filter((t) => t.dark).length} dark and {bundle.filter((t) => !t.dark).length} light) are the interactive preview set with full ANSI color data. In addition, Bloodtty discovers theme files from your config and installed resource directories, so your own themes work without conversion.</p>
+  <p>Bloodtty <strong>1.0.2</strong> ships <strong>350 bundled themes</strong>. The {bundle.length} complete palettes below ({bundle.filter((t) => t.dark).length} dark and {bundle.filter((t) => !t.dark).length} light) are the interactive preview set with full ANSI color data. In addition, Bloodtty discovers theme files from your config and installed resource directories, so your own themes work without conversion.</p>
   <div class="theme-chips">
     {bundle.map((t) => (
       <a href={`/themes/#theme-${t.slug}`} class="theme-chip" title={`Preview ${t.name}`}>

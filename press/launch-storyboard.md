@@ -1,4 +1,4 @@
-# Bloodtty 1.0.1 — Launch Video Storyboard
+# Bloodtty 1.0.2 — Launch Video Storyboard
 
 **Master deliverable:** 72-second launch film, 1920×1080, 60 fps, stereo, optional
 voiceover, burned-in captions plus `.srt`. Plus a 60-second cut, a 45-second
@@ -6,7 +6,7 @@ voiceover, burned-in captions plus `.srt`. Plus a 60-second cut, a 45-second
 
 **Rules for the edit**
 
-- Use real screen capture from Bloodtty 1.0.1 running on macOS and on Linux
+- Use real screen capture from Bloodtty 1.0.2 running on macOS and on Linux
   (Wayland and X11). Do not mock up UI, invent terminal output, or animate fake
   benchmarks.
 - If a shot cannot be captured cleanly (for example Kitty graphics on the Linux
@@ -30,7 +30,7 @@ voiceover, burned-in captions plus `.srt`. Plus a 60-second cut, a 45-second
 | Linux capture (Wayland) | OBS Studio with PipeWire screen capture on GNOME/KDE Wayland, or `wf-recorder -f wayland.mp4 -r 60` on wlroots compositors. Verify 60 fps with `ffprobe`. |
 | Linux capture (X11) | OBS Studio X11 capture or `ffmpeg -f x11grab -framerate 60 -video_size 1920x1080 -i :0.0 -c:v libx264 -preset fast -crf 16 x11.mp4`. Verify 60 fps. |
 | Linux hardware | Real GPU with a working Vulkan driver, or a GPU-accelerated VM. Software Vulkan is acceptable only if motion stays smooth at 60 fps. |
-| Linux capture focus | Use native Wayland/X11 demos (tabs, splits, palette, truecolor); Quick Terminal's layer-shell drop-down is macOS-only, while X11 supports global hotkeys via `quick_terminal_hotkey` and the in-app Toggle Quick Terminal action opens a dedicated window. |
+| Linux capture focus | Use native Wayland/X11 demos (tabs, splits, palette, truecolor); Wayland supports a layer-shell Quick Terminal and portal global shortcuts where available, X11 supports `quick_terminal_hotkey`, and the in-app Toggle Quick Terminal action is the fallback. |
 | Audio | 48 kHz stereo, master at −14 LUFS integrated, true peak −1 dB. Music must be original, commissioned, or CC0; no recognizable commercial tracks. |
 | Captions | Burned-in open captions (bottom center, max two lines) plus a matching `.srt`. Use the VO lines verbatim. |
 | Graphics | Brand gradient backgrounds (`#1d2231 → #10121a → #07080d`, optional warm `#741b29` glow), accent `#ff5666`, cream `#fff6ee`, text `#eef0f5`, secondary `#aab1c2`. Lower-thirds max one at a time, 28–34 px medium sans. |
@@ -99,10 +99,10 @@ card. Every on-screen action gets at most a soft UI tick or a short whoosh.
 - **Picture:** Brand gradient background with warm glow. At 0:04 the rounded app
   icon lands left of the wordmark "bloodtty" (use `brand/bloodtty-wordmark.svg`
   or rebuild from the icon + type). At 0:05 the tagline fades in. At 0:06.5 three
-  small pills appear beneath: `1.0.1`, `macOS 15+`, `Linux x86_64`, and `MIT`.
+  small pills appear beneath: `1.0.2`, `macOS 15+`, `Linux x86_64`, and `MIT`.
   Slow 2% push-in for life. Hold still from 0:08.5 to 0:10.
 - **On-screen text:** `bloodtty` · "A fast, native terminal emulator written in
-  Blood." · `1.0.1` `macOS 15+` `Linux x86_64` `MIT`
+  Blood." · `1.0.2` `macOS 15+` `Linux x86_64` `MIT`
 - **Optional VO:** "A fast, native terminal emulator for macOS and Linux, written
   in Blood." (0:04.8–0:09.2)
 - **Captions:** "A fast, native terminal emulator for macOS and Linux, written in
@@ -155,10 +155,9 @@ card. Every on-screen action gets at most a soft UI tick or a short whoosh.
   screen for a beat (`wayland / wayland-0` or equivalent). Open a split with
   Ctrl+Shift+O and run `uname -sr`; switch theme once via the command palette
   (Ctrl+Shift+P, type "theme" or use the settings modal). Show the window moving
-  smoothly on the desktop. Use the time for a split or palette beat; Quick
-  Terminal's layer-shell drop-down is macOS-only; X11 supports global hotkeys
-  via `quick_terminal_hotkey` and the in-app Toggle Quick Terminal action opens a
-  dedicated window.
+  smoothly on the desktop. Use the time for a split or palette beat; on Wayland
+  the layer-shell Quick Terminal and portal global shortcuts are available where
+  supported, and the in-app Toggle Quick Terminal action remains as fallback.
 - **Picture (0:26–0:32), X11:** Cut (match frame, same window position) to an X11
   session on the same wallpaper. Run `echo "$XDG_SESSION_TYPE / $DISPLAY"` and
   leave the real output visible (`x11 / :0`). Open a new tab (Ctrl+Shift+T), split
@@ -287,25 +286,25 @@ card. Every on-screen action gets at most a soft UI tick or a short whoosh.
 ### Scene 9 — End card (1:02–1:12)
 
 - **Picture:** Brand gradient with glow. At 1:02 the rounded icon + wordmark are
-  centered, with "Bloodtty 1.0.1" beneath. At 1:03 the primary URL
+  centered, with "Bloodtty 1.0.2" beneath. At 1:03 the primary URL
   `bloodtty.org` appears in cream semibold. At 1:04 a secondary line appears:
   `github.com/zaghloulme/bloodtty`. At 1:05 the footer line:
   `Free and open source (MIT)`. Hold
   completely still from 1:06 to 1:12 so viewers can read or screenshot; only the
   small cream cursor in the icon/prompt blinks subtly if desired.
 - **On-screen text:**
-  - `Bloodtty 1.0.1`
+  - `Bloodtty 1.0.2`
   - `A fast, native terminal for macOS and Linux`
   - `bloodtty.org`
   - `github.com/zaghloulme/bloodtty`
   - `MIT · macOS + Linux · No analytics or telemetry`
-- **Optional VO:** "Bloodtty 1.0.1. Free and open source. Download at bloodtty dot
+- **Optional VO:** "Bloodtty 1.0.2. Free and open source. Download at bloodtty dot
   org." (1:03.0–1:07.5)
 - **Captions:** Same as VO. Add attribution notes only where required.
   small legal line in the description or end card (optional on screen).
 - **Music/SFX:** Final chord lands at 1:02.0; fade to silence by 1:12.0. No
   whooshes on text lines.
-- **Vertical:** Icon, wordmark, "1.0.1", URL, GitHub line; hold 6–8 s; caption
+- **Vertical:** Icon, wordmark, "1.0.2", URL, GitHub line; hold 6–8 s; caption
   "Free & open source (MIT)" above the URL.
 
 ---
@@ -325,7 +324,7 @@ gaps between scenes. Read "211" as "two hundred and eleven."
 | 0:40.4–0:45.2 | Already use Bloodtty? Two hundred and eleven config keys, themes, and actions carry over. |
 | 0:48.4–0:53.2 | Plus a CLI built for scripts and SSH, with headless screenshots. |
 | 0:56.2–0:59.2 | No analytics. No telemetry. No crash reporting. |
-| 1:03.0–1:07.5 | Bloodtty 1.0.1. Free and open source. Download at bloodtty dot org. |
+| 1:03.0–1:07.5 | Bloodtty 1.0.2. Free and open source. Download at bloodtty dot org. |
 
 **No-VO version:** keep the same `.srt` captions at the same timings and rely on
 the on-screen labels plus music/SFX. The film must make sense muted.
@@ -369,7 +368,7 @@ No analytics. No telemetry. No crash reporting. Update checks can be turned off 
 
 9
 00:01:03,000 --> 00:01:08,000
-Bloodtty 1.0.1. Free and open source. Download at bloodtty dot org.
+Bloodtty 1.0.2. Free and open source. Download at bloodtty dot org.
 ```
 
 For the vertical cut, split long captions (3, 6, 8) into shorter 2-line cards at
@@ -385,7 +384,7 @@ and the same VO lines trimmed where noted.
 | Time | Content |
 | --- | --- |
 | 0:00–0:03 | Cold open: cursor types `bloodtty`; cut before logo settle. |
-| 0:03–0:08 | Title card: wordmark, tagline, `1.0.1 · macOS + Linux · MIT`. |
+| 0:03–0:08 | Title card: wordmark, tagline, `1.0.2 · macOS + Linux · MIT`. |
 | 0:08–0:17 | macOS: start on glass window, Cmd+T, Cmd+D split, type, quick terminal in/out (2 s). Drop the tab drag. |
 | 0:17–0:27 | Linux: 5 s Wayland (`echo $XDG_SESSION_TYPE / $WAYLAND_DISPLAY`, split), 5 s X11 (`echo $XDG_SESSION_TYPE / $DISPLAY`, split). |
 | 0:27–0:37 | Core + themes: pan across underline/Unicode demo (4 s), Settings theme switch (3 s), config live-reload edit (3 s). Drop Kitty graphics and palette beat. |
@@ -416,7 +415,7 @@ captions 42–48 px; minimum 60% contrast; one idea per screen.
 | 0:11–0:19 | Linux crops: real `wayland / wayland-0` output and split; then real `x11 / :0` output and split | `Linux · Wayland + X11` / `wgpu / Vulkan` |
 | 0:19–0:27 | Core close-up: underlines/sparkline scroll, then Settings theme grid + live theme switch | `Truecolor · Unicode · Kitty graphics` / `350 themes + config` |
 | 0:27–0:35 | `+ssh` close-up showing `xterm-bloodtty`; then headless PNG pop; then quick typographic card | `+ssh · xterm-bloodtty` / `Headless PNG screenshots` / `No analytics. No telemetry. No crash reporting.` |
-| 0:35–0:45 | End card: icon + wordmark, "Bloodtty 1.0.1", URL, GitHub line; tiny cursor blink; hold last 6 s | `Bloodtty 1.0.1` / `bloodtty.org` / `Free & open source (MIT)` |
+| 0:35–0:45 | End card: icon + wordmark, "Bloodtty 1.0.2", URL, GitHub line; tiny cursor blink; hold last 6 s | `Bloodtty 1.0.2` / `bloodtty.org` / `Free & open source (MIT)` |
 
 **Vertical audio:** same master music, trimmed from 0:00 with the end chord
 landing at 0:35 and fading by 0:45; either carry the VO lines or run text-only.
@@ -471,7 +470,7 @@ the file.
 - [ ] `gif/splits.gif`, `gif/quick-terminal.gif`, `gif/themes.gif` (plus optional
       `palette-splits.gif`, `linux-wayland.gif`, `cli-ssh.gif`) and poster PNGs.
 - [ ] End-card frame PNG for press/OG if needed.
-- [ ] Verify every on-screen command and version string reads `1.0.1`, and that
+- [ ] Verify every on-screen command and version string reads `1.0.2`, and that
       no shot implies an unconfigured default hotkey, Windows support, or a
       package channel that is not live. Official macOS release builds are
       described as signed and notarized; local development builds are ad-hoc

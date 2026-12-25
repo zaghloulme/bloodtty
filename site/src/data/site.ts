@@ -13,8 +13,8 @@ export const SITE = {
   installScript: 'https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/install.sh',
   uninstallScript: 'https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/uninstall.sh',
   bloodUrl: 'https://github.com/anomalyco/blood',
-  version: '1.0.1',
-  currentRelease: '1.0.1',
+  version: '1.0.2',
+  currentRelease: '1.0.2',
   releaseDate: '2026-12-25',
   license: 'MIT',
 } as const;
@@ -109,7 +109,7 @@ export const DOCS_NAV: DocSection[] = [
       {
         title: 'Release Notes',
         href: '/docs/install/release-notes/',
-        description: 'What is new in Bloodtty 1.0.1, 1.0.0 and the initial 0.1.0 release.',
+        description: 'What is new in Bloodtty 1.0.2, 1.0.1, 1.0.0 and the initial 0.1.0 release.',
       },
     ],
   },
@@ -253,11 +253,51 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
-    version: '1.0.1',
-    tag: 'v1.0.1',
+    version: '1.0.2',
+    tag: 'v1.0.2',
     label: 'Current release',
     status: 'released',
-    date: 'v1.0.1 · current',
+    date: 'v1.0.2 · current',
+    summary:
+      'Bloodtty 1.0.2 adds a Wayland layer-shell Quick Terminal, XDG Desktop Portal global shortcuts, Linux AT-SPI2 accessibility, an automatic software-Vulkan fast path with 30 fps pacing, and a HarfBuzz shaping cache.',
+    sections: [
+      {
+        title: 'Linux performance',
+        items: [
+          'Software Vulkan (lavapipe/llvmpipe) automatically switches to a lightweight 30 fps path that skips dither, shadows, glass lighting and other expensive effects; hardware Vulkan keeps full quality.',
+          'Added a HarfBuzz shaping cache and preferred high-performance Vulkan adapters; fixed macOS build target gating for the Linux software-renderer probe.',
+        ],
+      },
+      {
+        title: 'Wayland Quick Terminal',
+        items: [
+          '<code>zwlr_layer_shell_v1</code> Quick Terminal overlay (top layer, anchored top, keyboard-exclusive, full-width when spanning the output) with xdg-shell fallback.',
+          'Wayland global hotkeys through XDG Desktop Portal GlobalShortcuts where available; X11 <code>quick_terminal_hotkey</code> remains supported.',
+        ],
+      },
+      {
+        title: 'Linux accessibility',
+        items: [
+          'Enabled AT-SPI2 over D-Bus: accessible tree, roles, states, actions, text, focus, announcements and cache registration for screen readers such as Orca.',
+          'Accessibility D-Bus fd integrated into Wayland and X11 poll loops with automatic fallback when no accessibility bus is present.',
+        ],
+      },
+      {
+        title: 'Docs and copy',
+        items: [
+          'Cleaned public copy and stale links while preserving legal notices in <code>THIRD_PARTY_NOTICES.md</code> and <code>licenses/</code>.',
+          'Corrected version facts, regenerated config option/action docs, and refreshed the press kit.',
+        ],
+      },
+    ],
+    links: [{ label: 'Download v1.0.2', href: '/download/' }],
+  },
+  {
+    version: '1.0.1',
+    tag: 'v1.0.1',
+    label: 'Performance update',
+    status: 'released',
+    date: 'v1.0.1',
     summary:
       'Bloodtty 1.0.1 fixes Linux UI responsiveness by removing blocking desktop theme probes, prefers high-performance Vulkan adapters, and adds a clear software-Vulkan warning. macOS builds are signed, notarized and use Sparkle 2 automatic updates.',
     sections: [
@@ -363,7 +403,7 @@ export const MARKETING_PAGES = [
   { title: 'Features', href: '/features/', description: 'Everything inside Bloodtty: native rendering, splits, themes, protocols and SSH.' },
   { title: 'Themes Gallery', href: '/themes/', description: 'Preview every built-in Bloodtty color theme with real palettes.' },
   { title: 'Roadmap', href: '/roadmap/', description: 'What ships in Bloodtty 1.0 and what comes next.' },
-  { title: 'Releases & Changelog', href: '/releases/', description: 'Bloodtty release notes for v1.0.1, v1.0.0 and v0.1.0.' },
+  { title: 'Releases & Changelog', href: '/releases/', description: 'Bloodtty release notes for v1.0.2, v1.0.1, v1.0.0 and v0.1.0.' },
   { title: 'Press Kit', href: '/press/', description: 'Logos, screenshots, colors, boilerplate and brand guidelines.' },
   { title: 'Privacy', href: '/privacy/', description: 'No telemetry, no analytics, no cloud.' },
   { title: 'Code Signing', href: '/code-signing/', description: 'How Bloodtty release artifacts are signed and verified.' },

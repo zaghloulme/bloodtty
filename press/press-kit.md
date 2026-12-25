@@ -1,6 +1,6 @@
-# Bloodtty 1.0.1 — Press Kit
+# Bloodtty 1.0.2 — Press Kit
 
-Everything needed to write about Bloodtty v1.0.1. All claims come from the
+Everything needed to write about Bloodtty v1.0.2. All claims come from the
 repository, its documentation, or clearly labeled local test data.
 Last updated: December 25, 2026.
 
@@ -11,6 +11,7 @@ Last updated: December 25, 2026.
 - Docs: <https://bloodtty.org/docs>
 - Source: <https://github.com/zaghloulme/bloodtty>
 - Releases: <https://github.com/zaghloulme/bloodtty/releases>
+- 1.0.2 notes: <https://github.com/zaghloulme/bloodtty/releases/tag/v1.0.2>
 - Discussions: <https://github.com/zaghloulme/bloodtty/discussions>
 - Press contact: [ADD EMAIL OR CONTACT HANDLE BEFORE PUBLISHING]
 
@@ -47,7 +48,7 @@ share tabs and splits, shell integration for zsh, bash, fish, Nushell, and Elvis
 88 actions, Kitty graphics and keyboard protocols, OSC 52 clipboard
 policy, OSC 8 hyperlinks, a `+ssh` terminfo wrapper, headless PNG screenshots,
 and an embeddable terminal core with a C ABI. Bloodtty is MIT licensed, with no
-analytics, telemetry, or crash reporting. Version 1.0.1 supports macOS 15+ and
+analytics, telemetry, or crash reporting. Version 1.0.2 supports macOS 15+ and
 Linux x86_64; Windows is not supported.
 
 ---
@@ -70,11 +71,11 @@ Linux x86_64; Windows is not supported.
 > and C ABI for other applications. It is an independent project, MIT licensed,
 > with no analytics or telemetry.
 >
-> What is not finished: Windows is not supported in 1.0. Quick Terminal's
-> layer-shell drop-down is macOS-only in 1.0; Linux X11 supports global hotkeys
-> via `quick_terminal_hotkey` and the in-app Toggle Quick Terminal action opens
-> a dedicated window. A few host-specific features are recognized in config
-> but not applied.
+> What is not finished: Windows is not supported in 1.0. Wayland Quick Terminal
+> requires layer-shell and an XDG Desktop Portal GlobalShortcuts provider for
+> global hotkeys; compositors without them fall back to xdg-shell and the in-app
+> Toggle Quick Terminal action. A few host-specific features are recognized in
+> config but not applied.
 >
 > If you try it, I'd like to hear what works, what breaks, and which Linux
 > compositor or driver you are on.
@@ -88,10 +89,10 @@ Linux x86_64; Windows is not supported.
 | Item | Detail |
 | --- | --- |
 | Product | Bloodtty |
-| Version | 1.0.1 |
+| Version | 1.0.2 |
 | Release date | December 25, 2026 |
 | Tagline | A fast, native, GPU-accelerated terminal emulator written in Blood. |
-| Platforms | macOS 15 or later (universal: Apple Silicon + Intel); Linux x86_64 with Wayland or X11 and a Vulkan driver. **Windows is not supported in 1.0.1.** |
+| Platforms | macOS 15 or later (universal: Apple Silicon + Intel); Linux x86_64 with Wayland or X11 and a Vulkan driver. **Windows is not supported in 1.0.2.** |
 | Written in | Blood (toolchain 0.0.21 pinned in `workspace.blood`) |
 | License | MIT, Copyright (c) 2026 Zaghloul |
 | Website / Docs | <https://bloodtty.org> · <https://bloodtty.org/docs> |
@@ -108,24 +109,28 @@ Linux x86_64; Windows is not supported.
 
 ---
 
-## What's in 1.0.1
+## What's in 1.0.2
 
-Bloodtty 1.0.1 is the current stable release and follows the 1.0.0 launch
-release (December 24, 2026). It is a native macOS app and Linux app from the
-same codebase, backed by an embeddable terminal core. Windows is not supported
-in 1.0.1; there are no Windows downloads, packages, or installers.
+Bloodtty 1.0.2 is the current stable release and follows the 1.0.1 performance
+update and 1.0.0 launch release (December 24, 2026). It is a native macOS app and
+Linux app from the same codebase, backed by an embeddable terminal core. Windows
+is not supported in 1.0.2; there are no Windows downloads, packages, or installers.
 
-- **Linux performance:** removed blocking `gsettings`/`gdbus` theme probes,
-  prefers high-performance Vulkan adapters, and warns when only a CPU/software
-  Vulkan device is available. `BLOODTTY_GPU_INFO=1` logs the selected adapter;
-  `BLOODTTY_SYSTEM_APPEARANCE=dark|light` sets system appearance without
-  probing.
+- **Linux performance:** software Vulkan (lavapipe/llvmpipe) automatically
+  switches to a lightweight reduced-effects 30 fps renderer; hardware Vulkan keeps
+  full quality. Added a HarfBuzz shaping cache, high-performance adapter
+  preference, and the removal of blocking `gsettings`/`gdbus` theme probes.
+- **Wayland Quick Terminal:** `zwlr_layer_shell_v1` drop-down with xdg-shell
+  fallback and XDG Desktop Portal GlobalShortcuts for global hotkeys; X11 uses
+  `quick_terminal_hotkey` and the Toggle Quick Terminal action remains available.
+- **Linux accessibility:** AT-SPI2 over D-Bus (roles, states, actions, text,
+  focus, announcements and cache registration for Orca and other screen readers).
 - **macOS release:** Developer ID signed, hardened-runtime, notarized and
   stapled DMG/ZIP with embedded Sparkle 2 automatic updates and a Homebrew cask.
 
 ### Configuration compatibility at a glance
 
-| Area | Bloodtty 1.0.1 |
+| Area | Bloodtty 1.0.2 |
 | --- | --- |
 | Config keys | 211 config options accepted, validated, imported, and hot-reloaded; comment-preserving Settings editor; native `snake_case` and hyphenated keys |
 | Themes | 350 bundled themes plus compatible theme files; live light/dark switching; custom themes |
@@ -242,9 +247,11 @@ in 1.0.1; there are no Windows downloads, packages, or installers.
 
 - On macOS: a drop-down terminal with configurable position, size, screen,
   autohide, and global hotkey.
-- On Linux: X11 supports a system-wide hotkey via `quick_terminal_hotkey`; the
-  Toggle Quick Terminal action opens a dedicated window on X11 and Wayland. The
-  layer-shell drop-down is macOS-only in 1.0.
+- On Linux Wayland: a `zwlr_layer_shell_v1` drop-down (anchored top, full-width
+  when spanning the output) and XDG Desktop Portal GlobalShortcuts where
+  available; fallback is an xdg-shell window plus the in-app action.
+- On Linux X11: `quick_terminal_hotkey` registers a system-wide XGrabKey hotkey;
+  the Toggle Quick Terminal action is also available.
 
 **SSH workflow**
 
@@ -296,7 +303,7 @@ in 1.0.1; there are no Windows downloads, packages, or installers.
 > run 2026-12-23) and compare a **pre-1.0 Bloodtty development build (0.1.0)**
 > against a **reference terminal build 1.4.0** on one **Apple M5, 10 cores, 16 GB, macOS 27.2.1**
 > machine. It is a single-host synthetic harness, not an independently audited
-> benchmark. Re-run it on the final 1.0.1 artifacts before citing numbers in
+> benchmark. Re-run it on the final 1.0.2 artifacts before citing numbers in
 > coverage; label the host, date, versions, and test conditions if you do.
 
 | Measurement (local, 2026-12-23) | Bloodtty 0.1.0 dev | Reference terminal 1.4.0 |

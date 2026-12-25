@@ -10,7 +10,7 @@ const toc = [
   { id: 'architecture', label: 'Architecture' },
   { id: 'surfaces', label: 'Library surfaces' },
   { id: 'c-abi', label: 'C ABI & lifecycle' },
-  { id: 'status', label: 'Status for 1.0.1' },
+  { id: 'status', label: 'Status for 1.0.2' },
   { id: 'exploring', label: 'Exploring the code' },
 ];
 
@@ -33,7 +33,7 @@ Host renderer (Metal, Vulkan, software, web…)`;
 ---
 
 <DocsLayout title="Embedding Library" description="Embed Bloodtty's terminal and session engine in your own application using the reusable Blood library and C ABI from embed/." section="Terminal API (VT) & Embedding" toc={toc} editPath="/docs/embedding.astro">
-  <p>Bloodtty's terminal engine is not locked inside the Bloodtty app. The VT core, terminal pane widget and session management are reusable components, and Bloodtty 1.0.1 ships a documented embedding interface with a C ABI for applications written in other languages.</p>
+  <p>Bloodtty's terminal engine is not locked inside the Bloodtty app. The VT core, terminal pane widget and session management are reusable components, and Bloodtty 1.0.2 ships a documented embedding interface with a C ABI for applications written in other languages.</p>
 
   <h2 id="what-you-can-embed">What you can embed</h2>
   <div class="doc-cards">
@@ -103,8 +103,8 @@ Host renderer (Metal, Vulkan, software, web…)`;
     <p>Function names, bounds, struct layouts and ownership rules are defined in <code>embed/README.md</code> and the generated header (<code>--emit-header</code>). Always compile against the header from the release tag you target.</p>
   </Callout>
 
-  <h2 id="status">Status for 1.0.1</h2>
-  <p>The embeddable terminal/session library and C ABI are part of the Bloodtty 1.0.1 release. The C ABI stays intentionally small and creates a dark-theme terminal with default scrollback; the wider API lives in the pure-Blood package. ABI-breaking changes follow semantic versioning after 1.0.</p>
+  <h2 id="status">Status for 1.0.2</h2>
+  <p>The embeddable terminal/session library and C ABI are part of the Bloodtty 1.0.2 release. The C ABI stays intentionally small and creates a dark-theme terminal with default scrollback; the wider API lives in the pure-Blood package. ABI-breaking changes follow semantic versioning after 1.0.</p>
   <ul>
     <li><strong>Dependencies:</strong> only <code>vt</code>, the locked <code>pty</code> package and <code>std</code>.</li>
     <li><strong>Not included:</strong> Bloodtty's AppKit/Metal or Wayland/Vulkan chrome. Embedding provides the engine; you bring the windowing and rendering.</li>

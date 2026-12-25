@@ -1,7 +1,8 @@
-# Bloodtty 1.0.1 — FAQ
+# Bloodtty 1.0.2 — FAQ
 
 Short answers for readers, reviewers, and curious users. For the full feature
 list see [`press-kit.md`](press-kit.md), the concise
+[`release-notes-v1.0.2.md`](release-notes-v1.0.2.md),
 [`release-notes-v1.0.1.md`](release-notes-v1.0.1.md), and the
 [`release-notes-v1.0.md`](release-notes-v1.0.md) 1.0.0 launch archive.
 
@@ -25,34 +26,38 @@ It is an independent project built on Blood.
 
 Yes. Bloodtty is MIT licensed, with no paid tier and no feature gating.
 
-### What platforms are supported in 1.0.1?
+### What platforms are supported in 1.0.2?
 
 - **macOS 15 or later**, universal (Apple Silicon and Intel).
 - **Linux x86_64**, with Wayland or X11 and a working Vulkan driver.
 
 ### Is there a Windows version?
 
-No. **Windows is not supported in Bloodtty 1.0.1.** There are no official
+No. **Windows is not supported in Bloodtty 1.0.2.** There are no official
 Windows downloads, packages, or installers. Do not run Windows builds claiming to
-be official Bloodtty 1.0.1.
+be official Bloodtty 1.0.2.
 
-### What's new in 1.0.1?
+### What's new in 1.0.2?
 
-Bloodtty 1.0.1 is a focused maintenance release:
+Bloodtty 1.0.2 is a focused update:
 
-- Removed periodic `gsettings`/`gdbus` theme polling that spawned subprocesses
-  on the UI thread; Linux now reads GTK settings directly.
-- Vulkan adapter selection prefers high-performance adapters and warns when
-  only a CPU/software Vulkan device (lavapipe/llvmpipe) is available.
-- `BLOODTTY_GPU_INFO=1` logs the selected Vulkan adapter, and
-  `BLOODTTY_SYSTEM_APPEARANCE=dark|light` overrides system appearance detection.
-- macOS: release builds are Developer ID signed, hardened-runtime, notarized,
-  stapled, and use Sparkle 2 automatic updates; the Homebrew cask is updated by
-  the release workflow.
-- Linux: signed apt repository, AppImage, Flatpak (Flathub), RPM/COPR and AUR
-  packages updated for 1.0.1.
+- **Linux performance:** software Vulkan (lavapipe/llvmpipe) automatically uses
+  a lightweight reduced-effects 30 fps renderer; hardware Vulkan keeps full
+  quality. HarfBuzz shaping cache added, high-performance adapter preference,
+  and blocking `gsettings`/`gdbus` theme probes removed.
+- **Wayland Quick Terminal:** layer-shell drop-down (`zwlr_layer_shell_v1`) with
+  xdg-shell fallback and XDG Desktop Portal GlobalShortcuts where available.
+- **Linux accessibility:** AT-SPI2 over D-Bus for Orca and other screen readers.
+- **macOS and packaging:** signed, notarized builds and updated packages/docs.
 
-See [`release-notes-v1.0.1.md`](release-notes-v1.0.1.md) for details.
+See [`release-notes-v1.0.2.md`](release-notes-v1.0.2.md) for details.
+
+### What shipped in 1.0.1?
+
+Bloodtty 1.0.1 fixed Linux UI responsiveness by removing blocking theme probes,
+added high-performance Vulkan adapter preference and software-Vulkan warnings,
+and included signed/notarized macOS builds and updated Linux packages. See
+[`release-notes-v1.0.1.md`](release-notes-v1.0.1.md).
 
 ### What shipped in 1.0.0?
 
@@ -62,8 +67,7 @@ Bloodtty 1.0.0 was the first stable release. Highlights:
   accessibility, notifications, Quick Terminal, AppleScript automation, Quick
   Look, window restore, Secure Keyboard Entry, and Sparkle 2-compatible signed-appcast update checks.
 - Native Linux app (Wayland/X11 + wgpu/Vulkan) with custom titlebar/tabs,
-  xdg-open/reveal, D-Bus notifications, AT-SPI2 accessibility, text input, and
-  fractional scaling.
+  xdg-open/reveal, D-Bus notifications, text input, and fractional scaling.
 - Multiple windows, tabs, horizontal/vertical splits, resize/zoom/equalize, drag
   tab reordering, rename/color tabs, prompt titles, and right-click menus.
 - Shell integration for zsh, bash, fish, Nushell, and Elvish (CWD tracking,
@@ -107,19 +111,21 @@ bloodtty +edit-config
 
 ### Is there a Quick Terminal on Linux?
 
-The layer-shell drop-down is macOS-only in 1.0. On Linux, X11 supports a
-system-wide hotkey via `quick_terminal_hotkey`; on Wayland and X11, the Toggle
-Quick Terminal action opens a dedicated window. On macOS, Quick Terminal is a
-drop-down terminal with configurable position, size, screen, autohide, and
-global hotkey.
+Yes. On Wayland, Quick Terminal uses `zwlr_layer_shell_v1` (top layer, anchored
+top, keyboard-exclusive) when the compositor supports it, with global hotkeys via
+XDG Desktop Portal GlobalShortcuts where available; otherwise it falls back to an
+xdg-shell window and the in-app Toggle Quick Terminal action. On X11,
+`quick_terminal_hotkey` registers a system-wide XGrabKey shortcut. On macOS,
+Quick Terminal is a native drop-down with configurable position, size, screen,
+autohide, and global hotkey.
 
 ### Does Quick Terminal work out of the box?
 
 You configure the hotkey in `config.toml` (`quick_terminal_hotkey` or
 compatible `quick-terminal-hotkey`); until you do, no global hotkey is bound.
-Position (default `top`), autohide, screen, and size are configurable. On Linux,
-X11 uses `quick_terminal_hotkey` for the global shortcut, and Toggle Quick
-Terminal opens a dedicated window on X11 and Wayland.
+Position (default `top`), autohide, screen, and size are configurable. Wayland
+layer-shell Quick Terminal always anchors top; X11 uses `quick_terminal_hotkey`;
+the Toggle Quick Terminal action works on both.
 
 ### Does it work with tmux, SSH, and TUI apps?
 
@@ -185,9 +191,9 @@ Yes, these are part of the 1.0 distribution:
 - **macOS Homebrew cask:** `brew install --cask zaghloulme/tap/bloodtty`
   (published for notarized releases).
 - **Linux apt repository:** signed repository with published keyring; commands
-  are in the [release notes](release-notes-v1.0.1.md#linux) and at
+  are in the [release notes](release-notes-v1.0.2.md#linux) and at
   <https://bloodtty.org/download>.
-- **Linux AppImage:** `Bloodtty-1.0.1-x86_64.AppImage`, with checksums and
+- **Linux AppImage:** `Bloodtty-1.0.2-x86_64.AppImage`, with checksums and
   AppImageUpdate metadata.
 - **Flatpak:** `flatpak install flathub <app-id>` after checking the Flathub
   listing (or `flatpak search bloodtty`) linked from
@@ -301,8 +307,8 @@ blood lint bloodtty core cli
 scripts/lint.sh
 ```
 
-Packaging scripts live in `scripts/`: `package-mac-release.sh --version 1.0.1`
-(macOS universal DMG/ZIP), `package-linux.sh --version 1.0.1` (Linux `.deb` and
+Packaging scripts live in `scripts/`: `package-mac-release.sh --version 1.0.2`
+(macOS universal DMG/ZIP), `package-linux.sh --version 1.0.2` (Linux `.deb` and
 tarball), and `package-mac.sh` for development bundles. The embedding package
 builds with `blood build embed --emit staticlib --emit-header embed/bloodtty_embed.h -o libbloodtty_embed.a`
 (use `--emit cdylib` for a shared library). See the repository README for build

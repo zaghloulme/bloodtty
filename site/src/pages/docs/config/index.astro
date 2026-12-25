@@ -56,7 +56,7 @@ const configKeys = [
   ['shell_integration', 'detect (default), none, or a shell name: zsh, bash, fish, nushell, elvish.'],
   ['copy_on_select', 'Clipboard behavior for selections; works with clipboard policy options.'],
   ['tab_inherit_cwd / split_inherit_cwd / window_inherit_cwd', 'Whether new sessions inherit the current working directory. Defaults to false (start in ~).'],
-  ['quick_terminal_hotkey', 'Global Quick Terminal hotkey on macOS and Linux X11 (Wayland uses the in-app action).'],
+  ['quick_terminal_hotkey', 'Global Quick Terminal hotkey on macOS and Linux X11; on Wayland uses XDG Desktop Portal GlobalShortcuts when available.'],
 ];
 ---
 
@@ -101,7 +101,7 @@ const configKeys = [
   <CodeBlock title="Compatible keys work unchanged" lang="ini" code={bloodttyExample} />
   <p>Compatible config files are auto-detected at standard legacy locations when importing or opening Settings. Unrecognized keys produce validation warnings instead of silently breaking your config.</p>
   <Callout type="note" title="Recognized vs. applied">
-    <p>All 211 keys are recognized and preserved. A small number of host-specific features — custom shaders, background images, <code>macos-titlebar-style</code>, and GTK-specific settings — are recognized during import but not applied in 1.0.1. These are marked with a <span class="badge badge-warn">Recognized · host-specific</span> badge in the <a href="/docs/config/reference/">Option Reference</a>. Features described only for other platforms are not part of Bloodtty's macOS and Linux releases.</p>
+    <p>All 211 keys are recognized and preserved. A small number of host-specific features — custom shaders, background images, <code>macos-titlebar-style</code>, and GTK-specific settings — are recognized during import but not applied in 1.0.2. These are marked with a <span class="badge badge-warn">Recognized · host-specific</span> badge in the <a href="/docs/config/reference/">Option Reference</a>. Features described only for other platforms are not part of Bloodtty's macOS and Linux releases.</p>
   </Callout>
   <p>Some native Bloodtty defaults intentionally differ from the compatible upstream behavior: new tabs, splits and windows start in <code>~</code> by default (<code>tab_inherit_cwd = false</code>, <code>split_inherit_cwd = false</code>, <code>window_inherit_cwd = false</code>). The upstream <code>*-inherit-working-directory</code> keys are still recognized and preserved; enable shell integration and CWD inheritance if you prefer the upstream behavior.</p>
 

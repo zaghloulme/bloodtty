@@ -6,7 +6,7 @@ import { RELEASES, SITE } from '../../../data/site';
 const toc = RELEASES.map((r) => ({ id: `v${r.version.replace(/\./g, '-')}`, label: `v${r.version} — ${r.label}` }));
 ---
 
-<DocsLayout title="Release Notes" description="Bloodtty release notes: what shipped in Bloodtty 1.0.1, 1.0.0 and the initial 0.1.0 public release." section="Install" toc={toc} editPath="/docs/install/release-notes.astro">
+<DocsLayout title="Release Notes" description="Bloodtty release notes: what shipped in Bloodtty 1.0.2, 1.0.1, 1.0.0 and the initial 0.1.0 public release." section="Install" toc={toc} editPath="/docs/install/release-notes.astro">
   <p>Bloodtty follows semantic versioning. Release notes are mirrored from the <a href="/releases/">releases page</a> and published with each <a href={SITE.releases} target="_blank" rel="noopener noreferrer">GitHub Release</a>.</p>
 
   {RELEASES.map((release) => (

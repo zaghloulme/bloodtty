@@ -1,6 +1,6 @@
 namespace bloodtty.embed
 
-pub const VERSION: str = "1.0.1"
+pub const VERSION: str = "1.0.2"
 pub const VERSION_MAJOR: u32 = 1u32
 pub const VERSION_MINOR: u32 = 0u32
 pub const VERSION_PATCH: u32 = 0u32

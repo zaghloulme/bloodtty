@@ -1,6 +1,6 @@
-# Bloodtty 1.0.1 — Press Kit Index
+# Bloodtty 1.0.2 — Press Kit Index
 
-Press materials for **Bloodtty 1.0.1**, a fast, native, GPU-accelerated terminal
+Press materials for **Bloodtty 1.0.2**, a fast, native, GPU-accelerated terminal
 emulator for macOS and Linux, written in Blood. Everything here is
 self-contained: press boilerplate, social copy, video storyboard, release notes,
 FAQ, brand files, and screenshots.
@@ -21,7 +21,8 @@ FAQ, brand files, and screenshots.
 | [`press-kit.md`](press-kit.md) | Boilerplate (one-line, short, long), founder note placeholder, key facts, Bloodtty-parity feature list, embedding core, measured-highlights disclaimer, brand notes, screenshot descriptions, contacts | Background for writers, reviewers, and interview prep |
 | [`social-launch.md`](social-launch.md) | Ready-to-post copy for X, Bluesky, and Mastodon threads; Hacker News title and first comment; Reddit posts for r/terminal, r/programming, r/macapps, r/linux; Product Hunt listing and maker comment; alt text bank; posting checklist | Launch-day posting by the maintainer (nothing is posted automatically) |
 | [`launch-storyboard.md`](launch-storyboard.md) | 72-second 1080p60 launch film script with timestamps, on-screen text, optional VO, captions/SRT, music cues, capture setup, 60-second cut, 9:16 vertical cut, and GIF plan | Video and GIF production |
-| [`release-notes-v1.0.1.md`](release-notes-v1.0.1.md) | Concise 1.0.1 release notes: Linux performance fixes, environment variables, signed/notarized macOS release details, upgrade notes and known limitations | GitHub Release notes, website changelog, reviewer background |
+| [`release-notes-v1.0.2.md`](release-notes-v1.0.2.md) | Concise 1.0.2 release notes: Linux performance fast path, Wayland layer-shell Quick Terminal, AT-SPI2 accessibility, packaging and verification | GitHub Release notes, website changelog, reviewer background |
+| [`release-notes-v1.0.1.md`](release-notes-v1.0.1.md) | 1.0.1 release notes: Linux UI responsiveness, signed/notarized macOS release, environment variables | Historical reference for the 1.0.1 release |
 | [`release-notes-v1.0.md`](release-notes-v1.0.md) | 1.0.0 launch archive: highlights, feature details, downloads, package availability, install commands for every channel, checksums, signing and update behavior, upgrade notes, known limitations, credits | Historical reference for the 1.0.0 release |
 | [`faq.md`](faq.md) | Answers on Bloodtty/iTerm2/Alacritty/Kitty/WezTerm comparisons, Windows, notarization/signing, telemetry and update checks, embedding, config, and support | Reviewer questions, community replies, website FAQ |
 | [`screenshots/`](screenshots/) | Four 1720×1112 PNG screenshots | Articles, posts, galleries, Product Hunt |
@@ -88,8 +89,8 @@ notes are in [`press-kit.md`](press-kit.md#brand-assets).
 
 | Item | Detail |
 | --- | --- |
-| Release | Bloodtty 1.0.1 (December 25, 2026) |
-| Platforms | macOS 15+ (universal), Linux x86_64 (Wayland/X11, Vulkan). **Windows is not supported in 1.0.1.** |
+| Release | Bloodtty 1.0.2 (December 25, 2026) |
+| Platforms | macOS 15+ (universal), Linux x86_64 (Wayland/X11, Vulkan). **Windows is not supported in 1.0.2.** |
 | Written in | Blood (toolchain 0.0.21) |
 | License | MIT |
 | Website / docs | <https://bloodtty.org> · <https://bloodtty.org/docs> |
@@ -98,7 +99,7 @@ notes are in [`press-kit.md`](press-kit.md#brand-assets).
 | Telemetry | No analytics, telemetry, or crash reporting. Update checks are on by default against official feeds and can be turned off in Settings. |
 | macOS signing | Official release builds: Developer ID signed, hardened runtime, notarized, stapled, with Sparkle 2 EdDSA-signed appcast updates and a Homebrew cask. Local development builds are ad-hoc signed. |
 | Linux signing | Packages signed with the Bloodtty archive GPG key (apt/RPM/Flatpak OSTree); AppImages carry checksums and AppImageUpdate metadata. |
-| Packages in 1.0.1 | macOS DMG/ZIP, Homebrew cask, install script; Linux signed apt repo, AppImage, Flatpak (Flathub), RPM/COPR, AUR (`bloodtty`), install script |
+| Packages in 1.0.2 | macOS DMG/ZIP, Homebrew cask, install script; Linux signed apt repo, AppImage, Flatpak (Flathub), RPM/COPR, AUR (`bloodtty`), install script |
 | Embedding | `bloodtty.embed` in `embed/`: headless terminal engine with pure-Blood API, optional PTY session, and C ABI (static/shared library) |
 
 Full details and source citations: [`press-kit.md`](press-kit.md).
@@ -118,7 +119,7 @@ Full details and source citations: [`press-kit.md`](press-kit.md).
 - Measured highlights in [`press-kit.md`](press-kit.md#measured-highlights-internal-reference)
   come from `target/bench/latest.json` (run 2026-12-23, Apple M5, macOS 27.2.1,
   development-cycle build). They are explicitly labeled
-  internal and must be re-measured on 1.0.1 before public use.
+  internal and must be re-measured on 1.0.2 before public use.
 - Screenshots are courtesy of Bloodtty; use them unaltered with attribution
   ("Screenshot courtesy of Bloodtty"). Brand assets are provided for editorial
   coverage of Bloodtty; the source code and repository assets remain under their
@@ -133,9 +134,9 @@ Full details and source citations: [`press-kit.md`](press-kit.md).
 
 - [x] **Version bump.** `package.blood`, `core/package.blood`,
       `cli/package.blood`, `core/args.blood`, and `embed/package.blood` report
-      `1.0.1`; the RPM spec, Flatpak manifest, AUR metadata, and packaging
-      defaults are updated too. The website and release notes are on 1.0.1.
-- [x] **Release notes.** `release-notes-v1.0.1.md` covers the current release;
+      `1.0.2`; the RPM spec, Flatpak manifest, AUR metadata, and packaging
+      defaults are updated too. The website and release notes are on 1.0.2.
+- [x] **Release notes.** `release-notes-v1.0.2.md` covers the current release;
       `release-notes-v1.0.md` preserves the 1.0.0 launch notes.
 - [x] **Signing and updates.** macOS release builds are Developer ID signed,
       hardened-runtime, notarized, stapled, and ship Sparkle 2 with an
@@ -147,7 +148,7 @@ Full details and source citations: [`press-kit.md`](press-kit.md).
       Sparkle 2 updates and says checks can be turned off in Settings.
 - [ ] **Placeholders.** The founder note, press email, and social handles in
       `press-kit.md` still need maintainer approval or removal before posting.
-- [ ] **Benchmarks.** Re-run the local bench on 1.0.1 before quoting numbers
+- [ ] **Benchmarks.** Re-run the local bench on 1.0.2 before quoting numbers
       publicly; otherwise keep the measured-highlights table internal.
 
 ---
@@ -160,7 +161,7 @@ press/
 ├── press-kit.md              # boilerplate, facts, features, assets, contacts
 ├── social-launch.md          # X, Bluesky, Mastodon, HN, Reddit, Product Hunt
 ├── launch-storyboard.md      # 72s film, 60s cut, vertical cut, GIF plan
-├── release-notes-v1.0.1.md   # current release notes and limitations
+├── release-notes-v1.0.2.md   # current release notes and limitations
 ├── release-notes-v1.0.md     # 1.0.0 launch archive
 ├── faq.md                    # comparisons, platforms, signing, privacy, embedding
 ├── screenshots/

@@ -99,7 +99,7 @@ shasum -a 256 -c SHA256SUMS.txt`;
   <ul>
     <li>A working <strong>Vulkan driver</strong> — for example <code>mesa-vulkan-drivers</code> for Intel/AMD integrated graphics or CPU rendering (lavapipe).</li>
     <li>Common desktop libraries: <code>libwayland-client0</code>, <code>libxkbcommon0</code>, <code>libxcb1</code>, <code>libfontconfig1</code>, <code>libfreetype6</code>, <code>libharfbuzz0b</code>, <code>libdbus-1-3</code>, <code>libvulkan1</code>. The <code>.deb</code> and RPM packages declare these as dependencies.</li>
-    <li>For Wayland: a compositor with <code>xdg-shell</code>. The Quick Terminal drop-down is macOS-only in 1.0; on Linux, X11 supports a global hotkey via <code>quick_terminal_hotkey</code> and Toggle Quick Terminal opens a dedicated window.</li>
+    <li>For Wayland: a compositor with <code>xdg-shell</code>; add <code>zwlr_layer_shell_v1</code> for the layer-shell Quick Terminal and an XDG Desktop Portal GlobalShortcuts backend for global hotkeys. X11 supports <code>quick_terminal_hotkey</code>; <code>toggle_quick_terminal</code> works everywhere as a fallback.</li>
     <li>X11 is supported as a first-class fallback. See <a href="/docs/linux/">Linux notes</a> for compositor details.</li>
   </ul>
 
