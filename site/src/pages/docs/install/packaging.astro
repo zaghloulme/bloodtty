@@ -16,22 +16,22 @@ const checksums = `find . -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' -printf '
   | while read -r f; do sha256sum "$f"; done > SHA256SUMS.txt`;
 ---
 
-<DocsLayout title="Packaging" description="How Bloodtty release artifacts are produced: universal macOS app and cask, signed apt and RPM repositories, AppImage, Flatpak, AUR and reproducible CI." section="Install" toc={toc} editPath="/docs/install/packaging.astro">
+<DocsLayout title="Packaging" description="How Bloodtty release artifacts are produced: universal macOS app and cask, signed apt and RPM repositories, AppImage, Flatpak, AUR and public CI release builds." section="Install" toc={toc} editPath="/docs/install/packaging.astro">
   <p>Bloodtty releases are assembled exclusively in public CI from tagged commits. This page describes what each distribution channel contains and how the artifacts fit together. For user-facing install commands, see <a href="/docs/install/">Binaries &amp; Packages</a>.</p>
 
   <h2 id="artifact-matrix">Artifact matrix</h2>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Channel</th><th>Platform</th><th>Status for v1.0</th><th>Updates</th></tr></thead>
+      <thead><tr><th>Channel</th><th>Platform</th><th>Status</th><th>Updates</th></tr></thead>
       <tbody>
         <tr><td>Install script</td><td>macOS, Linux</td><td>Ready</td><td>Re-run script</td></tr>
-        <tr><td>DMG + zip</td><td>macOS universal</td><td>v1.0 release asset</td><td>Sparkle 2-compatible signed appcast</td></tr>
-        <tr><td>Homebrew cask</td><td>macOS</td><td>v1.0 notarized release</td><td><code>brew upgrade</code></td></tr>
-        <tr><td>apt repository</td><td>Debian / Ubuntu</td><td>v1.0 distribution</td><td><code>apt upgrade</code></td></tr>
-        <tr><td>AppImage</td><td>Linux x86_64</td><td>v1.0 distribution</td><td>AppImageUpdate metadata</td></tr>
-        <tr><td>Flatpak (Flathub)</td><td>Linux x86_64</td><td>v1.0 distribution</td><td>Flathub / OSTree</td></tr>
-        <tr><td>RPM repository + COPR</td><td>Fedora / RHEL</td><td>v1.0 distribution</td><td><code>dnf upgrade</code></td></tr>
-        <tr><td>AUR</td><td>Arch Linux</td><td>v1.0 distribution</td><td>AUR helper</td></tr>
+        <tr><td>DMG + zip</td><td>macOS universal</td><td>Release asset</td><td>Sparkle 2 signed appcast</td></tr>
+        <tr><td>Homebrew cask</td><td>macOS</td><td>Notarized releases</td><td><code>brew upgrade</code></td></tr>
+        <tr><td>apt repository</td><td>Debian / Ubuntu</td><td>Available</td><td><code>apt upgrade</code></td></tr>
+        <tr><td>AppImage</td><td>Linux x86_64</td><td>Available</td><td>AppImageUpdate metadata</td></tr>
+        <tr><td>Flatpak (Flathub)</td><td>Linux x86_64</td><td>Available</td><td>Flathub / OSTree</td></tr>
+        <tr><td>RPM repository + COPR</td><td>Fedora / RHEL</td><td>Available</td><td><code>dnf upgrade</code></td></tr>
+        <tr><td>AUR</td><td>Arch Linux</td><td>Available</td><td>AUR helper</td></tr>
       </tbody>
     </table>
   </div>
@@ -60,7 +60,7 @@ const checksums = `find . -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' -printf '
   <ul>
     <li>Every release includes <code>SHA256SUMS.txt</code>; verify with <code>shasum -a 256 -c SHA256SUMS.txt</code> on macOS or Linux.</li>
     <li>apt metadata can be checked with <code>gpg --verify InRelease</code> or simply by running <code>apt update</code> with the published keyring.</li>
-    <li>Update checks use signed metadata: Sparkle 2-compatible signed appcast on macOS, apt/Flatpak/AppImage metadata on Linux.</li>
+    <li>Update checks use signed metadata: Sparkle 2 signed appcast on macOS, apt/Flatpak/AppImage metadata on Linux.</li>
     <li>The full policy, key fingerprints and rotation details live at <a href="/code-signing/">bloodtty.org/code-signing</a>.</li>
   </ul>
   <Callout type="warn" title="Do not publish local builds">

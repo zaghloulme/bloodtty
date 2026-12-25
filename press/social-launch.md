@@ -1,6 +1,6 @@
-# Bloodtty 1.0 — Social Launch Copy
+# Bloodtty 1.0.1 — Social Launch Copy
 
-Ready-to-post copy for the 1.0.0 launch. **Nothing here has been posted.** The
+Ready-to-post copy for the 1.0.1 release. **Nothing here has been posted.** The
 maintainer posts from personal accounts. Links point to <https://bloodtty.org>;
 swap in the GitHub release URL where it fits better.
 
@@ -29,7 +29,7 @@ Attach `brand/bloodtty-social.png` to post 1 with the alt text from the bank.
 
 **1/9**
 
-> Bloodtty 1.0 is out: a fast, native, GPU-accelerated terminal for macOS and Linux, written in Blood. Tabs, splits, shell integration, compatible config and themes, and an embeddable terminal core. MIT licensed. https://bloodtty.org
+> Bloodtty 1.0.1 is out: a fast, native, GPU-accelerated terminal for macOS and Linux, written in Blood. Tabs, splits, shell integration, compatible config and themes, and an embeddable terminal core. MIT licensed. https://bloodtty.org
 
 **2/9**
 
@@ -55,18 +55,17 @@ Attach `brand/bloodtty-social.png` to post 1 with the alt text from the bank.
 
 **7/9**
 
-> Updates and privacy: macOS uses an EdDSA-signed Sparkle 2-compatible appcast; Linux updates via apt, Flatpak, and AppImage metadata. Update checks are on by default and can be turned off in Settings. No analytics, telemetry, or crash reporting.
+> Updates and privacy: macOS uses an EdDSA-signed Sparkle 2 EdDSA-signed appcast; Linux updates via apt, Flatpak, and AppImage metadata. Update checks are on by default and can be turned off in Settings. No analytics, telemetry, or crash reporting.
 
 **8/9**
 
-> Status: macOS release builds are Developer ID signed, hardened-runtime, notarized, and stapled; dev/pre-notarization builds are ad-hoc signed. Windows is not supported in 1.0. Sponsorship is optional.
+> Status: macOS release builds are Developer ID signed, hardened-runtime, notarized, and stapled; local development builds are ad-hoc signed. Windows is not supported in 1.0.1.
 
 **9/9**
 
 > Download, checksums, and release notes:
 > https://bloodtty.org
 > https://github.com/zaghloulme/bloodtty
-> Sponsor: https://github.com/sponsors/zaghloulme
 
 ---
 
@@ -76,15 +75,15 @@ Attach `brand/bloodtty-social.png` to post 1 with alt text.
 
 **1/6**
 
-> Bloodtty 1.0 is out: a fast, native, GPU-accelerated terminal emulator for macOS and Linux, written in Blood. Tabs, splits, shell integration, compatible config and themes, and an embeddable core. MIT licensed. https://bloodtty.org
+> Bloodtty 1.0.1 is out: a fast, native, GPU-accelerated terminal emulator for macOS and Linux, written in Blood. Tabs, splits, shell integration, compatible config and themes, and an embeddable core. MIT licensed. https://bloodtty.org
 
 **2/6**
 
-> Native on both: AppKit + Metal on macOS with vibrancy, Quick Terminal, AppleScript automation, Quick Look, and Secure Keyboard Entry. Wayland + X11 on Linux via wgpu/Vulkan, with D-Bus notifications and Quick Terminal on supported compositors.
+> Native on both: AppKit + Metal on macOS with vibrancy, Quick Terminal, AppleScript automation, Quick Look, and Secure Keyboard Entry. Wayland + X11 on Linux via wgpu/Vulkan, with D-Bus notifications, X11 global Quick Terminal hotkeys, and an in-app Toggle Quick Terminal action.
 
 **3/6**
 
-> configuration compatibility: 211 config keys imported and hot-reloaded, 350 bundled themes plus theme files, 88 actions and default keymaps. TOML config with live reload. Independent project.
+> Configuration compatibility: 211 config keys imported and hot-reloaded, 350 bundled themes plus theme files, 88 actions and default keymaps. TOML config with live reload. Independent project.
 
 **4/6**
 
@@ -92,7 +91,7 @@ Attach `brand/bloodtty-social.png` to post 1 with alt text.
 
 **5/6**
 
-> Install: macOS DMG/ZIP, Homebrew cask, or script. Linux signed apt repo, AppImage, Flatpak, RPM/COPR, AUR, or script. macOS release builds are Developer ID signed and notarized; dev builds are ad-hoc signed. Windows is not supported in 1.0.
+> Install: macOS DMG/ZIP, Homebrew cask, or script. Linux signed apt repo, AppImage, Flatpak, RPM/COPR, AUR, or script. macOS release builds are Developer ID signed and notarized; local development builds are ad-hoc signed. Windows is not supported in 1.0.1.
 
 **6/6**
 
@@ -107,7 +106,7 @@ stay on the first and last posts.
 
 **1/6**
 
-> Bloodtty 1.0 is out: a fast, native, GPU-accelerated terminal emulator for macOS and Linux, written in Blood. Tabs, splits, shell integration, compatible configuration and themes, and an embeddable terminal core. MIT licensed. https://bloodtty.org #TerminalEmulator #macOS #Linux #OpenSource #FOSS
+> Bloodtty 1.0.1 is out: a fast, native, GPU-accelerated terminal emulator for macOS and Linux, written in Blood. Tabs, splits, shell integration, compatible configuration and themes, and an embeddable terminal core. MIT licensed. https://bloodtty.org #TerminalEmulator #macOS #Linux #OpenSource #FOSS
 
 **2/6**
 
@@ -123,11 +122,11 @@ stay on the first and last posts.
 
 **5/6**
 
-> Also included: bloodtty +ssh with xterm-bloodtty terminfo, command palette, inspector, headless PNG screenshots, a Sparkle 2-compatible EdDSA-signed appcast on macOS, and a headless embeddable terminal engine with a C ABI. No analytics, telemetry, or crash reporting; update checks are opt-out in Settings.
+> Also included: bloodtty +ssh with xterm-bloodtty terminfo, command palette, inspector, headless PNG screenshots, a Sparkle 2 EdDSA-signed appcast on macOS, and a headless embeddable terminal engine with a C ABI. No analytics, telemetry, or crash reporting; update checks are opt-out in Settings.
 
 **6/6**
 
-> Distribution: macOS notarized DMG/ZIP, Homebrew cask and install script; Linux signed apt repo, AppImage, Flatpak (Flathub), RPM/COPR, AUR and install script. Dev/pre-notarization macOS builds are ad-hoc signed. Windows is not supported in 1.0. Download, checksums, release notes: https://bloodtty.org · https://github.com/zaghloulme/bloodtty #FOSS
+> Distribution: macOS notarized DMG/ZIP, Homebrew cask and install script; Linux signed apt repo, AppImage, Flatpak (Flathub), RPM/COPR, AUR and install script. Local development macOS builds are ad-hoc signed. Windows is not supported in 1.0.1. Download, checksums, release notes: https://bloodtty.org · https://github.com/zaghloulme/bloodtty #FOSS
 
 ---
 
@@ -144,41 +143,44 @@ stay on the first and last posts.
 **First comment from the maintainer**
 
 > Hi HN, I'm Zaghloul. I've been building Bloodtty, a terminal emulator written in
-> Blood (https://github.com/anomalyco/blood), and 1.0 is the first stable release.
+> Blood (https://github.com/anomalyco/blood). The 1.0 line is stable, and 1.0.1 is the current maintenance release.
 > It runs on macOS and Linux; Windows is not supported.
 >
 > What it is: a native app on both platforms. On macOS it's AppKit + Metal with
 > native menus, vibrancy/glass, IME, accessibility, notifications, Quick Terminal,
 > AppleScript automation, Quick Look, window restore, and Secure Keyboard Entry.
 > On Linux it's a Wayland/X11 client on wgpu/Vulkan (FreeType/HarfBuzz/Fontconfig)
-> with D-Bus notifications, custom titlebar/tabs, fractional scaling, and Quick
-> Terminal on Wayland compositors that support layer-shell and global shortcuts.
+> with D-Bus notifications, custom titlebar/tabs, fractional scaling, X11 global
+> Quick Terminal hotkeys, and an in-app Toggle Quick Terminal action.
 > The CLI, config, themes, keymaps, and shell integration live in a
 > platform-neutral Blood core.
 >
-> configuration compatibility: 211 config options accepted, validated, imported,
+> Configuration compatibility: 211 config options accepted, validated, imported,
 > and hot-reloaded; 350 bundled themes plus theme files; 88
 > compatible actions and default keymaps. It is built on Blood's VT/PTY/UI stack and uses
 > the upstream MIT-licensed docs for +explain-config. Tabs and splits, shell
 > integration for zsh/bash/fish/Nushell/Elvish, Kitty graphics and keyboard
 > protocols, DEC 2026, OSC 8, OSC 52, command palette, inspector, a +ssh terminfo
-> wrapper, and headless PNG screenshots are included. 1.0 also adds a headless
+> wrapper, and headless PNG screenshots are included. It also includes a headless
 > embeddable terminal engine (bloodtty.embed) with a pure-Blood API, an optional
 > PTY session, and a small C ABI.
 >
 > Distribution and trust: CI builds from tagged commits. macOS release builds are
-> Developer ID signed, hardened-runtime, notarized, and stapled; dev/pre-notarization
+> Developer ID signed, hardened-runtime, notarized, and stapled; local development
 > builds are ad-hoc signed and need Open Anyway. Linux packages are signed with
 > the project GPG key across apt, RPM, and Flatpak; AppImages carry checksums and
-> AppImageUpdate metadata. macOS update checks use a Sparkle 2-compatible EdDSA-signed
+> AppImageUpdate metadata. macOS update checks use a Sparkle 2 EdDSA-signed
 > appcast. There is no analytics, telemetry, or crash reporting;
 > update checks are on by default against the official feeds and can be disabled
 > in Settings.
 >
-> Limitations: Windows is not supported in 1.0. Quick Terminal's drop-down/global
-> hotkey is macOS-only in 1.0 (Linux has an in-app action). Some host-specific features (custom shaders, background
-> images, non-macOS AppleScript automation, GTK-specific settings) are recognized
-> in config but not applied. The +ssh mux layer is POSIX-only.
+> Limitations: Windows is not supported in 1.0.1. Quick Terminal's layer-shell
+> drop-down is macOS-only; on Linux, X11 supports global hotkeys via
+> `quick_terminal_hotkey` and the in-app Toggle Quick Terminal action opens a
+> dedicated window on X11 and Wayland. Some host-specific features (custom
+> shaders, background images, non-macOS AppleScript automation, GTK-specific
+> settings) are recognized in config but not applied. The +ssh mux layer is
+> POSIX-only.
 >
 > Install: brew install --cask zaghloulme/tap/bloodtty (macOS), or the install
 > script and Linux repo commands at https://bloodtty.org/download
@@ -191,12 +193,12 @@ stay on the first and last posts.
 > Downloads and SHA256SUMS.txt: https://github.com/zaghloulme/bloodtty/releases
 >
 > Linux: signed apt repository, AppImage, Flatpak (Flathub), RPM/COPR, AUR, or
-> the install script. Official builds are x86_64 in 1.0 and need a working Vulkan
+> the install script. Official builds are x86_64 in 1.0.1 and need a working Vulkan
 > driver. apt, Flatpak, and AppImage update metadata can be turned off in
 > Settings.
 >
 > macOS: universal DMG/ZIP (macOS 15+), Homebrew cask, or the install script.
-> Release builds are notarized; pre-notarization builds are ad-hoc signed and
+> Release builds are notarized; local development builds are ad-hoc signed and
 > need Open Anyway once.
 
 ---
@@ -212,13 +214,13 @@ out over several days and answer questions in each thread.
 
 **Title**
 
-> Bloodtty 1.0 – a native GPU terminal for macOS and Linux with compatible config
+> Bloodtty 1.0.1 – a native GPU terminal for macOS and Linux with compatible config
 
 **Body**
 
 > I'm the maintainer of Bloodtty, an open-source terminal emulator written in
-> Blood. 1.0 is out for macOS (AppKit + Metal) and Linux (Wayland/X11 on
-> wgpu/Vulkan). Windows is not supported in 1.0.
+> Blood. 1.0.1 is out for macOS (AppKit + Metal) and Linux (Wayland/X11 on
+> wgpu/Vulkan). Windows is not supported in 1.0.1.
 >
 > Terminal-relevant bits: multiple windows, tabs, horizontal/vertical splits with
 > resize/zoom/equalize, drag tab reordering, rename/color tabs, prompt titles,
@@ -230,7 +232,7 @@ out over several days and answer questions in each thread.
 > password-prompt detection, search, reflow, and mouse reporting including
 > tmux-compatible modes.
 >
-> configuration compatibility: 211 config keys accepted, validated, imported, and
+> Configuration compatibility: 211 config keys accepted, validated, imported, and
 > hot-reloaded; 350 bundled themes plus theme files; 88 compatible
 > actions and default macOS/Linux keymaps. TOML config with live reload and a
 > comment-preserving settings editor.
@@ -241,10 +243,12 @@ out over several days and answer questions in each thread.
 > terminal engine with a C ABI (`embed/`).
 >
 > Signing and installs: macOS release builds are Developer ID signed, notarized,
-> and stapled (dev/pre-notarization builds are ad-hoc signed); DMG/ZIP, Homebrew
+> and stapled (local development builds are ad-hoc signed); DMG/ZIP, Homebrew
 > cask, and install script. Linux has a signed apt repo, AppImage, Flatpak
-> (Flathub), RPM/COPR, AUR, and install script. Quick Terminal's drop-down/global hotkey is macOS-only in 1.0
-> (Linux has an in-app action). Some host-specific features are recognized in config but
+> (Flathub), RPM/COPR, AUR, and install script. Quick Terminal's layer-shell
+> drop-down is macOS-only; on Linux, X11 supports global hotkeys via
+> `quick_terminal_hotkey` and the in-app Toggle Quick Terminal action opens a
+> dedicated window on X11 and Wayland. Some host-specific features are recognized in config but
 > not applied. No analytics, telemetry, or crash reporting; update checks are on
 > by default and can be disabled in Settings.
 >
@@ -259,12 +263,12 @@ out over several days and answer questions in each thread.
 
 **Title**
 
-> Show r/programming: Bloodtty 1.0 – a terminal emulator written in Blood
+> Show r/programming: Bloodtty 1.0.1 – a terminal emulator written in Blood
 
 **Body**
 
 > I'm the author of Bloodtty, a terminal emulator written in Blood
-> (https://github.com/anomalyco/blood). 1.0 ships for macOS and Linux; Windows is
+> (https://github.com/anomalyco/blood). 1.0.1 ships for macOS and Linux; Windows is
 > not supported.
 >
 > Implementation notes: the app is split into a platform-neutral `core/` package
@@ -284,7 +288,7 @@ out over several days and answer questions in each thread.
 > does not pull in the desktop UI or GPU stack. Examples include a C11 driver
 > and a headless Blood program.
 >
-> configuration compatibility was treated as an import/round-trip problem: 211 Bloodtty
+> Configuration compatibility was treated as an import/round-trip problem: 211 Bloodtty
 > config keys, 350 bundled themes plus theme files, 88 compatible
 > actions, and default macOS/Linux keymaps. The terminal also includes tabs and
 > splits, shell integration (zsh/bash/fish/Nushell/Elvish), Kitty graphics and
@@ -299,8 +303,10 @@ out over several days and answer questions in each thread.
 > SHA-256 and AppImageUpdate metadata. Update checks are on by default and
 > opt-out in Settings. There is no analytics, telemetry, or crash reporting.
 >
-> Limitations: Quick Terminal's drop-down/global hotkey is macOS-only in 1.0
-> (Linux has an in-app action). Some host-specific features (custom shaders, background images, non-macOS
+> Limitations: Quick Terminal's layer-shell drop-down is macOS-only; on Linux,
+> X11 supports global hotkeys via `quick_terminal_hotkey` and the in-app Toggle
+> Quick Terminal action opens a dedicated window on X11 and Wayland. Some
+> host-specific features (custom shaders, background images, non-macOS
 > AppleScript automation, GTK-specific settings) are recognized in config but not
 > applied. The +ssh mux layer is POSIX-only.
 >
@@ -313,13 +319,13 @@ out over several days and answer questions in each thread.
 
 **Title**
 
-> Bloodtty 1.0 – native AppKit/Metal terminal for macOS (universal), with compatible config and themes
+> Bloodtty 1.0.1 – native AppKit/Metal terminal for macOS (universal), with compatible config and themes
 
 **Body**
 
 > I'm the maintainer of Bloodtty, a native terminal emulator for macOS 15+ and
 > Linux. The macOS app is universal (Apple Silicon + Intel), built with
-> AppKit + Metal, and 1.0 is out now.
+> AppKit + Metal, and 1.0.1 is out now.
 >
 > macOS features: native menus and keyboard conventions, vibrancy/glass and
 > background opacity, unfocused split opacity, native IME, accessibility, native
@@ -335,16 +341,16 @@ out over several days and answer questions in each thread.
 >
 > If you use Bloodtty: 211 config options are accepted, validated, imported,
 > and hot-reloaded, with 350 bundled themes plus theme files, 88
-> compatible actions, and default keymaps. Bloodtty is independent and
-
+> compatible actions, and default keymaps. Bloodtty is an independent project
+> built on Blood.
 >
 > Install and updates: download the notarized DMG/ZIP or use
 > `brew install --cask zaghloulme/tap/bloodtty` (Homebrew cask is published for
 > notarized releases) or the install script. Auto-updates use Sparkle 2 with an
-> EdDSA-signed appcast. Pre-notarization/development builds are ad-hoc signed and
-> need the standard Open Anyway approval if downloaded manually.
+> EdDSA-signed appcast. Local development builds are ad-hoc signed and need the
+> standard Open Anyway approval if downloaded manually.
 >
-> Caveats: Windows is not supported in 1.0. Some host-specific features
+> Caveats: Windows is not supported in 1.0.1. Some host-specific features
 > (custom shaders, background images, GTK-specific settings) are recognized but
 > not applied. There is no analytics, telemetry, or crash reporting; update
 > checks are on by default and can be turned off in Settings.
@@ -358,15 +364,15 @@ out over several days and answer questions in each thread.
 
 **Title**
 
-> Bloodtty 1.0 – native Wayland/X11 terminal on Vulkan, compatible config, signed apt repo, AppImage, Flatpak, RPM, AUR
+> Bloodtty 1.0.1 – native Wayland/X11 terminal on Vulkan, compatible config, signed apt repo, AppImage, Flatpak, RPM, AUR
 
 **Body**
 
 > I'm the maintainer of Bloodtty, a GPU-accelerated terminal emulator written in
-> Blood. 1.0 is out for Linux x86_64 (Wayland and X11 via wgpu/Vulkan) and macOS.
-> Windows is not supported in 1.0.
+> Blood. 1.0.1 is out for Linux x86_64 (Wayland and X11 via wgpu/Vulkan) and macOS.
+> Windows is not supported in 1.0.1.
 >
-> Linux support in 1.0: native Wayland and X11 clients, FreeType/HarfBuzz/
+> Linux support in 1.0.1: native Wayland and X11 clients, FreeType/HarfBuzz/
 > Fontconfig text, custom titlebar and tabs, tabs and resizable splits, drag tab
 > reordering, rename/color tabs, right-click menu, settings modal, command
 > palette, inspector drawer. Shell integration for zsh, bash, fish, Nushell, and
@@ -375,11 +381,12 @@ out over several days and answer questions in each thread.
 > detection, Kitty graphics, Kitty keyboard protocol, DEC 2026, OSC 8, D-Bus
 > notifications, xdg-open/reveal, accessibility, and fractional scaling.
 >
-> Quick Terminal is available on Wayland compositors that support layer-shell
-> and global shortcuts; X11 and GNOME limitations are documented in the docs.
-> Compositor transparency depends on the compositor.
+> Quick Terminal's layer-shell drop-down is macOS-only. On Linux, X11 supports
+> a system-wide hotkey via `quick_terminal_hotkey`; the in-app Toggle Quick
+> Terminal action opens a dedicated window on X11 and Wayland. Compositor
+> transparency depends on the compositor.
 >
-> Packages in 1.0: a signed apt repository, `.deb`, AppImage, Flatpak (Flathub),
+> Packages in 1.0.1: a signed apt repository, `.deb`, AppImage, Flatpak (Flathub),
 > signed RPM repository / COPR, AUR (`bloodtty`), install script (installs to
 > `~/.local` with desktop launcher), and tarball. Copy-paste commands for every
 > channel are at https://bloodtty.org/download.
@@ -442,7 +449,7 @@ out over several days and answer questions in each thread.
 > I wanted compatible configurability in an app that feels native on both
 > platforms: AppKit and Metal on macOS, Wayland/X11 and wgpu/Vulkan on Linux.
 >
-> Version 1.0 includes tabs and splits, shell integration for zsh/bash/fish/
+> Version 1.0.1 includes tabs and splits, shell integration for zsh/bash/fish/
 > Nushell/Elvish, a command palette and settings modal, 350 bundled themes plus
 > theme files, 211 recognized config options, Kitty graphics and
 > keyboard protocols, OSC 52 clipboard controls, a +ssh terminfo wrapper, and an
@@ -450,9 +457,9 @@ out over several days and answer questions in each thread.
 >
 > It ships with a full install and update story: notarized macOS DMG/ZIP, a
 > Homebrew cask, and signed appcast update checks; signed apt repo, AppImage, Flatpak,
-> RPM/COPR, and AUR on Linux. Pre-notarization/dev macOS builds are ad-hoc signed.
+> RPM/COPR, and AUR on Linux. Local development macOS builds are ad-hoc signed.
 > There is no analytics, telemetry, or crash reporting; update checks can be
-> turned off in Settings. Windows is not supported in 1.0.
+> turned off in Settings. Windows is not supported in 1.0.1.
 >
 > Download and release notes: https://bloodtty.org
 >
@@ -497,7 +504,7 @@ Use one alt text per image. Keep it under 1,000 characters.
       the release.
 - [ ] Test the install commands you mention on clean machines or VMs: DMG,
       Homebrew cask, install script, apt repository, AppImage, Flatpak, RPM/COPR,
-      and AUR. Confirm which macOS builds are notarized vs ad-hoc at publish time.
+      and AUR. Confirm the current release assets and signing status before posting.
 - [ ] Attach `brand/bloodtty-social.png` (or `screenshots/splits.png`) with the
       matching alt text, or use `media/bloodtty-launch.mp4` / `media/poster.png`.
 - [ ] Keep posts text-only where a community bans link posts; put links in a
@@ -511,7 +518,7 @@ no network connections at all. Update checks are on by default against the
 official signed feeds and can be disabled in Settings; there is no analytics,
 telemetry, or crash reporting. If asked about performance, point to the
 structural facts (native executables, Metal/wgpu, multithreaded PTY workers,
-synchronized rendering) and say reproducible 1.0.0 benchmarks will follow; do
+synchronized rendering) and say reproducible 1.0.1 benchmarks will follow; do
 not quote the internal dev-machine numbers from `press-kit.md` publicly.
 
 **Suggested order:** publish the release and verify downloads → personal

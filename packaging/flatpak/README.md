@@ -12,7 +12,7 @@ read-only, temporary files, notifications, portals, and Flatpak host spawn.
 
 ## Manifest placeholders
 
-The checked-in manifest contains the release archive URL for `1.0.0` and the
+The checked-in manifest contains the release archive URL for `1.0.1` and the
 placeholder `REPLACE_WITH_BLOODTTY_TARBALL_SHA256`. `scripts/release-linux-repos.sh`
 and `scripts/submit-flathub.sh` render the archive URL and sha256 for the
 release being packaged. `build-flatpak-repo.sh` refuses to build while the

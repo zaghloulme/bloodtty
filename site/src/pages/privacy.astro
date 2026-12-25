@@ -32,7 +32,7 @@ const updated = 'December 24, 2026';
         <h2 id="updates">Update checks</h2>
         <p>On macOS, Bloodtty checks for updates by default against the official signed appcast feed so you receive security fixes and new versions. It also exposes a manual <strong>Check for Updates…</strong> action.</p>
         <ul>
-          <li><strong>macOS:</strong> automatic checks fetch the Sparkle 2-compatible EdDSA-signed <code>appcast.xml</code> (served via <code>bloodtty.org/appcast.xml</code>) and open the signed release download when an update is found.</li>
+          <li><strong>macOS:</strong> automatic checks fetch the Sparkle 2 EdDSA-signed <code>appcast.xml</code> (served via <code>bloodtty.org/appcast.xml</code>) and open the signed release download when an update is found.</li>
           <li><strong>Linux:</strong> updates are delivered through apt, Flatpak, AppImage metadata or your package manager, as configured on your system.</li>
         </ul>
         <p>You can turn automatic update checks off in <strong>Settings</strong> or by setting <code>auto-update = "off"</code> in your config. Like any HTTPS request, an update check necessarily reveals your IP address and basic request metadata to the server hosting the feed; Bloodtty adds no identifiers to those requests and uses them only to deliver updates.</p>

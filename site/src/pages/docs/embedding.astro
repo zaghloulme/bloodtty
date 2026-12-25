@@ -10,7 +10,7 @@ const toc = [
   { id: 'architecture', label: 'Architecture' },
   { id: 'surfaces', label: 'Library surfaces' },
   { id: 'c-abi', label: 'C ABI & lifecycle' },
-  { id: 'status', label: 'Status for 1.0' },
+  { id: 'status', label: 'Status for 1.0.1' },
   { id: 'exploring', label: 'Exploring the code' },
 ];
 
@@ -33,7 +33,7 @@ Host renderer (Metal, Vulkan, software, web…)`;
 ---
 
 <DocsLayout title="Embedding Library" description="Embed Bloodtty's terminal and session engine in your own application using the reusable Blood library and C ABI from embed/." section="Terminal API (VT) & Embedding" toc={toc} editPath="/docs/embedding.astro">
-  <p>Bloodtty's terminal engine is not locked inside the Bloodtty app. The VT core, terminal pane widget and session management are reusable components, and Bloodtty 1.0 ships a documented embedding interface with a C ABI for applications written in other languages.</p>
+  <p>Bloodtty's terminal engine is not locked inside the Bloodtty app. The VT core, terminal pane widget and session management are reusable components, and Bloodtty 1.0.1 ships a documented embedding interface with a C ABI for applications written in other languages.</p>
 
   <h2 id="what-you-can-embed">What you can embed</h2>
   <div class="doc-cards">
@@ -90,25 +90,25 @@ Host renderer (Metal, Vulkan, software, web…)`;
   </div>
 
   <h2 id="c-abi">C ABI &amp; lifecycle</h2>
-  <p>The C ABI follows a small, explicit lifecycle that maps naturally to any host language:</p>
+  <p>The C ABI is intentionally small and exposes a dark-theme terminal with default scrollback and opaque handles:</p>
   <ol class="doc-steps">
-    <li><strong>Create</strong> a terminal session with dimensions (columns, rows), shell/command and environment.</li>
-    <li><strong>Pump</strong> events: PTY output is fed into the VT engine; cell/style changes are exposed as damage for your renderer.</li>
-    <li><strong>Send</strong> input: keyboard text, special keys with modifiers, mouse reports, paste and focus events.</li>
-    <li><strong>Resize</strong> the session when your view changes; the grid reflows and the PTY is notified.</li>
-    <li><strong>Read</strong> state: cells, styles, cursor, title, modes, selection, scrollback and clipboard requests.</li>
-    <li><strong>Destroy</strong> the session and release resources when the view closes.</li>
+    <li><strong>Create</strong> a terminal with <code>bt_terminal_new(cols, rows)</code>; dimensions clamp to <code>1..=4096</code>.</li>
+    <li><strong>Feed</strong> terminal bytes with <code>bt_terminal_feed(handle, data, len)</code> (up to 16 MiB per call).</li>
+    <li><strong>Resize</strong> with <code>bt_terminal_resize(handle, cols, rows)</code>; the grid reflows, and a pure-Blood <code>Session</code> wrapper forwards the size to its PTY.</li>
+    <li><strong>Read</strong> state with <code>bt_terminal_write_dump</code> or <code>bt_terminal_snapshot_text</code>, and query title, working directory and size with <code>bt_terminal_title</code>, <code>bt_terminal_cwd</code> and <code>bt_terminal_size</code>.</li>
+    <li><strong>Free</strong> the handle with <code>bt_terminal_free(handle)</code> on the same thread that created it.</li>
   </ol>
+  <p>The pure-Blood API covers the richer surface: themes and palettes, custom scrollback, key/mouse/paste encoding, clipboard events and local PTY sessions.</p>
   <Callout type="note" title="Get the real signatures">
-    <p>Function names, struct layouts and ownership rules are defined by the header shipped in <code>embed/</code>. This page intentionally documents the model rather than duplicating signatures that may still evolve before 1.0. Always compile against the header from the release tag you target.</p>
+    <p>Function names, bounds, struct layouts and ownership rules are defined in <code>embed/README.md</code> and the generated header (<code>--emit-header</code>). Always compile against the header from the release tag you target.</p>
   </Callout>
 
-  <h2 id="status">Status for 1.0</h2>
-  <p>The embeddable terminal/session library and C ABI are part of the Bloodtty 1.0 scope. Until 1.0 is tagged, treat the C ABI as <strong>stabilizing</strong>: pin a commit, read the header and examples in <code>embed/</code>, and expect refinement between pre-1.0 snapshots. After 1.0, ABI-breaking changes follow semantic versioning.</p>
+  <h2 id="status">Status for 1.0.1</h2>
+  <p>The embeddable terminal/session library and C ABI are part of the Bloodtty 1.0.1 release. The C ABI stays intentionally small and creates a dark-theme terminal with default scrollback; the wider API lives in the pure-Blood package. ABI-breaking changes follow semantic versioning after 1.0.</p>
   <ul>
-    <li><strong>Stable concepts:</strong> screen grid model, VT parser behavior, session lifecycle, PTY worker model.</li>
-    <li><strong>May change before 1.0:</strong> exact C symbol names, option structs and callback signatures.</li>
+    <li><strong>Dependencies:</strong> only <code>vt</code>, the locked <code>pty</code> package and <code>std</code>.</li>
     <li><strong>Not included:</strong> Bloodtty's AppKit/Metal or Wayland/Vulkan chrome. Embedding provides the engine; you bring the windowing and rendering.</li>
+    <li><strong>Limits:</strong> hosts poll for events and clipboard data (no background reader thread); the <code>Session</code> wrapper does not include shell integration, URL link detection, Kitty graphics rendering or IME; Wasm builds were not validated.</li>
   </ul>
 
   <h2 id="exploring">Exploring the code</h2>

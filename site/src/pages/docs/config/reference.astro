@@ -38,12 +38,12 @@ const toc = [
 
 <DocsLayout title="Option Reference" description="All 211 Bloodtty configuration options with documentation, grouped by topic and searchable in your browser." section="Configuration" toc={toc} editPath="/docs/config/reference.astro">
   <div class="ref-intro" id="how-to-read">
-    <p>Bloodtty recognizes, validates, imports and round-trips <strong>211 configuration options</strong>. This reference is generated from Bloodtty's bundled Bloodtty documentation resource (<code>assets/bloodtty_docs.jsonl</code>) and grouped by topic for quick scanning.</p>
-    <p>Options can be written in <code>config.toml</code> using the upstream hyphenated names or native snake_case aliases. Descriptions below use upstream Bloodtty wording; any platform-specific note applies only where Bloodtty supports that platform.</p>
+    <p>Bloodtty recognizes, validates, imports and round-trips <strong>211 configuration options</strong>. This reference is generated from the bundled option documentation resource and grouped by topic for quick scanning.</p>
+    <p>Options can be written in <code>config.toml</code> using the upstream hyphenated names or native snake_case aliases. Descriptions are adapted from the upstream option reference (see <code>THIRD_PARTY_NOTICES.md</code>); options marked host-specific are recognized for compatibility but their host feature is not applied in Bloodtty.</p>
   </div>
 
   <Callout type="note" title="Recognized vs. applied">
-    <p>Every option below is accepted and preserved. Those marked <span class="badge badge-warn">Recognized · host-specific</span> (custom shaders, background images, some titlebar and GTK settings) are recognized during import but their host feature is not applied in 1.0. Bloodtty's native defaults start new tabs, splits and windows in <code>~</code> (<code>tab_inherit_cwd = false</code>, <code>split_inherit_cwd = false</code>, <code>window_inherit_cwd = false</code>).</p>
+    <p>Every option below is accepted and preserved. Those marked <span class="badge badge-warn">Recognized · host-specific</span> (custom shaders, background images, some titlebar and GTK settings) are recognized during import but their host feature is not applied in 1.0.1. Bloodtty's native defaults start new tabs, splits and windows in <code>~</code> (<code>tab_inherit_cwd = false</code>, <code>split_inherit_cwd = false</code>, <code>window_inherit_cwd = false</code>).</p>
   </Callout>
 
   <div class="ref-toolbar" role="search">

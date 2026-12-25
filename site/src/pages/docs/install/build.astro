@@ -34,7 +34,7 @@ const linuxBuild = `scripts/package-linux.sh --version ${SITE.version} --out tar
 # Produces the Linux tar.gz and .deb release archives`;
 const linuxDeps = `sudo apt-get install -y --no-install-recommends \\
   clang lld llvm libwayland-dev libxkbcommon-dev libxcb1-dev \\
-  libfontconfig1-dev libfreetype-dev libharfbuzz-dev libvulkan-dev \\
+  libfontconfig1-dev libfreetype-dev libharfbuzz-dev libdbus-1-dev libvulkan-dev \\
   libx11-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev`;
 ---
 

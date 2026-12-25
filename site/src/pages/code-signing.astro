@@ -4,7 +4,7 @@ import Icon from '../components/Icon.astro';
 import { SITE } from '../data/site';
 ---
 
-<BaseLayout title="Code Signing Policy" description="How Bloodtty release artifacts are signed and verified: Apple Developer ID notarization, Sparkle 2-compatible signed appcast, Linux GPG-signed apt/RPM repositories and Flatpak OSTree commits.">
+<BaseLayout title="Code Signing Policy" description="How Bloodtty release artifacts are signed and verified: Apple Developer ID notarization, Sparkle 2 signed appcast, Linux GPG-signed apt/RPM repositories and Flatpak OSTree commits.">
   <section class="page-hero">
     <div class="wrap">
       <div style="max-width:820px;">
@@ -20,10 +20,10 @@ import { SITE } from '../data/site';
       <div class="prose">
         <h2 id="macos">macOS</h2>
         <p>macOS releases are built in the public GitHub Actions workflow from tagged source in the Bloodtty repository.</p>
-        <p>Official v1.0 releases use <strong>Developer ID hardened-runtime signing</strong> with a secure timestamp, Apple <strong>notarization</strong> with <code>notarytool</code>, and ticket <strong>stapling</strong>. They ship as a polished DMG and ZIP with Sparkle automatic updates and a Homebrew cask.</p>
+        <p>Official v1.0.1 releases use <strong>Developer ID hardened-runtime signing</strong> with a secure timestamp, Apple <strong>notarization</strong> with <code>notarytool</code>, and ticket <strong>stapling</strong>. They ship as a polished DMG and ZIP with Sparkle automatic updates and a Homebrew cask.</p>
         <p>Local development builds are ad-hoc signed; when installing one from a browser, approve it with <strong>Done → System Settings → Privacy &amp; Security → Open Anyway</strong>. The install script avoids the browser quarantine path by downloading over <code>curl</code> after verifying SHA-256.</p>
         <p>Signed macOS releases use a Developer ID Application certificate (Team ID <code>L5NFSWU858</code>), the hardened runtime, <code>notarytool</code> notarization, and stapling.</p>
-        <p>Update checks use a <strong>Sparkle 2-compatible EdDSA-signed <code>appcast.xml</code></strong>. The public key is distributed in the app and the feed is served from <code>bloodtty.org/appcast.xml</code>, which redirects to the latest signed release asset; the private key is stored only in GitHub Actions secrets. Automatic checks are enabled by default and can be disabled in <strong>Settings</strong> (or with <code>auto-update = "off"</code>).</p>
+        <p>Update checks use a <strong>Sparkle 2 EdDSA-signed <code>appcast.xml</code></strong>. The public key is distributed in the app and the feed is served from <code>bloodtty.org/appcast.xml</code>, which redirects to the latest signed release asset; the private key is stored only in GitHub Actions secrets. Automatic checks are enabled by default and can be disabled in <strong>Settings</strong> (or with <code>auto-update = "off"</code>).</p>
         <p>Homebrew 7 disables unsigned casks that fail Gatekeeper checks, so the Homebrew cask is published only for notarized releases.</p>
 
         <h2 id="linux">Linux</h2>
@@ -49,7 +49,7 @@ import { SITE } from '../data/site';
           <li>Every release includes <code>SHA256SUMS.txt</code>.</li>
           <li>Verify checksums on macOS and Linux with <code>shasum -a 256 -c SHA256SUMS.txt</code>.</li>
           <li>Verify apt metadata with <code>gpg --verify InRelease</code> or by running <code>apt update</code> with the published keyring.</li>
-          <li>Continuous updates: <code>apt</code>, Flatpak and the Sparkle 2-compatible signed appcast check signed metadata on their configured schedule; macOS update checks can be disabled in Settings or with <code>auto-update = "off"</code>.</li>
+          <li>Continuous updates: <code>apt</code>, Flatpak and the Sparkle 2 signed appcast check signed metadata on their configured schedule; macOS update checks can be disabled in Settings or with <code>auto-update = "off"</code>.</li>
         </ul>
 
         <h2 id="verify">Verify a download</h2>

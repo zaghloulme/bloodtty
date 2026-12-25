@@ -18,8 +18,8 @@ record); add that token when Flathub requests it.
 
 ```sh
 scripts/submit-flathub.sh \
-  --version 1.0.0 \
-  --tar target/release/Bloodtty-1.0.0-linux-x86_64.tar.gz \
+  --version 1.0.1 \
+  --tar target/release/Bloodtty-1.0.1-linux-x86_64.tar.gz \
   --out target/release/linux-repos/flathub \
   --website-url https://bloodtty.org
 ```
@@ -49,8 +49,8 @@ Automatic flow (requires `gh` and a GitHub fork of `flathub/flathub`):
 
 ```sh
 scripts/submit-flathub.sh \
-  --version 1.0.0 \
-  --tar target/release/Bloodtty-1.0.0-linux-x86_64.tar.gz \
+  --version 1.0.1 \
+  --tar target/release/Bloodtty-1.0.1-linux-x86_64.tar.gz \
   --check-domain \
   --fork your-github-user \
   --open-pr

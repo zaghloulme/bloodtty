@@ -77,7 +77,7 @@ AppDir and update metadata without the Linux tooling.
 
 ```sh
 scripts/release-linux-repos.sh \
-  --version 1.0.0 \
+  --version 1.0.1 \
   --dist target/release \
   --out target/release/linux-repos \
   --key-id "$KEY_ID" \
@@ -204,14 +204,14 @@ appimagetool, and OSTree builds run on Linux.
 
 ## macOS packaging, signing, updates, and Homebrew
 
-This directory contains the macOS v1.0 release tooling around
+This directory contains the macOS release tooling around
 `scripts/package-mac-release.sh`:
 
 - `scripts/package-mac-release.sh` builds a universal `Bloodtty.app`, signs it
   with a Developer ID Application certificate when one is available, submits
   it for Apple notarization, staples the ticket, verifies the bundle with
   `spctl` and `codesign`, creates the zip and polished DMG, and generates a
-  Sparkle 2-compatible `appcast.xml` when an Ed25519 signing key is configured.
+  Sparkle 2 `appcast.xml` when an Ed25519 signing key is configured.
 - `scripts/notarize-mac.sh` can also be invoked directly for an existing app
   or DMG. Missing credentials cause a warning and skip unless `--require` is
   passed.
@@ -238,7 +238,7 @@ No Apple credentials are required for local or CI smoke builds:
 
 ```sh
 export PATH="$HOME/.blood/bin:$PATH"
-scripts/package-mac-release.sh --version 1.0.0 --out /tmp/bloodtty-dist --no-smoke
+scripts/package-mac-release.sh --version 1.0.1 --out /tmp/bloodtty-dist --no-smoke
 ```
 
 Without a Developer ID identity or App Store Connect API key, the script keeps
@@ -249,7 +249,7 @@ ad-hoc bundle; `spctl`/`stapler` checks only run after notarization.
 To force ad-hoc signing on a machine that has a Developer ID certificate:
 
 ```sh
-scripts/package-mac-release.sh --version 1.0.0 --sign-id - --out /tmp/bloodtty-dist
+scripts/package-mac-release.sh --version 1.0.1 --sign-id - --out /tmp/bloodtty-dist
 ```
 
 ### Signed and notarized build
@@ -290,7 +290,9 @@ instead of falling back when secrets are missing.
 
 GitHub release workflow secrets/variables:
 
-- secret `BLOODTTY_SIGN_ID` or imported certificate + keychain step
+- secrets `MACOS_CERTIFICATE_P12` and `MACOS_CERTIFICATE_PASSWORD` (Developer ID
+  Application certificate imported into a temporary keychain), or a runner with
+  `BLOODTTY_SIGN_ID` already available
 - secret `APPLE_TEAM_ID`
 - secrets `APPSTORE_API_KEY_ID`, `APPSTORE_API_ISSUER_ID`,
   `APPSTORE_API_KEY_BASE64` (or `APPSTORE_API_KEY_PATH` if a file is created
@@ -300,7 +302,7 @@ GitHub release workflow secrets/variables:
 - secret `HOMEBREW_TAP_TOKEN` (PAT with write access to
   `zaghloulme/homebrew-tap`)
 
-### Sparkle 2-compatible appcast and update check
+### Sparkle 2 appcast and update checks
 
 Generate an Ed25519 keypair once:
 
@@ -320,11 +322,11 @@ also runs:
 
 ```sh
 scripts/make-appcast.sh \
-  --version 1.0.0 --build-number 1 \
-  --artifact Bloodtty-1.0.0-macos-universal.zip \
+  --version 1.0.1 --build-number 1 \
+  --artifact Bloodtty-1.0.1-macos-universal.zip \
   --private-key .sparkle-keys/sparkle_private_key \
-  --base-url https://github.com/zaghloulme/bloodtty/releases/download/v1.0.0 \
-  --release-notes-url https://github.com/zaghloulme/bloodtty/releases/tag/v1.0.0 \
+  --base-url https://github.com/zaghloulme/bloodtty/releases/download/v1.0.1 \
+  --release-notes-url https://github.com/zaghloulme/bloodtty/releases/tag/v1.0.1 \
   --channel stable --minimum-system-version 15.0 \
   --out appcast.xml --metadata appcast-metadata.json
 ```
@@ -336,22 +338,28 @@ generation. The generated appcast contains `sparkle:version`,
 Signatures are Ed25519 over the archive bytes and verify with independent
 OpenSSL 3 Ed25519 as well as CryptoKit.
 
-The app bundle includes a lightweight native update checker. It is available
-from the macOS App menu (**Check for Updates…**), the command palette, or the
-existing `check_for_updates` action. It fetches `SUFeedURL` over HTTPS, parses
-the appcast, ignores other channels or incompatible `minimumSystemVersion`
-items, compares the version/build against the running bundle, and either
-reports that Bloodtty is current or shows an alert with an **Open Release
-Page** button (`sparkle:releaseNotesLink` or the enclosure URL). It opens the
-GitHub release in the default browser so Gatekeeper and the normal download
-path remain in control; it does not silently replace a running app or bypass
-Gatekeeper on ad-hoc builds.
+`package-mac.sh` downloads Sparkle `2.11.1` (overridable with
+`BLOODTTY_SPARKLE_VERSION` or `BLOODTTY_SPARKLE_FRAMEWORK`; cached under
+`BLOODTTY_SPARKLE_CACHE` or `~/Library/Caches/bloodtty/Sparkle`) and embeds
+`Sparkle.framework` under `Contents/Frameworks`, signing it with the same
+identity and hardened runtime as the app. `mac_update.m` loads Sparkle 2 at
+runtime when present and uses `SPUStandardUpdaterController`; **Check for
+Updates…**, the command palette, the `check_for_updates` action, and automatic
+checks all route through it. Info.plist supplies `SUFeedURL`,
+`SUUpdateChannel`, `SUEnableAutomaticChecks`, and `SUPublicEDKey`.
 
-The same signed appcast and `SUPublicEDKey` layout is compatible with the
-Sparkle 2 framework if it is embedded later (for example by vendoring Sparkle
-and adding it under `Contents/Frameworks`); the built-in checker is used now
-so ad-hoc/not-yet-notarized builds work without XPC helpers or a Swift runtime
-in the bundle.
+If Sparkle cannot be fetched, `package-mac.sh` warns and the app falls back to
+its built-in appcast checker. That fallback fetches `SUFeedURL` over HTTPS,
+parses the appcast, ignores other channels or incompatible
+`minimumSystemVersion` items, compares the version/build against the running
+bundle, and reports that Bloodtty is current or shows an alert with an **Open
+Release Page** button (`sparkle:releaseNotesLink` or the enclosure URL). It
+opens the GitHub release in the default browser so Gatekeeper and the normal
+download path remain in control; it does not silently replace a running app.
+
+Release CI requires notarization credentials (`--require-notarize`) and expects
+the Sparkle signing key so the appcast generated for the tag matches the
+bundled framework.
 
 Run the appcast test with:
 
@@ -368,23 +376,24 @@ update script refuses to publish an unnotarized cask by default:
 
 ```sh
 # after signed/notarized release assets and SHA256SUMS.txt exist:
-scripts/update-homebrew-cask.sh 1.0.0 --notarized --tap-dir ../homebrew-tap --push
+scripts/update-homebrew-cask.sh 1.0.1 --notarized --tap-dir ../homebrew-tap --push
 
 # or let the script clone via gh and push a temporary clone:
-GH_TOKEN=... scripts/update-homebrew-cask.sh 1.0.0 --notarized --push
+GH_TOKEN=... scripts/update-homebrew-cask.sh 1.0.1 --notarized --push
 
 # local-only test with a release checksum file:
-scripts/update-homebrew-cask.sh 1.0.0 --tap-dir /tmp/tap --checksums /tmp/SHA256SUMS.txt \
-  --dmg /tmp/Bloodtty-1.0.0-macos-universal.dmg --allow-unnotarized --no-commit
+scripts/update-homebrew-cask.sh 1.0.1 --tap-dir /tmp/tap --checksums /tmp/SHA256SUMS.txt \
+  --dmg /tmp/Bloodtty-1.0.1-macos-universal.dmg --allow-unnotarized --no-commit
 ```
 
 The script fetches `SHA256SUMS.txt` from
 `https://github.com/zaghloulme/bloodtty/releases/download/v<version>/SHA256SUMS.txt`,
 finds the DMG entry, optionally verifies a local DMG, renders the template,
-checks Ruby syntax, commits, and pushes when requested. Once notarization is
-active, use `--notarized` (and `BLOODTTY_NOTARIZED=1` if desired) so the cask
-caveat notes the notarized status. The template still warns that Homebrew 7
-rejects unsigned casks and points ad-hoc users to `scripts/install.sh`.
+checks Ruby syntax, commits, and pushes when requested. Release builds are
+notarized; pass `--notarized` (or set `BLOODTTY_NOTARIZED=1`) so the cask caveat
+records that status. `--allow-unnotarized` is only for local template tests.
+The template still warns that Homebrew 7 rejects unsigned casks and points
+ad-hoc users to `scripts/install.sh`.
 
 The optional workflow snippet in
 `packaging/github-workflows/macos-release.yml` shows the Apple/Sparkle secrets,
@@ -411,7 +420,7 @@ spctl -a -vv -t exec /Applications/Bloodtty.app
 For a specific local release artifact:
 
 ```sh
-scripts/install.sh --version 1.0.0 \
-  --archive Bloodtty-1.0.0-macos-universal.zip \
+scripts/install.sh --version 1.0.1 \
+  --archive Bloodtty-1.0.1-macos-universal.zip \
   --checksums SHA256SUMS.txt
 ```

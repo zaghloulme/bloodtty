@@ -20,7 +20,7 @@ signing-apt-repo recommendations:
 
 ```sh
 scripts/build-apt-repo.sh \
-  --deb target/release/bloodtty_1.0.0_amd64.deb \
+  --deb target/release/bloodtty_1.0.1_amd64.deb \
   --out dist/apt \
   --key-id "$KEY_ID" \
   --base-url https://apt.bloodtty.org

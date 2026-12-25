@@ -5,12 +5,12 @@
 icons, licenses, and docs. `packaging/aur/.SRCINFO` is the matching AUR
 metadata template.
 
-Both files contain `pkgver=1.0.0`/`pkgver = 1.0.0` and the placeholder
+Both files contain `pkgver=1.0.1`/`pkgver = 1.0.1` and the placeholder
 `REPLACE_WITH_BLOODTTY_TARBALL_SHA256`. They are refreshed with the release
 version and the SHA256 of `Bloodtty-<version>-linux-x86_64.tar.gz` by:
 
 ```sh
-scripts/release-linux-repos.sh --version 1.0.0 --dist target/release
+scripts/release-linux-repos.sh --version 1.0.1 --dist target/release
 ```
 
 The rendered copies are written to `<out>/aur/PKGBUILD` and
@@ -39,7 +39,7 @@ git clone ssh://aur@aur.archlinux.org/bloodtty.git aur-bloodtty
 cp packaging/aur/PKGBUILD packaging/aur/.SRCINFO aur-bloodtty/
 cd aur-bloodtty
 git add PKGBUILD .SRCINFO
-git commit -m "Update bloodtty to 1.0.0"
+git commit -m "Update bloodtty to 1.0.1"
 git push
 ```
 

@@ -44,13 +44,13 @@ shasum -a 256 -c SHA256SUMS.txt`;
   </Callout>
 
   <h2 id="macos">macOS</h2>
-  <p>Bloodtty for macOS is a <strong>universal binary</strong> for Apple Silicon and Intel, requiring <strong>macOS 15 or later</strong>. Official v1.0 builds are Developer ID signed, built with the hardened runtime, notarized with Apple <code>notarytool</code> and stapled before publication. Local development builds are ad-hoc signed.</p>
+  <p>Bloodtty for macOS is a <strong>universal binary</strong> for Apple Silicon and Intel, requiring <strong>macOS 15 or later</strong>. Official release builds are Developer ID signed, built with the hardened runtime, notarized with Apple <code>notarytool</code> and stapled before publication. Local development builds are ad-hoc signed.</p>
 
   <CodeBlock title="Install script (recommended)" lang="sh" code={INSTALL_CMD} />
   <p>The script verifies SHA-256, installs <code>Bloodtty.app</code>, installs the <code>bloodtty</code> launcher and avoids the Gatekeeper browser-quarantine prompt. You can review it before running: <a href={`${SITE.github}/blob/main/scripts/install.sh`} target="_blank" rel="noopener noreferrer">scripts/install.sh</a>.</p>
 
   <h3 id="homebrew">Homebrew cask</h3>
-  <p>The Homebrew cask is published for the notarized v1.0 build. Homebrew 7 disables unsigned casks that fail Gatekeeper checks.</p>
+  <p>The Homebrew cask is published for notarized releases. Homebrew 7 disables unsigned casks that fail Gatekeeper checks.</p>
   <CodeBlock title="Homebrew cask (v1.0 distribution)" lang="sh" code={BREW_CMD} />
 
   <h3 id="manual-macos">DMG and zip</h3>
@@ -98,8 +98,8 @@ shasum -a 256 -c SHA256SUMS.txt`;
   <h2 id="requirements">Linux requirements</h2>
   <ul>
     <li>A working <strong>Vulkan driver</strong> — for example <code>mesa-vulkan-drivers</code> for Intel/AMD integrated graphics or CPU rendering (lavapipe).</li>
-    <li>Common desktop libraries: <code>libwayland-client0</code>, <code>libxkbcommon0</code>, <code>libxcb1</code>, <code>libfontconfig1</code>, <code>libfreetype6</code>, <code>libharfbuzz0b</code>, <code>libvulkan1</code>. The <code>.deb</code> and RPM packages declare these as dependencies.</li>
-    <li>For Wayland: a compositor with <code>xdg-shell</code>. The Quick Terminal drop-down and global hotkey are macOS-only in 1.0; on Linux, Toggle Quick Terminal opens an in-app window.</li>
+    <li>Common desktop libraries: <code>libwayland-client0</code>, <code>libxkbcommon0</code>, <code>libxcb1</code>, <code>libfontconfig1</code>, <code>libfreetype6</code>, <code>libharfbuzz0b</code>, <code>libdbus-1-3</code>, <code>libvulkan1</code>. The <code>.deb</code> and RPM packages declare these as dependencies.</li>
+    <li>For Wayland: a compositor with <code>xdg-shell</code>. The Quick Terminal drop-down is macOS-only in 1.0; on Linux, X11 supports a global hotkey via <code>quick_terminal_hotkey</code> and Toggle Quick Terminal opens a dedicated window.</li>
     <li>X11 is supported as a first-class fallback. See <a href="/docs/linux/">Linux notes</a> for compositor details.</li>
   </ul>
 

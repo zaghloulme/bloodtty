@@ -40,7 +40,7 @@ const bundle = (themesData as any[]).slice();
 ---
 
 <DocsLayout title="Themes" description="Bloodtty ships 350 bundled color themes, reads theme files, supports automatic light and dark theme pairing, and lets you author custom themes." section="Configuration" toc={toc} editPath="/docs/config/themes.astro">
-  <p>Bloodtty treats color as a first-class feature. Pick any built-in palette with one line of config, pair a light and dark theme that switch automatically with the system appearance, or drop in theme files from the Bloodtty ecosystem.</p>
+  <p>Bloodtty treats color as a first-class feature. Pick any built-in palette with one line of config, pair a light and dark theme that switch automatically with the system appearance, or load compatible theme files from disk.</p>
 
   <div style="display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 8px;">
     <a href="/themes/" class="btn btn-primary"><Icon name="palette" size={16} /> Open the theme gallery</a>
@@ -50,7 +50,7 @@ const bundle = (themesData as any[]).slice();
   <h2 id="built-in-themes">350 bundled themes</h2>
   <p>Bloodtty bundles <strong>350 themes</strong>. The gallery on this site previews 42 of them with complete, real color data from the source, and the app also discovers custom theme files. Select any theme with the <code>theme</code> option:</p>
   <CodeBlock title="~/.config/bloodtty/config.toml" lang="toml" code={`theme = "Tokyo Night"`} />
-  <p>Bloodtty <strong>1.0</strong> ships <strong>350 bundled themes</strong>. The {bundle.length} complete palettes below ({bundle.filter((t) => t.dark).length} dark and {bundle.filter((t) => !t.dark).length} light) are the interactive preview set with full ANSI color data. In addition, Bloodtty discovers theme files from your config and installed resource directories, so your own themes work without conversion.</p>
+  <p>Bloodtty <strong>1.0.1</strong> ships <strong>350 bundled themes</strong>. The {bundle.length} complete palettes below ({bundle.filter((t) => t.dark).length} dark and {bundle.filter((t) => !t.dark).length} light) are the interactive preview set with full ANSI color data. In addition, Bloodtty discovers theme files from your config and installed resource directories, so your own themes work without conversion.</p>
   <div class="theme-chips">
     {bundle.map((t) => (
       <a href={`/themes/#theme-${t.slug}`} class="theme-chip" title={`Preview ${t.name}`}>
@@ -78,7 +78,7 @@ theme = "light:Catppuccin Latte,dark:Catppuccin Mocha"`} />
   <p>For a one-off launch, override the configured theme with <code>bloodtty --light</code> or <code>bloodtty --dark</code>. Themes are resolved from the built-in set first and then from theme files on disk. Light/dark pairing is live-reloaded when you save the config.</p>
 
   <h2 id="custom-themes">Authoring a custom theme</h2>
-  <p>theme files are plain <code>key = value</code> files that primarily set color keys. A theme can technically set any configuration key, so only install themes from sources you trust and review the file first.</p>
+  <p>Theme files are plain <code>key = value</code> files that primarily set color keys. A theme can technically set any configuration key, so only install themes from sources you trust and review the file first.</p>
   <p>Core keys understood by the theme parser include:</p>
   <div class="table-wrap">
     <table>
@@ -98,9 +98,8 @@ theme = "light:Catppuccin Latte,dark:Catppuccin Mocha"`} />
   <p>To reference a theme by name, place the file in one of these directories (Bloodtty checks user directories first):</p>
   <ul>
     <li><code>$XDG_CONFIG_HOME/bloodtty/themes/</code> or <code>~/.config/bloodtty/themes/</code></li>
-    <li><code>$XDG_CONFIG_HOME/bloodtty/themes/</code> or <code>~/.config/bloodtty/themes/</code></li>
-    <li>macOS: <code>~/Library/Application Support/com.mitchellh.bloodtty/themes/</code> and <code>~/Library/Application Support/com.anomaly.bloodtty/themes/</code></li>
-    <li>Resource directories: <code>$BLOODTTY_RESOURCES_DIR/themes</code>, <code>~/.config/bloodtty/themes</code>, and system paths such as <code>/usr/share/bloodtty/themes</code> or Homebrew's Bloodtty share directory if Bloodtty is installed.</li>
+    <li>macOS: <code>~/Library/Application Support/com.anomaly.bloodtty/themes/</code> and compatible legacy theme directories</li>
+    <li>Resource directory: <code>$BLOODTTY_RESOURCES_DIR/themes</code> when <code>BLOODTTY_RESOURCES_DIR</code> is set</li>
   </ul>
   <p>The filename (without needing an extension) is the theme name. Name matching is case-insensitive.</p>
 

@@ -25,7 +25,7 @@ installers.
   Keyboard Entry. Wayland + X11 on Linux via wgpu/Vulkan, with custom
   titlebar/tabs, D-Bus notifications, xdg-open/reveal, text input, and
   fractional scaling.
-- **configuration compatibility.** 211 config options accepted, validated,
+- **Configuration compatibility.** 211 config options accepted, validated,
   imported, and hot-reloaded; 350 bundled themes plus theme files; 88
   compatible actions and default macOS/Linux keymaps. TOML config with
   live reload and a comment-preserving Settings editor.
@@ -87,9 +87,10 @@ installers.
   FreeType/HarfBuzz/Fontconfig for text.
 - Custom titlebar and tabs, xdg-open and reveal, D-Bus notifications, text
   input, and fractional scaling.
-- Quick Terminal's layer-shell drop-down and global hotkey are macOS-only in
-  1.0; on Linux the Toggle Quick Terminal action opens an in-app window.
-  Transparency depends on the compositor.
+- Quick Terminal's layer-shell drop-down is macOS-only in 1.0. On Linux, X11
+  supports a global hotkey via `quick_terminal_hotkey`, and the Toggle Quick
+  Terminal action opens a dedicated window on Wayland and X11. Transparency
+  depends on the compositor.
 - Official builds are x86_64 and bundle the official wgpu-native v29.0.1.1
   `libwgpu_native.so`. Runtime requirements: a working Vulkan driver (for
   example `mesa-vulkan-drivers`) and the desktop libraries declared by the
@@ -128,12 +129,12 @@ installers.
   edited files reload live, and the Settings dialog edits the same file while
   preserving comments.
 - 350 bundled themes plus theme files (hundreds of themes available in
-  the browser when Bloodtty themes are present), custom themes, live light/dark
+  the browser when compatible theme files are present), custom themes, live light/dark
   switching, and `--light` / `--dark` overrides for one launch.
 - Fonts, ligatures, and OpenType features; padding, cursor, scrollback,
   keybindings, and window decorations.
 - Command palette, theme browser, and inspector drawer.
-- Some host-specific host features (custom shaders, background images,
+- Some host-specific features (custom shaders, background images,
   AppleScript automation on non-macOS, GTK-specific settings) are recognized in
   config but not applied.
 
@@ -157,8 +158,11 @@ installers.
 ### Quick Terminal
 
 - Drop-down terminal with configurable position, size, screen, and autohide.
-- Available on macOS and on Linux Wayland compositors with layer-shell and
-  global shortcuts. Not available on X11 or compositors without those protocols.
+- On macOS: a drop-down terminal with configurable position, size, screen,
+  autohide and global hotkey.
+- On Linux: X11 supports a system-wide hotkey via `quick_terminal_hotkey`; the
+  in-app Toggle Quick Terminal action opens a dedicated window on X11 and
+  Wayland. The layer-shell drop-down is macOS-only in 1.0.
 
 ### SSH
 
@@ -435,8 +439,6 @@ Homebrew cask).
   [`SECURITY.md`](https://github.com/zaghloulme/bloodtty/blob/main/SECURITY.md)
   and
   [`CODE_SIGNING.md`](https://github.com/zaghloulme/bloodtty/blob/main/CODE_SIGNING.md).
-- Optional sponsorship is available through
-  [GitHub Sponsors](https://github.com/sponsors/zaghloulme).
 
 > **Checksums:** The authoritative checksum list is the CI-generated
 > `SHA256SUMS.txt` attached to the GitHub Release. It is not copied into these
@@ -480,9 +482,11 @@ Homebrew cask).
   Bloodtty archive GPG key.
 - **Transparency/glass:** native on macOS; on Linux, compositor transparency
   depends on the Wayland/X11 compositor.
-- **Quick Terminal on Linux:** X11 supports a system-wide hotkey via
-  `quick_terminal_hotkey`; Wayland uses the in-app Toggle Quick Terminal action.
-- **host-specific host features:** custom shaders, background images,
+- **Quick Terminal on Linux:** the layer-shell drop-down is macOS-only in 1.0. On
+  Linux, X11 supports a system-wide hotkey via `quick_terminal_hotkey`; the
+  in-app Toggle Quick Terminal action opens a dedicated window on Wayland and
+  X11.
+- **host-specific features:** custom shaders, background images,
   AppleScript automation on non-macOS, and GTK-specific settings are recognized
   in config but not applied.
 - **SSH:** `+ssh` wraps the system `ssh` client; it does not replace SSH config
@@ -514,4 +518,3 @@ and the repository's `licenses/` directory, including Blood and wgpu-native.
 - Download: <https://bloodtty.org/download>
 - GitHub: <https://github.com/zaghloulme/bloodtty>
 - Release assets: <https://github.com/zaghloulme/bloodtty/releases>
-- Sponsor: <https://github.com/sponsors/zaghloulme>

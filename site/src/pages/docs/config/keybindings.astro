@@ -69,7 +69,7 @@ const configExample = `# Native Bloodtty TOML
 "alt+j" = "goto_split:down"
 "super+shift+enter" = "toggle_fullscreen"
 
-# compatible keybind = chord=action lines are also recognized
+# Compatible keybind = chord=action lines are also recognized
 # keybind = ctrl+z=close_surface`;
 ---
 
@@ -99,7 +99,7 @@ super+equal=equalize_splits`} />
   <p>Special action families include <code>ignore</code> (consume the chord), <code>unbind</code> (remove an existing binding), key sequences, and key tables (<code>activate_key_table</code>, <code>activate_key_table_once</code>, <code>deactivate_key_table</code>, <code>deactivate_all_key_tables</code>). See the <a href="#actions">action reference</a> for every parameter and behavior.</p>
 
   <h2 id="configuring">Configuring keybindings</h2>
-  <p>Add bindings under a <code>[keys]</code> table in <code>config.toml</code>. Bindings you define override defaults with the same chord; bind an action to <code>unbind</code> to remove a default. compatible <code>keybind = chord=action</code> values are also recognized for compatibility and import.</p>
+  <p>Add bindings under a <code>[keys]</code> table in <code>config.toml</code>. Bindings you define override defaults with the same chord; bind an action to <code>unbind</code> to remove a default. Compatible <code>keybind = chord=action</code> values are also recognized for compatibility and import.</p>
   <CodeBlock title="~/.config/bloodtty/config.toml" lang="toml" code={configExample} />
   <p>Inspect what is active on your machine at any time:</p>
   <CodeBlock title="Inspect keybindings and actions" lang="sh" code={`bloodtty +list-keybinds

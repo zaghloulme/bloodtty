@@ -165,7 +165,7 @@ Depends: libc6 (>= 2.35), libgcc-s1, libwayland-client0, libxkbcommon0, libxcb1,
 Recommends: mesa-vulkan-drivers
 Description: A fast, native terminal emulator written in Blood
  Bloodtty is a GPU-accelerated terminal emulator with tabs, splits,
- Ghostty-compatible themes and configuration, and SSH terminfo support.
+ Compatible themes and configuration, and SSH terminfo support.
 EOF
 DEB="$OUT_DIR/bloodtty_${VERSION}_amd64.deb"
 rm -f "$DEB"

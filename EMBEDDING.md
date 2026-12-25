@@ -1,6 +1,6 @@
 # Embedding Bloodtty
 
-Bloodtty ships an embeddable headless terminal core in [`embed/`](embed/README.md) (package `bloodtty.embed`, namespace `bloodtty.embed`, version `1.0.0`), analogous in purpose to `libghostty`: it wraps the pure-Blood `pkg/vt` VT500/xterm engine and the locked `pkg/pty` package without pulling in the desktop UI, GPU renderer, or config stack.
+Bloodtty ships an embeddable headless terminal core in [`embed/`](embed/README.md) (package `bloodtty.embed`, namespace `bloodtty.embed`, version `1.0.1`); it wraps the pure-Blood `pkg/vt` VT500/xterm engine and the locked `pkg/pty` package without pulling in the desktop UI, GPU renderer, or config stack.
 
 ## What you get
 

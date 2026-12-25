@@ -25,8 +25,8 @@ Recommends:     mesa-vulkan-drivers
 
 %description
 Bloodtty is a GPU-accelerated terminal emulator with tabs, splits,
-Ghostty-compatible themes and configuration, and SSH terminfo support.
-It bundles libwgpu_native.so and the Ghostty documentation resource.
+compatible themes and configuration, and SSH terminfo support.
+It bundles libwgpu_native.so and the bundled documentation resource.
 
 %prep
 %setup -q -n Bloodtty-%{version}-linux-x86_64

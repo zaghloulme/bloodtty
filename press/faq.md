@@ -1,7 +1,9 @@
-# Bloodtty 1.0 — FAQ
+# Bloodtty 1.0.1 — FAQ
 
 Short answers for readers, reviewers, and curious users. For the full feature
-list see [`press-kit.md`](press-kit.md) and [`release-notes-v1.0.md`](release-notes-v1.0.md).
+list see [`press-kit.md`](press-kit.md), the concise
+[`release-notes-v1.0.1.md`](release-notes-v1.0.1.md), and the
+[`release-notes-v1.0.md`](release-notes-v1.0.md) 1.0.0 launch archive.
 
 ---
 
@@ -22,23 +24,39 @@ It is an independent project built on Blood.
 ### Is it free?
 
 Yes. Bloodtty is MIT licensed, with no paid tier and no feature gating.
-Optional sponsorship is available through
-[GitHub Sponsors](https://github.com/sponsors/zaghloulme).
 
-### What platforms are supported in 1.0.0?
+### What platforms are supported in 1.0.1?
 
 - **macOS 15 or later**, universal (Apple Silicon and Intel).
 - **Linux x86_64**, with Wayland or X11 and a working Vulkan driver.
 
 ### Is there a Windows version?
 
-No. **Windows is not supported in Bloodtty 1.0.0.** There are no official
+No. **Windows is not supported in Bloodtty 1.0.1.** There are no official
 Windows downloads, packages, or installers. Do not run Windows builds claiming to
-be official Bloodtty 1.0.0.
+be official Bloodtty 1.0.1.
 
-### What's new in 1.0.0?
+### What's new in 1.0.1?
 
-Bloodtty 1.0.0 is the first stable release. Highlights:
+Bloodtty 1.0.1 is a focused maintenance release:
+
+- Removed periodic `gsettings`/`gdbus` theme polling that spawned subprocesses
+  on the UI thread; Linux now reads GTK settings directly.
+- Vulkan adapter selection prefers high-performance adapters and warns when
+  only a CPU/software Vulkan device (lavapipe/llvmpipe) is available.
+- `BLOODTTY_GPU_INFO=1` logs the selected Vulkan adapter, and
+  `BLOODTTY_SYSTEM_APPEARANCE=dark|light` overrides system appearance detection.
+- macOS: release builds are Developer ID signed, hardened-runtime, notarized,
+  stapled, and use Sparkle 2 automatic updates; the Homebrew cask is updated by
+  the release workflow.
+- Linux: signed apt repository, AppImage, Flatpak (Flathub), RPM/COPR and AUR
+  packages updated for 1.0.1.
+
+See [`release-notes-v1.0.1.md`](release-notes-v1.0.1.md) for details.
+
+### What shipped in 1.0.0?
+
+Bloodtty 1.0.0 was the first stable release. Highlights:
 
 - Native macOS app (AppKit + Metal) with native menus, vibrancy/glass, IME,
   accessibility, notifications, Quick Terminal, AppleScript automation, Quick
@@ -65,7 +83,7 @@ Bloodtty 1.0.0 is the first stable release. Highlights:
   Sparkle 2-compatible appcast; signed apt repository, AppImage, Flatpak
   (Flathub), RPM/COPR, AUR, and install script on Linux.
 
-See [`release-notes-v1.0.md`](release-notes-v1.0.md) for details.
+See [`release-notes-v1.0.md`](release-notes-v1.0.md) for the 1.0.0 archive.
 
 ---
 
@@ -88,18 +106,19 @@ bloodtty +edit-config
 
 ### Is there a Quick Terminal on Linux?
 
-Not as a layer-shell drop-down with a global hotkey in 1.0; that feature is
-macOS-only. On Linux the Toggle Quick Terminal action opens an in-app window,
-and Quick Terminal position/size/autohide settings remain recognized in config.
-On macOS, Quick Terminal is available with configurable position, size, screen,
-autohide, and global hotkey.
+The layer-shell drop-down is macOS-only in 1.0. On Linux, X11 supports a
+system-wide hotkey via `quick_terminal_hotkey`; on Wayland and X11, the Toggle
+Quick Terminal action opens a dedicated window. On macOS, Quick Terminal is a
+drop-down terminal with configurable position, size, screen, autohide, and
+global hotkey.
 
 ### Does Quick Terminal work out of the box?
 
 You configure the hotkey in `config.toml` (`quick_terminal_hotkey` or
 compatible `quick-terminal-hotkey`); until you do, no global hotkey is bound.
-Position (default `top`), autohide, screen, and size are configurable. On Linux
-the in-app Toggle Quick Terminal action opens a regular window in 1.0.
+Position (default `top`), autohide, screen, and size are configurable. On Linux,
+X11 uses `quick_terminal_hotkey` for the global shortcut, and Toggle Quick
+Terminal opens a dedicated window on X11 and Wayland.
 
 ### Does it work with tmux, SSH, and TUI apps?
 
@@ -137,7 +156,7 @@ attributes and colors, and active terminal modes.
 
 Yes. Fonts, ligatures, and OpenType features are configurable, along with
 padding, cursor, scrollback, keybindings, and window decorations. Themes support
-live light/dark switching and custom Bloodtty themes. 350 themes are bundled, and
+live light/dark switching and custom theme files. 350 themes are bundled, and
 the picker can show additional installed theme files.
 
 ---
@@ -151,13 +170,12 @@ Yes for official release builds. The code-signing policy is:
 - **Official releases:** Developer ID Application signed, hardened runtime,
   notarized with Apple's `notarytool`, and stapled. Homebrew casks are published
   only for notarized releases.
-- **Development / pre-notarization builds:** ad-hoc signed and clearly marked. If
-  you install one of those from a browser, click **Done**, then approve it in
-  **System Settings → Privacy & Security → Open Anyway** once.
+- **Local development builds:** ad-hoc signed. If you install one from a
+  browser, click **Done**, then approve it in **System Settings → Privacy &
+  Security → Open Anyway** once.
 
-Sponsorship is optional. Check the release page or
-<https://bloodtty.org/download> to confirm the signing status of a specific
-build.
+Check the release page or <https://bloodtty.org/download> to confirm the signing
+status of a specific build.
 
 ### Is there a Homebrew cask, AppImage, Flatpak, RPM, or AUR package?
 
@@ -166,9 +184,9 @@ Yes, these are part of the 1.0 distribution:
 - **macOS Homebrew cask:** `brew install --cask zaghloulme/tap/bloodtty`
   (published for notarized releases).
 - **Linux apt repository:** signed repository with published keyring; commands
-  are in the [release notes](release-notes-v1.0.md#linux) and at
+  are in the [release notes](release-notes-v1.0.1.md#linux) and at
   <https://bloodtty.org/download>.
-- **Linux AppImage:** `Bloodtty-1.0.0-x86_64.AppImage`, with checksums and
+- **Linux AppImage:** `Bloodtty-1.0.1-x86_64.AppImage`, with checksums and
   AppImageUpdate metadata.
 - **Flatpak:** `flatpak install flathub <app-id>` after checking the Flathub
   listing (or `flatpak search bloodtty`) linked from
@@ -184,7 +202,7 @@ unofficial.
 ### Does Bloodtty collect telemetry or track me?
 
 No. Bloodtty has **no analytics, telemetry, or crash reporting**. It does check
-for updates by default on macOS against the official signed Sparkle-compatible
+for updates by default on macOS against the official signed Sparkle 2
 appcast, and you can turn automatic checks off in Settings; Linux updates follow
 apt, Flatpak, AppImage metadata, or your package manager. Beyond update checks, it does not transfer information to any
 networked system unless you explicitly request it:
@@ -214,7 +232,7 @@ explicitly use (`--ws`, `+ssh`) or commands you run.
 - **RPM:** repository metadata is signed with the Bloodtty archive GPG key.
 - **Flatpak:** repository commits are signed with the Bloodtty OSTree key.
 - **AppImage:** releases carry `SHA256SUMS.txt` and AppImageUpdate metadata.
-- **macOS updates:** a Sparkle 2-compatible EdDSA-signed appcast; the public key is in
+- **macOS updates:** a Sparkle 2 EdDSA-signed appcast; the public key is in
   the app and at `bloodtty.org/appcast.xml`.
 - GPG key fingerprint and rotation details: <https://bloodtty.org/code-signing>.
 
@@ -282,8 +300,8 @@ blood lint bloodtty core cli
 scripts/lint.sh
 ```
 
-Packaging scripts live in `scripts/`: `package-mac-release.sh --version 1.0.0`
-(macOS universal DMG/ZIP), `package-linux.sh --version 1.0.0` (Linux `.deb` and
+Packaging scripts live in `scripts/`: `package-mac-release.sh --version 1.0.1`
+(macOS universal DMG/ZIP), `package-linux.sh --version 1.0.1` (Linux `.deb` and
 tarball), and `package-mac.sh` for development bundles. The embedding package
 builds with `blood build embed --emit staticlib --emit-header embed/bloodtty_embed.h -o libbloodtty_embed.a`
 (use `--emit cdylib` for a shared library). See the repository README for build
@@ -293,7 +311,7 @@ dependencies and `CONTRIBUTING.md`.
 
 It can check on macOS and shows the up-to-date status or opens the signed
 release download when a newer build is available in the EdDSA-signed
-Sparkle 2-compatible appcast. Linux installs update through apt, Flatpak,
+Sparkle 2 appcast. Linux installs update through apt, Flatpak,
 AppImage metadata (AppImageUpdate metadata is included), COPR/RPM repositories,
 or AUR via their normal tools. Automatic macOS update checks are on by default
 and can be turned off in Settings.
