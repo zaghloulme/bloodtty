@@ -1,12 +1,12 @@
 # `bloodtty.embed`
 
-Embeddable terminal core for Bloodtty v1.0, in the spirit of `libghostty`: a headless VT500/xterm terminal engine with a pure-Blood API, an optional local PTY session module, and a C ABI library. It depends only on `vt` and the locked `pty` package (plus `std`) and does not pull in the desktop UI, renderer, GPU stack, or config parser.
+Embeddable terminal core for Bloodtty 1.0.1: a headless VT500/xterm terminal engine with a pure-Blood API, an optional local PTY session module, and a C ABI library. It depends only on `vt` and the locked `pty` package (plus `std`) and does not pull in the desktop UI, renderer, GPU stack, or config parser.
 
 ## Layout
 
 | File | Purpose |
 | --- | --- |
-| `embed/package.blood` | Workspace package `bloodtty.embed` (version `1.0.0`, namespace `bloodtty.embed`) |
+| `embed/package.blood` | Workspace package `bloodtty.embed` (version `1.0.1`, namespace `bloodtty.embed`) |
 | `embed/terminal.blood` | `Config`, `Theme`, `Terminal`, `ClipboardEvent`, free functions (`terminal_new`, `terminal_feed`, ...) |
 | `embed/session.blood` | Optional `Session` wrapper for spawning and driving a local PTY (`pty.Pty`) |
 | `embed/c_api.blood` | `@export` C ABI with opaque handles (`bt_embed_*`, `bt_terminal_*`) |
@@ -74,7 +74,7 @@ let status: pty.ExitStatus = bloodtty.embed.Session.close(move s)
 
 | Export | Semantics |
 | --- | --- |
-| `uint32_t bt_embed_version(void)` | Packed version `major<<16 \| minor<<8 \| patch`; `0x00010000` = `1.0.0` |
+| `uint32_t bt_embed_version(void)` | Packed version `major<<16 \| minor<<8 \| patch` (for example `0x00010000` packs `1.0.0`) |
 | `uint32_t bt_embed_abi_version(void)` | ABI version, currently `1` |
 | `uint64_t bt_terminal_new(uint32_t cols, uint32_t rows)` | Creates a dark-theme terminal with default scrollback; dimensions clamp to `1..=4096`. Returns opaque handle, `0` on failure/trap |
 | `int32_t bt_terminal_feed(uint64_t h, const uint8_t *data, size_t len)` | Feeds bytes (`len` up to `BT_MAX_FEED_BYTES` = 16 MiB). Returns `1` ok, `-1` bad handle, `-2` too large |

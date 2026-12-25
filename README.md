@@ -4,7 +4,7 @@
 
 **A fast, native, GPU-accelerated terminal emulator written in [Blood](https://github.com/anomalyco/blood).**
 
-[Website](https://bloodtty.org) · [Download](https://bloodtty.org/download) · [Docs](https://bloodtty.org/docs) · [Sponsor](SPONSORS.md)
+[Website](https://bloodtty.org) · [Download](https://bloodtty.org/download) · [Docs](https://bloodtty.org/docs)
 
 </div>
 
@@ -86,9 +86,13 @@ and AUR (`bloodtty`). See [bloodtty.org/download](https://bloodtty.org/download)
 for copy-paste commands for every channel.
 
 Bloodtty needs a working Vulkan driver (for example `mesa-vulkan-drivers` for
-Intel/AMD integrated graphics or CPU rendering); software Vulkan automatically
-switches to a lightweight reduced-effects 30 fps renderer. The Linux builds
-bundle `libwgpu_native.so`; the `.deb`/RPM declare the required desktop libraries.
+Intel/AMD integrated graphics or CPU rendering). Linux builds prefer
+high-performance Vulkan adapters, automatically switch to a lightweight
+reduced-effects 30 fps renderer on software Vulkan, and warn on stderr when only
+a CPU/software Vulkan device is available. Set `BLOODTTY_GPU_INFO=1` to log the
+selected adapter, and `BLOODTTY_SYSTEM_APPEARANCE=dark|light` to override system
+appearance detection. The Linux builds bundle `libwgpu_native.so`; the
+`.deb`/RPM declare the required desktop libraries.
 
 ### Uninstall
 
@@ -117,7 +121,7 @@ curl -fsSL https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/un
   prompt marking/jumping, resize-safe prompts, and new splits in the same
   directory.
 - **Customization:** 211 config options accepted, validated, imported and
-  hot-reloaded; 350 bundled themes plus custom Bloodtty themes; live light/dark
+  hot-reloaded; 350 bundled themes plus theme files; live light/dark
   switching; fonts, ligatures and OpenType features; padding, cursor,
   scrollback, keybindings and window decorations.
 - **Config lifecycle:** TOML config with live external reload, comment-
@@ -127,8 +131,9 @@ curl -fsSL https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/un
   DEC 2026 synchronized output, OSC 8 hyperlinks, OSC 52 clipboard with policy,
   host color-scheme notifications, Unicode grapheme handling.
 - **Quick Terminal:** a drop-down terminal on macOS with configurable position,
-  size, screen, and autohide. On Linux, the Toggle Quick Terminal action opens a
-  dedicated window; X11 global hotkeys are supported via `quick_terminal_hotkey`.
+  size, screen, and autohide. On Linux X11, `quick_terminal_hotkey` registers a
+  system-wide hotkey; the Toggle Quick Terminal action opens a dedicated window
+  on both X11 and Wayland.
 - **SSH:** `bloodtty +ssh` wraps `ssh` with an `xterm-bloodtty` terminfo
   (including `Ms` clipboard support), environment forwarding, optional
   persistent mux and destination cache.
@@ -142,7 +147,7 @@ curl -fsSL https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/un
   `+list-fonts`, `+show-config`, `+validate-config`, `+explain-config`,
   `+show-face`, `+edit-config`, `+ssh`, `+ssh-cache`, and headless PNG
   screenshots (`--screenshot`).
-- **configuration compatibility:** config, themes, keybindings, actions, and `+`
+- **Configuration compatibility:** config, themes, keybindings, actions, and `+`
   information commands; switch terminals without changing your workflow.
 
 ## Configuration
@@ -229,7 +234,7 @@ scripts/package-linux.sh --version 1.0.1 --out target/release
 ```
 
 The release workflow builds signed apt/RPM/Flatpak repositories, AppImage,
-Homebrew cask, and the Sparkle-compatible appcast; see [`CONTRIBUTING.md`](CONTRIBUTING.md)
+Homebrew cask, and the Sparkle 2 appcast; see [`CONTRIBUTING.md`](CONTRIBUTING.md)
 and [`CODE_SIGNING.md`](CODE_SIGNING.md).
 
 ### Cutting a release
@@ -283,9 +288,10 @@ Run it on your own machine: `scripts/bench.sh <bloodtty-cli> <bloodtty-gui>`.
   key.
 - **Transparency/glass** is native on macOS; Linux compositor transparency
   depends on the Wayland/X11 compositor.
-- **Quick Terminal:** the layer-shell drop-down and global hotkey are native on
-  macOS. On Linux, X11 global hotkeys work via `quick_terminal_hotkey`; Wayland
-  uses the Toggle Quick Terminal action to open a dedicated window.
+- **Quick Terminal:** macOS has the native layer-style drop-down and global
+  hotkey. On Linux, X11 uses `quick_terminal_hotkey`; Wayland uses
+  `zwlr_layer_shell_v1` when available plus XDG Desktop Portal GlobalShortcuts,
+  with the Toggle Quick Terminal action as a fallback.
 - **Shortcuts app extension** is not bundled in 1.0; AppleScript commands work
   with Shortcuts and `osascript`.
 - **Linux AT-SPI2** accessibility is enabled over the D-Bus accessibility bus
@@ -304,13 +310,6 @@ Run it on your own machine: `scripts/bench.sh <bloodtty-cli> <bloodtty-gui>`.
   AppleScript/Shortcuts on non-macOS, GTK-specific settings) are recognized in
   config but not applied.
 - The `+ssh` helper's multiplexing layer is POSIX-only.
-
-## Sponsors and code signing
-
-Bloodtty is maintained by [@zaghloulme](https://github.com/zaghloulme).
-Optional support is available through
-[GitHub Sponsors](https://github.com/sponsors/zaghloulme); see
-[`SPONSORS.md`](SPONSORS.md) and [`CODE_SIGNING.md`](CODE_SIGNING.md).
 
 ## License and credits
 

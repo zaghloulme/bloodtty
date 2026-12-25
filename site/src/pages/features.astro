@@ -29,7 +29,7 @@ const groups = [
   },
   {
     icon: 'command',
-    title: 'Customization & configuration compatibility',
+    title: 'Customization & compatibility',
     items: [
       '211 config options recognized, validated, imported and hot-reloaded',
       'Native TOML config plus config import and round-trip',
@@ -83,7 +83,7 @@ const groups = [
       <div style="max-width: 820px;">
         <p class="eyebrow">Features</p>
         <h1>Features.</h1>
-        <p class="lead">Everything in Bloodtty 1.0, on macOS and Linux.</p>
+        <p class="lead">Everything in Bloodtty 1.0.1, on macOS and Linux.</p>
         <div class="hero-ctas">
           <a href="/download/" class="btn btn-primary btn-lg"><Icon name="download" size={17} /> <span data-os-label>Download Bloodtty</span></a>
           <a href="/docs/" class="btn btn-secondary btn-lg"><Icon name="book" size={17} /> Documentation</a>
@@ -182,12 +182,12 @@ shell_integration = "detect"`} />
               ['GPU-native UI', 'Metal / AppKit', 'wgpu / Vulkan (Wayland + X11)'],
               ['Tabs, splits, drag-reorder tabs', 'Yes', 'Yes'],
               ['Right-click menu, settings, command palette, inspector', 'Yes', 'Yes'],
-              ['config, 350 bundled themes, 88 actions', 'Yes', 'Yes'],
+              ['Config compatibility, 350 bundled themes, 88 actions', 'Yes', 'Yes'],
               ['Shell integration', 'zsh, bash, fish, Nushell, Elvish', 'zsh, bash, fish, Nushell, Elvish'],
               ['Kitty graphics, Kitty keyboard, OSC 52/8, DEC 2026', 'Yes', 'Yes'],
               ['+ssh terminfo wrapper & clipboard forwarding', 'Yes', 'Yes'],
               ['Vibrancy / glass blur', 'Native AppKit materials', 'Compositor-dependent transparency'],
-              ['Quick Terminal', 'Drop-down + global hotkey', 'In-app Toggle Quick Terminal action (no global hotkey in 1.0)'],
+              ['Quick Terminal', 'Drop-down + global hotkey', 'X11 global hotkey via quick_terminal_hotkey; in-app Toggle Quick Terminal action'],
               ['AppleScript automation, Quick Look, signed appcast update checks', 'Yes', 'Native XDG / D-Bus and package-manager updates instead'],
               ['Embedding library & C ABI', 'Yes', 'Yes'],
               ['Telemetry', 'None', 'None'],

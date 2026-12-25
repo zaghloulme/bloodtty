@@ -3,9 +3,8 @@ export const SITE = {
   url: 'https://bloodtty.org',
   title: 'Bloodtty — Native terminal for macOS and Linux',
   description:
-    'A fast, native, GPU-accelerated terminal emulator written in Blood. AppKit + Metal on macOS, Wayland + X11 on Linux, and configurable, fast, and native.',
+    'A fast, native, GPU-accelerated terminal emulator written in Blood. AppKit + Metal on macOS; Wayland, X11 and Vulkan on Linux.',
   github: 'https://github.com/zaghloulme/bloodtty',
-  sponsors: 'https://github.com/sponsors/zaghloulme',
   releases: 'https://github.com/zaghloulme/bloodtty/releases',
   releasesLatest: 'https://github.com/zaghloulme/bloodtty/releases/latest',
   discussions: 'https://github.com/zaghloulme/bloodtty/discussions',
@@ -14,7 +13,6 @@ export const SITE = {
   installScript: 'https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/install.sh',
   uninstallScript: 'https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/uninstall.sh',
   bloodUrl: 'https://github.com/anomalyco/blood',
-  bloodttyUrl: 'https://github.com/bloodtty-org/bloodtty',
   version: '1.0.1',
   currentRelease: '1.0.1',
   releaseDate: '2026-12-25',
@@ -158,7 +156,7 @@ export const DOCS_NAV: DocSection[] = [
       {
         title: 'Quick Terminal',
         href: '/docs/features/quick-terminal/',
-        description: 'A drop-down terminal with a global hotkey on macOS; Toggle Quick Terminal in-app on Linux.',
+        description: 'A drop-down terminal with a global hotkey on macOS; X11 global hotkeys and an in-app Toggle Quick Terminal action on Linux.',
       },
       {
         title: 'Modern Protocols',
@@ -261,7 +259,7 @@ export const RELEASES: Release[] = [
     status: 'released',
     date: 'v1.0.1 · current',
     summary:
-      'Bloodtty 1.0.1 fixes Linux UI responsiveness by removing blocking desktop theme probes, prefers high-performance Vulkan adapters, and adds a clear software-Vulkan warning. Mac builds are signed, notarized and use Sparkle 2 automatic updates.',
+      'Bloodtty 1.0.1 fixes Linux UI responsiveness by removing blocking desktop theme probes, prefers high-performance Vulkan adapters, and adds a clear software-Vulkan warning. macOS builds are signed, notarized and use Sparkle 2 automatic updates.',
     sections: [
       {
         title: 'Linux performance',
@@ -289,7 +287,7 @@ export const RELEASES: Release[] = [
     status: 'released',
     date: 'v1.0.0',
     summary:
-      'Bloodtty 1.0: Bloodtty-class terminal behavior with native macOS and Linux apps, 350 bundled themes, a full 1.0 distribution, and a documented embedding surface.',
+      'Bloodtty 1.0: modern terminal behavior with native macOS and Linux apps, 350 bundled themes, a full 1.0 distribution, and a documented embedding surface.',
     sections: [
       {
         title: 'Performance & rendering',
@@ -349,7 +347,7 @@ export const RELEASES: Release[] = [
         items: [
           'Native macOS AppKit + Metal app and Linux Wayland/X11 + Vulkan build.',
           'Tabs, resizable splits, command palette, settings modal, inspector drawer and right-click menu.',
-          'compatible configuration, themes, keybindings and actions, plus TOML config with live reload.',
+          'Compatible configuration, themes, keybindings and actions, plus TOML config with live reload.',
           'OSC 52 clipboard policy, Kitty graphics, shell integration, SSH terminfo wrapper, and + info commands.',
           'MIT licensed, public CI releases, SHA-256 checksums, and no telemetry.',
         ],

@@ -365,7 +365,7 @@ priv const BT_GHOSTTY_DEFAULTS: [str; 211] = [
     "5s",
     "top",
     "top",
-    "ghostty-quick-terminal",
+    "bloodtty-quick-terminal",
     "main",
     "0.2",
     "true",
@@ -421,7 +421,7 @@ priv const BT_GHOSTTY_DEFAULTS: [str; 211] = [
     "true",
     "",
     "0.5",
-    "xterm-ghostty",
+    "xterm-bloodtty",
     "",
     "auto",
     "",
@@ -1000,7 +1000,7 @@ priv fn cfg_parse_ghostty_f32(raw: str, key: str, lo: f64, hi: f64, mut warnings
     match cfg_parse_f64_opt(raw.trim()) {
         .Some(f) => cfg_clamp_f32(f, key, lo, hi, mut warnings),
         .None => {
-            warnings.push(cfg_fmt_warn("invalid Ghostty value for ", key, ": expected number"))
+            warnings.push(cfg_fmt_warn("invalid value for ", key, ": expected number"))
             .None
         },
     }
@@ -1099,7 +1099,7 @@ priv fn cfg_enum_allowed(key: str) -> str {
         "window-padding-color" => "background,extend,extend-always",
         "window-decoration" => "none,auto,client,server,true,false",
         "window-subtitle" => "false,working-directory",
-        "window-theme" => "auto,system,light,dark,ghostty",
+        "window-theme" => "auto,system,light,dark,ghostty,bloodtty",
         "window-colorspace" => "srgb,display-p3",
         "window-save-state" => "default,never,always",
         "window-new-tab-position" => "current,end",
@@ -2297,13 +2297,13 @@ priv fn cfg_apply_canonical_line(
         if eq_pos < vn {
             let chord: str = val[0u64..eq_pos].trim()
             if chord.len() == 0u64 {
-                warnings.push("ignored Ghostty keybind with empty chord")
+                warnings.push("ignored keybind with empty chord")
             } else {
                 let action: str = val[(eq_pos + 1u64)..vn].trim_start()
                 cfg_upsert_keybind(mut cfg.keys, move chord, move action)
             }
         } else {
-            warnings.push("invalid Ghostty keybind: expected chord=action")
+            warnings.push("invalid keybind: expected chord=action")
         }
         return
     }
@@ -2350,7 +2350,7 @@ priv fn cfg_apply_canonical_line(
                     warnings.push("value for scrollback-limit-lines out of range; clamped to minimum")
                     cfg_opts_remove_key(mut cfg, "scrollback-limit-lines")
                 } else {
-                    warnings.push("invalid Ghostty value for scrollback-limit-lines: expected non-negative integer or unlimited")
+                    warnings.push("invalid value for scrollback-limit-lines: expected non-negative integer or unlimited")
                 }
             },
         }
@@ -2370,7 +2370,7 @@ priv fn cfg_apply_canonical_line(
             cfg_opts_remove_key(mut cfg, "scrollback-limit-bytes")
         } catch {
             std.Malformed { .. } => {
-                warnings.push("invalid Ghostty value for scrollback-limit-bytes: expected non-negative integer or unlimited")
+                warnings.push("invalid value for scrollback-limit-bytes: expected non-negative integer or unlimited")
             },
             std.Overflow { .. } => {
                 cfg.scrollback_limit_bytes = std.u64.MAX
@@ -2382,7 +2382,7 @@ priv fn cfg_apply_canonical_line(
     }
     if key == "scrollback-limit" {
         if !cfg_is_all_ascii_digits(val) {
-            warnings.push("invalid Ghostty value for scrollback-limit: expected non-negative integer")
+            warnings.push("invalid value for scrollback-limit: expected non-negative integer")
             return
         }
         try {
@@ -2396,7 +2396,7 @@ priv fn cfg_apply_canonical_line(
             }
         } catch {
             std.Malformed { .. } => {
-                warnings.push("invalid Ghostty value for scrollback-limit: expected non-negative integer")
+                warnings.push("invalid value for scrollback-limit: expected non-negative integer")
             },
             std.Overflow { .. } => {
                 cfg.scrollback_lines = CFG_MAX_SCROLLBACK_LINES
@@ -3000,10 +3000,10 @@ priv fn cfg_apply_ghostty_entry(
 ) {
     if !cfg_ghostty_known(key) {
         if val.len() == 0u64 {
-            warnings.push(std.text.concat("ignored Ghostty option: ", key))
+            warnings.push(std.text.concat("ignored unknown option: ", key))
             return
         }
-        warnings.push(std.text.concat("ignored Ghostty option: ", key))
+        warnings.push(std.text.concat("ignored unknown option: ", key))
         return
     }
     cfg_apply_canonical_line(mut cfg, mut warnings, mut feat_capped, key, move val)
@@ -3023,14 +3023,14 @@ priv fn cfg_import_ghostty(src: str) -> BtConfigLoad {
             if eq_pos < tn {
                 let key: str = trimmed[0u64..eq_pos].trim()
                 if key.len() == 0u64 {
-                    warnings.push("ignored Ghostty line with empty key")
+                    warnings.push("ignored config line with empty key")
                 } else {
                     let raw_val: str = trimmed[(eq_pos + 1u64)..tn].trim()
                     let val: str = cfg_unquote_ghostty(raw_val)
                     cfg_apply_ghostty_entry(mut cfg, mut warnings, mut feat_capped, key, move val)
                 }
             } else {
-                warnings.push(std.text.concat("ignored Ghostty line without '=': ", trimmed))
+                warnings.push(std.text.concat("ignored config line without '=': ", trimmed))
             }
         }
         i += 1u64
@@ -3285,7 +3285,7 @@ pub fn cfg_ghostty_get(cfg: BtConfig, key: str) -> Option<str> {
 
 pub fn cfg_ghostty_set(mut cfg: BtConfig, key: str, val: str, mut warnings: Vec<str>) {
     if !cfg_ghostty_known(key) {
-        warnings.push(std.text.concat("ignored Ghostty option: ", key))
+        warnings.push(std.text.concat("ignored unknown option: ", key))
         return
     }
     let feat_capped: bool = false

@@ -23,7 +23,7 @@ export const GET: APIRoute = () => {
     <atom:link href="${SITE.url}/rss.xml" rel="self" type="application/rss+xml" />
     <description>Release notes and changelog for Bloodtty, a fast native GPU terminal for macOS and Linux written in Blood.</description>
     <language>en-us</language>
-    <lastBuildDate>Thu, 24 Dec 2026 12:00:00 +0000</lastBuildDate>
+    <lastBuildDate>Fri, 25 Dec 2026 18:00:00 +0000</lastBuildDate>
     <image>
       <url>${SITE.url}/og.png</url>
       <title>Bloodtty Releases</title>

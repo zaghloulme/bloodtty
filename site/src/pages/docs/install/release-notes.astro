@@ -42,7 +42,7 @@ const toc = RELEASES.map((r) => ({ id: `v${r.version.replace(/\./g, '-')}`, labe
     <li>Watch <a href={`${SITE.github}/releases`} target="_blank" rel="noopener noreferrer">GitHub Releases</a> for tagged builds and <code>SHA256SUMS.txt</code>.</li>
     <li>Subscribe to the <a href="/rss.xml">RSS feed</a> for release notes.</li>
     <li>Read the <a href="/roadmap/">roadmap</a> for what comes after 1.0.</li>
-    <li>macOS update checks use a Sparkle 2-compatible signed appcast and can be disabled in <strong>Settings → Updates</strong> (or with <code>auto-update = "off"</code>). Linux packages update through apt, Flatpak, AppImage metadata or your AUR helper.</li>
+    <li>macOS update checks use a Sparkle 2 EdDSA-signed appcast and can be disabled in <strong>Settings → Behavior</strong> (or with <code>auto-update = "off"</code>). Linux packages update through apt, Flatpak, AppImage metadata or your AUR helper.</li>
   </ul>
   <p>Bloodtty 1.0 officially targets macOS 15+ (universal) and Linux x86_64.</p>
 </DocsLayout>

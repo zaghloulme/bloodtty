@@ -17,7 +17,7 @@ const STATIC_ROUTES = [
 export const GET: APIRoute = () => {
   const routes = new Set<string>([...STATIC_ROUTES, ...MARKETING_PAGES.map((p) => p.href), ...DOCS_FLAT.map((d) => d.href)]);
   routes.add('/docs/');
-  const lastmod = '2026-12-24';
+  const lastmod = '2026-12-25';
   const urls = [...routes]
     .map((r) => normalizePath(r))
     .sort((a, b) => (a === '/' ? -1 : b === '/' ? 1 : a.localeCompare(b)))

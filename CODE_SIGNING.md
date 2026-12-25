@@ -3,10 +3,10 @@
 ## macOS
 
 macOS releases are built in the public GitHub Actions workflow from tagged
-source in this repository. Official v1.0.0 builds are signed with a Developer ID
+source in this repository. Official v1.0.1 builds are signed with a Developer ID
 Application certificate (Team ID `L5NFSWU858`) using the hardened runtime and a
 secure timestamp, notarized by Apple with `notarytool`, and stapled. Each
-release includes a polished DMG, a Sparkle 2-compatible signed `appcast.xml`,
+release includes a polished DMG, a Sparkle 2 signed `appcast.xml`,
 and a native **Check for Updates…** action with automatic update checks.
 Development builds remain ad-hoc signed; if installing one from a browser,
 approve it with **Done → System Settings → Privacy & Security → Open Anyway**.
@@ -17,7 +17,7 @@ the installed bundle. Homebrew 7 removed `--no-quarantine` and disables
 unsigned casks that fail Gatekeeper checks, so a Homebrew cask is published
 only for notarized releases.
 
-Update checks use a Sparkle 2-compatible EdDSA-signed `appcast.xml`. The public
+Update checks use a Sparkle 2 EdDSA-signed `appcast.xml`. The public
 key is distributed in the app and the feed is served from
 `bloodtty.org/appcast.xml` (redirecting to the latest signed release asset);
 the private key is stored only in GitHub Actions secrets. Automatic checks are

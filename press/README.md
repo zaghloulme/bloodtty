@@ -1,6 +1,6 @@
-# Bloodtty 1.0 — Press Kit Index
+# Bloodtty 1.0.1 — Press Kit Index
 
-Launch materials for **Bloodtty 1.0.0**, a fast, native, GPU-accelerated terminal
+Press materials for **Bloodtty 1.0.1**, a fast, native, GPU-accelerated terminal
 emulator for macOS and Linux, written in Blood. Everything here is
 self-contained: press boilerplate, social copy, video storyboard, release notes,
 FAQ, brand files, and screenshots.
@@ -8,8 +8,7 @@ FAQ, brand files, and screenshots.
 **Quick links:** [Website](https://bloodtty.org) ·
 [Download](https://bloodtty.org/download) · [Docs](https://bloodtty.org/docs) ·
 [GitHub](https://github.com/zaghloulme/bloodtty) ·
-[Releases](https://github.com/zaghloulme/bloodtty/releases) ·
-[Sponsors](https://github.com/sponsors/zaghloulme)
+[Releases](https://github.com/zaghloulme/bloodtty/releases)
 
 ![Bloodtty social card: red droplet prompt icon, wordmark, and tagline](brand/bloodtty-social.png)
 
@@ -22,7 +21,8 @@ FAQ, brand files, and screenshots.
 | [`press-kit.md`](press-kit.md) | Boilerplate (one-line, short, long), founder note placeholder, key facts, Bloodtty-parity feature list, embedding core, measured-highlights disclaimer, brand notes, screenshot descriptions, contacts | Background for writers, reviewers, and interview prep |
 | [`social-launch.md`](social-launch.md) | Ready-to-post copy for X, Bluesky, and Mastodon threads; Hacker News title and first comment; Reddit posts for r/terminal, r/programming, r/macapps, r/linux; Product Hunt listing and maker comment; alt text bank; posting checklist | Launch-day posting by the maintainer (nothing is posted automatically) |
 | [`launch-storyboard.md`](launch-storyboard.md) | 72-second 1080p60 launch film script with timestamps, on-screen text, optional VO, captions/SRT, music cues, capture setup, 60-second cut, 9:16 vertical cut, and GIF plan | Video and GIF production |
-| [`release-notes-v1.0.md`](release-notes-v1.0.md) | Polished 1.0.0 release notes: highlights, feature details, downloads, package availability, install commands for every channel, checksums, signing and update behavior, upgrade notes, known limitations, credits | GitHub Release body, website changelog, newsletter |
+| [`release-notes-v1.0.1.md`](release-notes-v1.0.1.md) | Concise 1.0.1 release notes: Linux performance fixes, environment variables, signed/notarized macOS release details, upgrade notes and known limitations | GitHub Release notes, website changelog, reviewer background |
+| [`release-notes-v1.0.md`](release-notes-v1.0.md) | 1.0.0 launch archive: highlights, feature details, downloads, package availability, install commands for every channel, checksums, signing and update behavior, upgrade notes, known limitations, credits | Historical reference for the 1.0.0 release |
 | [`faq.md`](faq.md) | Answers on Bloodtty/iTerm2/Alacritty/Kitty/WezTerm comparisons, Windows, notarization/signing, telemetry and update checks, embedding, config, and support | Reviewer questions, community replies, website FAQ |
 | [`screenshots/`](screenshots/) | Four 1720×1112 PNG screenshots | Articles, posts, galleries, Product Hunt |
 | [`brand/`](brand/) | Icon, rounded icon, mark, wordmark, and social card in PNG and SVG, copied byte-for-byte from `assets/logo/` | Headers, thumbnails, avatars, link previews |
@@ -88,19 +88,18 @@ notes are in [`press-kit.md`](press-kit.md#brand-assets).
 
 | Item | Detail |
 | --- | --- |
-| Release | Bloodtty 1.0.0 (December 2026) |
-| Platforms | macOS 15+ (universal), Linux x86_64 (Wayland/X11, Vulkan). **Windows is not supported in 1.0.0.** |
+| Release | Bloodtty 1.0.1 (December 25, 2026) |
+| Platforms | macOS 15+ (universal), Linux x86_64 (Wayland/X11, Vulkan). **Windows is not supported in 1.0.1.** |
 | Written in | Blood (toolchain 0.0.21) |
 | License | MIT |
 | Website / docs | <https://bloodtty.org> · <https://bloodtty.org/docs> |
 | Source | <https://github.com/zaghloulme/bloodtty> |
 | Maintainer | Zaghloul ([@zaghloulme](https://github.com/zaghloulme)) |
 | Telemetry | No analytics, telemetry, or crash reporting. Update checks are on by default against official feeds and can be turned off in Settings. |
-| macOS signing | Official release builds: Developer ID signed, hardened runtime, notarized, stapled. Dev/pre-notarization builds: ad-hoc signed and clearly marked. Homebrew casks only for notarized releases. Sparkle 2-compatible EdDSA-signed appcast. |
+| macOS signing | Official release builds: Developer ID signed, hardened runtime, notarized, stapled, with Sparkle 2 EdDSA-signed appcast updates and a Homebrew cask. Local development builds are ad-hoc signed. |
 | Linux signing | Packages signed with the Bloodtty archive GPG key (apt/RPM/Flatpak OSTree); AppImages carry checksums and AppImageUpdate metadata. |
-| Packages in 1.0.0 | macOS DMG/ZIP, Homebrew cask, install script; Linux signed apt repo, AppImage, Flatpak (Flathub), RPM/COPR, AUR (`bloodtty`), install script |
+| Packages in 1.0.1 | macOS DMG/ZIP, Homebrew cask, install script; Linux signed apt repo, AppImage, Flatpak (Flathub), RPM/COPR, AUR (`bloodtty`), install script |
 | Embedding | `bloodtty.embed` in `embed/`: headless terminal engine with pure-Blood API, optional PTY session, and C ABI (static/shared library) |
-| Sponsorship | Optional; no paid tier or feature gating |
 
 Full details and source citations: [`press-kit.md`](press-kit.md).
 
@@ -111,7 +110,7 @@ Full details and source citations: [`press-kit.md`](press-kit.md).
 - Product facts, install commands, package names, feature counts, signing and
   update behavior, and limitations come from the current repository:
   `README.md`, `ROADMAP.md`, `PRIVACY.md`, `SECURITY.md`, `CODE_SIGNING.md`,
-  `SPONSORS.md`, `THIRD_PARTY_NOTICES.md`, `EMBEDDING.md`, `embed/README.md`,
+  `THIRD_PARTY_NOTICES.md`, `EMBEDDING.md`, `embed/README.md`,
   `scripts/install.sh`, `scripts/uninstall.sh`, `scripts/package-linux.sh`,
   `scripts/package-mac-release.sh`, `.github/workflows/build.yml`, `core/`,
   `pkg/UPSTREAM.md`, `pkg/ui/terminal/README.md`, and the site data in
@@ -119,7 +118,7 @@ Full details and source citations: [`press-kit.md`](press-kit.md).
 - Measured highlights in [`press-kit.md`](press-kit.md#measured-highlights-internal-reference)
   come from `target/bench/latest.json` (run 2026-12-23, Apple M5, macOS 27.2.1,
   development-cycle build). They are explicitly labeled
-  internal and must be re-measured on 1.0.0 before public use.
+  internal and must be re-measured on 1.0.1 before public use.
 - Screenshots are courtesy of Bloodtty; use them unaltered with attribution
   ("Screenshot courtesy of Bloodtty"). Brand assets are provided for editorial
   coverage of Bloodtty; the source code and repository assets remain under their
@@ -130,49 +129,26 @@ Full details and source citations: [`press-kit.md`](press-kit.md).
 
 ---
 
-## Before publishing — checklist
-
-These repository items need a final check before launch copy goes live:
+## Release status
 
 - [x] **Version bump.** `package.blood`, `core/package.blood`,
-      `cli/package.blood`, `core/args.blood`, and `embed/package.blood` are
-      `1.0.0`; the RPM spec, Flatpak manifest, AUR metadata, and packaging
-      defaults are updated too. The website data still needs the release state
-      flipped to 1.0.0 released, and the `v1.0.0` tag/push is pending.
-- [x] **Screenshots retaken.** `screenshots/settings.png` and the other captures
-      were regenerated on the 1.0.0 build (Settings sidebar shows `1.0.0`) and
-      refreshed under `assets/screenshots/` and `site/public/screenshots/`.
+      `cli/package.blood`, `core/args.blood`, and `embed/package.blood` report
+      `1.0.1`; the RPM spec, Flatpak manifest, AUR metadata, and packaging
+      defaults are updated too. The website and release notes are on 1.0.1.
+- [x] **Release notes.** `release-notes-v1.0.1.md` covers the current release;
+      `release-notes-v1.0.md` preserves the 1.0.0 launch notes.
+- [x] **Signing and updates.** macOS release builds are Developer ID signed,
+      hardened-runtime, notarized, stapled, and ship Sparkle 2 with an
+      EdDSA-signed appcast; the release workflow updates the Homebrew tap cask.
+      Linux releases publish the signed apt/RPM/Flatpak repositories, AppImage
+      metadata, and AUR metadata.
 - [x] **Update checks copy.** The Settings → Behavior "Check for updates
-      automatically" toggle is wired to `auto-update = "off" / "check"`, and the
-      macOS app polls the signed Sparkle 2-compatible appcast after launch.
-      Copy describes update checks and signed release download accurately.
-- [ ] **Shipping channels published.** The workflow now wires macOS
-      sign/notarize/staple + Sparkle appcast + Homebrew cask update and Linux
-      AppImage + signed apt/RPM/Flatpak repositories + AUR metadata. Publishing
-      them still requires the Apple Developer certificate/notary key, a release
-      GPG key, the Homebrew tap, and Flathub/COPR/AUR accounts. Current
-      pre-notarization builds are ad-hoc signed and need **Open Anyway** once.
-- [ ] **Fill in channel identifiers.** Confirm the Flathub app ID
-      (`org.bloodtty.Bloodtty`), COPR/RPM repository URL, AUR package
-      `bloodtty`, Homebrew tap `zaghloulme/tap`, and the AppImage asset name
-      once those accounts exist. See `site/src/data/site.ts` for download URLs.
-- [ ] **Signing status.** Confirm the actual launch build matches the signing
-      claims (Developer ID + hardened runtime + notarization + stapling for
-      official releases; ad-hoc for pre-notarization/dev builds). If the Apple
-      Developer Program membership is not active on launch day, keep the
-      ad-hoc/Open-Anyway wording and publish the Homebrew cask only after
-      notarization.
-- [ ] **Fill placeholders.** Founder note and quote approval (`press-kit.md`),
-      press email, social handles, and the exact release date (set here as
-      December 2026; site data says 2026-12-24).
-- [ ] **Verify URLs and downloads.** `bloodtty.org`, `/download`, `/docs`,
-      GitHub releases, `SHA256SUMS.txt`, Homebrew, apt, Flathub, COPR/AUR, and
-      sponsor links all resolve after deploy.
-- [ ] **Benchmarks.** Re-run the local bench on 1.0.0 if any performance numbers
-      will be quoted publicly; otherwise keep them internal as labeled.
-- [ ] **Founder note and handles.** Finalize the founder note in `press-kit.md`
-      and confirm social handles before posting from
-      [`social-launch.md`](social-launch.md).
+      automatically" toggle maps to `auto-update = "off"`. Copy describes
+      Sparkle 2 updates and says checks can be turned off in Settings.
+- [ ] **Placeholders.** The founder note, press email, and social handles in
+      `press-kit.md` still need maintainer approval or removal before posting.
+- [ ] **Benchmarks.** Re-run the local bench on 1.0.1 before quoting numbers
+      publicly; otherwise keep the measured-highlights table internal.
 
 ---
 
@@ -184,7 +160,8 @@ press/
 ├── press-kit.md              # boilerplate, facts, features, assets, contacts
 ├── social-launch.md          # X, Bluesky, Mastodon, HN, Reddit, Product Hunt
 ├── launch-storyboard.md      # 72s film, 60s cut, vertical cut, GIF plan
-├── release-notes-v1.0.md     # release notes, install, checksums, limitations
+├── release-notes-v1.0.1.md   # current release notes and limitations
+├── release-notes-v1.0.md     # 1.0.0 launch archive
 ├── faq.md                    # comparisons, platforms, signing, privacy, embedding
 ├── screenshots/
 │   ├── demo.png

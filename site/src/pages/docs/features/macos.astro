@@ -23,7 +23,7 @@ quick_terminal_hotkey = "alt+space"
 quick_terminal_position = "top"`;
 ---
 
-<DocsLayout title="macOS Features" description="Bloodtty on macOS is a native AppKit + Metal app: vibrancy and glass, Quick Terminal, native menus, IME, accessibility, AppleScript automation, Quick Look and Sparkle 2-compatible signed appcast update checks." section="Features" toc={toc} editPath="/docs/features/macos.astro">
+<DocsLayout title="macOS Features" description="Bloodtty on macOS is a native AppKit + Metal app: vibrancy and glass, Quick Terminal, native menus, IME, accessibility, AppleScript automation, Quick Look and Sparkle 2 signed appcast update checks." section="Features" toc={toc} editPath="/docs/features/macos.astro">
   <p>Bloodtty for macOS is not a Linux app in a wrapper. It is built with <strong>AppKit and Metal</strong>, follows Mac keyboard and window conventions, and integrates with the system the way a native Mac app should. It ships as a universal binary for Apple Silicon and Intel, requiring macOS 15 or later.</p>
 
   <h2 id="native-stack">Native AppKit + Metal stack</h2>
@@ -79,10 +79,10 @@ quick_terminal_position = "top"`;
     <li><strong>DMG and zip</strong> universal downloads from GitHub Releases.</li>
     <li><strong>Install script</strong> verifies SHA-256, installs <code>Bloodtty.app</code> and avoids browser quarantine.</li>
     <li><strong>Homebrew cask:</strong> <code>brew install --cask zaghloulme/tap/bloodtty</code>.</li>
-    <li><strong>Signed update checks:</strong> a Sparkle 2-compatible EdDSA-signed appcast, enabled by default. Disable automatic checks in <strong>Settings → Updates</strong> or with <code>auto-update = "off"</code>. A manual <strong>Check for Updates…</strong> action is also available.</li>
+    <li><strong>Signed update checks:</strong> a Sparkle 2 EdDSA-signed appcast, enabled by default. Disable automatic checks in <strong>Settings → Behavior</strong> or with <code>auto-update = "off"</code>. A manual <strong>Check for Updates…</strong> action is also available.</li>
     <li><strong>Signing:</strong> release builds use Developer ID signing, the hardened runtime, Apple notarization and stapling. Local development builds are ad-hoc signed.</li>
   </ul>
 
   <h2 id="compatibility">Bloodtty option notes</h2>
-  <p>Mac-specific configuration keys such as <code>macos-option-as-alt</code>, <code>macos-auto-secure-input</code>, <code>macos-icon</code>, <code>macos-window-shadow</code> and <code>macos-titlebar-proxy-icon</code> are part of the 211 recognized options. Some Bloodtty-only host features — <code>macos-titlebar-style</code>, <code>macos-non-native-fullscreen</code>, <code>macos-dock-drop-behavior</code>, <code>macos-applescript</code> / <code>macos-shortcuts</code> toggles, custom shaders and background images — are recognized and round-tripped during import but not applied by Bloodtty 1.0. They carry a <span class="badge badge-warn">Recognized · host-specific</span> badge in the <a href="/docs/config/reference/#group-macos">Option Reference</a>.</p>
+  <p>Mac-specific configuration keys such as <code>macos-option-as-alt</code>, <code>macos-auto-secure-input</code>, <code>macos-icon</code>, <code>macos-window-shadow</code> and <code>macos-titlebar-proxy-icon</code> are part of the 211 recognized options. Some host-specific features — <code>macos-titlebar-style</code>, <code>macos-non-native-fullscreen</code>, <code>macos-dock-drop-behavior</code>, <code>macos-applescript</code> / <code>macos-shortcuts</code> toggles, custom shaders and background images — are recognized and round-tripped during import but not applied in 1.0.1. They carry a <span class="badge badge-warn">Recognized · host-specific</span> badge in the <a href="/docs/config/reference/#group-macos">Option Reference</a>.</p>
 </DocsLayout>

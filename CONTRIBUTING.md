@@ -40,13 +40,13 @@ Build and package locally:
 
 ```sh
 # macOS universal app, zip, and DMG
-scripts/package-mac-release.sh --version 1.0.0
+scripts/package-mac-release.sh --version 1.0.1
 
 # macOS development bundle (host architecture)
 scripts/package-mac.sh --dev --unsigned
 
 # Linux x86_64 tar.gz and .deb
-scripts/package-linux.sh --version 1.0.0
+scripts/package-linux.sh --version 1.0.1
 
 ```
 

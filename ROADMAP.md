@@ -1,6 +1,6 @@
 # Bloodtty Roadmap
 
-Bloodtty targets macOS and Linux. The 1.0 release focuses on Bloodtty-class
+Bloodtty targets macOS and Linux. The 1.0 release focuses on fast native
 performance, native platform feel, modern terminal protocols, and painless
 installation and updates.
 
@@ -12,9 +12,9 @@ installation and updates.
   state restore, Quick Terminal, AppleScript automation, Quick
   Look preview, Secure Keyboard Entry and automatic secure input.
 - **Linux:** Wayland/X11 + Vulkan, custom titlebar/tabs, xdg-open/reveal,
-  D-Bus notifications, text input, fractional scaling, and an in-app Quick
-  Terminal action (the layer-shell drop-down/global hotkey is macOS-only in
-  1.0).
+  D-Bus notifications, text input, fractional scaling, X11 global Quick Terminal
+  hotkeys via `quick_terminal_hotkey`, and an in-app Toggle Quick Terminal action
+  on Wayland and X11 (the layer-shell drop-down is macOS-only in 1.0).
 - **Tabs and splits:** multi-window, tabs, horizontal/vertical splits,
   resize, zoom/equalize, drag reorder, rename and color tabs, prompt titles.
 - **Shell integration:** zsh, bash, fish, Nushell, Elvish — CWD tracking,
@@ -32,7 +32,7 @@ installation and updates.
 - **Embeddable core:** documented terminal/session library and C ABI for
   embedding Bloodtty's terminal engine in other applications.
 - **Distribution:** macOS signed/notarized DMG/zip, Homebrew cask, automatic
-  update checks via a Sparkle 2-compatible signed appcast; Linux signed apt
+  update checks via a Sparkle 2 signed appcast; Linux signed apt
   repository, AppImage, Flatpak, RPM and AUR, with package-manager updates.
 - **Compatibility:** Git, SSH, Docker, Node.js, Python, Vim/Neovim, tmux,
   Claude Code, Codex CLI, and standard xterm behavior.

@@ -26,7 +26,7 @@ BLOODTTY_RESOURCES_DIR=/path/to/resources   # themes, docs, icons
 WGPU_NATIVE_LIB=/path/to/libwgpu_native.so  # when building from source
 BLOODTTY_PREFIX=$HOME/.local                # custom prefix for installers
 BLOODTTY_GPU_INFO=1                         # print selected Vulkan adapter
-BLOODTTY_SYSTEM_APPEARANCE=dark             # dark or light; skip GTK theme file lookup`;
+BLOODTTY_SYSTEM_APPEARANCE=dark             # dark or light; override appearance detection`;
 ---
 
 <DocsLayout title="Linux: Wayland & X11" description="Bloodtty on Linux uses Wayland or X11 with wgpu/Vulkan, FreeType, HarfBuzz and Fontconfig. Requirements, compositor notes, packages and troubleshooting." section="Linux" toc={toc} editPath="/docs/linux.astro">
@@ -66,7 +66,7 @@ BLOODTTY_SYSTEM_APPEARANCE=dark             # dark or light; skip GTK theme file
     </table>
   </div>
 
-  <div class="doc-callout note"><div class="callout-body"><span class="callout-title">1.0 platform notes</span>Linux has a persistent top bar with tabs and actions. X11 supports system-wide Quick Terminal hotkeys; Wayland uses the in-app <code>toggle_quick_terminal</code> action. Clipboard file/PNG and file dialogs use <code>wl-clipboard</code>/<code>xclip</code> and <code>zenity</code>/<code>kdialog</code> when installed. AT-SPI2 accessibility is enabled over D-Bus.</div></div>
+  <div class="doc-callout note"><div class="callout-body"><span class="callout-title">Linux platform notes</span>Linux has a persistent top bar with tabs and actions. Wayland supports a layer-shell Quick Terminal and XDG Desktop Portal global shortcuts where available; X11 supports <code>quick_terminal_hotkey</code>. The in-app <code>toggle_quick_terminal</code> action remains available as a fallback. Clipboard file/PNG and file dialogs use <code>wl-clipboard</code>/<code>xclip</code> and <code>zenity</code>/<code>kdialog</code> when installed. AT-SPI2 accessibility is enabled over D-Bus.</div></div>
 
   <h2 id="x11">X11 notes</h2>
   <ul>

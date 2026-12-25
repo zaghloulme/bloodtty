@@ -913,10 +913,10 @@ pub fn cio_import_ghostty(mut store: BtConfigStore, allow_overwrite: bool) -> Re
     }
     let gp: str = match store.ghostty_path {
         .Some(p) => p.clone(),
-        .None => return .Err("no Ghostty config path available"),
+        .None => return .Err("no compatible config path available"),
     }
     match cio_stat_checked(gp) {
-        .Missing => return .Err("Ghostty config file not found"),
+        .Missing => return .Err("compatible config file not found"),
         .Err(msg) => return .Err(msg),
         .Present(_) => {},
     }
@@ -930,7 +930,7 @@ pub fn cio_import_ghostty(mut store: BtConfigStore, allow_overwrite: bool) -> Re
         },
         .Missing => false,
     }
-    let read_res: BtReadResult = cio_read_text_bounded(gp, "failed to read Ghostty config: ")
+    let read_res: BtReadResult = cio_read_text_bounded(gp, "failed to read compatible config: ")
     let src: str = match move read_res {
         .Ok(text) => text,
         .TransientErr(msg) | .PermanentErr(msg) => return .Err(msg),

@@ -92,7 +92,7 @@ bloodtty --cmd "printf '\\e[38;2;255;86;102mtruecolor\\e[0m\\n'" --screenshot /t
   </ul>
 
   <h2 id="terminfo">Terminfo &amp; TERM</h2>
-  <p>Local sessions use the <code>bloodtty</code> terminfo entry with full capabilities. The SSH wrapper installs and uses <code>xterm-bloodtty</code> on remote hosts, including the <code>Ms</code> clipboard capability so OSC 52 works over SSH. For troubleshooting, compare behavior with:</p>
+  <p>Local sessions start with <code>TERM=xterm-256color</code> and <code>COLORTERM=truecolor</code> by default. The SSH wrapper installs and uses <code>xterm-bloodtty</code> on remote hosts, including the <code>Ms</code> clipboard capability so OSC 52 works over SSH. For troubleshooting, compare behavior with:</p>
   <CodeBlock title="Check terminal identity and capabilities" lang="sh" code={`echo "$TERM"
 infocmp -x "$TERM" | head -20
 bloodtty +ssh --check -- my-server`} />
