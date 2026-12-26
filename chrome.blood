@@ -232,8 +232,6 @@ priv fn bt_chrome_bar_height(m: BtWinModel) -> f32 {
         if tab_count > 1u64 || tab_bar_cfg == "always" { CH_QUICK_TABBAR_H_PT } else { 0.0 }
     } else if m.top_inset > 0.0 {
         BT_TABBAR_H_PT
-    } else if m.platform is BtPlatform.Other {
-        if tab_bar_cfg == "never" { 0.0 } else { BT_TABBAR_H_PT }
     } else if tab_bar_cfg == "always" || (tab_bar_cfg != "never" && tab_count > 1u64) {
         BT_TABBAR_H_PT
     } else {
@@ -1071,49 +1069,9 @@ priv fn ch_symbol(
     overlay: bool = true,
     hover: Option<ui.Color> = .None,
 ) {
-    if std.os.target() is .MacOs {
-        v.icon_styled("ic", symbol, ui.Size { w: box_pt, h: box_pt }, ui.IconSpec {
-            kind: .Symbol, weight: 1u8, pt_size, tint: .StyleInk, overlay,
-        }, v.style(ui.Style { color: .Some(ink), hover_color: hover, inherit_hover: true }))
-    } else {
-        let glyph: str = match symbol {
-            "plus" | "plus.rectangle.on.rectangle" => "+",
-            "gearshape" => "⚙",
-            "xmark" | "xmark.rectangle" => "×",
-            "magnifyingglass" => "⌕",
-            "arrow.clockwise" => "↻",
-            "checkmark.circle.fill" => "✓",
-            "exclamationmark.triangle.fill" => "!",
-            "info.circle.fill" => "i",
-            "keyboard" | "command" => "⌘",
-            "textformat" | "textformat.size" => "A",
-            "terminal.fill" | "terminal" => ">",
-            "arrow.down.doc.fill" => "↓",
-            "folder" | "doc.on.clipboard" => "▤",
-            "power" => "⏻",
-            "lock.fill" => "🔒",
-            "paintbrush.fill" => "◐",
-            "slider.horizontal.3" => "≡",
-            "arrow.right" | "arrow.right.square" => "→",
-            "arrow.left" | "arrow.left.square" => "←",
-            "arrow.up" => "↑",
-            "arrow.down" => "↓",
-            "square.split.2x1" | "rectangle.split.2x1" => "◫",
-            "square.split.1x2" => "⊟",
-            "doc.on.doc" | "rectangle.stack" => "▣",
-            "arrow.up.left.and.arrow.down.right" => "⤢",
-            "macwindow.badge.plus" => "⊞",
-            "trash" => "⌫",
-            "checkmark" => "✓",
-            "pencil" => "✎",
-            "paintpalette.fill" => "◉",
-            _ => "◇",
-        }
-        v.text_box("ic", glyph, .Fixed { pt: box_pt }, .Fixed { pt: box_pt }, v.style(ui.Style {
-            font: ui.Font.aligned(pt_size, ui.FACE_MEDIUM, .Center),
-            color: .Some(ink), hover_color: hover, inherit_hover: true, text_trim: .Cap,
-        }))
-    }
+    v.icon_styled("ic", symbol, ui.Size { w: box_pt, h: box_pt }, ui.IconSpec {
+        kind: .Symbol, weight: 1u8, pt_size, tint: .StyleInk, overlay,
+    }, v.style(ui.Style { color: .Some(ink), hover_color: hover, inherit_hover: true }))
     v.decorative()
 }
 
@@ -1802,7 +1760,6 @@ priv fn ch_palette_row(
     selected: bool,
     width: f32,
     row_h: f32,
-    is_mac: bool,
 ) {
     let ink = if selected { ch_white(1.0) } else { ch_ink(pal) }
     let quiet = if selected { ch_white(0.94) } else { ch_muted(pal) }
@@ -1836,8 +1793,8 @@ priv fn ch_palette_row(
         if width >= 436.0 {
             v.text("cat", entry.category, ch_text_style(mut v, quiet, 11.5, ui.FACE_REGULAR))
         }
-        if (is_mac && width >= 310.0) || width >= 380.0 {
-            let key_w: f32 = if is_mac { 108.0 } else { 166.0 }
+        if width >= 310.0 {
+            let key_w: f32 = 108.0
             v.row("binding", ui.Box { w: .Fixed { pt: key_w }, justify: .End, align: .Center }) { mut v =>
                 ch_draw_keycaps(mut v, "keys", pal, entry.shortcut, selected)
             }
@@ -1983,7 +1940,7 @@ priv fn bt_draw_palette(
                                 let ei = m.palette_filtered[i]
                                 if ei < m.palette_entries.len() {
                                     ch_palette_row(m, mut v, pal, m.palette_entries[ei], i, i == sel,
-                                        card_w, row_h, m.platform is BtPlatform.MacOs)
+                                        card_w, row_h)
                                 }
                             }
                         }

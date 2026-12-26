@@ -104,7 +104,6 @@ pub enum BtAction {
     SetTabTitle(u64),
     SetWindowTitle(u64),
     Inspector(u8),
-    ShowGtkInspector,
     ShowOnScreenKeyboard,
     Reset,
     SendCsi(u64),
@@ -122,7 +121,7 @@ pub enum BtAction {
     Crash,
 }
 
-priv const BT_GHOSTTY_ACTIONS: [str; 88] = [
+priv const BT_GHOSTTY_ACTIONS: [str; 87] = [
     "ignore",
     "unbind",
     "csi",
@@ -183,7 +182,6 @@ priv const BT_GHOSTTY_ACTIONS: [str; 88] = [
     "equalize_splits",
     "reset_window_size",
     "inspector",
-    "show_gtk_inspector",
     "show_on_screen_keyboard",
     "open_config",
     "reload_config",
@@ -628,15 +626,15 @@ pub fn km_parse_chord(raw: str, platform: BtPlatform) -> Option<BtChord> {
                 shift = true
             },
             "primary" => {
-                let bit: u8 = if platform is BtPlatform.MacOs { 1u8 } else { 2u8 }
+                let bit: u8 = match platform {
+                    .MacOs => 1u8,
+                }
                 if (seen_mods & bit) != 0u8 {
                     return .None
                 }
                 seen_mods = seen_mods | bit
-                if platform is BtPlatform.MacOs {
-                    super_key = true
-                } else {
-                    ctrl = true
+                match platform {
+                    .MacOs => { super_key = true },
                 }
             },
             _ => {
@@ -995,7 +993,6 @@ priv fn km_parse_action(raw: str, mut send_texts: Vec<str>) -> Option<BtAction> 
             "hide" => .Some(BtAction.Inspector(2u8)),
             _ => .None,
         },
-        "show_gtk_inspector" => .Some(BtAction.ShowGtkInspector),
         "show_on_screen_keyboard" => .Some(BtAction.ShowOnScreenKeyboard),
         "open_config" => .Some(BtAction.OpenSettings),
         "open_settings" => .Some(BtAction.OpenSettings),
@@ -1052,18 +1049,6 @@ priv fn km_remove_chord(mut bindings: Vec<BtBinding>, chord: BtChord) {
     }
 }
 
-priv fn km_set_default(
-    mut bindings: Vec<BtBinding>,
-    raw: str,
-    platform: BtPlatform,
-    action: BtAction,
-) {
-    if km_parse_chord(raw, platform) is .Some(chord) {
-        km_remove_chord(mut bindings, chord)
-        bindings.push(BtBinding { chord, action, raw_chord: raw.clone() })
-    }
-}
-
 priv fn km_apply_default_pairs(
     mut bindings: Vec<BtBinding>,
     mut send_texts: Vec<str>,
@@ -1094,45 +1079,6 @@ priv fn km_default(platform: BtPlatform) -> BtKeymap {
             BT_MAC_DEFAULT_KEYBINDS,
             platform,
         ),
-        .Other => {
-            km_set_default(mut bindings, "Ctrl+Shift+T", platform, .NewTab)
-            km_set_default(mut bindings, "Ctrl+Shift+W", platform, .ClosePane)
-            km_set_default(mut bindings, "Ctrl+Shift+Q", platform, .QuitApp)
-            km_set_default(mut bindings, "Ctrl+Tab", platform, .NextTab)
-            km_set_default(mut bindings, "Ctrl+Shift+Tab", platform, .PrevTab)
-            km_set_default(mut bindings, "Alt+1", platform, .SelectTab(0u64))
-            km_set_default(mut bindings, "Alt+2", platform, .SelectTab(1u64))
-            km_set_default(mut bindings, "Alt+3", platform, .SelectTab(2u64))
-            km_set_default(mut bindings, "Alt+4", platform, .SelectTab(3u64))
-            km_set_default(mut bindings, "Alt+5", platform, .SelectTab(4u64))
-            km_set_default(mut bindings, "Alt+6", platform, .SelectTab(5u64))
-            km_set_default(mut bindings, "Alt+7", platform, .SelectTab(6u64))
-            km_set_default(mut bindings, "Alt+8", platform, .SelectTab(7u64))
-            km_set_default(mut bindings, "Alt+9", platform, .SelectTab(8u64))
-            km_set_default(mut bindings, "Ctrl+Shift+O", platform, .SplitRight)
-            km_set_default(mut bindings, "Ctrl+Shift+E", platform, .SplitDown)
-            km_set_default(mut bindings, "Ctrl+Shift+Left", platform, .FocusLeft)
-            km_set_default(mut bindings, "Ctrl+Shift+Right", platform, .FocusRight)
-            km_set_default(mut bindings, "Ctrl+Shift+Up", platform, .FocusUp)
-            km_set_default(mut bindings, "Ctrl+Shift+Down", platform, .FocusDown)
-            km_set_default(mut bindings, "Ctrl+Shift+Z", platform, .ToggleZoom)
-            km_set_default(mut bindings, "Ctrl+Shift+N", platform, .NewWindow)
-            km_set_default(mut bindings, "Ctrl+,", platform, .OpenSettings)
-            km_set_default(mut bindings, "Ctrl+Shift+P", platform, .OpenPalette)
-            km_set_default(mut bindings, "Ctrl+Shift+R", platform, .PromptTabTitle)
-            km_set_default(mut bindings, "Ctrl+Shift+F", platform, .OpenFind)
-            km_set_default(mut bindings, "Ctrl+Shift+C", platform, .Copy)
-            km_set_default(mut bindings, "Ctrl+Shift+V", platform, .Paste)
-            km_set_default(mut bindings, "Ctrl+=", platform, .FontIncrease)
-            km_set_default(mut bindings, "Ctrl+Shift+=", platform, .FontIncrease)
-            km_set_default(mut bindings, "Ctrl++", platform, .FontIncrease)
-            km_set_default(mut bindings, "Ctrl+-", platform, .FontDecrease)
-            km_set_default(mut bindings, "Ctrl+0", platform, .FontReset)
-            km_set_default(mut bindings, "Ctrl+Shift+,", platform, .ReloadConfig)
-            km_set_default(mut bindings, "Ctrl+Shift+Up", platform, .JumpPrevPrompt)
-            km_set_default(mut bindings, "Ctrl+Shift+Down", platform, .JumpNextPrompt)
-            km_set_default(mut bindings, "Ctrl+Shift+K", platform, .ClearScrollback)
-        },
     }
     BtKeymap { bindings, send_texts }
 }
@@ -1319,7 +1265,6 @@ priv fn km_action_allows_repeat(action: BtAction) -> bool {
         | .SetTabTitle(_)
         | .SetWindowTitle(_)
         | .Inspector(_)
-        | .ShowGtkInspector
         | .ShowOnScreenKeyboard
         | .Reset
         | .SendCsi(_)
@@ -1562,20 +1507,16 @@ priv fn km_format_key_display(key: i32, is_mac: bool) -> str {
 }
 
 pub fn km_format_chord_display(chord: BtChord, platform: BtPlatform) -> str {
-    let is_mac: bool = platform is BtPlatform.MacOs
     let out: str = std.text.with_capacity(24u64)
-    if is_mac {
-        if chord.ctrl { out.push("\u{2303}") }
-        if chord.alt { out.push("\u{2325}") }
-        if chord.shift { out.push("\u{21E7}") }
-        if chord.super_key { out.push("\u{2318}") }
-    } else {
-        if chord.ctrl { out.push("Ctrl+") }
-        if chord.alt { out.push("Alt+") }
-        if chord.shift { out.push("Shift+") }
-        if chord.super_key { out.push("Super+") }
+    match platform {
+        .MacOs => {
+            if chord.ctrl { out.push("\u{2303}") }
+            if chord.alt { out.push("\u{2325}") }
+            if chord.shift { out.push("\u{21E7}") }
+            if chord.super_key { out.push("\u{2318}") }
+        },
     }
-    let key_str: str = km_format_key_display(chord.key, is_mac)
+    let key_str: str = km_format_key_display(chord.key, true)
     out.push(key_str)
     out
 }

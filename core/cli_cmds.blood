@@ -464,7 +464,7 @@ priv fn bt_cli_action_help(cmd: BtCliCmd) -> str {
         .ListThemes => "The list-themes command lists built-in and custom themes.\n\nFlags:\n  --path                 Append the absolute theme file path\n  --plain                Force a plain listing\n  --color=dark|light|all Filter themes by color scheme\n",
         .ListKeybinds => "The list-keybinds command lists the effective keybindings.\n\nFlags:\n  --default              Use default keybindings\n  --docs                 Include action documentation\n  --plain                Force plain output\n",
         .ListActions => "The list-actions command lists all keybind actions.\n\nFlags:\n  --docs                 Include action documentation\n",
-        .ListColors => "The list-colors command lists the named CSS/X11 RGB colors.\n\nFlags:\n  --plain                Forces plain output\n  --theme <name>         Show a theme's colors instead\n  --ansi                 Include ANSI color swatches\n",
+        .ListColors => "The list-colors command lists the named RGB colors.\n\nFlags:\n  --plain                Forces plain output\n  --theme <name>         Show a theme's colors instead\n  --ansi                 Include ANSI color swatches\n",
         .ListFonts => "The list-fonts command lists available fonts grouped by family.\n\nFlags:\n  --bold                 Filter to bold styles\n  --italic               Filter to italic styles\n  --style <style>        Filter by style name\n  --family <name>        Filter to a font family\n",
         .ShowConfig => "The show-config command prints the current configuration.\n\nFlags:\n  --default              Show default configuration\n  --changes-only         Only show values changed from defaults\n  --docs                 Include option documentation\n  --no-pager             Disable paging\n",
         .ValidateConfig => "The validate-config command validates a configuration file.\n\nFlags:\n  --config-file <path>   Validate the given config file\n",
@@ -797,7 +797,6 @@ priv fn bt_action_name(action: BtAction) -> Option<str> {
             2u8 => out.push_str("inspector:hide"),
             _ => out.push_str("inspector:toggle"),
         },
-        .ShowGtkInspector => out.push_str("show_gtk_inspector"),
         .ShowOnScreenKeyboard => out.push_str("show_on_screen_keyboard"),
         .Reset => out.push_str("reset"),
         .CheckForUpdates => out.push_str("check_for_updates"),
@@ -1019,10 +1018,7 @@ priv fn bt_ssh_cache_path() -> Option<str> needs { std.sys.Env } {
         return .Some(cio_join_rel(x, "bloodtty/ssh-cache", '/'))
     }
     if std.sys.Env.var_non_empty("HOME") is .Some(h) {
-        if std.os.target() is .MacOs {
-            return .Some(cio_join_rel(h, "Library/Caches/bloodtty/ssh-cache", '/'))
-        }
-        return .Some(cio_join_rel(h, ".cache/bloodtty/ssh-cache", '/'))
+        return .Some(cio_join_rel(h, "Library/Caches/bloodtty/ssh-cache", '/'))
     }
     .None
 }
@@ -1838,9 +1834,6 @@ priv fn bt_ssh_mux_dir() -> str {
 }
 
 priv fn bt_ssh_mux_path() -> Option<str> needs { std.sys.Fs } {
-    if std.os.target() is .Windows {
-        return .None
-    }
     let dir: str = bt_ssh_mux_dir()
     let path: str = std.text.concat(dir, "/%C")
     if path.len() + 38u64 >= 104u64 {

@@ -53,7 +53,6 @@ priv fn bt_gui_theme_kind_to_bt(k: ui.terminal.ThemeKind) -> BtThemeKind {
 priv fn bt_gui_host_platform_from_bt(p: BtPlatform) -> ui.terminal.HostPlatform {
     match p {
         BtPlatform.MacOs => ui.terminal.HostPlatform.MacOs,
-        BtPlatform.Other => ui.terminal.HostPlatform.Other,
     }
 }
 

@@ -8,9 +8,6 @@
  * (`t=f`) and temp files (`t=t`) use `pread(2)` in 64 KiB chunks after
  * `O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC | O_NOCTTY` + `S_ISREG` checks.
  */
-#if defined(__linux__) && !defined(_POSIX_C_SOURCE)
-#define _POSIX_C_SOURCE 200809L
-#endif
 #if defined(__APPLE__) && !defined(_DARWIN_C_SOURCE)
 #define _DARWIN_C_SOURCE
 #endif
@@ -557,14 +554,8 @@ int32_t blood_ui_terminal_kt_shm_take(
     memcpy(name, name_ptr, (size_t)name_len);
     name[name_len] = '\0';
 
-#if defined(__linux__)
-    int open_flags = O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOCTTY;
-#elif defined(__APPLE__)
     /* macOS XNU rejects `O_CLOEXEC` in `shm_open` with `EINVAL`; apply `FD_CLOEXEC` via `fcntl`. */
     int open_flags = O_RDONLY;
-#else
-    int open_flags = O_RDONLY | O_CLOEXEC;
-#endif
     int fd;
     do {
         fd = shm_open(name, open_flags, 0);
@@ -580,13 +571,6 @@ int32_t blood_ui_terminal_kt_shm_take(
         (void)close(fd);
         return kt_map_errno(err);
     }
-#if defined(__linux__)
-    /* On Linux, `shm_open` opens `/dev/shm/<name>`; verify a regular file before unlinking. */
-    if (!S_ISREG(st.st_mode)) {
-        (void)close(fd);
-        return BLOOD_KT_ACCESS_DENIED;
-    }
-#endif
     if (st.st_size < 0) {
         (void)close(fd);
         return BLOOD_KT_IO_FAILED;
@@ -599,12 +583,10 @@ int32_t blood_ui_terminal_kt_shm_take(
         (void)close(fd);
         return rc;
     }
-#if defined(__APPLE__)
     if (fsize > (uint64_t)SIZE_MAX) {
         (void)close(fd);
         return BLOOD_KT_TOO_LARGE;
     }
-#endif
 
     /* Per Kitty graphics protocol, unlink only after every validation above passed so rejected
      * requests leave the peer's shared-memory object intact; `fd` stays valid. */
@@ -617,7 +599,6 @@ int32_t blood_ui_terminal_kt_shm_take(
         return BLOOD_KT_OK;
     }
 
-#if defined(__APPLE__)
     /* macOS XNU rejects `pread` on `shm_open` descriptors with `ESPIPE`, sets `S_IFMT == 0`, and
      * rejects any second `ftruncate` with `EINVAL`, so a peer cannot truncate an already-sized
      * POSIX shm object to trigger `SIGBUS`; mapping the object is safe here. */
@@ -638,13 +619,6 @@ int32_t blood_ui_terminal_kt_shm_take(
     (void)munmap(map, (size_t)fsize);
     (void)close(fd);
     return kt_store_slot(buf, want, out_token, out_len);
-#else
-    /* Linux and other POSIX: read with `pread` so a peer concurrently truncating /dev/shm/<name>
-     * yields a short read instead of `SIGBUS` from a stale mapping. */
-    rc = kt_pread_to_slot(fd, offset, want, BLOOD_KT_EOF_IO_FAILED, out_token, out_len);
-    (void)close(fd);
-    return rc;
-#endif
 }
 
 int32_t blood_ui_terminal_kt_copy(uint64_t token, uint8_t *dst, uint64_t dst_len) {

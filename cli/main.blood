@@ -1,22 +1,7 @@
 namespace bloodtty.cli
 
 priv fn cli_gui_path(exe_path: str) -> str {
-    let n: u64 = exe_path.len()
-    if (std.os.target() is .Windows) && n > 4u64 {
-        let tail: str = exe_path[n - 4u64..n]
-        if std.text.eq_ignore_ascii_case(tail, ".exe") {
-            return std.text.concat(exe_path[0u64..n - 4u64], "-gui.exe")
-        }
-    }
     std.text.concat(exe_path, "-gui")
-}
-
-priv fn cli_exit_u8(exit: std.sys.Exit) -> u8 {
-    match exit {
-        std.sys.Exit.Code { code } => code,
-        std.sys.Exit.Signal { number } => if number <= 127u8 { 128u8 + number } else { 255u8 },
-        std.sys.Exit.Unknown => 1u8,
-    }
 }
 
 priv fn cli_exec_gui(words: Vec<str>) -> u8 needs { std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.ProcSys } {
@@ -29,34 +14,6 @@ priv fn cli_exec_gui(words: Vec<str>) -> u8 needs { std.sys.Process, std.sys.Env
         },
     }
     let gui_path: str = cli_gui_path(exe_path)
-    if std.os.target() is .Windows {
-        let argv: Vec<std.bytes.Bytes> = Vec.with_capacity<std.bytes.Bytes>(words.len() + 1u64)
-        let gui_b: std.bytes.Bytes = std.bytes.Bytes.with_capacity(gui_path.len)
-        gui_b.push_str(gui_path)
-        argv.push(move gui_b)
-        for w in words {
-            let wb: std.bytes.Bytes = std.bytes.Bytes.with_capacity(w.len)
-            wb.push_str(w)
-            argv.push(move wb)
-        }
-        let opts: std.sys.SpawnOptions = std.sys.SpawnOptions {
-            stdin: std.sys.StdinMode.Inherit,
-            stdout: std.sys.Stream.Inherit,
-            stderr: std.sys.Stream.Inherit,
-            own_group: false,
-            reset_sigpipe: false,
-        }
-        let exit_opt: Option<std.sys.Exit> = try {
-            .Some(std.sys.run_raw_inherit(std.sys.RawCommand.new(move argv), opts)?)
-        } catch {
-            std.sys.IoError { .. } => .None,
-        }
-        let .Some(exit) = exit_opt else {
-            bloodtty.dm_write_stderr(std.text.concat("bloodtty: failed to launch GUI: ", std.text.concat(gui_path, "\n")))
-            return 127u8
-        }
-        return cli_exit_u8(exit)
-    }
     let argv: Vec<str> = Vec.with_capacity<str>(words.len() + 1u64)
     argv.push(gui_path.clone())
     for w in words {

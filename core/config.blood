@@ -1,7 +1,7 @@
 namespace bloodtty
 
-priv const BT_GHOSTTY_KEY_COUNT: u64 = 211u64
-priv const BT_GHOSTTY_KEYS: [str; 211] = [
+priv const BT_GHOSTTY_KEY_COUNT: u64 = 193u64
+priv const BT_GHOSTTY_KEYS: [str; 193] = [
     "language",
     "font-family",
     "font-family-bold",
@@ -98,7 +98,6 @@ priv const BT_GHOSTTY_KEYS: [str; 211] = [
     "fullscreen",
     "title",
     "class",
-    "x11-instance-name",
     "working-directory",
     "keybind",
     "key-remap",
@@ -151,8 +150,6 @@ priv const BT_GHOSTTY_KEYS: [str; 211] = [
     "initial-window",
     "undo-timeout",
     "quick-terminal-position",
-    "gtk-quick-terminal-layer",
-    "gtk-quick-terminal-namespace",
     "quick-terminal-screen",
     "quick-terminal-animation-duration",
     "quick-terminal-autohide",
@@ -189,21 +186,6 @@ priv const BT_GHOSTTY_KEYS: [str; 211] = [
     "macos-icon-ghost-color",
     "macos-icon-screen-color",
     "macos-shortcuts",
-    "linux-cgroup",
-    "linux-cgroup-memory-limit",
-    "linux-cgroup-processes-limit",
-    "linux-cgroup-hard-fail",
-    "gtk-opengl-debug",
-    "gtk-single-instance",
-    "gtk-titlebar",
-    "gtk-tabs-location",
-    "gtk-tabs-inverted",
-    "gtk-titlebar-hide-when-maximized",
-    "gtk-toolbar-style",
-    "gtk-titlebar-style",
-    "gtk-wide-tabs",
-    "gtk-horizontal-tab-scroll",
-    "gtk-custom-css",
     "desktop-notifications",
     "progress-style",
     "bold-color",
@@ -214,7 +196,7 @@ priv const BT_GHOSTTY_KEYS: [str; 211] = [
     "auto-update",
     "auto-update-channel",
 ]
-priv const BT_GHOSTTY_DEFAULTS: [str; 211] = [
+priv const BT_GHOSTTY_DEFAULTS: [str; 193] = [
     "",
     "",
     "",
@@ -314,7 +296,6 @@ priv const BT_GHOSTTY_DEFAULTS: [str; 211] = [
     "",
     "",
     "",
-    "",
     "2",
     "2",
     "false",
@@ -364,8 +345,6 @@ priv const BT_GHOSTTY_DEFAULTS: [str; 211] = [
     "true",
     "5s",
     "top",
-    "top",
-    "bloodtty-quick-terminal",
     "main",
     "0.2",
     "true",
@@ -402,21 +381,6 @@ priv const BT_GHOSTTY_DEFAULTS: [str; 211] = [
     "",
     "",
     "ask",
-    "never",
-    "",
-    "",
-    "false",
-    "false",
-    "detect",
-    "true",
-    "top",
-    "false",
-    "false",
-    "raised",
-    "native",
-    "true",
-    "true",
-    "",
     "true",
     "true",
     "",
@@ -427,7 +391,7 @@ priv const BT_GHOSTTY_DEFAULTS: [str; 211] = [
     "",
     "",
 ]
-priv const BT_GHOSTTY_KINDS: [str; 211] = [
+priv const BT_GHOSTTY_KINDS: [str; 193] = [
     "repeatable",
     "repeatable",
     "string",
@@ -525,7 +489,6 @@ priv const BT_GHOSTTY_KINDS: [str; 211] = [
     "string",
     "string",
     "string",
-    "string",
     "repeatable",
     "repeatable",
     "padding",
@@ -578,8 +541,6 @@ priv const BT_GHOSTTY_KINDS: [str; 211] = [
     "duration",
     "enum",
     "enum",
-    "string",
-    "enum",
     "float",
     "bool",
     "enum",
@@ -615,21 +576,6 @@ priv const BT_GHOSTTY_KINDS: [str; 211] = [
     "color",
     "color",
     "enum",
-    "enum",
-    "uint",
-    "uint",
-    "bool",
-    "bool",
-    "enum",
-    "bool",
-    "enum",
-    "bool",
-    "bool",
-    "enum",
-    "enum",
-    "bool",
-    "bool",
-    "repeatable",
     "bool",
     "bool",
     "color",
@@ -641,32 +587,30 @@ priv const BT_GHOSTTY_KINDS: [str; 211] = [
     "enum",
 ]
 
-priv const BT_GHOSTTY_SORTED: [u64; 211] = [
+priv const BT_GHOSTTY_SORTED: [u64; 193] = [
     84u64, 33u64, 23u64, 22u64, 32u64, 31u64, 24u64, 34u64, 29u64, 30u64,
-    27u64, 28u64, 25u64, 26u64, 21u64, 169u64, 208u64, 209u64, 210u64, 38u64,
-    67u64, 40u64, 43u64, 41u64, 42u64, 44u64, 65u64, 66u64, 167u64, 168u64,
-    166u64, 204u64, 95u64, 140u64, 17u64, 134u64, 133u64, 129u64, 132u64, 130u64,
-    131u64, 76u64, 158u64, 142u64, 141u64, 143u64, 137u64, 59u64, 54u64, 55u64,
-    56u64, 57u64, 58u64, 164u64, 165u64, 202u64, 124u64, 207u64, 81u64, 205u64,
-    128u64, 16u64, 1u64, 2u64, 4u64, 3u64, 10u64, 20u64, 11u64, 5u64,
+    27u64, 28u64, 25u64, 26u64, 21u64, 166u64, 190u64, 191u64, 192u64, 38u64,
+    67u64, 40u64, 43u64, 41u64, 42u64, 44u64, 65u64, 66u64, 164u64, 165u64,
+    163u64, 186u64, 95u64, 139u64, 17u64, 133u64, 132u64, 128u64, 131u64, 129u64,
+    130u64, 76u64, 155u64, 141u64, 140u64, 142u64, 136u64, 59u64, 54u64, 55u64,
+    56u64, 57u64, 58u64, 161u64, 162u64, 184u64, 123u64, 189u64, 81u64, 187u64,
+    127u64, 16u64, 1u64, 2u64, 4u64, 3u64, 10u64, 20u64, 11u64, 5u64,
     6u64, 8u64, 7u64, 9u64, 18u64, 19u64, 12u64, 13u64, 15u64, 14u64,
-    39u64, 36u64, 93u64, 35u64, 201u64, 200u64, 191u64, 149u64, 150u64, 192u64,
-    195u64, 194u64, 193u64, 196u64, 198u64, 197u64, 199u64, 136u64, 77u64, 146u64,
-    82u64, 99u64, 98u64, 0u64, 90u64, 91u64, 89u64, 187u64, 190u64, 188u64,
-    189u64, 180u64, 178u64, 182u64, 174u64, 177u64, 181u64, 183u64, 184u64, 185u64,
-    170u64, 175u64, 179u64, 186u64, 173u64, 172u64, 171u64, 176u64, 92u64, 139u64,
-    50u64, 60u64, 63u64, 64u64, 62u64, 78u64, 79u64, 80u64, 159u64, 51u64,
-    52u64, 53u64, 203u64, 152u64, 153u64, 155u64, 148u64, 151u64, 154u64, 144u64,
-    145u64, 125u64, 127u64, 126u64, 138u64, 61u64, 87u64, 85u64, 86u64, 88u64,
-    73u64, 72u64, 75u64, 74u64, 46u64, 48u64, 47u64, 45u64, 49u64, 156u64,
-    157u64, 70u64, 107u64, 71u64, 106u64, 206u64, 37u64, 94u64, 135u64, 147u64,
-    69u64, 68u64, 160u64, 161u64, 163u64, 162u64, 83u64, 113u64, 109u64, 114u64,
-    108u64, 105u64, 120u64, 102u64, 103u64, 100u64, 101u64, 116u64, 117u64, 118u64,
-    121u64, 119u64, 111u64, 112u64, 110u64, 122u64, 123u64, 104u64, 115u64, 97u64,
-    96u64,
+    39u64, 36u64, 93u64, 35u64, 135u64, 77u64, 145u64, 82u64, 98u64, 97u64,
+    0u64, 90u64, 91u64, 89u64, 177u64, 175u64, 179u64, 171u64, 174u64, 178u64,
+    180u64, 181u64, 182u64, 167u64, 172u64, 176u64, 183u64, 170u64, 169u64, 168u64,
+    173u64, 92u64, 138u64, 50u64, 60u64, 63u64, 64u64, 62u64, 78u64, 79u64,
+    80u64, 156u64, 51u64, 52u64, 53u64, 185u64, 149u64, 150u64, 152u64, 147u64,
+    148u64, 151u64, 143u64, 144u64, 124u64, 126u64, 125u64, 137u64, 61u64, 87u64,
+    85u64, 86u64, 88u64, 73u64, 72u64, 75u64, 74u64, 46u64, 48u64, 47u64,
+    45u64, 49u64, 153u64, 154u64, 70u64, 106u64, 71u64, 105u64, 188u64, 37u64,
+    94u64, 134u64, 146u64, 69u64, 68u64, 157u64, 158u64, 160u64, 159u64, 83u64,
+    112u64, 108u64, 113u64, 107u64, 104u64, 119u64, 101u64, 102u64, 99u64, 100u64,
+    115u64, 116u64, 117u64, 120u64, 118u64, 110u64, 111u64, 109u64, 121u64, 122u64,
+    103u64, 114u64, 96u64,
 ]
 
-priv const BT_GHOSTTY_NATIVE: [bool; 211] = [
+priv const BT_GHOSTTY_NATIVE: [bool; 193] = [
     false, true, true, true, true, false, false, false, false, false,
     true, true, false, false, false, false, false, false, false, false,
     false, false, false, false, false, false, false, false, false, false,
@@ -676,19 +620,17 @@ priv const BT_GHOSTTY_NATIVE: [bool; 211] = [
     false, false, false, false, false, true, false, true, true, false,
     true, false, false, false, false, false, false, false, true, true,
     true, true, false, false, false, true, true, false, true, true,
-    true, true, true, true, true, false, false, false, true, false,
-    true, true, false, true, false, true, true, true, true, false,
-    false, false, true, false, false, false, false, false, false, false,
-    false, false, false, false, false, false, false, false, false, true,
-    true, false, false, false, false, false, false, true, false, false,
-    false, false, true, true, false, false, false, false, true, false,
-    false, true, false, true, false, false, true, false, false, false,
+    true, true, true, true, true, false, false, true, false, true,
+    true, false, true, false, true, true, true, true, false, false,
+    false, true, false, false, false, false, false, false, false, false,
+    false, false, false, false, false, false, false, false, true, true,
     false, false, false, false, false, false, true, false, false, false,
-    false, false, false, false, false, true, false, false, false, false,
-    false, false, false, false, false, false, false, false, false, false,
-    false, false, false, false, false, false, false, false, false, false,
-    false, false, true, false, false, false, true, false, false, false,
-    false,
+    false, true, true, false, false, false, false, true, true, false,
+    true, false, false, true, false, false, false, false, false, false,
+    false, false, false, true, false, false, false, false, false, false,
+    false, false, true, false, false, false, false, false, false, false,
+    false, false, false, false, true, false, false, false, true, false,
+    false, false, false,
 ]
 
 priv const CFG_MAX_FONT_FEATURES: u64 = 64u64
@@ -1129,12 +1071,6 @@ priv fn cfg_enum_allowed(key: str) -> str {
         "macos-icon" => "official,blueprint,chalkboard,microchip,glass,holographic,paper,retro,xray,custom,custom-style",
         "macos-icon-frame" => "aluminum,beige,plastic,chrome",
         "macos-shortcuts" => "ask,allow,deny",
-        "linux-cgroup" => "never,always,single-instance",
-        "gtk-single-instance" => "true,false,detect,desktop",
-        "gtk-tabs-location" => "top,bottom,hidden",
-        "gtk-toolbar-style" => "flat,raised,raised-border",
-        "gtk-titlebar-style" => "native,tabs",
-        "gtk-quick-terminal-layer" => "overlay,top,bottom,background",
         "async-backend" => "auto,epoll,io_uring",
         "auto-update" => "off,check,download",
         "auto-update-channel" => "stable,tip",
@@ -1176,7 +1112,7 @@ priv fn cfg_validate_enum(key: str, raw: str, mut warnings: Vec<str>) -> Option<
                     return .Some("none")
                 }
             }
-            if key == "gtk-single-instance" && v == "desktop" {
+            if false {
                 return .Some("detect")
             }
             .Some(v)
@@ -1836,7 +1772,7 @@ priv fn cfg_validate_repeatable(key: str, val: str, mut warnings: Vec<str>) -> O
         warnings.push("invalid value for command-palette-entry: expected title:, action:, and optional description:")
         return .None
     }
-    if key == "config-file" || key == "input" || key == "custom-shader" || key == "gtk-custom-css" {
+    if key == "config-file" || key == "input" || key == "custom-shader" {
         if val.len() == 0u64 {
             warnings.push(cfg_fmt_warn("invalid value for ", key, ": expected non-empty string"))
             return .None

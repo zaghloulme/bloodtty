@@ -22,7 +22,7 @@ priv const MAX_RESULT_BYTES: u64 = 16777216u64
 
 /// Low-level C ABI backing `Host.Live`.
 pub extern service DesktopSys {
-    @target(os = "macos", os = "linux", os = "windows")
+    @target(os = "macos")
     fn open_files(
         title: [u8],
         prompt: [u8],
@@ -33,7 +33,7 @@ pub extern service DesktopSys {
         mut out_len: u64,
     ) -> i32 = "blood_ui_desktop_open_files"
 
-    @target(os = "macos", os = "linux", os = "windows")
+    @target(os = "macos")
     fn save_file(
         title: [u8],
         prompt: [u8],
@@ -44,22 +44,22 @@ pub extern service DesktopSys {
         mut out_len: u64,
     ) -> i32 = "blood_ui_desktop_save_file"
 
-    @target(os = "macos", os = "linux", os = "windows")
+    @target(os = "macos")
     fn result_copy(token: u64, mut out: [u8]) -> u64 = "blood_ui_desktop_result_copy"
 
-    @target(os = "macos", os = "linux", os = "windows")
+    @target(os = "macos")
     fn result_free(token: u64) = "blood_ui_desktop_result_free"
 
-    @target(os = "macos", os = "linux", os = "windows")
+    @target(os = "macos")
     fn set_dock_badge(has_label: u32, label: [u8]) -> i32 = "blood_ui_desktop_set_dock_badge"
 
-    @target(os = "macos", os = "linux", os = "windows")
+    @target(os = "macos")
     fn open_url(url: [u8]) -> i32 = "blood_ui_desktop_open_url"
 
-    @target(os = "macos", os = "linux", os = "windows")
+    @target(os = "macos")
     fn reveal_file(path: [u8]) -> i32 = "blood_ui_desktop_reveal_file"
 
-    @target(os = "macos", os = "linux", os = "windows")
+    @target(os = "macos")
     fn notify(
         title: [u8],
         body: [u8],
@@ -69,25 +69,25 @@ pub extern service DesktopSys {
         identifier: [u8],
     ) -> i32 = "blood_ui_desktop_notify"
 
-    @target(os = "macos", os = "linux", os = "windows")
+    @target(os = "macos")
     fn dismiss_notification(identifier: [u8]) -> i32 = "blood_ui_desktop_dismiss_notification"
 
-    @target(os = "macos", os = "linux", os = "windows")
+    @target(os = "macos")
     fn poll_notification_click(mut out_token: u64, mut out_len: u64) -> i32 =
         "blood_ui_desktop_poll_notification_click"
 
-    @target(os = "macos", os = "linux", os = "windows")
+    @target(os = "macos")
     fn clipboard_read_files(mut out_token: u64, mut out_len: u64) -> i32 =
         "blood_ui_desktop_clipboard_read_files"
 
-    @target(os = "macos", os = "linux", os = "windows")
+    @target(os = "macos")
     fn clipboard_write_files(paths_nul: [u8]) -> i32 = "blood_ui_desktop_clipboard_write_files"
 
-    @target(os = "macos", os = "linux", os = "windows")
+    @target(os = "macos")
     fn clipboard_read_png(mut out_token: u64, mut out_len: u64) -> i32 =
         "blood_ui_desktop_clipboard_read_png"
 
-    @target(os = "macos", os = "linux", os = "windows")
+    @target(os = "macos")
     fn clipboard_write_png(png: [u8]) -> i32 = "blood_ui_desktop_clipboard_write_png"
 }
 

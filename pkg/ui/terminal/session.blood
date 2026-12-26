@@ -263,7 +263,6 @@ priv fn se_clone_palette(p: vt.Palette) -> vt.Palette {
 pub fn default_option_as_alt(platform: HostPlatform) -> vt.OptionAsAlt {
     match platform {
         .MacOs => vt.OptionAsAlt.None,
-        .Other => vt.OptionAsAlt.Both,
     }
 }
 

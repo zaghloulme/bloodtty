@@ -271,14 +271,7 @@ priv fn is_absolute_reveal_path(path: str) -> bool {
     if n == 0u64 {
         return false
     }
-    let b0: u8 = path.byte(0u64)
-    if b0 == '/' {
-        return true
-    }
-    n >= 3u64
-        && std.text.is_ascii_alpha(b0)
-        && path.byte(1u64) == ':'
-        && (path.byte(2u64) == '\\' || path.byte(2u64) == '/')
+    path.byte(0u64) == '/'
 }
 
 /// Validates a path for `reveal_file`: non-empty, at most `MAX_INPUT_BYTES`, no embedded NUL,

@@ -80,7 +80,6 @@ priv struct DmLoopState {
     cursor_kind: ui.PointerCursor = ui.PointerCursor.Default,
     a11y_tracker: DmA11yTracker = DmA11yTracker {},
     frame_interval_ns: u64 = dm_MIN_FRAME_NS,
-    software_renderer: bool = false,
     last_frame_work_ns: u64 = 0u64,
     last_present_ns: u64 = 0u64,
     has_presented: bool = false,
