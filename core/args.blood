@@ -26,6 +26,7 @@ priv enum DmHeadlessMode {
     Splits,
 }
 
+@derive(Eq, Show)
 pub struct DmArgs {
     mode: DmMode,
     theme: BtThemeKind,
@@ -36,30 +37,48 @@ pub struct DmArgs {
     cwd: Option<str> = .None,
     screenshot: Option<str>,
     headless_mode: DmHeadlessMode = .Terminal,
-    show_help: bool,
-    show_version: bool = false,
-    error: Option<str>,
-    cli_cmd: Option<BtCliCmd> = .None,
-    cli_plain: bool = false,
-    cli_ansi: bool = false,
-    cli_default: bool = false,
-    cli_theme: Option<str> = .None,
-    cli_path: bool = false,
-    cli_color: Option<bool> = .None,
-    cli_explain_option: Option<str> = .None,
-    cli_explain_keybind: Option<str> = .None,
-    cli_font_family: Option<str> = .None,
-    cli_font_style: Option<str> = .None,
-    cli_font_bold: bool = false,
-    cli_font_italic: bool = false,
-    cli_cp: Option<str> = .None,
-    cli_string: Option<str> = .None,
-    cli_face_style: Option<str> = .None,
-    cli_presentation: Option<str> = .None,
-    cli_docs: bool = false,
-    cli_no_pager: bool = false,
-    cli_tail: Vec<str>,
-    cli_overrides: Vec<(str, str)>,
+    overrides: Vec<(str, str)>,
+}
+
+@derive(Eq, Show)
+pub enum BtCliAction {
+    ListThemes { path: bool, color: Option<bool> },
+    ListKeybinds { default: bool, docs: bool, config_path: Option<str> },
+    ListActions { docs: bool },
+    ListColors { theme: Option<str>, ansi: bool },
+    ShowConfig { default: bool, docs: bool, config_path: Option<str> },
+    Version,
+    Help,
+    ValidateConfig { config_path: Option<str> },
+    ExplainConfig { option: Option<str>, keybind: Option<str>, config_path: Option<str> },
+    ListFonts { family: Option<str>, style: Option<str>, bold: bool, italic: bool },
+    ShowFace { cp: Option<str>, string: Option<str>, style: Option<str>, presentation: Option<str>, config_path: Option<str> },
+    EditConfig { config_path: Option<str> },
+    CrashReport,
+    Boo,
+    NewWindow,
+    NewTab,
+    ToggleQuickTerminal,
+    Ssh { args: Vec<str> },
+    SshCache { args: Vec<str> },
+}
+
+@derive(Eq, Show)
+pub struct BtCliInvocation {
+    tag: BtCliCmd,
+    action: BtCliAction,
+    theme: BtThemeKind,
+    theme_override: bool,
+    help: bool,
+    overrides: Vec<(str, str)>,
+}
+
+@derive(Eq, Show)
+pub enum Invocation {
+    Help,
+    Version,
+    Run(DmArgs),
+    Cli(BtCliInvocation),
 }
 
 pub fn dm_help_text() -> str {
@@ -120,6 +139,24 @@ priv fn dm_is_valid_env_var_name(name: str) -> bool {
     true
 }
 
+priv const DM_PRESCAN_VALUE_OPTIONS: [str; 22] = [
+    "--ws", "--auth-env", "--cmd", "--initial-command", "--command", "--cols", "--rows",
+    "--dir", "--working-directory", "--config", "--config-file", "--screenshot",
+    "--headless-mode", "--theme", "--color", "--option", "--keybind", "--family",
+    "--style", "--cp", "--string", "--presentation",
+]
+
+priv fn dm_prescan_takes_value(arg: str) -> bool {
+    let i: u64 = 0u64
+    while i < DM_PRESCAN_VALUE_OPTIONS.len() {
+        if DM_PRESCAN_VALUE_OPTIONS[i] == arg {
+            return true
+        }
+        i += 1u64
+    }
+    false
+}
+
 priv fn dm_prescan_cli_cmd(words: Vec<str>) -> Option<BtCliCmd> {
     let n: u64 = words.len()
     let i: u64 = 0u64
@@ -133,13 +170,7 @@ priv fn dm_prescan_cli_cmd(words: Vec<str>) -> Option<BtCliCmd> {
                 return .Some(cmd)
             }
             i += 1u64
-        } else if arg == "--ws" || arg == "--auth-env" || arg == "--cmd" || arg == "--initial-command"
-            || arg == "--command" || arg == "--cols" || arg == "--rows" || arg == "--dir"
-            || arg == "--working-directory" || arg == "--config" || arg == "--config-file"
-            || arg == "--screenshot" || arg == "--headless-mode" || arg == "--theme" || arg == "--color"
-            || arg == "--option" || arg == "--keybind" || arg == "--family" || arg == "--style"
-            || arg == "--cp" || arg == "--string" || arg == "--presentation"
-        {
+        } else if dm_prescan_takes_value(arg) {
             i += 2u64
         } else {
             i += 1u64
@@ -148,7 +179,7 @@ priv fn dm_prescan_cli_cmd(words: Vec<str>) -> Option<BtCliCmd> {
     .None
 }
 
-pub fn dm_parse_args(words: Vec<str>) -> DmArgs {
+pub fn dm_parse_invocation(words: Vec<str>) -> Result<Invocation, str> {
     let preset_cmd: Option<BtCliCmd> = dm_prescan_cli_cmd(words)
     let is_demo: bool = false
     let ws_url: Option<str> = .None
@@ -168,7 +199,6 @@ pub fn dm_parse_args(words: Vec<str>) -> DmArgs {
     let show_version: bool = false
     let error: Option<str> = .None
     let cli_cmd: Option<BtCliCmd> = .None
-    let cli_plain: bool = false
     let cli_ansi: bool = false
     let cli_default: bool = false
     let cli_theme: Option<str> = .None
@@ -185,7 +215,6 @@ pub fn dm_parse_args(words: Vec<str>) -> DmArgs {
     let cli_face_style: Option<str> = .None
     let cli_presentation: Option<str> = .None
     let cli_docs: bool = false
-    let cli_no_pager: bool = false
     let cli_tail: Vec<str> = Vec.new<str>()
     let cli_overrides: Vec<(str, str)> = Vec.new<(str, str)>()
 
@@ -393,7 +422,6 @@ pub fn dm_parse_args(words: Vec<str>) -> DmArgs {
             }
         } else if arg == "--plain" {
             if preset_cmd == .Some(BtCliCmd.ListThemes) || preset_cmd == .Some(BtCliCmd.ListColors) || preset_cmd == .Some(BtCliCmd.ListKeybinds) {
-                cli_plain = true
                 i += 1u64
             } else {
                 error = .Some("--plain requires +list-themes, +list-colors, or +list-keybinds")
@@ -413,7 +441,6 @@ pub fn dm_parse_args(words: Vec<str>) -> DmArgs {
             }
         } else if arg == "--no-pager" {
             if preset_cmd == .Some(BtCliCmd.ShowConfig) || preset_cmd == .Some(BtCliCmd.ExplainConfig) {
-                cli_no_pager = true
                 i += 1u64
             } else {
                 error = .Some("--no-pager requires +show-config or +explain-config")
@@ -625,11 +652,47 @@ pub fn dm_parse_args(words: Vec<str>) -> DmArgs {
     if (error is .None) && has_auth_env && !(mode is DmMode.Remote { .. }) {
         error = .Some("--auth-env requires --ws")
     }
-    if error is .Some(_) {
-        show_help = false
-        show_version = false
+    if error is .Some(msg) {
+        return .Err(msg)
     }
-    DmArgs {
+    if cli_cmd is .Some(cmd) {
+        let action: BtCliAction = match cmd {
+            .ListThemes => BtCliAction.ListThemes { path: cli_path, color: cli_color },
+            .ListKeybinds => BtCliAction.ListKeybinds { default: cli_default, docs: cli_docs, config_path: config_path.clone() },
+            .ListActions => BtCliAction.ListActions { docs: cli_docs },
+            .ListColors => BtCliAction.ListColors { theme: cli_theme.clone(), ansi: cli_ansi },
+            .ShowConfig => BtCliAction.ShowConfig { default: cli_default, docs: cli_docs, config_path: config_path.clone() },
+            .Version => BtCliAction.Version,
+            .Help => BtCliAction.Help,
+            .ValidateConfig => BtCliAction.ValidateConfig { config_path: config_path.clone() },
+            .ExplainConfig => BtCliAction.ExplainConfig { option: cli_explain_option.clone(), keybind: cli_explain_keybind.clone(), config_path: config_path.clone() },
+            .ListFonts => BtCliAction.ListFonts { family: cli_font_family.clone(), style: cli_font_style.clone(), bold: cli_font_bold, italic: cli_font_italic },
+            .ShowFace => BtCliAction.ShowFace { cp: cli_cp.clone(), string: cli_string.clone(), style: cli_face_style.clone(), presentation: cli_presentation.clone(), config_path: config_path.clone() },
+            .EditConfig => BtCliAction.EditConfig { config_path: config_path.clone() },
+            .CrashReport => BtCliAction.CrashReport,
+            .Boo => BtCliAction.Boo,
+            .NewWindow => BtCliAction.NewWindow,
+            .NewTab => BtCliAction.NewTab,
+            .ToggleQuickTerminal => BtCliAction.ToggleQuickTerminal,
+            .Ssh => BtCliAction.Ssh { args: move cli_tail },
+            .SshCache => BtCliAction.SshCache { args: move cli_tail },
+        }
+        return .Ok(Invocation.Cli(BtCliInvocation {
+            tag: cmd,
+            action,
+            theme,
+            theme_override,
+            help: show_help,
+            overrides: move cli_overrides,
+        }))
+    }
+    if show_help {
+        return .Ok(Invocation.Help)
+    }
+    if show_version {
+        return .Ok(Invocation.Version)
+    }
+    .Ok(Invocation.Run(DmArgs {
         mode,
         theme,
         theme_override,
@@ -639,31 +702,8 @@ pub fn dm_parse_args(words: Vec<str>) -> DmArgs {
         cwd,
         screenshot,
         headless_mode,
-        show_help,
-        show_version,
-        error,
-        cli_cmd,
-        cli_plain,
-        cli_ansi,
-        cli_default,
-        cli_theme,
-        cli_path,
-        cli_color,
-        cli_explain_option,
-        cli_explain_keybind,
-        cli_font_family,
-        cli_font_style,
-        cli_font_bold,
-        cli_font_italic,
-        cli_cp,
-        cli_string,
-        cli_face_style,
-        cli_presentation,
-        cli_docs,
-        cli_no_pager,
-        cli_tail,
-        cli_overrides,
-    }
+        overrides: move cli_overrides,
+    }))
 }
 
 pub fn dm_resolve_auth_header(auth_env: Option<str>) -> Result<Option<str>, str> needs { std.sys.Env } {
@@ -685,13 +725,8 @@ pub fn dm_resolve_auth_header(auth_env: Option<str>) -> Result<Option<str>, str>
     }
 }
 
-pub fn dm_allows_local_reveal(args: DmArgs) -> bool {
-    !(args.mode is DmMode.Remote { .. })
-}
-
 pub const dm_DEFAULT_TITLE: str = "Bloodtty"
 priv const dm_MAC_TITLEBAR_PT: f32 = 32.0
-priv const dm_MAC_TITLEBAR_FX: i32 = 512i32
 pub const dm_MAC_TRAFFIC_LIGHT_PAD_PT: f32 = 80.0
 pub const dm_TITLE_MAX_BYTES: u64 = 255u64
 priv const dm_TITLE_MIN_WIDTH_PT: f32 = 192.0
@@ -705,21 +740,6 @@ pub fn dm_top_inset_pt(is_headless: bool) -> f32 {
     }
 }
 
-pub fn dm_top_inset_fx(is_headless: bool) -> i32 {
-    if !is_headless {
-        dm_MAC_TITLEBAR_FX
-    } else {
-        0i32
-    }
-}
-
-pub fn dm_pane_height(win_h: f32, top_inset: f32) -> f32 {
-    if !std.f32.is_finite(win_h) || !std.f32.is_finite(top_inset) || win_h <= top_inset {
-        return 0.0
-    }
-    win_h - top_inset
-}
-
 pub fn dm_shift_y_fx(raw_y_fx: i32, inset_fx: i32) -> i32 {
     if inset_fx <= 0i32 {
         return raw_y_fx
@@ -730,10 +750,6 @@ pub fn dm_shift_y_fx(raw_y_fx: i32, inset_fx: i32) -> i32 {
     } else {
         raw_y_fx - inset_fx
     }
-}
-
-pub fn dm_pane_height_fx(raw_h_fx: i32, inset_fx: i32) -> i32 {
-    if raw_h_fx <= inset_fx { 0i32 } else { raw_h_fx - inset_fx }
 }
 
 priv fn dm_is_bidi_control(c: u32) -> bool {

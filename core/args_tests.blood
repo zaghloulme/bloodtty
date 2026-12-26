@@ -1,23 +1,66 @@
 namespace bloodtty
 
 test "argument parser handles help, version, demo, and errors" {
-    let ver = dm_parse_args(["--version"])
-    assert ver.show_version
-    assert ver.error is .None
-    assert !ver.show_help
+    match dm_parse_invocation(["--version"]) {
+        .Ok(.Version) => {},
+        _ => assert false,
+    }
+    match dm_parse_invocation(["--help"]) {
+        .Ok(.Help) => {},
+        _ => assert false,
+    }
+    match dm_parse_invocation(["--demo", "--cols", "120", "--rows", "40"]) {
+        .Ok(.Run(demo)) => {
+            assert demo.mode is DmMode.Demo
+            assert demo.cols == 120
+            assert demo.rows == 40
+        },
+        _ => assert false,
+    }
+    match dm_parse_invocation(["--not-a-real-flag"]) {
+        .Err(_) => {},
+        _ => assert false,
+    }
+}
 
-    let help = dm_parse_args(["--help"])
-    assert help.show_help
-    assert help.error is .None
-
-    let demo = dm_parse_args(["--demo", "--cols", "120", "--rows", "40"])
-    assert demo.error is .None
-    assert demo.mode is DmMode.Demo
-    assert demo.cols == 120
-    assert demo.rows == 40
-
-    let bad = dm_parse_args(["--not-a-real-flag"])
-    assert bad.error is .Some(_)
+test "cli commands parse into typed invocations and prescan skips option values" {
+    match dm_parse_invocation(["+list-themes", "--color", "dark", "--path"]) {
+        .Ok(.Cli(inv)) => {
+            match inv.action {
+                .ListThemes { path, color } => {
+                    assert path
+                    match color {
+                        .Some(dark) => assert dark,
+                        .None => assert false,
+                    }
+                },
+                _ => assert false,
+            }
+        },
+        _ => assert false,
+    }
+    match dm_parse_invocation(["--cmd", "+list-themes"]) {
+        .Ok(.Run(run)) => {
+            match run.mode {
+                .Local { command } => assert command == "+list-themes",
+                _ => assert false,
+            }
+        },
+        _ => assert false,
+    }
+    match dm_parse_invocation(["+ssh", "--mux", "-p", "22", "host"]) {
+        .Ok(.Cli(inv)) => {
+            match inv.action {
+                .Ssh { args } => {
+                    assert args.len() == 4
+                    assert args[0] == "--mux"
+                    assert args[3] == "host"
+                },
+                _ => assert false,
+            }
+        },
+        _ => assert false,
+    }
 }
 
 test "argument helpers parse numbers and sanitize text" {

@@ -83,23 +83,28 @@ priv fn bt_fmt_cli_themes_disk(only_dark: Option<bool>, show_path: bool) -> str 
 
 priv const BT_LIST_FONTS_JS: str = "ObjC.import('AppKit'); function run(argv) { var family = '', style = '', wantBold = false, wantItalic = false; for (var i = 0; i < argv.length; i++) { var a = argv[i]; if (a === '--bold') wantBold = true; else if (a === '--italic') wantItalic = true; else if (a.indexOf('--family=') === 0) family = a.slice(9); else if (a.indexOf('--style=') === 0) style = a.slice(8).toLowerCase(); } var fm = $.NSFontManager.sharedFontManager; var families = family.length ? [family] : ObjC.deepUnwrap(fm.availableFontFamilies); var out = []; for (var fi = 0; fi < families.length; fi++) { var fam = families[fi]; var members = ObjC.deepUnwrap(fm.availableMembersOfFontFamily(fam)) || []; var rows = []; var mono = false; for (var mi = 0; mi < members.length; mi++) { var font = $.NSFont.fontWithNameSize(members[mi][0], 12); if (!font) continue; if (mi === 0 && (font.fontDescriptor.symbolicTraits & 1024) !== 0) mono = true; var face = members[mi][1]; var lf = face.toLowerCase(); var full = ObjC.unwrap(font.displayName); var isBold = (members[mi][3] & 2) !== 0 || lf.indexOf('bold') >= 0 || lf.indexOf('heavy') >= 0 || lf.indexOf('black') >= 0; var isItalic = (members[mi][3] & 1) !== 0 || lf.indexOf('italic') >= 0 || lf.indexOf('oblique') >= 0; if (style.length && lf !== style) continue; if (wantBold && !isBold) continue; if (wantItalic && !isItalic) continue; var isReg = lf === 'regular' || lf === 'book' || lf === 'plain'; var rank = isReg ? 0 : (isBold && isItalic ? 3 : isBold ? 1 : isItalic ? 2 : 4); rows.push({ display: full, rank: rank }); } if (!family.length && !mono) continue; if (!rows.length) continue; if (family.length) rows.sort(function(a, b) { return a.rank - b.rank || (a.display < b.display ? -1 : a.display > b.display ? 1 : 0); }); else rows.sort(function(a, b) { return a.display < b.display ? -1 : a.display > b.display ? 1 : 0; }); out.push(fam); for (var ri = 0; ri < rows.length; ri++) out.push('  ' + rows[ri].display); out.push(''); } return out.join('\\n'); }"
 
-priv fn bt_fmt_cli_fonts(parsed: DmArgs) -> Result<str, str> needs { std.sys.Process } {
+priv fn bt_fmt_cli_fonts(
+    family: Option<str>,
+    style: Option<str>,
+    bold: bool,
+    italic: bool,
+) -> Result<str, str> needs { std.sys.Process } {
     let args: Vec<str> = Vec.with_capacity<str>(12u64)
     args.push("-l")
     args.push("JavaScript")
     args.push("-e")
     args.push(BT_LIST_FONTS_JS.clone())
     args.push("--")
-    if parsed.cli_font_bold {
+    if bold {
         args.push("--bold")
     }
-    if parsed.cli_font_italic {
+    if italic {
         args.push("--italic")
     }
-    if parsed.cli_font_family is .Some(fam) {
+    if family is .Some(fam) {
         args.push(std.text.concat("--family=", fam))
     }
-    if parsed.cli_font_style is .Some(st) {
+    if style is .Some(st) {
         args.push(std.text.concat("--style=", st))
     }
     let cmd: std.sys.Command = std.sys.Command {
@@ -217,19 +222,24 @@ priv fn bt_face_for_cp(cp: u32, family: str, presentation: Option<str>) -> str {
     }
 }
 
-priv fn bt_fmt_cli_show_face(parsed: DmArgs, cfg: BtConfig) -> Result<str, str> {
+priv fn bt_fmt_cli_show_face(
+    cp_raw: Option<str>,
+    string_raw: Option<str>,
+    presentation: Option<str>,
+    cfg: BtConfig,
+) -> Result<str, str> {
     let family: str = bt_face_family(cfg)
     let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(128u64)
-    if parsed.cli_cp is .Some(raw_cp) {
+    if cp_raw is .Some(raw_cp) {
         match bt_parse_cp(raw_cp) {
             .Some(cp) => {
-                let face: str = bt_face_for_cp(cp, family, parsed.cli_presentation)
+                let face: str = bt_face_for_cp(cp, family, presentation)
                 bt_fmt_face_line(mut out, cp, face)
                 .Ok(out.into_str_lossy())
             },
             .None => .Err(std.text.concat("invalid codepoint: ", std.text.concat(raw_cp, "\n"))),
         }
-    } else if parsed.cli_string is .Some(text) {
+    } else if string_raw is .Some(text) {
         let i: u64 = 0u64
         let s: str = text.clone()
         while i < s.len() {
@@ -237,7 +247,7 @@ priv fn bt_fmt_cli_show_face(parsed: DmArgs, cfg: BtConfig) -> Result<str, str> 
             if d.len == 0u64 {
                 break
             }
-            let emoji: bool = match parsed.cli_presentation {
+            let emoji: bool = match presentation {
                 .Some(p) => p.eq_ignore_ascii_case("emoji"),
                 .None => bt_cp_is_emoji(d.c),
             }
@@ -254,8 +264,8 @@ priv fn bt_fmt_cli_show_face(parsed: DmArgs, cfg: BtConfig) -> Result<str, str> 
     }
 }
 
-priv fn bt_cli_edit_config(parsed: DmArgs) -> Result<(), str> needs { std.sys.Env, std.sys.Process } {
-    let cfg_path: str = match parsed.config_path {
+priv fn bt_cli_edit_config(config_path: Option<str>) -> Result<(), str> needs { std.sys.Env, std.sys.Process } {
+    let cfg_path: str = match config_path {
         .Some(p) => p.clone(),
         .None => match cio_default_config_path() {
             .Some(p) => p,
@@ -361,13 +371,16 @@ priv fn bt_explain_ghostty_option(name: str) -> Option<str> needs { std.sys.Env,
     .None
 }
 
-priv fn bt_explain_config(parsed: DmArgs) -> (str, str, u8) needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
-    if parsed.cli_explain_option is .Some(opt) {
+priv fn bt_explain_config(
+    explain_option: Option<str>,
+    explain_keybind: Option<str>,
+) -> (str, str, u8) needs { std.sys.Env, std.sys.Fs, std.sys.Process } {
+    if explain_option is .Some(opt) {
         match bt_explain_option_text(opt.trim()) {
             .Some(doc) => (std.text.concat(doc, "\n"), "", 0u8),
             .None => (std.text.concat("Unknown: '", std.text.concat(opt.trim(), "'.\n")), "", 1u8),
         }
-    } else if parsed.cli_explain_keybind is .Some(act) {
+    } else if explain_keybind is .Some(act) {
         let colon: u64 = std.text.find_byte_in(act, 0u64, act.len(), ':')
         let base: str = std.text.ascii_lower_str(if colon < act.len() { act[0u64..colon].trim() } else { act.trim() })
         let doc: Option<str> = match bt_ghostty_docs_load() {
@@ -615,34 +628,27 @@ priv fn bt_fmt_cli_show_config(cfg: BtConfig, include_defaults: bool, defaults: 
     cfg_render_toml_filtered(cfg, include_defaults, defaults)
 }
 
-pub fn bt_cli_load_cfg(parsed: DmArgs) -> BtConfig needs { std.sys.Env, std.sys.Fs } {
+pub fn bt_cli_load_cfg(config_path: Option<str>, overrides: [(str, str)]) -> BtConfig needs { std.sys.Env, std.sys.Fs } {
     let (cfg, _, _) = cio_load_effective(
-        parsed.config_path,
+        config_path,
         BtConfigLoadMode.Disk { skip_default_files: false },
-        parsed.cli_overrides.view_of(),
+        overrides,
     )
     cfg
 }
 
-pub fn bt_run_cli_cmd(parsed: DmArgs) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock } {
-    let .Some(cmd) = parsed.cli_cmd else { return 0u8 }
-    match cmd {
-        .Ssh => return bt_run_ssh(parsed),
-        .SshCache => return bt_run_ssh_cache(parsed),
-        .CrashReport => return 0u8,
-        .Boo => return 0u8,
-        .NewWindow | .NewTab | .ToggleQuickTerminal => {
-            dm_write_stderr("bloodtty: this action is not supported on this platform\n")
-            return 1u8
-        },
-        _ => {},
+pub fn bt_run_cli_cmd(inv: BtCliInvocation) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Process, std.sys.Clock } {
+    let BtCliInvocation { tag, action, theme, theme_override, help, overrides } = inv
+    let bypass_help: bool = match tag {
+        .Ssh | .SshCache | .CrashReport | .Boo | .NewWindow | .NewTab | .ToggleQuickTerminal => true,
+        _ => false,
     }
-    if parsed.show_help {
-        return if dm_write_stdout(bt_cli_action_help(cmd)) { 0u8 } else { 1u8 }
+    if help && !bypass_help {
+        return if dm_write_stdout(bt_cli_action_help(tag)) { 0u8 } else { 1u8 }
     }
-    if parsed.cli_overrides.len() > 0u64 {
+    if overrides.len() > 0u64 {
         let probe: BtConfig = cfg_default()
-        let probe_warnings: Vec<str> = cfg_apply_cli_overrides(mut probe, parsed.cli_overrides.view_of())
+        let probe_warnings: Vec<str> = cfg_apply_cli_overrides(mut probe, overrides.view_of())
         for pw in probe_warnings {
             if pw.starts_with("unknown config key") {
                 dm_write_stderr(std.text.concat("bloodtty: ", std.text.concat(pw, "\n")))
@@ -650,55 +656,55 @@ pub fn bt_run_cli_cmd(parsed: DmArgs) -> u8 needs { std.sys.Env, std.sys.Fs, std
             }
         }
     }
-    let out: str = match cmd {
-        .ListThemes => {
-            let only_dark: Option<bool> = match parsed.cli_color {
+    let out: str = match action {
+        .ListThemes { path, color } => {
+            let only_dark: Option<bool> = match color {
                 .Some(d) => .Some(d),
-                .None => if parsed.theme_override {
-                    .Some(parsed.theme is BtThemeKind.Dark)
+                .None => if theme_override {
+                    .Some(theme is BtThemeKind.Dark)
                 } else {
                     .None
                 },
             }
-            bt_fmt_cli_themes_disk(only_dark, parsed.cli_path)
+            bt_fmt_cli_themes_disk(only_dark, path)
         },
-        .ListKeybinds => {
+        .ListKeybinds { default, docs, config_path } => {
             let platform: BtPlatform = BtPlatform.current()
-            let km: BtKeymap = if parsed.cli_default {
+            let km: BtKeymap = if default {
                 km_default(platform)
             } else {
-                let cfg: BtConfig = bt_cli_load_cfg(parsed)
+                let cfg: BtConfig = bt_cli_load_cfg(config_path, overrides.view_of())
                 km_build(platform, cfg.keys.view_of())
             }
-            km_format_keybinds(km, parsed.cli_docs)
+            km_format_keybinds(km, docs)
         },
-        .ListActions => bt_fmt_cli_actions_mode(parsed.cli_docs),
-        .ListColors => match parsed.cli_theme {
-            .None => bt_fmt_cli_named_colors(parsed.cli_ansi),
+        .ListActions { docs } => bt_fmt_cli_actions_mode(docs),
+        .ListColors { theme: cli_theme, ansi } => match cli_theme {
+            .None => bt_fmt_cli_named_colors(ansi),
             .Some(want) => match bt_theme_lookup_disk(want) {
-                .Some(theme) => bt_fmt_cli_colors(theme, want, parsed.cli_ansi),
+                .Some(theme_spec) => bt_fmt_cli_colors(theme_spec, want, ansi),
                 .None => {
                     dm_write_stderr(std.text.concat("bloodtty: unknown theme: ", std.text.concat(want, "\n")))
                     return 2u8
                 },
             },
         },
-        .ShowConfig => {
-            let cfg: BtConfig = bt_cli_load_cfg(parsed)
-            bt_fmt_cli_show_config(cfg, parsed.cli_default, cfg_default())
+        .ShowConfig { default, config_path, .. } => {
+            let cfg: BtConfig = bt_cli_load_cfg(config_path, overrides.view_of())
+            bt_fmt_cli_show_config(cfg, default, cfg_default())
         },
         .Version => bt_fmt_cli_version(),
         .Help => dm_help_text(),
-        .ListFonts => match bt_fmt_cli_fonts(parsed) {
+        .ListFonts { family, style, bold, italic } => match bt_fmt_cli_fonts(family, style, bold, italic) {
             .Ok(text) => text,
             .Err(msg) => {
                 dm_write_stderr(std.text.concat("bloodtty: ", msg))
                 return 1u8
             },
         },
-        .ShowFace => {
-            let cfg: BtConfig = bt_cli_load_cfg(parsed)
-            match bt_fmt_cli_show_face(parsed, cfg) {
+        .ShowFace { cp, string, presentation, config_path, .. } => {
+            let cfg: BtConfig = bt_cli_load_cfg(config_path, overrides.view_of())
+            match bt_fmt_cli_show_face(cp, string, presentation, cfg) {
                 .Ok(text) => text,
                 .Err(msg) => {
                     let _ = dm_write_stdout(msg)
@@ -706,16 +712,22 @@ pub fn bt_run_cli_cmd(parsed: DmArgs) -> u8 needs { std.sys.Env, std.sys.Fs, std
                 },
             }
         },
-        .EditConfig => match bt_cli_edit_config(parsed) {
+        .EditConfig { config_path } => match bt_cli_edit_config(config_path) {
             .Ok(()) => return 0u8,
             .Err(msg) => {
                 dm_write_stderr(msg)
                 return 1u8
             },
         },
-        .CrashReport | .Boo | .NewWindow | .NewTab | .ToggleQuickTerminal | .Ssh | .SshCache => "",
-        .ExplainConfig => {
-            let (text, err_text, code) = bt_explain_config(parsed)
+        .Ssh { args } => return bt_run_ssh(args.view_of()),
+        .SshCache { args } => return bt_run_ssh_cache(args.view_of()),
+        .CrashReport | .Boo => return 0u8,
+        .NewWindow | .NewTab | .ToggleQuickTerminal => {
+            dm_write_stderr("bloodtty: this action is not supported on this platform\n")
+            return 1u8
+        },
+        .ExplainConfig { option, keybind, .. } => {
+            let (text, err_text, code) = bt_explain_config(option, keybind)
             if err_text.len() > 0u64 {
                 dm_write_stderr(err_text)
             }
@@ -728,8 +740,8 @@ pub fn bt_run_cli_cmd(parsed: DmArgs) -> u8 needs { std.sys.Env, std.sys.Fs, std
                 return code
             }
         },
-        .ValidateConfig => {
-            let cfg_path: str = match parsed.config_path {
+        .ValidateConfig { config_path } => {
+            let cfg_path: str = match config_path {
                 .Some(p) => p.clone(),
                 .None => match cio_default_config_path() {
                     .Some(p) => p,
@@ -743,26 +755,26 @@ pub fn bt_run_cli_cmd(parsed: DmArgs) -> u8 needs { std.sys.Env, std.sys.Fs, std
             let BtConfigStore { status, warnings, .. } = move loaded_store
             match status {
                 .Error(msg) => {
-                    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(cfg_path.len() + msg.len() + 3u64)
-                    out.push_str(cfg_path)
-                    out.push_str(": ")
-                    out.push_str(msg)
-                    out.push_byte('\n')
-                    let _ = dm_write_stdout(out.into_str_lossy())
+                    let out_err: std.bytes.Bytes = std.bytes.Bytes.with_capacity(cfg_path.len() + msg.len() + 3u64)
+                    out_err.push_str(cfg_path)
+                    out_err.push_str(": ")
+                    out_err.push_str(msg)
+                    out_err.push_byte('\n')
+                    let _ = dm_write_stdout(out_err.into_str_lossy())
                     return 1u8
                 },
                 .Default | .Loaded => {
-                    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(warnings.len() * (cfg_path.len() + 24u64) + 16u64)
+                    let out_warn: std.bytes.Bytes = std.bytes.Bytes.with_capacity(warnings.len() * (cfg_path.len() + 24u64) + 16u64)
                     let wi: u64 = 0u64
                     while wi < warnings.len() {
-                        out.push_str(cfg_path)
-                        out.push_str(": ")
-                        out.push_str(warnings[wi])
-                        out.push_byte('\n')
+                        out_warn.push_str(cfg_path)
+                        out_warn.push_str(": ")
+                        out_warn.push_str(warnings[wi])
+                        out_warn.push_byte('\n')
                         wi += 1u64
                     }
                     if warnings.len() > 0u64 {
-                        let _ = dm_write_stdout(out.into_str_lossy())
+                        let _ = dm_write_stdout(out_warn.into_str_lossy())
                     }
                     return 0u8
                 },

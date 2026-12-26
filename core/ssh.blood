@@ -281,7 +281,7 @@ priv fn bt_ssh_cache_print(entries: Vec<BtSshCacheEntry>) -> str needs { std.sys
     out.into_str_lossy()
 }
 
-priv fn bt_run_ssh_cache(parsed: DmArgs) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Clock } {
+priv fn bt_run_ssh_cache(args: [str]) -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Stdio, std.sys.Clock } {
     let .Some(path) = bt_ssh_cache_path() else {
         dm_write_stderr("bloodtty: no cache directory available\n")
         return 1u8
@@ -290,8 +290,8 @@ priv fn bt_run_ssh_cache(parsed: DmArgs) -> u8 needs { std.sys.Env, std.sys.Fs, 
     let target: Option<str> = .None
     let positional: Option<str> = .None
     let i: u64 = 0u64
-    while i < parsed.cli_tail.len() {
-        let arg: str = parsed.cli_tail[i]
+    while i < args.len() {
+        let arg: str = args[i]
         if arg == "--help" {
             return if dm_write_stdout(bt_cli_action_help(BtCliCmd.SshCache)) { 0u8 } else { 1u8 }
         } else if arg == "--clear" {
@@ -316,9 +316,9 @@ priv fn bt_run_ssh_cache(parsed: DmArgs) -> u8 needs { std.sys.Env, std.sys.Fs, 
             if eq < arg.len() {
                 action = want
                 target = .Some(arg[(eq + 1u64)..arg.len()].clone())
-            } else if i + 1u64 < parsed.cli_tail.len() {
+            } else if i + 1u64 < args.len() {
                 action = want
-                target = .Some(parsed.cli_tail[i + 1u64].clone())
+                target = .Some(args[i + 1u64].clone())
                 i += 1u64
             } else {
                 dm_write_stderr(std.text.concat("bloodtty: missing value for ", std.text.concat(arg, "\n")))
@@ -1091,7 +1091,7 @@ priv fn bt_ssh_args_skip_preflight(args: [str], dest_idx: u64) -> bool {
     bt_ssh_prefix_has_flag(args, dest_idx, "GONWMSQVf")
 }
 
-priv fn bt_run_ssh(parsed: DmArgs) -> u8 needs { std.sys.Process, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock } {
+priv fn bt_run_ssh(args: [str]) -> u8 needs { std.sys.Process, std.sys.Stdio, std.sys.Env, std.sys.Fs, std.sys.Clock } {
     let forward_env: bool = true
     let terminfo: bool = true
     let cache: bool = true
@@ -1106,8 +1106,8 @@ priv fn bt_run_ssh(parsed: DmArgs) -> u8 needs { std.sys.Process, std.sys.Stdio,
     let pass: Vec<str> = Vec.new<str>()
     let stop: bool = false
     let i: u64 = 0u64
-    while i < parsed.cli_tail.len() {
-        let arg: str = parsed.cli_tail[i]
+    while i < args.len() {
+        let arg: str = args[i]
         if stop || arg.len() == 0u64 || arg.byte(0u64) != '-' {
             pass.push(arg.clone())
             stop = true
@@ -1148,11 +1148,11 @@ priv fn bt_run_ssh(parsed: DmArgs) -> u8 needs { std.sys.Process, std.sys.Stdio,
             }
             cache = v
         } else if arg == "--ssh" {
-            if i + 1u64 >= parsed.cli_tail.len() || parsed.cli_tail[i + 1u64].len() == 0u64 || parsed.cli_tail[i + 1u64].byte(0u64) == '-' {
+            if i + 1u64 >= args.len() || args[i + 1u64].len() == 0u64 || args[i + 1u64].byte(0u64) == '-' {
                 dm_write_stderr("bloodtty: missing value for --ssh\n")
                 return 2u8
             }
-            ssh_path = parsed.cli_tail[i + 1u64].clone()
+            ssh_path = args[i + 1u64].clone()
             i += 1u64
         } else if arg.starts_with("--ssh=") {
             let raw: str = arg[6u64..arg.len()]

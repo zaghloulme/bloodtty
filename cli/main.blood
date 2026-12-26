@@ -43,20 +43,15 @@ pub fn main() -> u8 {
     } {
         std.sys.Process.ignore_sigpipe()
         let words: Vec<str> = std.os.args()
-        let parsed: bloodtty.DmArgs = bloodtty.dm_parse_args(words)
-        if parsed.error is .Some(msg) {
-            bloodtty.dm_write_stderr(std.text.concat("bloodtty: ", std.text.concat(msg, "\n")))
-            return 2u8
+        match bloodtty.dm_parse_invocation(words) {
+            .Err(msg) => {
+                bloodtty.dm_write_stderr(std.text.concat("bloodtty: ", std.text.concat(msg, "\n")))
+                2u8
+            },
+            .Ok(bloodtty.Invocation.Help) => if bloodtty.dm_write_stdout(bloodtty.dm_help_text()) { 0u8 } else { 1u8 },
+            .Ok(bloodtty.Invocation.Version) => if bloodtty.dm_write_stdout(std.text.concat(bloodtty.VERSION, "\n")) { 0u8 } else { 1u8 },
+            .Ok(bloodtty.Invocation.Cli(inv)) => bloodtty.bt_run_cli_cmd(inv),
+            .Ok(bloodtty.Invocation.Run(_)) => cli_exec_gui(words),
         }
-        if parsed.cli_cmd is .Some(_) {
-            return bloodtty.bt_run_cli_cmd(parsed)
-        }
-        if parsed.show_help {
-            return if bloodtty.dm_write_stdout(bloodtty.dm_help_text()) { 0u8 } else { 1u8 }
-        }
-        if parsed.show_version {
-            return if bloodtty.dm_write_stdout(std.text.concat(bloodtty.VERSION, "\n")) { 0u8 } else { 1u8 }
-        }
-        cli_exec_gui(words)
     }
 }

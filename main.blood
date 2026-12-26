@@ -6425,10 +6425,10 @@ priv fn bt_run_app(parsed: DmArgs) -> u8
     let deterministic_shot: bool = is_demo && is_headless && (parsed.config_path is .None)
     let skip_default_files: bool = false
     let soi: u64 = 0u64
-    while soi < parsed.cli_overrides.len() {
-        let ok: str = std.text.ascii_lower_str(parsed.cli_overrides[soi].0)
+    while soi < parsed.overrides.len() {
+        let ok: str = std.text.ascii_lower_str(parsed.overrides[soi].0)
         if ok == "config-default-files" || ok == "config_default_files" {
-            let ov: str = std.text.ascii_lower_str(parsed.cli_overrides[soi].1.trim())
+            let ov: str = std.text.ascii_lower_str(parsed.overrides[soi].1.trim())
             if ov == "false" || ov == "0" || ov == "no" {
                 skip_default_files = true
             }
@@ -6443,7 +6443,7 @@ priv fn bt_run_app(parsed: DmArgs) -> u8
     let (cfg, cfg_store, override_warnings) = cio_load_effective(
         parsed.config_path,
         load_mode,
-        parsed.cli_overrides.view_of(),
+        parsed.overrides.view_of(),
     )
     for ow in override_warnings {
         if ow.starts_with("unknown config key") {
@@ -6679,7 +6679,16 @@ pub fn main() -> u8 {
                 provide { log.Stderr(log.Stderr.Config { format: .Text, min_level: .Warn }) } {
                     std.sys.Process.ignore_sigpipe()
                     let words: Vec<str> = std.os.args()
-                    dm_run(dm_parse_args(words))
+                    match dm_parse_invocation(words) {
+                        .Err(msg) => {
+                            let _ = dm_write_stderr(std.text.concat("bloodtty: ", std.text.concat(msg, "\n")))
+                            2u8
+                        },
+                        .Ok(Invocation.Help) => if dm_write_stdout(dm_help_text()) { 0u8 } else { 1u8 },
+                        .Ok(Invocation.Version) => if dm_write_stdout(std.text.concat(VERSION, "\n")) { 0u8 } else { 1u8 },
+                        .Ok(Invocation.Cli(inv)) => bt_run_cli_cmd(inv),
+                        .Ok(Invocation.Run(args)) => dm_run(args),
+                    }
                 }
             }
         }
