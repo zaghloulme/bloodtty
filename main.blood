@@ -2968,7 +2968,9 @@ priv fn bt_open_window_ex(
             bt_on_msg,
         )
     }
-    bt_apply_glass(mut win, app.cfg, is_dark, theme)
+    if !app.is_headless {
+        bt_apply_glass(mut win, app.cfg, is_dark, theme)
+    }
     if !app.is_headless && !is_quick && app.cfg.fullscreen {
         let _ = ui.WindowHost.toggle_fullscreen(win.sh.host_handle())
     }
@@ -3036,7 +3038,9 @@ priv fn bt_open_window_ex(
         app.focused_win_id = win_id
     }
     bt_sync_mux_hosts(app, mux, 0u64)
-    bt_sync_window_layout(mut app, win_id, mux, now_ns, app.is_headless)
+    if !app.is_headless {
+        bt_sync_window_layout(mut app, win_id, mux, now_ns, false)
+    }
     .Some(win_id)
 }
 
@@ -6435,7 +6439,7 @@ priv fn bt_run_app(parsed: DmArgs) -> u8
         }
         soi += 1u64
     }
-    let load_mode: BtConfigLoadMode = if deterministic_shot {
+    let load_mode: BtConfigLoadMode = if deterministic_shot || (is_headless && !is_demo) {
         BtConfigLoadMode.DefaultOnly
     } else {
         BtConfigLoadMode.Disk { skip_default_files }
@@ -6456,7 +6460,11 @@ priv fn bt_run_app(parsed: DmArgs) -> u8
     } else {
         .None
     }
-    let keymap: BtKeymap = km_build(platform, cfg.keys.view_of())
+    let keymap: BtKeymap = if is_headless && !is_demo {
+        km_empty()
+    } else {
+        km_build(platform, cfg.keys.view_of())
+    }
     let cfg_cmd: str = match cfg_ghostty_get(cfg, "initial-command") {
         .Some(v) => if v.trim().len() > 0u64 { v.clone() } else {
             match cfg_ghostty_get(cfg, "command") {

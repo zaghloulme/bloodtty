@@ -448,6 +448,10 @@ priv fn km_default(platform: BtPlatform) -> BtKeymap {
     BtKeymap { bindings }
 }
 
+pub fn km_empty() -> BtKeymap {
+    BtKeymap { bindings: Vec.new<BtBinding>() }
+}
+
 pub fn km_build(platform: BtPlatform, overrides: [BtKeybind]) -> BtKeymap {
     let km: BtKeymap = km_default(platform)
     let i: u64 = 0u64
