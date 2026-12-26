@@ -195,7 +195,7 @@ priv fn bt_exec_action(
             }
             if bt_open_window(mut app, mux, false, app.default_cols, app.default_rows, cwd, "", true, 256u64, now_ns) is .Some(new_id) {
                 if bt_find_win_idx(app.wins.view_of(), new_id) is .Some(nwi) {
-                    let _ = bt_step_present_window(mut app.wins[nwi], now_ns, false, true, false)
+                    let _ = bt_step_present_window(mut app.wins[nwi], app.theme_catalog.view_of(), now_ns, false, true, false)
                 }
             } else {
                 bt_set_toast(mut app, win_id, "Failed to open window", now_ns)
@@ -203,15 +203,17 @@ priv fn bt_exec_action(
         }
         .ToggleQuickTerminal => bt_toggle_quick_terminal(mut app, mux, now_ns),
         .OpenSettings => {
+            bt_theme_catalog_ensure(mut app)
             if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
                 bt_clear_pending_clipboard_if_overlay(mut app, wi)
-                bt_open_settings(mut app.wins[wi], app.keymap)
+                bt_open_settings(mut app.wins[wi], app.keymap, app.theme_catalog.view_of())
             }
         }
         .OpenPalette => {
+            bt_theme_catalog_ensure(mut app)
             if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
                 bt_clear_pending_clipboard_if_overlay(mut app, wi)
-                bt_open_palette(mut app.wins[wi], app.keymap)
+                bt_open_palette(mut app.wins[wi], app.keymap, app.theme_catalog.view_of())
             }
         }
         .OpenFind => {

@@ -51,7 +51,7 @@ priv fn bt_handle_msg(
         }
         .PickTheme(idx) => {
             if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                if bt_theme_pick_name(app.wins[wi].model, idx) is .Some(name) {
+                if bt_theme_pick_name(app.theme_catalog.view_of(), idx) is .Some(name) {
                     app.theme_override = .None
                     app.cfg.theme = name.clone()
                     bt_persist_field(mut app, win_id, "theme", name, true, now_ns)

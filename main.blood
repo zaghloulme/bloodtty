@@ -596,6 +596,8 @@ priv struct BtApp {
     trace: BtTrace,
     trace_on: bool = false,
     remote: Option<BtRemoteConfig> = .None,
+    theme_catalog: Vec<BtThemeChoice> = [],
+    theme_catalog_loaded: bool = false,
 }
 
 priv fn dm_record_initial_cmd_exit(tracked_mux_id: u64, mux_id: u64, status: pty.ExitStatus, mut recorded: Option<u8>) {
@@ -1429,7 +1431,7 @@ priv fn bt_restore_session(
         if bt_open_window_ex(mut app, mux, false, cols, rows, "", "", true, 256u64, now_ns, .Some(saved)) is .Some(id) {
             ids.push(id)
             if bt_find_win_idx(app.wins.view_of(), id) is .Some(wi) {
-                let _ = bt_step_present_window(mut app.wins[wi], now_ns, false, true, false)
+                let _ = bt_step_present_window(mut app.wins[wi], app.theme_catalog.view_of(), now_ns, false, true, false)
             }
         }
         i += 1u64
@@ -2120,7 +2122,8 @@ priv fn bt_refresh_palette_entries_win(
     mut win: BtWin,
     platform: BtPlatform,
     km: BtKeymap,
-) needs { std.sys.Env, std.sys.Fs } {
+    catalog: [BtThemeChoice],
+) {
     if win.model.overlay is BtOverlay.Settings { .. } {
         win.model.palette_entries = km_palette_entries_for(platform, km)
         win.model.palette_filtered.clear()
@@ -2133,8 +2136,7 @@ priv fn bt_refresh_palette_entries_win(
     match query {
         .Some(q) => {
             win.model.palette_entries = km_palette_entries_for(platform, km)
-            bt_theme_catalog_ensure(mut win.model)
-            bt_palette_append_themes(mut win.model.palette_entries, win.model.theme_catalog.view_of())
+            bt_palette_append_themes(mut win.model.palette_entries, catalog)
             win.model.palette_filtered = km_filter_palette(win.model.palette_entries.view_of(), q)
         }
         .None => {
@@ -2144,10 +2146,10 @@ priv fn bt_refresh_palette_entries_win(
     }
 }
 
-priv fn bt_refresh_palette_entries_all(mut app: BtApp) needs { std.sys.Env, std.sys.Fs } {
+priv fn bt_refresh_palette_entries_all(mut app: BtApp) {
     let i: u64 = 0u64
     while i < app.wins.len() {
-        bt_refresh_palette_entries_win(mut app.wins[i], app.platform, app.keymap)
+        bt_refresh_palette_entries_win(mut app.wins[i], app.platform, app.keymap, app.theme_catalog.view_of())
         i += 1u64
     }
 }
@@ -2958,10 +2960,11 @@ priv fn bt_open_window_ex(
                 let _ = win.sh.set_panel_origin(g.0, g.1)
             }
         }
+        let init_catalog: [BtThemeChoice] = app.theme_catalog.view_of()
         win.scene.input_with(
             mut win.model,
             ui.Input.Resize { width: win.model.win_w, height: win.model.win_h },
-            bt_draw_window,
+            |m: BtWinModel, mut v: ui.View<BtMsg>| -> () { bt_draw_window(m, init_catalog, mut v) },
             bt_on_msg,
         )
     }
@@ -3373,7 +3376,7 @@ priv fn bt_request_quit(
             bt_show_quick_terminal(mut app, owner_id, mux, now_ns)
         } else {
             app.wins[wi].pending_show = false
-            let _ = bt_step_present_window(mut app.wins[wi], now_ns, false, true, false)
+            let _ = bt_step_present_window(mut app.wins[wi], app.theme_catalog.view_of(), now_ns, false, true, false)
             app.wins[wi].sh.set_visible(true)
             app.wins[wi].visible = true
             app.focused_win_id = owner_id
@@ -3439,7 +3442,7 @@ priv fn bt_quick_size_token(tok: str, total: f32) -> Option<f32> {
     }
 }
 
-priv fn bt_position_quick_window(mut win: BtWin) needs { ui.WindowHost } {
+priv fn bt_position_quick_window(mut win: BtWin, catalog: [BtThemeChoice]) needs { ui.WindowHost } {
     let screen_mode: str = std.text.ascii_lower_str(win.model.cfg.quick_terminal_screen.trim())
     let disp_opt: Option<ui.DisplayMetrics> = if screen_mode == "mouse" {
         match win.sh.display_at_pointer() {
@@ -3556,7 +3559,7 @@ priv fn bt_position_quick_window(mut win: BtWin) needs { ui.WindowHost } {
     win.scene.input_with(
         mut win.model,
         ui.Input.Resize { width: win.model.win_w, height: win.model.win_h },
-        bt_draw_window,
+        |m: BtWinModel, mut v: ui.View<BtMsg>| -> () { bt_draw_window(m, catalog, mut v) },
         bt_on_msg,
     )
     win.model.dirty = true
@@ -3570,11 +3573,12 @@ priv fn bt_show_quick_terminal(
 ) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.Log, std.sys.Clock } {
     let .Some(wi) = bt_find_win_idx(app.wins.view_of(), quick_id) else { return }
     app.wins[wi].prev_app_pid = app.wins[wi].sh.launch_prev_pid()
-    bt_position_quick_window(mut app.wins[wi])
+    let quick_catalog: [BtThemeChoice] = app.theme_catalog.view_of()
+    bt_position_quick_window(mut app.wins[wi], quick_catalog)
     app.wins[wi].model.is_focused = true
     app.wins[wi].visible = true
     app.wins[wi].pending_show = false
-    let _ = bt_step_present_window(mut app.wins[wi], now_ns, false, true, false)
+    let _ = bt_step_present_window(mut app.wins[wi], app.theme_catalog.view_of(), now_ns, false, true, false)
     app.wins[wi].sh.set_visible(true)
     app.focused_win_id = quick_id
     bt_sync_window_layout(mut app, quick_id, mux, now_ns, false)
@@ -3904,28 +3908,26 @@ priv fn bt_reload_config(
     }
 }
 
-priv fn bt_open_palette(mut win: BtWin, km: BtKeymap) needs { ui.WindowHost, std.sys.Env, std.sys.Fs } {
+priv fn bt_open_palette(mut win: BtWin, km: BtKeymap, catalog: [BtThemeChoice]) needs { ui.WindowHost } {
     if win.model.overlay is BtOverlay.Palette { .. } {
         win.model.overlay = BtOverlay.None
     } else {
         bt_clear_win_pointer_state(mut win)
         win.model.palette_entries = km_palette_entries_for(win.model.platform, km)
-        bt_theme_catalog_ensure(mut win.model)
-        bt_palette_append_themes(mut win.model.palette_entries, win.model.theme_catalog.view_of())
+        bt_palette_append_themes(mut win.model.palette_entries, catalog)
         win.model.palette_filtered = km_filter_palette(win.model.palette_entries.view_of(), "")
         win.model.overlay = BtOverlay.Palette { query: "", selected: 0u64 }
     }
     win.model.dirty = true
 }
 
-priv fn bt_open_settings(mut win: BtWin, km: BtKeymap) needs { ui.WindowHost, std.sys.Env, std.sys.Fs } {
+priv fn bt_open_settings(mut win: BtWin, km: BtKeymap, catalog: [BtThemeChoice]) needs { ui.WindowHost } {
     if win.model.overlay is BtOverlay.Settings { .. } {
         win.model.overlay = BtOverlay.None
     } else {
         bt_clear_win_pointer_state(mut win)
         win.model.palette_entries = km_palette_entries_for(win.model.platform, km)
         win.model.palette_filtered.clear()
-        bt_theme_catalog_ensure(mut win.model)
         win.model.overlay = BtOverlay.Settings { tab: BtSettingsTab.Appearance }
     }
     win.model.dirty = true
@@ -4566,9 +4568,14 @@ priv fn bt_drain_win_msgs(
     }
 }
 
-priv fn bt_scene_input(mut win: BtWin, ev: ui.engine.HostEvent, ptr_x: f32, ptr_y: f32) -> bool {
+priv fn bt_scene_input(mut win: BtWin, catalog: [BtThemeChoice], ev: ui.engine.HostEvent, ptr_x: f32, ptr_y: f32) -> bool {
     if ui.engine.HostEvent.input(ev, ptr_x, ptr_y) is .Some(inp) {
-        win.scene.input_with(mut win.model, inp, bt_draw_window, bt_on_msg)
+        win.scene.input_with(
+            mut win.model,
+            inp,
+            |m: BtWinModel, mut v: ui.View<BtMsg>| -> () { bt_draw_window(m, catalog, mut v) },
+            bt_on_msg,
+        )
         true
     } else {
         false
@@ -4725,7 +4732,7 @@ priv fn bt_handle_overlay_event(
         app.wins[wi].has_ptr = true
         app.wins[wi].pointer_x = px
         app.wins[wi].pointer_y = py
-        let _ = bt_scene_input(mut app.wins[wi], ev, px, py)
+        let _ = bt_scene_input(mut app.wins[wi], app.theme_catalog.view_of(), ev, px, py)
         app.wins[wi].model.dirty = true
         bt_drain_win_msgs(mut app, win_id, mux, now_ns)
         return
@@ -4733,7 +4740,7 @@ priv fn bt_handle_overlay_event(
     if ev.kind == ui.engine.EV_SCROLL {
         let px: f32 = app.wins[wi].pointer_x
         let py: f32 = app.wins[wi].pointer_y
-        let _ = bt_scene_input(mut app.wins[wi], ev, px, py)
+        let _ = bt_scene_input(mut app.wins[wi], app.theme_catalog.view_of(), ev, px, py)
         app.wins[wi].model.dirty = true
         bt_drain_win_msgs(mut app, win_id, mux, now_ns)
         return
@@ -5007,7 +5014,7 @@ priv fn bt_handle_host_event(
         if !bt_has_standard_win(app.wins.view_of()) {
             if bt_open_window(mut app, mux, false, app.default_cols, app.default_rows, app.initial_cwd.clone(), "", true, 256u64, now_ns) is .Some(new_id) {
                 if bt_find_win_idx(app.wins.view_of(), new_id) is .Some(nwi) {
-                    let _ = bt_step_present_window(mut app.wins[nwi], now_ns, false, true, false)
+                    let _ = bt_step_present_window(mut app.wins[nwi], app.theme_catalog.view_of(), now_ns, false, true, false)
                 }
             }
         } else {
@@ -5086,7 +5093,7 @@ priv fn bt_handle_host_event(
                     pi += 1u64
                 }
             }
-            let _ = bt_scene_input(mut app.wins[wi], ev, 0.0, 0.0)
+            let _ = bt_scene_input(mut app.wins[wi], app.theme_catalog.view_of(), ev, 0.0, 0.0)
             bt_sync_window_layout(mut app, win_id, mux, now_ns, false)
             bt_drain_win_msgs(mut app, win_id, mux, now_ns)
             if ly_active_pane(app.wins[wi].model.ws) is .Some(pid) {
@@ -5110,7 +5117,7 @@ priv fn bt_handle_host_event(
         app.wins[wi].ime_has_state = false
         app.wins[wi].tracker = ui.terminal.InputTracker.new()
         bt_clear_win_pointer_state(mut app.wins[wi])
-        let _ = bt_scene_input(mut app.wins[wi], ev, 0.0, 0.0)
+        let _ = bt_scene_input(mut app.wins[wi], app.theme_catalog.view_of(), ev, 0.0, 0.0)
         bt_sync_window_layout(mut app, win_id, mux, now_ns, false)
         if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi2) {
             if app.wins[wi2].model.is_quick && app.wins[wi2].visible && app.cfg.quick_terminal_autohide && (app.wins[wi2].model.overlay is BtOverlay.None) {
@@ -5257,7 +5264,7 @@ priv fn bt_handle_host_event(
             } else {
                 app.wins[wi].last_tab_click_idx = .None
             }
-            let _ = bt_scene_input(mut app.wins[wi], ev, px, py)
+            let _ = bt_scene_input(mut app.wins[wi], app.theme_catalog.view_of(), ev, px, py)
             app.wins[wi].model.dirty = true
             bt_drain_win_msgs(mut app, win_id, mux, now_ns)
             return true
@@ -5317,7 +5324,7 @@ priv fn bt_handle_host_event(
         let bar_pressed: bool = app.wins[wi].bar_press_active
         if in_bar || bar_pressed || app.wins[wi].last_ptr_in_bar {
             app.wins[wi].last_ptr_in_bar = in_bar
-            let _ = bt_scene_input(mut app.wins[wi], ev, px, py)
+            let _ = bt_scene_input(mut app.wins[wi], app.theme_catalog.view_of(), ev, px, py)
             app.wins[wi].model.dirty = true
             bt_drain_win_msgs(mut app, win_id, mux, now_ns)
         }
@@ -5353,7 +5360,7 @@ priv fn bt_handle_host_event(
             app.wins[wi].double_tab_click = false
             app.wins[wi].bar_press_active = false
             if !moved {
-                let _ = bt_scene_input(mut app.wins[wi], ev, px, py)
+                let _ = bt_scene_input(mut app.wins[wi], app.theme_catalog.view_of(), ev, px, py)
                 bt_drain_win_msgs(mut app, win_id, mux, now_ns)
                 if was_double {
                     app.wins[wi].last_tab_click_idx = .None
@@ -5371,7 +5378,7 @@ priv fn bt_handle_host_event(
         }
         if app.wins[wi].bar_press_active {
             app.wins[wi].bar_press_active = false
-            let _ = bt_scene_input(mut app.wins[wi], ev, px, py)
+            let _ = bt_scene_input(mut app.wins[wi], app.theme_catalog.view_of(), ev, px, py)
             app.wins[wi].model.dirty = true
             bt_drain_win_msgs(mut app, win_id, mux, now_ns)
             return true
@@ -5522,13 +5529,18 @@ priv fn bt_sync_cursor_and_ime(mut win: BtWin, update_ime: bool) needs { ui.Wind
     }
 }
 
-priv fn bt_win_step_host(mut win: BtWin) -> ui.engine.FrameKind needs { ui.WindowHost } {
+priv fn bt_win_step_host(mut win: BtWin, catalog: [BtThemeChoice]) -> ui.engine.FrameKind needs { ui.WindowHost } {
     win.scene.invalidate()
-    win.scene.step_host_with(win.model, mut win.sh, bt_draw_window)
+    win.scene.step_host_with(
+        win.model,
+        mut win.sh,
+        |m: BtWinModel, mut v: ui.View<BtMsg>| -> () { bt_draw_window(m, catalog, mut v) },
+    )
 }
 
 priv fn bt_step_present_window(
     mut win: BtWin,
+    catalog: [BtThemeChoice],
     now_ns: u64,
     offscreen: bool,
     force_draw: bool,
@@ -5589,10 +5601,10 @@ priv fn bt_step_present_window(
         }
         if trace_on {
             let s0: u64 = std.sys.Clock.now()
-            kind = bt_win_step_host(mut win)
+            kind = bt_win_step_host(mut win, catalog)
             stats.step_ns = dm_elapsed_ns(s0, std.sys.Clock.now())
         } else {
-            kind = bt_win_step_host(mut win)
+            kind = bt_win_step_host(mut win, catalog)
         }
         if !offscreen && win.sh.has_cap(ui.CAP_A11Y) {
             if ly_active_pane(win.model.ws) is .Some(pid) {
@@ -6074,17 +6086,17 @@ priv fn bt_run_headless_demo(
             bt_sync_window_layout(mut app, win_id, mux, now0, true)
         }
         .Settings => {
+            bt_theme_catalog_ensure(mut app)
             if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                bt_theme_catalog_ensure(mut app.wins[wi].model)
                 app.wins[wi].model.overlay = BtOverlay.Settings { tab: BtSettingsTab.Appearance }
                 app.wins[wi].model.dirty = true
             }
         }
         .Palette => {
+            bt_theme_catalog_ensure(mut app)
             if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
                 app.wins[wi].model.palette_entries = km_palette_entries_for(app.platform, app.keymap)
-                bt_theme_catalog_ensure(mut app.wins[wi].model)
-                bt_palette_append_themes(mut app.wins[wi].model.palette_entries, app.wins[wi].model.theme_catalog.view_of())
+                bt_palette_append_themes(mut app.wins[wi].model.palette_entries, app.theme_catalog.view_of())
                 app.wins[wi].model.palette_filtered = km_filter_palette(app.wins[wi].model.palette_entries.view_of(), "")
                 app.wins[wi].model.overlay = BtOverlay.Palette { query: "", selected: 0u64 }
                 app.wins[wi].model.dirty = true
@@ -6104,7 +6116,7 @@ priv fn bt_run_headless_demo(
             rounds += 1u64
         }
         app.wins[wi].model.dirty = true
-        let _ = bt_step_present_window(mut app.wins[wi], now0, true, true, false)
+        let _ = bt_step_present_window(mut app.wins[wi], app.theme_catalog.view_of(), now0, true, true, false)
         ok = app.wins[wi].sh.screenshot(shot_path)
     }
     bt_close_all(mut app, mux)
@@ -6179,7 +6191,7 @@ priv fn bt_run_headless_shot(
             rounds += 1u64
         }
         app.wins[wi].model.dirty = true
-        let _ = bt_step_present_window(mut app.wins[wi], std.sys.Clock.now(), true, true, false)
+        let _ = bt_step_present_window(mut app.wins[wi], app.theme_catalog.view_of(), std.sys.Clock.now(), true, true, false)
         ok = app.wins[wi].sh.screenshot(shot_path)
     }
     bt_close_all(mut app, mux)
@@ -6242,7 +6254,7 @@ priv fn bt_run_app_inner(
             if app.initial_cmd.len() > 0u64 && app.wins[wi].model.panes.len() > 0u64 {
                 app.initial_cmd_mux_id = app.wins[wi].model.panes[0u64].mux_id
             }
-            let _ = bt_step_present_window(mut app.wins[wi], now0, false, true, false)
+            let _ = bt_step_present_window(mut app.wins[wi], app.theme_catalog.view_of(), now0, false, true, false)
         }
     }
     bt_sync_hotkey(mut app, mux, now0)
@@ -6348,7 +6360,7 @@ priv fn bt_run_app_inner(
         for wid in move win_ids {
             if bt_find_win_idx(app.wins.view_of(), wid) is .Some(idx) {
                 let t_on: bool = app.trace_on
-                let st: BtStepStats = bt_step_present_window(mut app.wins[idx], post_ns, false, false, t_on)
+                let st: BtStepStats = bt_step_present_window(mut app.wins[idx], app.theme_catalog.view_of(), post_ns, false, false, t_on)
                 bt_app_trace_step(mut app, st)
             }
             bt_drain_win_msgs(mut app, wid, mux, post_ns)

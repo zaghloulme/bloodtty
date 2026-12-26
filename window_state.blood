@@ -141,8 +141,6 @@ priv struct BtWinModel {
     readonly: bool = false,
     inspector_open: bool = false,
     float_on_top: bool = false,
-    theme_catalog: Vec<BtThemeChoice> = [],
-    theme_catalog_loaded: bool = false,
     resize_overlay_visible: bool = false,
     resize_overlay_cols: u64 = 0u64,
     resize_overlay_rows: u64 = 0u64,

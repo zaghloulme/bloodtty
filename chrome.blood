@@ -428,8 +428,8 @@ priv fn ch_theme_preview_theme(choice: BtThemeChoice) -> ui.terminal.Theme {
     }
 }
 
-priv fn bt_theme_catalog_ensure(mut m: BtWinModel) needs { std.sys.Env, std.sys.Fs } {
-    if m.theme_catalog_loaded {
+priv fn bt_theme_catalog_ensure(mut app: BtApp) needs { std.sys.Env, std.sys.Fs } {
+    if app.theme_catalog_loaded {
         return
     }
     let out: Vec<BtThemeChoice> = Vec.with_capacity<BtThemeChoice>(BT_THEME_NAMES.len() + 128u64)
@@ -479,8 +479,8 @@ priv fn bt_theme_catalog_ensure(mut m: BtWinModel) needs { std.sys.Env, std.sys.
     for c in move resources {
         out.push(move c)
     }
-    m.theme_catalog = move out
-    m.theme_catalog_loaded = true
+    app.theme_catalog = move out
+    app.theme_catalog_loaded = true
 }
 
 priv fn ch_theme_source_label(choice: BtThemeChoice) -> str {
@@ -503,18 +503,18 @@ priv fn ch_theme_choice_selected(m: BtWinModel, choice: BtThemeChoice) -> bool {
     m.cfg.theme.trim().is_empty() && ch_theme_preview_theme(choice) == m.theme
 }
 
-priv fn ch_settings_theme_total(m: BtWinModel) -> u64 {
-    if m.theme_catalog.len() > 0u64 {
-        m.theme_catalog.len()
+priv fn ch_settings_theme_total(catalog: [BtThemeChoice]) -> u64 {
+    if catalog.len() > 0u64 {
+        catalog.len()
     } else {
         BT_THEME_NAMES.len()
     }
 }
 
-priv fn ch_settings_theme_choice(m: BtWinModel, idx: u64) -> Option<BtThemeChoice> {
-    if m.theme_catalog.len() > 0u64 {
-        if idx < m.theme_catalog.len() {
-            return .Some(m.theme_catalog[idx].clone())
+priv fn ch_settings_theme_choice(catalog: [BtThemeChoice], idx: u64) -> Option<BtThemeChoice> {
+    if catalog.len() > 0u64 {
+        if idx < catalog.len() {
+            return .Some(catalog[idx].clone())
         }
         return .None
     }
@@ -531,13 +531,13 @@ priv fn ch_theme_current_label(m: BtWinModel) -> str {
     "${spec} · ${active}"
 }
 
-priv fn ch_theme_current_source(m: BtWinModel) -> str {
-    if m.theme_catalog.len() == 0u64 {
+priv fn ch_theme_current_source(m: BtWinModel, catalog: [BtThemeChoice]) -> str {
+    if catalog.len() == 0u64 {
         return ""
     }
     let i: u64 = 0u64
-    while i < m.theme_catalog.len() {
-        let choice: BtThemeChoice = m.theme_catalog[i].clone()
+    while i < catalog.len() {
+        let choice: BtThemeChoice = catalog[i].clone()
         if !choice.builtin && ch_theme_choice_selected(m, choice) {
             let src: str = ch_theme_source_label(choice)
             if choice.path.len() > 0u64 {
@@ -582,7 +582,7 @@ priv fn bt_palette_append_themes(mut entries: Vec<BtPaletteEntry>, catalog: [BtT
     }
 }
 
-priv fn ch_palette_theme_choice(m: BtWinModel, ti: u64) -> Option<BtThemeChoice> {
+priv fn ch_palette_theme_choice(catalog: [BtThemeChoice], ti: u64) -> Option<BtThemeChoice> {
     if ti < CH_THEME_CATALOG_BASE {
         if ti < BT_THEME_NAMES.len() {
             return .Some(ch_builtin_theme_choice(ti))
@@ -590,13 +590,13 @@ priv fn ch_palette_theme_choice(m: BtWinModel, ti: u64) -> Option<BtThemeChoice>
         return .None
     }
     let ci: u64 = ti - CH_THEME_CATALOG_BASE
-    if ci < m.theme_catalog.len() {
-        return .Some(m.theme_catalog[ci].clone())
+    if ci < catalog.len() {
+        return .Some(catalog[ci].clone())
     }
     .None
 }
 
-priv fn bt_palette_theme_name(m: BtWinModel, ti: u64) -> Option<str> {
+priv fn bt_palette_theme_name(catalog: [BtThemeChoice], ti: u64) -> Option<str> {
     if ti < CH_THEME_CATALOG_BASE {
         if ti < BT_THEME_NAMES.len() {
             return .Some(BT_THEME_NAMES[ti].clone())
@@ -604,14 +604,14 @@ priv fn bt_palette_theme_name(m: BtWinModel, ti: u64) -> Option<str> {
         return .None
     }
     let ci: u64 = ti - CH_THEME_CATALOG_BASE
-    if ci < m.theme_catalog.len() {
-        return .Some(m.theme_catalog[ci].name.clone())
+    if ci < catalog.len() {
+        return .Some(catalog[ci].name.clone())
     }
     .None
 }
 
-priv fn bt_theme_pick_name(m: BtWinModel, idx: u64) -> Option<str> {
-    bt_palette_theme_name(m, idx)
+priv fn bt_theme_pick_name(catalog: [BtThemeChoice], idx: u64) -> Option<str> {
+    bt_palette_theme_name(catalog, idx)
 }
 
 priv fn ch_truncate_utf8(s: str, max_chars: u64) -> str {
@@ -1530,6 +1530,7 @@ priv fn ch_draw_palette_theme_swatch(mut v: ui.View<BtMsg>, t: ui.terminal.Theme
 
 priv fn ch_palette_row(
     m: BtWinModel,
+    catalog: [BtThemeChoice],
     mut v: ui.View<BtMsg>,
     pal: ChPalette,
     entry: BtPaletteEntry,
@@ -1541,7 +1542,7 @@ priv fn ch_palette_row(
     let ink = if selected { ch_white(1.0) } else { ch_ink(pal) }
     let quiet = if selected { ch_white(0.94) } else { ch_muted(pal) }
     let theme_choice: Option<BtThemeChoice> = match entry.theme_idx {
-        .Some(ti) => ch_palette_theme_choice(m, ti),
+        .Some(ti) => ch_palette_theme_choice(catalog, ti),
         .None => .None,
     }
     let row_st = v.style(ui.Style {
@@ -1635,6 +1636,7 @@ priv fn ch_palette_footer(mut v: ui.View<BtMsg>, pal: ChPalette, width: f32, cou
 
 priv fn bt_draw_palette(
     m: BtWinModel,
+    catalog: [BtThemeChoice],
     pal: ChPalette,
     query: str,
     selected: u64,
@@ -1716,7 +1718,7 @@ priv fn bt_draw_palette(
                             for i in win_start..win_end {
                                 let ei = m.palette_filtered[i]
                                 if ei < m.palette_entries.len() {
-                                    ch_palette_row(m, mut v, pal, m.palette_entries[ei], i, i == sel,
+                                    ch_palette_row(m, catalog, mut v, pal, m.palette_entries[ei], i, i == sel,
                                         card_w, row_h)
                                 }
                             }
@@ -2019,8 +2021,8 @@ priv fn ch_theme_preview(mut v: ui.View<BtMsg>, t: ui.terminal.Theme, width: f32
     }
 }
 
-priv fn ch_theme_card(m: BtWinModel, pal: ChPalette, idx: u64, width: f32, mut v: ui.View<BtMsg>) {
-    let .Some(choice) = ch_settings_theme_choice(m, idx) else { return }
+priv fn ch_theme_card(m: BtWinModel, catalog: [BtThemeChoice], pal: ChPalette, idx: u64, width: f32, mut v: ui.View<BtMsg>) {
+    let .Some(choice) = ch_settings_theme_choice(catalog, idx) else { return }
     let name: str = choice.name.clone()
     let source_label: str = ch_theme_source_label(choice)
     let theme: ui.terminal.Theme = ch_theme_preview_theme(choice)
@@ -2071,12 +2073,13 @@ priv fn ch_theme_card(m: BtWinModel, pal: ChPalette, idx: u64, width: f32, mut v
 
 priv fn bt_settings_appearance(
     m: BtWinModel,
+    catalog: [BtThemeChoice],
     pal: ChPalette,
     width: f32,
     height: f32,
     mut v: ui.View<BtMsg>,
 ) {
-    let total = ch_settings_theme_total(m)
+    let total = ch_settings_theme_total(catalog)
     let shown_total: u64 = if total > CH_SETTINGS_THEME_LIMIT { CH_SETTINGS_THEME_LIMIT } else { total }
     let columns: u64 = if width >= 330.0 { 3 } else if width >= 216.0 { 2 } else { 1 }
     let rows = (shown_total + columns - 1u64) / columns
@@ -2097,7 +2100,7 @@ priv fn bt_settings_appearance(
                 color: .Some(ch_quiet(pal)), font: ui.Font.sized(11.5, ui.FACE_MEDIUM),
             }))
         }
-        let current_src: str = ch_theme_current_source(m)
+        let current_src: str = ch_theme_current_source(m, catalog)
         if !current_src.is_empty() {
             v.text_box("current_src", current_src, .Fill, .Hug, v.style(ui.Style {
                 color: .Some(ch_muted(pal)), font: ui.Font.sized(10.5, ui.FACE_MONO),
@@ -2111,7 +2114,7 @@ priv fn bt_settings_appearance(
                     for col in 0..columns {
                         let idx = row * columns + col
                         if idx < shown_total {
-                            ch_theme_card(m, pal, idx, card_w, mut v)
+                            ch_theme_card(m, catalog, pal, idx, card_w, mut v)
                         } else {
                             v.col_ix(idx, ui.Box.fill()) { mut v => v.decorative() }
                         }
@@ -2468,7 +2471,7 @@ priv fn ch_settings_error(mut v: ui.View<BtMsg>, pal: ChPalette, error: str) {
     }
 }
 
-priv fn bt_draw_settings(m: BtWinModel, pal: ChPalette, tab: BtSettingsTab, mut v: ui.View<BtMsg>) {
+priv fn bt_draw_settings(m: BtWinModel, catalog: [BtThemeChoice], pal: ChPalette, tab: BtSettingsTab, mut v: ui.View<BtMsg>) {
     let card_w = ch_clamp_dim(m.win_w, 712.0)
     let card_h = ch_clamp_dim(m.win_h, 540.0)
     let side_w: f32 = if card_w >= 560.0 { 196.0 } else { 60.0 }
@@ -2491,7 +2494,7 @@ priv fn bt_draw_settings(m: BtWinModel, pal: ChPalette, tab: BtSettingsTab, mut 
                         }) { mut v =>
                             ch_settings_error(mut v, pal, m.config_error)
                             match tab {
-                                .Appearance => bt_settings_appearance(m, pal, detail_w - 40.0, card_h, mut v),
+                                .Appearance => bt_settings_appearance(m, catalog, pal, detail_w - 40.0, card_h, mut v),
                                 .Typography => bt_settings_typography(m, pal, mut v),
                                 .Terminal => bt_settings_terminal(m, pal, mut v),
                                 .Behavior => bt_settings_behavior(m, pal, mut v),
@@ -2958,7 +2961,7 @@ priv fn bt_draw_context_menu(
     }
 }
 
-priv fn bt_draw_window(m: BtWinModel, mut v: ui.View<BtMsg>) {
+priv fn bt_draw_window(m: BtWinModel, catalog: [BtThemeChoice], mut v: ui.View<BtMsg>) {
     let pal: ChPalette = ChPalette {
         bg: m.theme.bg,
         fg: m.theme.fg,
@@ -3018,8 +3021,8 @@ priv fn bt_draw_window(m: BtWinModel, mut v: ui.View<BtMsg>) {
         bt_draw_toasts(m, pal, bar_h, mut v)
         match m.overlay {
             .None => {}
-            .Palette { query, selected } => bt_draw_palette(m, pal, query, selected, mut v),
-            .Settings { tab } => bt_draw_settings(m, pal, tab, mut v),
+            .Palette { query, selected } => bt_draw_palette(m, catalog, pal, query, selected, mut v),
+            .Settings { tab } => bt_draw_settings(m, catalog, pal, tab, mut v),
             .Confirm { kind, running_count, title } => {
                 bt_draw_confirm(m, pal, kind, running_count, title, mut v)
             }
