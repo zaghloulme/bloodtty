@@ -1,9 +1,8 @@
 export const SITE = {
   name: 'Bloodtty',
   url: 'https://bloodtty.org',
-  title: 'Bloodtty — Native terminal for macOS and Linux',
-  description:
-    'A native terminal emulator written in Blood. AppKit + Metal on macOS; Wayland, X11 and Vulkan on Linux.',
+  title: 'Bloodtty — Native terminal for macOS',
+  description: 'A native terminal emulator for macOS, written in Blood.',
   github: 'https://github.com/zaghloulme/bloodtty',
   releases: 'https://github.com/zaghloulme/bloodtty/releases',
   releasesLatest: 'https://github.com/zaghloulme/bloodtty/releases/latest',
@@ -13,29 +12,22 @@ export const SITE = {
   installScript: 'https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/install.sh',
   uninstallScript: 'https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/uninstall.sh',
   bloodUrl: 'https://github.com/anomalyco/blood',
-  version: '1.0.2',
-  currentRelease: '1.0.2',
-  releaseDate: '2026-12-25',
+  version: '1.0.3',
+  currentRelease: '1.0.3',
+  releaseDate: '2026-12-26',
   license: 'MIT',
 } as const;
 
 export const INSTALL_CMD = `curl -fsSL ${SITE.installScript} | bash`;
 export const UNINSTALL_CMD = `curl -fsSL ${SITE.uninstallScript} | bash`;
-export const APT_KEY_CMD =
-  'sudo install -d -m 0755 /usr/share/keyrings && curl -fsSL https://apt.bloodtty.org/bloodtty-archive-keyring.gpg | sudo tee /usr/share/keyrings/bloodtty.gpg > /dev/null';
-export const APT_REPO_LINE =
-  'deb [signed-by=/usr/share/keyrings/bloodtty.gpg] https://apt.bloodtty.org stable main';
-export const APT_REPO_CMD = `echo '${APT_REPO_LINE}' | sudo tee /etc/apt/sources.list.d/bloodtty.list`;
-export const APT_INSTALL_CMD = 'sudo apt update && sudo apt install bloodtty';
 export const BREW_CMD = 'brew install --cask zaghloulme/tap/bloodtty';
 export const DMG_URL = `${SITE.releases}/download/v${SITE.version}/Bloodtty-${SITE.version}-macos-universal.dmg`;
 export const ZIP_URL = `${SITE.releases}/download/v${SITE.version}/Bloodtty-${SITE.version}-macos-universal.zip`;
-export const APPIMAGE_URL = `${SITE.releases}/download/v${SITE.version}/Bloodtty-${SITE.version}-x86_64.AppImage`;
 
 export const STATS = [
-  { value: '211', label: 'config options', sub: 'recognized, validated & imported' },
+  { value: '193', label: 'config options', sub: 'recognized, validated & imported' },
   { value: '350', label: 'bundled themes', sub: '42 complete palettes in the gallery' },
-  { value: '88', label: 'keybind actions', sub: 'configurable' },
+  { value: '86', label: 'keybind actions', sub: 'configurable' },
   { value: '0', label: 'telemetry', sub: 'no analytics, no cloud' },
 ] as const;
 
@@ -52,10 +44,9 @@ export const CAPABILITIES = [
   'Command palette',
   'Quick Terminal',
   'Embedding library',
-  'config import',
+  'Config import',
   'Live config reload',
-  'Metal on macOS',
-  'wgpu / Vulkan on Linux',
+  'AppKit + Metal',
 ] as const;
 
 export const NAV_LINKS = [
@@ -94,7 +85,7 @@ export const DOCS_NAV: DocSection[] = [
       {
         title: 'Binaries & Packages',
         href: '/docs/install/',
-        description: 'Prebuilt downloads and package managers for macOS and Linux.',
+        description: 'Prebuilt downloads, Homebrew cask and install script for macOS.',
       },
       {
         title: 'Build from Source',
@@ -104,12 +95,12 @@ export const DOCS_NAV: DocSection[] = [
       {
         title: 'Packaging',
         href: '/docs/install/packaging/',
-        description: 'How release artifacts, repositories, and signatures are produced.',
+        description: 'How the macOS app, DMG, ZIP, Sparkle appcast and Homebrew cask are produced.',
       },
       {
         title: 'Release Notes',
         href: '/docs/install/release-notes/',
-        description: 'What is new in Bloodtty 1.0.2, 1.0.1, 1.0.0 and the initial 0.1.0 release.',
+        description: 'What is new in Bloodtty 1.0.3 and earlier releases.',
       },
     ],
   },
@@ -119,19 +110,19 @@ export const DOCS_NAV: DocSection[] = [
       {
         title: 'Overview',
         href: '/docs/config/',
-        description: 'TOML configuration, file locations, configuration support, and live reload.',
+        description: 'TOML configuration, file locations, and live reload.',
       },
       {
         title: 'Option Reference',
         href: '/docs/config/reference/',
-        description: 'All 211 configuration options with upstream docs.',
-        badge: '211',
+        description: 'All 193 configuration options with documentation.',
+        badge: '193',
       },
       {
         title: 'Keybindings & Actions',
         href: '/docs/config/keybindings/',
-        description: 'Default macOS and Linux keymaps plus the full 88-action reference.',
-        badge: '88',
+        description: 'Default keybindings plus the full 86-action reference.',
+        badge: '86',
       },
       {
         title: 'Themes',
@@ -156,7 +147,7 @@ export const DOCS_NAV: DocSection[] = [
       {
         title: 'Quick Terminal',
         href: '/docs/features/quick-terminal/',
-        description: 'A drop-down terminal with a global hotkey on macOS; X11 global hotkeys and an in-app Toggle Quick Terminal action on Linux.',
+        description: 'A drop-down terminal with a configurable edge, screen and global hotkey.',
       },
       {
         title: 'Modern Protocols',
@@ -171,22 +162,12 @@ export const DOCS_NAV: DocSection[] = [
       {
         title: 'macOS Features',
         href: '/docs/features/macos/',
-        description: 'AppKit + Metal, vibrancy, Quick Terminal, AppleScript automation, Quick Look and signed update checks.',
+        description: 'AppKit + Metal, vibrancy, Quick Terminal, AppleScript automation, Quick Look and updates.',
       },
       {
         title: 'Security',
         href: '/docs/features/security/',
         description: 'Clipboard policies, safe paste, secure input, and update verification.',
-      },
-    ],
-  },
-  {
-    title: 'Linux',
-    items: [
-      {
-        title: 'Wayland & X11',
-        href: '/docs/linux/',
-        description: 'Vulkan requirements, compositor notes, packaging, and display-server behavior.',
       },
     ],
   },
@@ -253,72 +234,73 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
-    version: '1.0.2',
-    tag: 'v1.0.2',
+    version: '1.0.3',
+    tag: 'v1.0.3',
     label: 'Current release',
     status: 'released',
-    date: 'v1.0.2 · current',
-    summary:
-      'Bloodtty 1.0.2 adds a Wayland layer-shell Quick Terminal, XDG Desktop Portal global shortcuts, Linux AT-SPI2 accessibility, an automatic software-Vulkan fast path with 30 fps pacing, and a HarfBuzz shaping cache.',
+    date: 'v1.0.3 · current',
+    summary: 'Bloodtty 1.0.3 is a macOS-only release. The app, tooling, website and documentation now target macOS 15+ exclusively.',
     sections: [
       {
-        title: 'Linux performance',
+        title: 'Platform',
         items: [
-          'Software Vulkan (lavapipe/llvmpipe) automatically switches to a lightweight 30 fps path that skips dither, shadows, glass lighting and other expensive effects; hardware Vulkan keeps full quality.',
-          'Added a HarfBuzz shaping cache and preferred high-performance Vulkan adapters; fixed macOS build target gating for the Linux software-renderer probe.',
+          'Bloodtty is now built, signed, notarized and distributed for macOS only.',
+          'The app ships as a universal binary for Apple Silicon and Intel, with AppKit and Metal.',
         ],
       },
       {
-        title: 'Wayland Quick Terminal',
+        title: 'Cleanup',
         items: [
-          '<code>zwlr_layer_shell_v1</code> Quick Terminal overlay (top layer, anchored top, keyboard-exclusive, full-width when spanning the output) with xdg-shell fallback.',
-          'Wayland global hotkeys through XDG Desktop Portal GlobalShortcuts where available; X11 <code>quick_terminal_hotkey</code> remains supported.',
+          'Trimmed the app, website, README and repository to macOS-only content.',
+          '193 config options and 86 actions remain.',
         ],
       },
       {
-        title: 'Linux accessibility',
+        title: 'Release and updates',
         items: [
-          'Enabled AT-SPI2 over D-Bus: accessible tree, roles, states, actions, text, focus, announcements and cache registration for screen readers such as Orca.',
-          'Accessibility D-Bus fd integrated into Wayland and X11 poll loops with automatic fallback when no accessibility bus is present.',
-        ],
-      },
-      {
-        title: 'Docs and copy',
-        items: [
-          'Cleaned public copy and stale links while preserving legal notices in <code>THIRD_PARTY_NOTICES.md</code> and <code>licenses/</code>.',
-          'Corrected version facts, regenerated config option/action docs, and refreshed the press kit.',
+          'Developer ID signed, hardened-runtime, notarized and stapled DMG and ZIP.',
+          'Sparkle 2 automatic updates with an EdDSA-signed appcast.',
+          'Homebrew cask and install script.',
         ],
       },
     ],
-    links: [{ label: 'Download v1.0.2', href: '/download/' }],
+    links: [{ label: 'Download v1.0.3', href: '/download/' }],
+  },
+  {
+    version: '1.0.3',
+    tag: 'v1.0.3',
+    label: 'macOS update',
+    status: 'released',
+    date: 'v1.0.3',
+    summary: 'Bloodtty 1.0.3 fixed macOS build details and shipped signed, notarized builds with Sparkle 2 updates.',
+    sections: [
+      {
+        title: 'macOS',
+        items: [
+          'Developer ID signing, Apple notarization, stapling and Sparkle 2 appcast.',
+          'Homebrew cask and install script.',
+        ],
+      },
+    ],
+    links: [{ label: 'Download v1.0.3', href: `${SITE.releases}/tag/v1.0.3` }],
   },
   {
     version: '1.0.1',
     tag: 'v1.0.1',
-    label: 'Performance update',
+    label: 'macOS update',
     status: 'released',
     date: 'v1.0.1',
-    summary:
-      'Bloodtty 1.0.1 fixes Linux UI responsiveness by removing blocking desktop theme probes, prefers high-performance Vulkan adapters, and adds a clear software-Vulkan warning. macOS builds are signed, notarized and use Sparkle 2 automatic updates.',
+    summary: 'Bloodtty 1.0.1 shipped signed and notarized macOS builds with Sparkle 2 automatic updates and a Homebrew cask.',
     sections: [
       {
-        title: 'Linux performance',
+        title: 'macOS',
         items: [
-          'Removed periodic <code>gsettings</code>/<code>gdbus</code> theme polling that spawned subprocesses on the UI thread; Linux now reads GTK settings directly.',
-          'Vulkan adapter selection prefers high-performance adapters and warns when only a CPU/software Vulkan device (lavapipe/llvmpipe) is available.',
-          'Set <code>BLOODTTY_GPU_INFO=1</code> to log the selected Vulkan adapter, and <code>BLOODTTY_SYSTEM_APPEARANCE=dark|light</code> to set system appearance without probing.',
-        ],
-      },
-      {
-        title: 'Release and packaging',
-        items: [
-          'Release builds compile with <code>--opt=3 --lto=full</code> on macOS and Linux.',
-          'macOS: Developer ID signed, hardened-runtime, notarized, stapled DMG/ZIP with Sparkle 2 automatic updates and a Homebrew cask.',
-          'Linux: persistent top bar, X11 global Quick Terminal hotkey, clipboard file/PNG transfer and native file dialogs.',
+          'Developer ID signed, hardened-runtime, notarized and stapled DMG and ZIP.',
+          'Sparkle 2 automatic updates and Homebrew cask.',
         ],
       },
     ],
-    links: [{ label: 'Download v1.0.1', href: '/download/' }],
+    links: [{ label: 'Download v1.0.1', href: `${SITE.releases}/tag/v1.0.1` }],
   },
   {
     version: '1.0.0',
@@ -326,23 +308,20 @@ export const RELEASES: Release[] = [
     label: '1.0 launch',
     status: 'released',
     date: 'v1.0.0',
-    summary:
-      'Bloodtty 1.0: modern terminal behavior with native macOS and Linux apps, 350 bundled themes, a full 1.0 distribution, and a documented embedding surface.',
+    summary: 'Bloodtty 1.0: a native macOS terminal with tabs, splits, 350 bundled themes, shell integration and an embeddable terminal core.',
     sections: [
       {
         title: 'Performance & rendering',
         items: [
-          'AppKit + Metal UI on macOS; Wayland/X11 + wgpu/Vulkan with FreeType, HarfBuzz and Fontconfig on Linux.',
-          'Multithreaded PTY workers, synchronized rendering, and idle-efficient frame pacing that sleeps until input or PTY output arrives.',
+          'AppKit + Metal UI with multithreaded PTY workers, synchronized rendering and idle-efficient frame pacing.',
           'Headless PNG screenshots and deterministic demo modes for visual checks in CI.',
         ],
       },
       {
-        title: 'Native platforms',
+        title: 'macOS',
         items: [
-          'macOS 15+ universal app for Apple Silicon and Intel: native menus, vibrancy/glass, IME, accessibility, notifications, Quick Terminal, AppleScript automation, Quick Look, window restore and Secure Keyboard Entry.',
-          'Linux x86_64: custom titlebar and tabs, XDG open/reveal, D-Bus notifications, fractional scaling, X11/Wayland text input, and an in-app Toggle Quick Terminal action.',
-          'Distribution: macOS DMG/zip, Homebrew cask and Sparkle 2 signed appcast update checks with a Settings toggle; signed apt repository, AppImage, Flatpak (Flathub), RPM/COPR and AUR packages on Linux.',
+          'Universal app for Apple Silicon and Intel: native menus, vibrancy/glass, IME, accessibility, notifications, Quick Terminal, AppleScript automation, Quick Look, window restore and Secure Keyboard Entry.',
+          'DMG/zip, Homebrew cask and Sparkle 2 signed appcast update checks with a Settings toggle.',
         ],
       },
       {
@@ -350,22 +329,22 @@ export const RELEASES: Release[] = [
         items: [
           'Multiple windows, tabs, horizontal and vertical splits, resize/zoom/equalize, drag tab reordering, tab rename/color, and prompt titles.',
           'Shell integration for zsh, bash, fish, Nushell and Elvish, including CWD tracking, prompt marks and jumping, and resize-safe prompts.',
-          'Modern protocols: Kitty graphics, Kitty keyboard protocol, DEC 2026 synchronized output, OSC 8 hyperlinks, OSC 52 clipboard policy, truecolor, and Unicode grapheme handling.',
+          'Kitty graphics, Kitty keyboard protocol, DEC 2026 synchronized output, OSC 8 hyperlinks, OSC 52 clipboard policy, truecolor, and Unicode grapheme handling.',
           'SSH wrapper: bloodtty +ssh with xterm-bloodtty terminfo, clipboard forwarding, environment forwarding, optional mux persistence, and a destination cache.',
         ],
       },
       {
         title: 'Customization',
         items: [
-          '211 configuration options accepted, validated, imported and hot-reloaded, with a comment-preserving Settings editor.',
-          '350 bundled themes plus custom theme files, live light/dark switching, and a live preview gallery with 42 complete palettes.',
-          '88 actions, default macOS and Linux keymaps, command palette, right-click context menu, and the +list-themes / +list-keybinds / +list-actions / +validate-config tooling.',
+          'Configuration options accepted, validated, imported and hot-reloaded, with a comment-preserving Settings editor.',
+          '350 bundled themes plus custom theme files and live light/dark switching.',
+          'Command palette, right-click context menu, and the +list-themes / +list-keybinds / +list-actions / +validate-config tooling.',
         ],
       },
       {
         title: 'Security & embedding',
         items: [
-          'No telemetry, analytics, or crash reporting. macOS updates check a Sparkle 2 signed appcast and can be disabled in Settings.',
+          'No telemetry, analytics, or crash reporting.',
           'Safe paste, password-prompt detection, clipboard read/write policies, Secure Keyboard Entry, and signed release metadata.',
           'Embeddable terminal/session library and C ABI documented under embed/.',
         ],
@@ -379,13 +358,12 @@ export const RELEASES: Release[] = [
     label: 'Initial public release',
     status: 'released',
     date: 'December 24, 2026',
-    summary:
-      'The first public Bloodtty build: a native macOS and Linux terminal written in Blood, with configuration, tabs, splits, themes, shell integration and SSH support.',
+    summary: 'The first public Bloodtty build, written in Blood, with configuration, tabs, splits, themes, shell integration and SSH support.',
     sections: [
       {
         title: 'Highlights',
         items: [
-          'Native macOS AppKit + Metal app and Linux Wayland/X11 + Vulkan build.',
+          'Native macOS AppKit + Metal app.',
           'Tabs, resizable splits, command palette, settings modal, inspector drawer and right-click menu.',
           'Configuration, themes, keybindings and actions, plus TOML config with live reload.',
           'OSC 52 clipboard policy, Kitty graphics, shell integration, SSH terminfo wrapper, and + info commands.',
@@ -398,13 +376,13 @@ export const RELEASES: Release[] = [
 ];
 
 export const MARKETING_PAGES = [
-  { title: 'Home', href: '/', description: 'Bloodtty — a native terminal emulator for macOS and Linux.' },
-  { title: 'Download', href: '/download/', description: 'Install Bloodtty on macOS and Linux.' },
+  { title: 'Home', href: '/', description: 'Bloodtty — a native terminal emulator for macOS.' },
+  { title: 'Download', href: '/download/', description: 'Install Bloodtty on macOS 15+.' },
   { title: 'Features', href: '/features/', description: 'Everything inside Bloodtty: native rendering, splits, themes, protocols and SSH.' },
   { title: 'Themes Gallery', href: '/themes/', description: 'Preview every built-in Bloodtty color theme with real palettes.' },
   { title: 'Roadmap', href: '/roadmap/', description: 'What ships in Bloodtty 1.0 and what comes next.' },
-  { title: 'Releases & Changelog', href: '/releases/', description: 'Bloodtty release notes for v1.0.2, v1.0.1, v1.0.0 and v0.1.0.' },
-  { title: 'Press Kit', href: '/press/', description: 'Logos, screenshots, colors, boilerplate and brand guidelines.' },
+  { title: 'Releases & Changelog', href: '/releases/', description: 'Bloodtty release notes for v1.0.3 and earlier releases.' },
+  { title: 'Press Kit', href: '/press/', description: 'Logos, screenshots, boilerplate and brand guidelines.' },
   { title: 'Privacy', href: '/privacy/', description: 'No telemetry, no analytics, no cloud.' },
   { title: 'Code Signing', href: '/code-signing/', description: 'How Bloodtty release artifacts are signed and verified.' },
   { title: 'Security', href: '/security/', description: 'Report a vulnerability and verify your download.' },

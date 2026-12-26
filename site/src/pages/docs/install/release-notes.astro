@@ -6,7 +6,7 @@ import { RELEASES, SITE } from '../../../data/site';
 const toc = RELEASES.map((r) => ({ id: `v${r.version.replace(/\./g, '-')}`, label: `v${r.version} — ${r.label}` }));
 ---
 
-<DocsLayout title="Release Notes" description="Bloodtty release notes: what shipped in Bloodtty 1.0.2, 1.0.1, 1.0.0 and the initial 0.1.0 public release." section="Install" toc={toc} editPath="/docs/install/release-notes.astro">
+<DocsLayout title="Release Notes" description="Bloodtty release notes: what shipped in Bloodtty 1.0.3 and earlier releases." section="Install" toc={toc} editPath="/docs/install/release-notes.astro">
   <p>Bloodtty follows semantic versioning. Release notes are mirrored from the <a href="/releases/">releases page</a> and published with each <a href={SITE.releases} target="_blank" rel="noopener noreferrer">GitHub Release</a>.</p>
 
   {RELEASES.map((release) => (
@@ -42,7 +42,7 @@ const toc = RELEASES.map((r) => ({ id: `v${r.version.replace(/\./g, '-')}`, labe
     <li>Watch <a href={`${SITE.github}/releases`} target="_blank" rel="noopener noreferrer">GitHub Releases</a> for tagged builds and <code>SHA256SUMS.txt</code>.</li>
     <li>Subscribe to the <a href="/rss.xml">RSS feed</a> for release notes.</li>
     <li>Read the <a href="/roadmap/">roadmap</a> for what comes after 1.0.</li>
-    <li>macOS update checks use a Sparkle 2 EdDSA-signed appcast and can be disabled in <strong>Settings → Behavior</strong> (or with <code>auto-update = "off"</code>). Linux packages update through apt, Flatpak, AppImage metadata or your AUR helper.</li>
+    <li>macOS update checks use a Sparkle 2 EdDSA-signed appcast and can be disabled in <strong>Settings → Behavior</strong> (or with <code>auto-update = "off"</code>).</li>
   </ul>
-  <p>Bloodtty 1.0 officially targets macOS 15+ (universal) and Linux x86_64.</p>
+  <p>Bloodtty officially targets macOS 15+ (universal).</p>
 </DocsLayout>

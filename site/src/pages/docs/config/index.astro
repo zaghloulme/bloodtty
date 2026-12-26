@@ -50,13 +50,13 @@ bloodtty +list-themes`;
 const configKeys = [
   ['theme', 'Theme name, or light/dark pair such as "light:Blood Light,dark:Blood Dark".'],
   ['font_size / font_family', 'Typography for the terminal grid. Font sizes accept floats.'],
-  ['glass', 'macOS vibrancy/glass background (compositor-dependent transparency on Linux).'],
+  ['glass', 'macOS vibrancy/glass background.'],
   ['background_opacity', '0.0–1.0 window opacity; pair with glass for frosted macOS windows.'],
   ['unfocused_split_opacity', 'Dim inactive panes (0.15–1.0) so the focused split stands out.'],
   ['shell_integration', 'detect (default), none, or a shell name: zsh, bash, fish, nushell, elvish.'],
   ['copy_on_select', 'Clipboard behavior for selections; works with clipboard policy options.'],
   ['tab_inherit_cwd / split_inherit_cwd / window_inherit_cwd', 'Whether new sessions inherit the current working directory. Defaults to false (start in ~).'],
-  ['quick_terminal_hotkey', 'Global Quick Terminal hotkey on macOS and Linux X11; on Wayland uses XDG Desktop Portal GlobalShortcuts when available.'],
+  ['quick_terminal_hotkey', 'Global Quick Terminal hotkey.'],
 ];
 ---
 
@@ -67,7 +67,7 @@ const configKeys = [
   <p>Bloodtty reads and writes a single TOML configuration file:</p>
   <ul>
     <li><code>$XDG_CONFIG_HOME/bloodtty/config.toml</code> if <code>XDG_CONFIG_HOME</code> is set;</li>
-    <li>otherwise <code>~/.config/bloodtty/config.toml</code> on macOS and Linux.</li>
+    <li>otherwise <code>~/.config/bloodtty/config.toml</code>.</li>
   </ul>
   <p>Pass <code>--config &lt;path&gt;</code> (or its alias <code>--config-file &lt;path&gt;</code>) to load and save a different file, or <code>--config-default-files=false</code> to ignore the default path for a single launch. Configuration is optional: if no file exists, Bloodtty uses its defaults.</p>
   <p>There is no Bloodtty cloud sync. Your config stays local and is edited by hand, through the built-in Settings window, or with <code>bloodtty +edit-config</code>.</p>
@@ -97,19 +97,19 @@ const configKeys = [
   <p>Every recognized option is listed with its upstream documentation in the <a href="/docs/config/reference/">Option Reference</a>.</p>
 
   <h2 id="bloodtty-compatibility">Configuration support</h2>
-  <p>Bloodtty aims to fit into existing terminal workflows on macOS and Linux. It recognizes, validates, imports and round-trips <strong>211 configuration keys</strong>, <strong>88 actions</strong>, default macOS keybindings, theme files and the <code>+</code> information commands.</p>
+  <p>Bloodtty recognizes, validates, imports and round-trips <strong>193 configuration keys</strong>, <strong>86 actions</strong>, default keybindings, theme files and the <code>+</code> information commands.</p>
   <CodeBlock title="Existing keys work unchanged" lang="ini" code={bloodttyExample} />
   <p>Existing config files are auto-detected at standard legacy locations when importing or opening Settings. Unrecognized keys produce validation warnings instead of silently breaking your config.</p>
   <Callout type="note" title="Recognized vs. applied">
-    <p>All 211 keys are recognized and preserved. A small number of host-specific features — custom shaders, background images, <code>macos-titlebar-style</code>, and GTK-specific settings — are recognized during import but not applied in 1.0.2. These are marked with a <span class="badge badge-warn">Recognized · host-specific</span> badge in the <a href="/docs/config/reference/">Option Reference</a>. Features described only for other platforms are not part of Bloodtty's macOS and Linux releases.</p>
+    <p>All 193 keys are recognized and preserved. A small number of host-specific features — custom shaders, background images and <code>macos-titlebar-style</code> — are recognized during import but not applied in 1.0.3. These are marked with a <span class="badge badge-warn">Recognized · host-specific</span> badge in the <a href="/docs/config/reference/">Option Reference</a>.</p>
   </Callout>
   <p>Some native Bloodtty defaults intentionally differ from the upstream behavior: new tabs, splits and windows start in <code>~</code> by default (<code>tab_inherit_cwd = false</code>, <code>split_inherit_cwd = false</code>, <code>window_inherit_cwd = false</code>). The upstream <code>*-inherit-working-directory</code> keys are still recognized and preserved; enable shell integration and CWD inheritance if you prefer the upstream behavior.</p>
 
   <h2 id="settings-and-reload">Settings &amp; live reload</h2>
   <p>Bloodtty watches the config file and hot-reloads changes when you save it. You can also reload manually:</p>
   <ul>
-    <li><strong>macOS:</strong> <kbd>⌘</kbd><kbd>⇧</kbd><kbd>,</kbd> &nbsp;·&nbsp; <strong>Linux:</strong> <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>,</kbd></li>
-    <li>Open config: <kbd>⌘</kbd><kbd>,</kbd> on macOS, <kbd>Ctrl</kbd><kbd>,</kbd> on Linux</li>
+    <li><strong>Reload config:</strong> <kbd>⌘</kbd><kbd>⇧</kbd><kbd>,</kbd></li>
+    <li><strong>Open config:</strong> <kbd>⌘</kbd><kbd>,</kbd></li>
   </ul>
   <p>The Settings window edits the same <code>config.toml</code> while preserving your comments and ordering. Changes made in Settings and changes made in your editor stay in sync.</p>
   <Callout type="tip" title="Reload vs. restart">

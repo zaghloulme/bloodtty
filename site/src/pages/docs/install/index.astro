@@ -3,44 +3,24 @@ import DocsLayout from '../../../components/DocsLayout.astro';
 import Callout from '../../../components/Callout.astro';
 import CodeBlock from '../../../components/CodeBlock.astro';
 import {
-  SITE, DMG_URL, ZIP_URL, APPIMAGE_URL, BREW_CMD, INSTALL_CMD, UNINSTALL_CMD,
-  APT_KEY_CMD, APT_REPO_LINE, APT_REPO_CMD, APT_INSTALL_CMD,
+  SITE, DMG_URL, ZIP_URL, BREW_CMD, INSTALL_CMD, UNINSTALL_CMD,
 } from '../../../data/site';
 
 const toc = [
   { id: 'macos', label: 'macOS' },
   { id: 'homebrew', label: 'Homebrew cask', sub: true },
   { id: 'manual-macos', label: 'DMG and zip', sub: true },
-  { id: 'linux', label: 'Linux' },
-  { id: 'apt', label: 'Debian & Ubuntu (apt)', sub: true },
-  { id: 'install-script', label: 'Install script', sub: true },
-  { id: 'appimage', label: 'AppImage', sub: true },
-  { id: 'flatpak', label: 'Flatpak (Flathub)', sub: true },
-  { id: 'rpm', label: 'RPM & COPR', sub: true },
-  { id: 'aur', label: 'Arch Linux (AUR)', sub: true },
-  { id: 'requirements', label: 'Linux requirements' },
   { id: 'uninstall', label: 'Uninstall' },
+  { id: 'verify', label: 'Verify your download' },
 ];
 
-const aptScript = `${APT_KEY_CMD}
-${APT_REPO_CMD}
-${APT_INSTALL_CMD}`;
-const appimageCmds = `chmod +x Bloodtty-${SITE.version}-x86_64.AppImage
-./Bloodtty-${SITE.version}-x86_64.AppImage`;
-const flatpakCmds = `flatpak install flathub org.bloodtty.Bloodtty
-flatpak run org.bloodtty.Bloodtty`;
-const coprCmds = `sudo dnf copr enable zaghloulme/bloodtty
-sudo dnf install bloodtty`;
-const aurCmds = `yay -S bloodtty
-# or with paru
-paru -S bloodtty`;
 const verifyCmd = `# after downloading artifacts and SHA256SUMS.txt from GitHub Releases
 shasum -a 256 -c SHA256SUMS.txt`;
 ---
 
-<DocsLayout title="Binaries & Packages" description="Install Bloodtty on macOS 15+ and Linux x86_64 using official binaries, install scripts, package managers, or the signed v1.0 distribution channels." section="Install" toc={toc} editPath="/docs/install/index.astro">
-  <Callout type="note" title="v1.0 distribution">
-    <p>Bloodtty <strong>{SITE.version}</strong> is the current release. The install script, DMG/zip, Homebrew cask, AppImage, signed apt/RPM/Flatpak repositories, and AUR packages are part of the v1.0 distribution. Release archives and <code>SHA256SUMS.txt</code> are published on <a href={SITE.releases} target="_blank" rel="noopener noreferrer">GitHub Releases</a>.</p>
+<DocsLayout title="Binaries & Packages" description="Install Bloodtty on macOS 15+ using the install script, Homebrew cask, DMG or ZIP." section="Install" toc={toc} editPath="/docs/install/index.astro">
+  <Callout type="note" title="Current release">
+    <p>Bloodtty <strong>{SITE.version}</strong> is the current release for macOS 15+. Release archives and <code>SHA256SUMS.txt</code> are published on <a href={SITE.releases} target="_blank" rel="noopener noreferrer">GitHub Releases</a>.</p>
   </Callout>
 
   <h2 id="macos">macOS</h2>
@@ -50,8 +30,8 @@ shasum -a 256 -c SHA256SUMS.txt`;
   <p>The script verifies SHA-256, installs <code>Bloodtty.app</code>, installs the <code>bloodtty</code> launcher and avoids the Gatekeeper browser-quarantine prompt. You can review it before running: <a href={`${SITE.github}/blob/main/scripts/install.sh`} target="_blank" rel="noopener noreferrer">scripts/install.sh</a>.</p>
 
   <h3 id="homebrew">Homebrew cask</h3>
-  <p>The Homebrew cask is published for notarized releases. Homebrew 7 disables unsigned casks that fail Gatekeeper checks.</p>
-  <CodeBlock title="Homebrew cask (v1.0 distribution)" lang="sh" code={BREW_CMD} />
+  <p>The Homebrew cask is published for notarized releases.</p>
+  <CodeBlock title="Homebrew cask" lang="sh" code={BREW_CMD} />
 
   <h3 id="manual-macos">DMG and zip</h3>
   <p>Download the universal disk image or archive directly from the release:</p>
@@ -62,53 +42,13 @@ shasum -a 256 -c SHA256SUMS.txt`;
   <Callout type="note" title="Verified by Gatekeeper">
     <p>Official builds are notarized and stapled, so macOS opens them without a warning. Local development builds are ad-hoc signed and need <strong>System Settings → Privacy &amp; Security → Open Anyway</strong>.</p>
   </Callout>
-  <p>Update checks on macOS use Sparkle 2 with an EdDSA-signed appcast and are enabled by default. They can be disabled in <strong>Settings → Behavior</strong> or with <code>auto-update = "off"</code>. A manual <strong>Check for Updates…</strong> action is also available.</p>
-
-  <h2 id="linux">Linux</h2>
-  <p>Official Linux builds target <strong>x86_64</strong> on Wayland or X11. The bundled <code>libwgpu_native.so</code> is the official wgpu-native v29.0.1.1 release library.</p>
-
-  <h3 id="apt">Debian &amp; Ubuntu — signed apt repository</h3>
-  <p>The signed apt repository (v1.0 distribution) provides automatic updates through <code>apt</code>:</p>
-  <CodeBlock title="Add the Bloodtty apt repository" lang="sh" code={aptScript} />
-  <p>The repository line is:</p>
-  <CodeBlock title="/etc/apt/sources.list.d/bloodtty.list" lang="text" code={APT_REPO_LINE} />
-  <p>You can also download <code>bloodtty_{SITE.version}_amd64.deb</code> from GitHub Releases and install it locally with <code>sudo apt install ./bloodtty_{SITE.version}_amd64.deb</code>.</p>
-
-  <h3 id="install-script">Install script</h3>
-  <p>Works on any modern Linux distribution. The script verifies SHA-256, installs into <code>~/.local</code>, adds the desktop launcher and icons, and sets up wrapper launchers for the bundled wgpu-native library.</p>
-  <CodeBlock title="Linux install script" lang="sh" code={INSTALL_CMD} />
-
-  <h3 id="appimage">AppImage</h3>
-  <p>Portable, single-file build for any distribution with a working Vulkan driver. The AppImage channel is part of the v1.0 distribution and ships with <code>SHA256SUMS.txt</code> and AppImageUpdate metadata.</p>
-  <CodeBlock title="Run the AppImage" lang="sh" code={appimageCmds} />
-  <p><a href={APPIMAGE_URL} target="_blank" rel="noopener noreferrer">Download Bloodtty-{SITE.version}-x86_64.AppImage</a></p>
-
-  <h3 id="flatpak">Flatpak — Flathub</h3>
-  <p>The Flathub listing is part of the v1.0 distribution. Repository commits are signed with the Bloodtty OSTree key.</p>
-  <CodeBlock title="Install from Flathub (v1.0 distribution)" lang="sh" code={flatpakCmds} />
-
-  <h3 id="rpm">Fedora &amp; RHEL — RPM / COPR</h3>
-  <p>The signed RPM repository and COPR project are part of the v1.0 distribution. Repository metadata is signed with the Bloodtty archive GPG key.</p>
-  <CodeBlock title="Enable COPR and install (v1.0 distribution)" lang="sh" code={coprCmds} />
-
-  <h3 id="aur">Arch Linux — AUR</h3>
-  <p>The <code>bloodtty</code> AUR package is part of the v1.0 distribution for Arch and Arch-based systems.</p>
-  <CodeBlock title="Install from the AUR (v1.0 distribution)" lang="sh" code={aurCmds} />
-
-  <h2 id="requirements">Linux requirements</h2>
-  <ul>
-    <li>A working <strong>Vulkan driver</strong> — for example <code>mesa-vulkan-drivers</code> for Intel/AMD integrated graphics or CPU rendering (lavapipe).</li>
-    <li>Common desktop libraries: <code>libwayland-client0</code>, <code>libxkbcommon0</code>, <code>libxcb1</code>, <code>libfontconfig1</code>, <code>libfreetype6</code>, <code>libharfbuzz0b</code>, <code>libdbus-1-3</code>, <code>libvulkan1</code>. The <code>.deb</code> and RPM packages declare these as dependencies.</li>
-    <li>For Wayland: a compositor with <code>xdg-shell</code>; add <code>zwlr_layer_shell_v1</code> for the layer-shell Quick Terminal and an XDG Desktop Portal GlobalShortcuts backend for global hotkeys. X11 supports <code>quick_terminal_hotkey</code>; <code>toggle_quick_terminal</code> works everywhere as a fallback.</li>
-    <li>X11 is supported as a first-class fallback. See <a href="/docs/linux/">Linux notes</a> for compositor details.</li>
-  </ul>
+  <p>Update checks use Sparkle 2 with an EdDSA-signed appcast and are enabled by default. They can be disabled in <strong>Settings → Behavior</strong> or with <code>auto-update = "off"</code>. A manual <strong>Check for Updates…</strong> action is also available.</p>
 
   <h2 id="uninstall">Uninstall</h2>
-  <p>For the install script, run the uninstaller. Use the same <code>BLOODTTY_INSTALL_DIR</code>, <code>BLOODTTY_BIN_DIR</code> or <code>BLOODTTY_PREFIX</code> you installed with, if you customized them. Remove package-manager installs with your package manager.</p>
+  <p>For the install script, run the uninstaller. Use the same <code>BLOODTTY_INSTALL_DIR</code> or <code>BLOODTTY_BIN_DIR</code> you installed with, if you customized them.</p>
   <CodeBlock title="Uninstall script" lang="sh" code={UNINSTALL_CMD} />
-  <p>For apt: <code>sudo apt remove bloodtty</code>. For Flatpak: <code>flatpak uninstall org.bloodtty.Bloodtty</code>.</p>
 
-  <h2>Verify your download</h2>
+  <h2 id="verify">Verify your download</h2>
   <CodeBlock title="Verify checksums" lang="sh" code={verifyCmd} />
-  <p>Read the <a href="/code-signing/">code signing policy</a> for details on Developer ID notarization, GPG-signed repositories and appcast signing.</p>
+  <p>Read the <a href="/code-signing/">code signing policy</a> for details on Developer ID notarization and appcast signing.</p>
 </DocsLayout>
