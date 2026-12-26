@@ -9,167 +9,6 @@ permissions:
   contents: read
 
 jobs:
-  linux:
-    name: Linux x86_64
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            ca-certificates curl unzip zip clang lld gpg gpg-agent \
-            libwayland-dev libxkbcommon-dev libxcb1-dev libxcb-randr0-dev \
-            libfreetype-dev libharfbuzz-dev libfontconfig1-dev libdbus-1-dev \
-            libvulkan1 mesa-vulkan-drivers vulkan-tools xvfb \
-            libc6-dev libstdc++6
-          clang --version
-      - name: Install wgpu-native
-        run: |
-          curl -fsSL https://github.com/gfx-rs/wgpu-native/releases/download/v29.0.1.1/wgpu-linux-x86_64-release.zip -o "$RUNNER_TEMP/wgpu.zip"
-          unzip -q "$RUNNER_TEMP/wgpu.zip" -d "$RUNNER_TEMP/wgpu"
-          sudo cp -r "$RUNNER_TEMP/wgpu/include/." /usr/local/include/
-          sudo cp "$RUNNER_TEMP/wgpu/lib/libwgpu_native.so" /usr/local/lib/
-          sudo ldconfig
-      - name: Install Blood 0.0.21
-        run: |
-          curl -fsSL https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh -o "$RUNNER_TEMP/install-blood.sh"
-          sh "$RUNNER_TEMP/install-blood.sh" --version 0.0.21
-          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
-      - name: Resolve version
-        run: |
-          if [[ "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
-            VERSION="${GITHUB_REF_NAME#v}"
-          else
-            VERSION="$(sed -nE 's/^[[:space:]]*version:[[:space:]]*"([^"]+)".*/\1/p' package.blood | head -n 1)"
-          fi
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "BLOODTTY_VERSION=$VERSION" >> "$GITHUB_ENV"
-      - name: Build and package
-        run: scripts/package-linux.sh --version "$VERSION" --out "$RUNNER_TEMP/dist"
-      - name: Test Linux installer
-        run: |
-          cd "$RUNNER_TEMP/dist"
-          sha256sum "Bloodtty-$VERSION-linux-x86_64.tar.gz" > "$RUNNER_TEMP/checksums.txt"
-          cd "$GITHUB_WORKSPACE"
-          BLOODTTY_PREFIX="$RUNNER_TEMP/installed-prefix" scripts/install.sh --version "$VERSION" --archive "$RUNNER_TEMP/dist/Bloodtty-$VERSION-linux-x86_64.tar.gz" --checksums "$RUNNER_TEMP/checksums.txt"
-          "$RUNNER_TEMP/installed-prefix/bin/bloodtty" +version | grep "$VERSION"
-          "$RUNNER_TEMP/installed-prefix/bin/bloodtty" +explain-config --option=background-opacity | grep -qi opacity
-          test -f "$RUNNER_TEMP/installed-prefix/share/applications/bloodtty.desktop"
-          xvfb-run -a "$RUNNER_TEMP/installed-prefix/bin/bloodtty-gui" --demo --headless-mode terminal --screenshot "$RUNNER_TEMP/installed-shot.png"
-          file "$RUNNER_TEMP/installed-shot.png" | grep -q PNG
-          BLOODTTY_PREFIX="$RUNNER_TEMP/installed-prefix" scripts/uninstall.sh
-          test ! -e "$RUNNER_TEMP/installed-prefix/lib/bloodtty"
-          test ! -e "$RUNNER_TEMP/installed-prefix/bin/bloodtty"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: linux
-          path: |
-            ${{ runner.temp }}/dist/Bloodtty-*-linux-x86_64.tar.gz
-            ${{ runner.temp }}/dist/bloodtty_*_amd64.deb
-          if-no-files-found: error
-
-
-  linux-repos:
-    name: Linux AppImage and signed repositories
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [linux]
-    runs-on: ubuntu-24.04
-    env:
-      LINUX_GPG_KEY_ID: ${{ secrets.LINUX_GPG_KEY_ID }}
-      LINUX_GPG_PRIVATE_KEY: ${{ secrets.LINUX_GPG_PRIVATE_KEY }}
-      LINUX_GPG_PASSPHRASE: ${{ secrets.LINUX_GPG_PASSPHRASE }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: linux
-          path: dist
-      - name: Resolve version
-        run: |
-          if [[ "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
-            VERSION="${GITHUB_REF_NAME#v}"
-          else
-            VERSION="$(sed -nE 's/^[[:space:]]*version:[[:space:]]*"([^"]+)".*/\1/p' package.blood | head -n 1)"
-          fi
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-      - name: Install packaging tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            ca-certificates curl gnupg dpkg-dev gzip squashfs-tools zsync \
-            file xz-utils
-          if [[ -n "${LINUX_GPG_PRIVATE_KEY:-}" ]]; then
-            sudo apt-get install -y --no-install-recommends \
-              rpm createrepo-c elfutils \
-              flatpak flatpak-builder ostree
-            sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-            sudo flatpak install -y flathub org.freedesktop.Platform//24.08 org.freedesktop.Sdk//24.08
-          fi
-      - name: Import signing key
-        if: env.LINUX_GPG_PRIVATE_KEY != ''
-        run: |
-          install -m 700 -d "$RUNNER_TEMP/gnupg"
-          printf '%s' "$LINUX_GPG_PRIVATE_KEY" > "$RUNNER_TEMP/linux-signing.asc"
-          chmod 600 "$RUNNER_TEMP/linux-signing.asc"
-          echo "RELEASE_GPG_KEY_ID=$LINUX_GPG_KEY_ID" >> "$GITHUB_ENV"
-          echo "RELEASE_GPG_KEY_FILE=$RUNNER_TEMP/linux-signing.asc" >> "$GITHUB_ENV"
-          echo "GNUPGHOME=$RUNNER_TEMP/gnupg" >> "$GITHUB_ENV"
-          if [[ -n "${LINUX_GPG_PASSPHRASE:-}" ]]; then
-            echo "RELEASE_GPG_PASSPHRASE=$LINUX_GPG_PASSPHRASE" >> "$GITHUB_ENV"
-            echo "RELEASE_GPG_PASSPHRASE_ENV=RELEASE_GPG_PASSPHRASE" >> "$GITHUB_ENV"
-          fi
-      - name: Build Linux distribution set
-        run: |
-          args=(--version "$VERSION" --dist dist --out "$RUNNER_TEMP/linux-repos"
-            --apt-url https://apt.bloodtty.org
-            --rpm-url https://rpm.bloodtty.org
-            --flatpak-url https://flatpak.bloodtty.org
-            --website-url https://bloodtty.org
-            --appimage-update-info 'gh-releases-zsync|zaghloulme|bloodtty|latest|Bloodtty-*-x86_64.AppImage.zsync'
-            --skip-if-missing)
-          if [[ -z "${LINUX_GPG_PRIVATE_KEY:-}" ]]; then
-            args+=(--skip-apt --skip-rpm --skip-flatpak --skip-aur)
-          fi
-          scripts/release-linux-repos.sh "${args[@]}"
-      - name: Upload Linux repository artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: linux-repos
-          path: ${{ runner.temp }}/linux-repos
-          if-no-files-found: error
-
-
-  linux-deploy:
-    name: Deploy Linux repositories
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [linux-repos]
-    runs-on: ubuntu-latest
-    env:
-      WRANGLER_OAUTH_CONFIG: ${{ secrets.WRANGLER_OAUTH_CONFIG }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: linux-repos
-          path: repos
-      - name: Deploy apt, RPM and Flatpak repositories to Cloudflare Pages
-        if: env.WRANGLER_OAUTH_CONFIG != ''
-        run: |
-          mkdir -p "$HOME/.wrangler/config"
-          printf '%s\n' "$WRANGLER_OAUTH_CONFIG" > "$HOME/.wrangler/config/default.toml"
-          chmod 600 "$HOME/.wrangler/config/default.toml"
-          export CLOUDFLARE_ACCOUNT_ID="${CLOUDFLARE_ACCOUNT_ID:-9f64617326dad745f6f5d78618a7501e}"
-          for component in apt rpm flatpak; do
-            project="bloodtty-$component"
-            if [[ ! -d "repos/$component" ]]; then
-              continue
-            fi
-            npx --yes wrangler@4 pages project create "$project" --production-branch main >/dev/null 2>&1 || true
-            npx --yes wrangler@4 pages deploy "repos/$component" --project-name "$project" --branch main --commit-dirty=true
-          done
-
-
   macos:
     name: macOS universal
     if: startsWith(github.ref, 'refs/tags/v')
@@ -239,8 +78,8 @@ jobs:
   publish:
     name: Publish GitHub release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [linux, linux-repos, macos]
-    runs-on: ubuntu-latest
+    needs: [macos]
+    runs-on: macos-15
     permissions:
       contents: write
     env:
@@ -251,27 +90,13 @@ jobs:
           fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
-          name: linux
-          path: dist
-      - uses: actions/download-artifact@v4
-        with:
           name: macos
           path: dist
-      - uses: actions/download-artifact@v4
-        with:
-          name: linux-repos
-          path: repos
-      - name: Collect release assets
-        run: |
-          shopt -s nullglob
-          for f in repos/appimage/Bloodtty-*.AppImage repos/appimage/Bloodtty-*.AppImage.zsync repos/appimage/Bloodtty-*.AppImage.updateinfo; do
-            cp -f "$f" dist/
-          done
       - name: Write checksums
         run: |
           cd dist
-          find . -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' -printf '%f\n' | sort | while read -r f; do
-            sha256sum "$f"
+          find . -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' -exec basename {} \; | sort | while read -r f; do
+            shasum -a 256 "$f"
           done > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: Publish release

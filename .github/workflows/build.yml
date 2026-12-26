@@ -12,7 +12,7 @@ permissions:
 jobs:
   lint:
     name: Check and lint
-    runs-on: ubuntu-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - name: Install Blood 0.0.21
@@ -25,29 +25,11 @@ jobs:
           blood pkg fetch
           scripts/lint.sh
 
-
-  linux:
-    name: Linux x86_64
-    runs-on: ubuntu-latest
+  macos:
+    name: macOS universal smoke
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            ca-certificates curl unzip zip clang lld gpg gpg-agent \
-            libwayland-dev libxkbcommon-dev libxcb1-dev libxcb-randr0-dev \
-            libfreetype-dev libharfbuzz-dev libfontconfig1-dev libdbus-1-dev \
-            libvulkan1 mesa-vulkan-drivers vulkan-tools xvfb \
-            libc6-dev libstdc++6
-          clang --version
-      - name: Install wgpu-native
-        run: |
-          curl -fsSL https://github.com/gfx-rs/wgpu-native/releases/download/v29.0.1.1/wgpu-linux-x86_64-release.zip -o "$RUNNER_TEMP/wgpu.zip"
-          unzip -q "$RUNNER_TEMP/wgpu.zip" -d "$RUNNER_TEMP/wgpu"
-          sudo cp -r "$RUNNER_TEMP/wgpu/include/." /usr/local/include/
-          sudo cp "$RUNNER_TEMP/wgpu/lib/libwgpu_native.so" /usr/local/lib/
-          sudo ldconfig
       - name: Install Blood 0.0.21
         run: |
           curl -fsSL https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh -o "$RUNNER_TEMP/install-blood.sh"
@@ -55,34 +37,18 @@ jobs:
           echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
       - name: Resolve version
         run: |
-          if [[ "${GITHUB_REF_TYPE:-}" == "tag" ]]; then
-            VERSION="${GITHUB_REF_NAME#v}"
-          else
-            VERSION="$(sed -nE 's/^[[:space:]]*version:[[:space:]]*"([^"]+)".*/\1/p' package.blood | head -n 1)"
-          fi
+          VERSION="$(sed -nE 's/^[[:space:]]*version:[[:space:]]*"([^"]+)".*/\1/p' package.blood | head -n 1)"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "BLOODTTY_VERSION=$VERSION" >> "$GITHUB_ENV"
-      - name: Build and package
-        run: scripts/package-linux.sh --version "$VERSION" --out "$RUNNER_TEMP/dist"
-      - name: Test Linux installer
+      - name: Build and smoke test
+        run: scripts/package-mac-release.sh --version "$VERSION" --out "$RUNNER_TEMP/dist" --no-notarize --no-appcast
+      - name: Test macOS installer
         run: |
           cd "$RUNNER_TEMP/dist"
-          sha256sum "Bloodtty-$VERSION-linux-x86_64.tar.gz" > "$RUNNER_TEMP/checksums.txt"
+          shasum -a 256 "Bloodtty-$VERSION-macos-universal.zip" > "$RUNNER_TEMP/checksums.txt"
           cd "$GITHUB_WORKSPACE"
-          BLOODTTY_PREFIX="$RUNNER_TEMP/installed-prefix" scripts/install.sh --version "$VERSION" --archive "$RUNNER_TEMP/dist/Bloodtty-$VERSION-linux-x86_64.tar.gz" --checksums "$RUNNER_TEMP/checksums.txt"
-          "$RUNNER_TEMP/installed-prefix/bin/bloodtty" +version | grep "$VERSION"
-          "$RUNNER_TEMP/installed-prefix/bin/bloodtty" +explain-config --option=background-opacity | grep -qi opacity
-          test -f "$RUNNER_TEMP/installed-prefix/share/applications/bloodtty.desktop"
-          xvfb-run -a "$RUNNER_TEMP/installed-prefix/bin/bloodtty-gui" --demo --headless-mode terminal --screenshot "$RUNNER_TEMP/installed-shot.png"
-          file "$RUNNER_TEMP/installed-shot.png" | grep -q PNG
-          BLOODTTY_PREFIX="$RUNNER_TEMP/installed-prefix" scripts/uninstall.sh
-          test ! -e "$RUNNER_TEMP/installed-prefix/lib/bloodtty"
-          test ! -e "$RUNNER_TEMP/installed-prefix/bin/bloodtty"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: linux
-          path: |
-            ${{ runner.temp }}/dist/Bloodtty-*-linux-x86_64.tar.gz
-            ${{ runner.temp }}/dist/bloodtty_*_amd64.deb
-          if-no-files-found: error
-
+          BLOODTTY_INSTALL_DIR="$RUNNER_TEMP/installed-app" BLOODTTY_BIN_DIR="$RUNNER_TEMP/installed-bin" scripts/install.sh --version "$VERSION" --archive "$RUNNER_TEMP/dist/Bloodtty-$VERSION-macos-universal.zip" --checksums "$RUNNER_TEMP/checksums.txt"
+          "$RUNNER_TEMP/installed-bin/bloodtty" +version | grep "$VERSION"
+          test -f "$RUNNER_TEMP/installed-app/Bloodtty.app/Contents/Resources/Bloodtty.sdef"
+          BLOODTTY_INSTALL_DIR="$RUNNER_TEMP/installed-app" BLOODTTY_BIN_DIR="$RUNNER_TEMP/installed-bin" scripts/uninstall.sh
+          test ! -e "$RUNNER_TEMP/installed-app/Bloodtty.app"
+          test ! -e "$RUNNER_TEMP/installed-bin/bloodtty"
