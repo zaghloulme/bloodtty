@@ -1053,6 +1053,25 @@ priv enum BtMuxCmd {
     Send { mux_id: u64, bytes: std.bytes.Bytes },
     Resize { mux_id: u64, size: vt.GridSize, pixels: Option<vt.PixelSize> },
     ReaderEof { mux_id: u64 },
+    RemoteAdd {
+        mux_id: u64,
+        url: str,
+        allow_insecure: bool,
+        allow_private_ips: bool,
+        auth_header: Option<str>,
+        size: vt.GridSize,
+    },
+    RemoteSend { mux_id: u64, bytes: std.bytes.Bytes },
+    RemoteResize { mux_id: u64, size: vt.GridSize, pixels: Option<vt.PixelSize> },
+    RemoteRemove { mux_id: u64 },
+}
+
+priv struct BtRemoteSlot {
+    mux_id: u64,
+    ws: ui.terminal.WsSession,
+    resize_url: Option<str>,
+    resize_config: http.ClientFetchConfig,
+    auth_header: Option<str>,
 }
 
 priv enum BtMuxEvent {
@@ -1129,7 +1148,11 @@ priv fn bt_mux_release_shared(
                     .Add { local, .. } => {
                         let _ = ui.terminal.LocalSession.kill_and_close(move local)
                     }
-                    .Remove { .. } | .Send { .. } | .Resize { .. } | .ReaderEof { .. } => {}
+                    .RemoteAdd { auth_header, .. } => {
+                        dm_zeroize_auth(move auth_header)
+                    }
+                    .Remove { .. } | .Send { .. } | .Resize { .. } | .ReaderEof { .. }
+                    | .RemoteSend { .. } | .RemoteResize { .. } | .RemoteRemove { .. } => {}
                 }
             }
         }
@@ -1606,10 +1629,34 @@ priv fn bt_mux_fast_reader(
     bt_mux_release_shared(move shared)
 }
 
+priv fn bt_clone_auth(a: Option<str>) -> Option<str> {
+    match a {
+        .Some(v) => .Some(v.clone()),
+        .None => .None,
+    }
+}
+
+priv fn bt_remote_find_slot(slots: Vec<BtRemoteSlot>, mux_id: u64) -> Option<u64> {
+    let i: u64 = 0u64
+    while i < slots.len() {
+        if slots[i].mux_id == mux_id {
+            return .Some(i)
+        }
+        i += 1u64
+    }
+    .None
+}
+
+priv fn bt_remote_close_slot(move slot: BtRemoteSlot) needs { std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random } {
+    let BtRemoteSlot { ws, auth_header, .. } = move slot
+    dm_zeroize_auth(move auth_header)
+    ws.close()
+}
+
 priv fn bt_mux_worker_main(
     parent_tid: u64,
     move shared: std.sync.Shared<std.sync.Mutex<Vec<BtMuxShared>>>,
-) needs { pty.PtySys, DmHostPostSys, std.sys.Poll, std.os.Libc, std.Log, std.sys.Clock } {
+) needs { pty.PtySys, DmHostPostSys, std.sys.Poll, std.os.Libc, std.Log, std.sys.Clock, std.sys.Net, std.sys.Random, std.sys.TlsRoots, http.HostLookup } {
     if std.perf.thread_id() == parent_tid {
         std.sync.Shared.with_mutex<Vec<BtMuxShared>, ()>(shared, |mut stb: Vec<BtMuxShared>| {
             stb[0u64].inline_fallback = true
@@ -1628,6 +1675,7 @@ priv fn bt_mux_worker_main(
         stb[0u64].fast_mux_id
     })
     let slots: Vec<BtMuxSlot> = Vec.new<BtMuxSlot>()
+    let remotes: Vec<BtRemoteSlot> = Vec.new<BtRemoteSlot>()
     let poll_events: Vec<std.sys.PollEvent> = Vec.with_capacity<std.sys.PollEvent>(16u64)
     let rx_buf: std.bytes.Bytes = std.bytes.Bytes.with_capacity(bt_MUX_READ_CAP + std.sys.READ_SPARE)
     let read_buf: buf<u8> = std.buf.filled<u8>(2048u64, 0u8)
@@ -1707,6 +1755,80 @@ priv fn bt_mux_worker_main(
                 .ReaderEof { mux_id } => {
                     if bt_mux_find_slot(slots, mux_id) is .Some(idx) {
                         slots[idx].draining = true
+                    }
+                }
+                .RemoteAdd { mux_id, url, allow_insecure, allow_private_ips, auth_header, size } => {
+                    let dial_config: http.WsDialConfig = http.WsDialConfig { allow_insecure, allow_private_ips }
+                    let connect_auth: Option<str> = bt_clone_auth(auth_header)
+                    let slot_auth: Option<str> = bt_clone_auth(auth_header)
+                    dm_zeroize_auth(move auth_header)
+                    let ws_res: Option<ui.terminal.WsSession> = try {
+                        .Some(ui.terminal.WsSession.connect(url, dial_config, connect_auth)?)
+                    } catch {
+                        std.sys.IoError { .. } => .None,
+                        _ => .None,
+                    }
+                    match move ws_res {
+                        .Some(ws) => {
+                            let resize_url: Option<str> = ui.terminal.pty_update_url_from_ws(url)
+                            let resize_config: http.ClientFetchConfig = http.ClientFetchConfig {
+                                allow_http: allow_insecure,
+                                allow_private_ips,
+                            }
+                            dm_try_remote_resize(resize_url, size, resize_config, bt_clone_auth(slot_auth))
+                            remotes.push(BtRemoteSlot {
+                                mux_id,
+                                ws: move ws,
+                                resize_url,
+                                resize_config,
+                                auth_header: move slot_auth,
+                            })
+                        }
+                        .None => {
+                            dm_zeroize_auth(move slot_auth)
+                            out_events.push(BtMuxEvent.Exited {
+                                mux_id,
+                                exit_status: pty.ExitStatus.Unknown,
+                                status: "\r\n[connection failed]",
+                            })
+                        }
+                    }
+                }
+                .RemoteSend { mux_id, bytes } => {
+                    if bt_remote_find_slot(remotes, mux_id) is .Some(idx) {
+                        let failed: bool = false
+                        try {
+                            remotes[idx].ws.send_input(bytes.view_of())?
+                        } catch {
+                            _ => { failed = true }
+                        }
+                        if failed {
+                            match remotes.try_remove(idx) {
+                                .Some(slot) => {
+                                    let cid = slot.mux_id
+                                    bt_remote_close_slot(move slot)
+                                    out_events.push(BtMuxEvent.Exited {
+                                        mux_id: cid,
+                                        exit_status: pty.ExitStatus.Unknown,
+                                        status: "\r\n[connection closed]",
+                                    })
+                                }
+                                .None => {}
+                            }
+                        }
+                    }
+                }
+                .RemoteResize { mux_id, size, pixels } => {
+                    if bt_remote_find_slot(remotes, mux_id) is .Some(idx) {
+                        dm_try_remote_resize(remotes[idx].resize_url, size, remotes[idx].resize_config, bt_clone_auth(remotes[idx].auth_header))
+                    }
+                }
+                .RemoteRemove { mux_id } => {
+                    if bt_remote_find_slot(remotes, mux_id) is .Some(idx) {
+                        match remotes.try_remove(idx) {
+                            .Some(slot) => bt_remote_close_slot(move slot),
+                            .None => {}
+                        }
                     }
                 }
             }
@@ -1851,6 +1973,49 @@ priv fn bt_mux_worker_main(
                 i += 1u64
             }
         }
+        let ri: u64 = 0u64
+        while ri < remotes.len() {
+            let slot_id: u64 = remotes[ri].mux_id
+            let closed: bool = false
+            let rounds: u64 = 0u64
+            while rounds < 32u64 && !closed && !remotes[ri].ws.is_closed() {
+                let ev_opt: Option<ui.terminal.WsIncoming> = try {
+                    remotes[ri].ws.poll_event(1u64)?
+                } catch {
+                    err => {
+                        let _ = err
+                        .Some(ui.terminal.WsIncoming.Closed(http.WsClosed.Abnormal))
+                    }
+                }
+                match move ev_opt {
+                    .None => { break }
+                    .Some(ui.terminal.WsIncoming.Output(bytes)) => {
+                        out_events.push(BtMuxEvent.Output { mux_id: slot_id, bytes: move bytes })
+                        rounds += 1u64
+                    }
+                    .Some(ui.terminal.WsIncoming.Closed(_)) => { closed = true }
+                    .Some(ui.terminal.WsIncoming.Cursor(_))
+                    | .Some(ui.terminal.WsIncoming.ControlIgnored)
+                    | .Some(ui.terminal.WsIncoming.Ignored) => { rounds += 1u64 }
+                }
+            }
+            if closed || remotes[ri].ws.is_closed() {
+                match remotes.try_remove(ri) {
+                    .Some(slot) => {
+                        let cid: u64 = slot.mux_id
+                        bt_remote_close_slot(move slot)
+                        out_events.push(BtMuxEvent.Exited {
+                            mux_id: cid,
+                            exit_status: pty.ExitStatus.Unknown,
+                            status: "\r\n[connection closed]",
+                        })
+                    }
+                    .None => {}
+                }
+            } else {
+                ri += 1u64
+            }
+        }
         if out_events.len() > 0u64 {
             hosts_to_wake.clear()
             let should_wake: bool = false
@@ -1929,7 +2094,9 @@ priv fn bt_mux_worker_main(
         if hit_read_cap {
             continue
         }
-        let timeout_ns: Option<u64> = if need_short_poll {
+        let timeout_ns: Option<u64> = if remotes.len() > 0u64 {
+            .Some(1_000_000u64)
+        } else if need_short_poll {
             .Some(bt_MUX_SHORT_POLL_NS)
         } else if need_reap_poll {
             .Some(dm_EXIT_REAP_POLL_NS)
@@ -1950,6 +2117,9 @@ priv fn bt_mux_worker_main(
             let _ = dm_deregister_pty_watch(mut poller, fd)
         }
         let _ = ui.terminal.LocalSession.kill_and_close(move local)
+    }
+    for slot in move remotes {
+        bt_remote_close_slot(move slot)
     }
     dm_close_poller(mut poller)
     bt_mux_release_shared(move shared)

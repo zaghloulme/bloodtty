@@ -1904,6 +1904,13 @@ priv struct BtState {
     windows: Vec<BtStateWindow>,
 }
 
+priv struct BtRemoteConfig {
+    url: str,
+    allow_insecure: bool,
+    allow_private_ips: bool,
+    auth_header: Option<str>,
+}
+
 priv struct BtApp {
     is_demo: bool,
     is_headless: bool,
@@ -1947,6 +1954,7 @@ priv struct BtApp {
     notif_clicks: DmNotifClickMap,
     trace: BtTrace,
     trace_on: bool = false,
+    remote: Option<BtRemoteConfig> = .None,
 }
 
 priv fn dm_record_initial_cmd_exit(tracked_mux_id: u64, mux_id: u64, status: pty.ExitStatus, mut recorded: Option<u8>) {
@@ -3156,7 +3164,9 @@ priv fn bt_mux_send_cmd(mux: view BtMux, move cmd: BtMuxCmd) needs { pty.PtySys,
         .None => {
             match move cmd {
                 .Add { local, .. } => { let _ = ui.terminal.LocalSession.kill_and_close(move local) }
-                .Remove { .. } | .Send { .. } | .Resize { .. } | .ReaderEof { .. } => {}
+                .RemoteAdd { auth_header, .. } => { dm_zeroize_auth(move auth_header) }
+                .Remove { .. } | .Send { .. } | .Resize { .. } | .ReaderEof { .. }
+                | .RemoteSend { .. } | .RemoteResize { .. } | .RemoteRemove { .. } => {}
             }
         }
     }
@@ -3262,6 +3272,22 @@ priv fn bt_inline_send_tx(mut slot: BtInlineLocal, data: [u8]) needs { pty.PtySy
     }
 }
 
+priv fn bt_is_remote_mux(app: BtApp, mux_id: u64) -> bool {
+    let wi: u64 = 0u64
+    while wi < app.wins.len() {
+        let pi: u64 = 0u64
+        while pi < app.wins[wi].model.panes.len() {
+            let pane: BtPaneEntry = app.wins[wi].model.panes[pi]
+            if pane.mux_id == mux_id && pane.is_remote {
+                return true
+            }
+            pi += 1u64
+        }
+        wi += 1u64
+    }
+    false
+}
+
 priv fn bt_send_pty_bytes(
     mut app: BtApp,
     mux_id: u64,
@@ -3272,7 +3298,11 @@ priv fn bt_send_pty_bytes(
         return
     }
     if bt_mux_is_active(mux) {
-        bt_mux_send_cmd(mux, BtMuxCmd.Send { mux_id, bytes: move bytes })
+        if bt_is_remote_mux(app, mux_id) {
+            bt_mux_send_cmd(mux, BtMuxCmd.RemoteSend { mux_id, bytes: move bytes })
+        } else {
+            bt_mux_send_cmd(mux, BtMuxCmd.Send { mux_id, bytes: move bytes })
+        }
     } else if bt_find_inline_idx(app.inline_locals.view_of(), mux_id) is .Some(idx) {
         if !app.inline_locals[idx].draining {
             bt_inline_send_tx(mut app.inline_locals[idx], bytes.view_of())
@@ -3291,7 +3321,11 @@ priv fn bt_resize_pty(
         return
     }
     if bt_mux_is_active(mux) {
-        bt_mux_send_cmd(mux, BtMuxCmd.Resize { mux_id, size, pixels })
+        if bt_is_remote_mux(app, mux_id) {
+            bt_mux_send_cmd(mux, BtMuxCmd.RemoteResize { mux_id, size, pixels })
+        } else {
+            bt_mux_send_cmd(mux, BtMuxCmd.Resize { mux_id, size, pixels })
+        }
     } else if bt_find_inline_idx(app.inline_locals.view_of(), mux_id) is .Some(idx) {
         if !app.inline_locals[idx].draining {
             try {
@@ -3308,7 +3342,11 @@ priv fn bt_remove_pty(mut app: BtApp, mux_id: u64, mux: view BtMux) needs { pty.
         return
     }
     if bt_mux_is_active(mux) {
-        bt_mux_send_cmd(mux, BtMuxCmd.Remove { mux_id })
+        if bt_is_remote_mux(app, mux_id) {
+            bt_mux_send_cmd(mux, BtMuxCmd.RemoteRemove { mux_id })
+        } else {
+            bt_mux_send_cmd(mux, BtMuxCmd.Remove { mux_id })
+        }
     } else if bt_find_inline_idx(app.inline_locals.view_of(), mux_id) is .Some(idx) {
         match app.inline_locals.try_remove(idx) {
             .Some(slot) => {
@@ -4005,83 +4043,90 @@ priv fn bt_spawn_pane(
     state.italic_face = italic_face
     state.bold_italic_face = bold_italic_face
     state.color_emoji_icons = app.wins[wi].sh.has_cap(ui.CAP_ICONS)
-    let mode: DmMode = if app.is_demo {
-        DmMode.Demo
-    } else {
-        DmMode.Local { command: cmd.clone() }
-    }
     let login_shell: bool = !app.is_demo
     let enable_si: bool = app.cfg.shell_integration && !app.is_demo
     let actions: Vec<ui.terminal.PaneAction> = Vec.new<ui.terminal.PaneAction>()
     let eff_cwd: str = cwd.clone()
     let mux_id: u64 = 0u64
     let is_running: bool = false
+    let is_remote: bool = false
     if pre_mux_id is .Some(id) {
         mux_id = id
         is_running = true
     } else if pre_spawn_attempted {
         return false
-    } else {
-        let open_tr: Option<DmTransport> = dm_open_transport_in(
-            mode,
-            .None,
-            size,
-            eff_cwd,
-            enable_si,
-            login_shell,
-            mut state,
-            now_ns,
-            mut actions,
-        )
-        let tr: DmTransport = match move open_tr {
-            .Some(t) => move t,
-            .None => {
-                if !allow_cwd_fallback || eff_cwd.is_empty() || cmd.len() > 0u64 {
-                    return false
-                }
-                eff_cwd = ""
-                actions.clear()
-                let retry_mode: DmMode = if app.is_demo {
-                    DmMode.Demo
-                } else {
-                    DmMode.Local { command: cmd.clone() }
-                }
-                let retry_tr: Option<DmTransport> = dm_open_transport_in(
-                    retry_mode,
-                    .None,
-                    size,
-                    "",
-                    enable_si,
-                    login_shell,
-                    mut state,
-                    now_ns,
-                    mut actions,
-                )
-                let .Some(t2) = move retry_tr else {
-                    return false
-                }
-                move t2
-            }
+    } else if app.remote is .Some(remote) {
+        if !bt_mux_is_active(mux) {
+            return false
         }
-        match move tr {
-            .Local(local) | .LocalDraining(local) => {
-                mux_id = app.next_mux_id
-                app.next_mux_id += 1u64
-                is_running = true
-                if bt_mux_is_active(mux) {
-                    bt_mux_send_cmd(mux, BtMuxCmd.Add { mux_id, local: move local })
-                } else {
-                    app.inline_locals.push(BtInlineLocal {
-                        mux_id,
-                        local: move local,
-                        tx_buf: std.bytes.Bytes.new(),
-                    })
+        mux_id = app.next_mux_id
+        app.next_mux_id += 1u64
+        is_running = true
+        is_remote = true
+        bt_mux_send_cmd(mux, BtMuxCmd.RemoteAdd {
+            mux_id,
+            url: remote.url.clone(),
+            allow_insecure: remote.allow_insecure,
+            allow_private_ips: remote.allow_private_ips,
+            auth_header: bt_clone_auth(remote.auth_header),
+            size,
+        })
+    } else {
+        if app.is_demo {
+            let sample: str = ui.terminal.build_demo_sample()
+            state.feed(sample, now_ns, mut actions)
+        } else {
+            let first_opt: Option<ui.terminal.LocalSession> = bt_spawn_local_session(
+                cmd.clone(),
+                eff_cwd,
+                size,
+                enable_si,
+                login_shell,
+            )
+            match move first_opt {
+                .Some(local) => {
+                    mux_id = app.next_mux_id
+                    app.next_mux_id += 1u64
+                    is_running = true
+                    if bt_mux_is_active(mux) {
+                        bt_mux_send_cmd(mux, BtMuxCmd.Add { mux_id, local: move local })
+                    } else {
+                        app.inline_locals.push(BtInlineLocal {
+                            mux_id,
+                            local: move local,
+                            tx_buf: std.bytes.Bytes.new(),
+                        })
+                    }
                 }
-            }
-            .Static => {}
-            .Remote { ws, auth_header, .. } => {
-                dm_zeroize_auth(move auth_header)
-                ws.close()
+                .None => {
+                    if !allow_cwd_fallback || eff_cwd.is_empty() || cmd.len() > 0u64 {
+                        return false
+                    }
+                    eff_cwd = ""
+                    actions.clear()
+                    let retry_opt: Option<ui.terminal.LocalSession> = bt_spawn_local_session(
+                        cmd.clone(),
+                        "",
+                        size,
+                        enable_si,
+                        login_shell,
+                    )
+                    let .Some(local) = move retry_opt else {
+                        return false
+                    }
+                    mux_id = app.next_mux_id
+                    app.next_mux_id += 1u64
+                    is_running = true
+                    if bt_mux_is_active(mux) {
+                        bt_mux_send_cmd(mux, BtMuxCmd.Add { mux_id, local: move local })
+                    } else {
+                        app.inline_locals.push(BtInlineLocal {
+                            mux_id,
+                            local: move local,
+                            tx_buf: std.bytes.Bytes.new(),
+                        })
+                    }
+                }
             }
         }
     }
@@ -4094,7 +4139,7 @@ priv fn bt_spawn_pane(
         running: is_running,
         exited_banner: false,
         exit_status: "",
-        is_remote: false,
+        is_remote,
         notif_buf: Vec.new<DmNotifPending>(),
         a11y_tracker: DmA11yTracker {},
     })
@@ -7110,7 +7155,9 @@ priv fn bt_apply_mux_events(
                         }
                     }
                     if exit_status.is_success() {
-                        bt_close_pane_force(mut app, win_id, pane_id, mux, now_ns)
+                        if !app.is_headless {
+                            bt_close_pane_force(mut app, win_id, pane_id, mux, now_ns)
+                        }
                     } else if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi2) {
                         if bt_find_pane_idx(app.wins[wi2].model.panes.view_of(), pane_id) is .Some(pi2) {
                             let nf_mode: str = std.text.ascii_lower_str(app.cfg.notify_on_command_finish.trim())
@@ -7423,6 +7470,81 @@ priv fn bt_run_headless_demo(
     if ok { 0u8 } else { 1u8 }
 }
 
+priv fn bt_run_headless_shot(
+    mut app: BtApp,
+    parsed: DmArgs,
+    shot_path: str,
+    mux: view BtMux,
+    now0: u64,
+) -> u8 needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, ui.terminal.KittyTransferSys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, BtUpdateSys } {
+    let init_cmd: str = app.initial_cmd.clone()
+    let init_cwd: str = app.initial_cwd.clone()
+    let .Some(win_id) = bt_open_window(mut app, mux, false, parsed.cols, parsed.rows, init_cwd, init_cmd, true, 256u64, now0) else {
+        dm_write_stderr("bloodtty: failed to open window\n")
+        return 1u8
+    }
+    if app.initial_cmd.len() > 0u64 {
+        if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
+            if app.wins[wi].model.panes.len() > 0u64 {
+                app.initial_cmd_mux_id = app.wins[wi].model.panes[0u64].mux_id
+            }
+        }
+    }
+    let start_ns: u64 = std.sys.Clock.now()
+    let last_rx_ns: u64 = start_ns
+    let saw_output: bool = false
+    let stream_ended: bool = false
+    while !stream_ended {
+        let now_ns: u64 = std.sys.Clock.now()
+        let elapsed: u64 = if now_ns >= start_ns { now_ns - start_ns } else { 0u64 }
+        if elapsed >= dm_SHOT_MAX_WAIT_NS {
+            break
+        }
+        let events: Vec<BtMuxEvent> = match mux {
+            .Active { shared, waker } => bt_mux_drain_events(shared, waker),
+            .None => Vec.new<BtMuxEvent>(),
+        }
+        if app.inline_locals.len() > 0u64 {
+            bt_poll_inline_locals(mut app, now_ns, mut events)
+        }
+        let had_events: bool = events.len() > 0u64
+        if had_events {
+            bt_apply_mux_events(mut app, move events, mux, now_ns)
+            last_rx_ns = now_ns
+        }
+        if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
+            if app.wins[wi].model.panes.len() > 0u64 {
+                if !saw_output && dm_pane_has_visible_output(app.wins[wi].model.panes[0u64].state) {
+                    saw_output = true
+                }
+                if !app.wins[wi].model.panes[0u64].running && had_events {
+                    stream_ended = true
+                    break
+                }
+            }
+        }
+        if saw_output && now_ns >= last_rx_ns && (now_ns - last_rx_ns) >= dm_SHOT_SETTLE_NS {
+            break
+        }
+        std.sys.Clock.sleep(std.time.millis(1i64))
+    }
+    let ok: bool = false
+    if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
+        let rounds: u64 = 0u64
+        while rounds < 16u64 {
+            if !bt_sync_win_media_once(mut app.wins[wi]) {
+                break
+            }
+            rounds += 1u64
+        }
+        app.wins[wi].model.dirty = true
+        let _ = bt_step_present_window(mut app.wins[wi], std.sys.Clock.now(), true, true, false)
+        ok = app.wins[wi].sh.screenshot(shot_path)
+    }
+    bt_close_all(mut app, mux)
+    dm_finish_cmd_exit_code(ok, app.initial_cmd_exit_code)
+}
+
 priv fn bt_run_app_inner(
     mut app: BtApp,
     parsed: DmArgs,
@@ -7441,6 +7563,10 @@ priv fn bt_run_app_inner(
     if app.is_demo {
         if parsed.screenshot is .Some(shot_path) {
             return bt_run_headless_demo(mut app, parsed, shot_path, mux, now0)
+        }
+    } else if app.is_headless {
+        if parsed.screenshot is .Some(shot_path) {
+            return bt_run_headless_shot(mut app, parsed, shot_path, mux, now0)
         }
     }
     if !app.is_headless && !app.is_demo {
@@ -7706,6 +7832,23 @@ priv fn bt_run_app(parsed: DmArgs) -> u8
     }
     let trace_interval: u64 = dm_parse_trace_interval(std.sys.Env.var("BLOOD_BLOODTTY_TRACE"))
     let trace_on: bool = trace_interval > 0u64
+    let remote_cfg: Option<BtRemoteConfig> = match parsed.mode {
+        .Remote { url, allow_insecure, allow_private_ips, auth_env } => {
+            match dm_resolve_auth_header(auth_env) {
+                .Ok(v) => .Some(BtRemoteConfig {
+                    url: url.clone(),
+                    allow_insecure,
+                    allow_private_ips,
+                    auth_header: v,
+                }),
+                .Err(msg) => {
+                    dm_write_stderr(std.text.concat("bloodtty: ", std.text.concat(msg, "\n")))
+                    return 2u8
+                }
+            }
+        }
+        .Demo | .Local { .. } => .None,
+    }
     let app: BtApp = BtApp {
         is_demo,
         is_headless,
@@ -7735,6 +7878,7 @@ priv fn bt_run_app(parsed: DmArgs) -> u8
             buf: if trace_on { std.bytes.Bytes.with_capacity(256u64) } else { std.bytes.Bytes.new() },
         },
         trace_on,
+        remote: remote_cfg,
     }
     if !is_demo && !is_headless && (parsed.mode is DmMode.Local { .. }) {
         let mode_state: str = bt_state_policy(app.cfg)
@@ -7744,7 +7888,7 @@ priv fn bt_run_app(parsed: DmArgs) -> u8
             app.pending_restore = bt_state_load(app.home.clone())
         }
     }
-    if !is_demo && !is_headless && std.tasks.Tasks.width() > 1u64 {
+    if !is_demo && std.tasks.Tasks.width() > 1u64 {
         let setup: Option<(std.sys.Poller, std.sys.Waker)> = try {
             let poller: std.sys.Poller = std.sys.Poll.open()?
             let waker_res: Result<std.sys.Waker, std.sys.IoError> = try {
@@ -7843,12 +7987,7 @@ priv fn bt_run_app(parsed: DmArgs) -> u8
 priv fn dm_run(parsed: DmArgs) -> u8
     needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, ui.terminal.KittyTransferSys, DmHostPostSys, BtLaunchSys, std.tasks.Tasks, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.Log, std.sys.Clock, std.sys.Net, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, http.HostLookup, BtMacSys, BtUpdateSys }
 {
-    let use_full: bool = (parsed.mode is DmMode.Demo)
-        || ((parsed.mode is DmMode.Local { .. }) && (parsed.screenshot is .None))
-    if use_full {
-        return bt_run_app(parsed)
-    }
-    dm_run_single(parsed)
+    bt_run_app(parsed)
 }
 
 pub fn main() -> u8 {
