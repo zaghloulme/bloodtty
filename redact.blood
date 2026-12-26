@@ -285,29 +285,7 @@ priv fn dm_redact_urls(text: str) -> str {
     out.into_str_lossy()
 }
 
-priv fn dm_format_fetch_error(move err: http.FetchError) -> str {
-    let sanitized: http.FetchError = match move err {
-        http.FetchError.BadUrl { url } => http.FetchError.BadUrl { url: dm_redact_url(url) },
-        http.FetchError.Insecure { url } => http.FetchError.Insecure { url: dm_redact_url(url) },
-        http.FetchError.Downgrade { url } => http.FetchError.Downgrade { url: dm_redact_url(url) },
-        http.FetchError.BadRedirect { .. } => http.FetchError.BadRedirect { why: "<redacted>" },
-        other => other,
-    }
-    dm_redact_urls(std.text.show(sanitized))
-}
 
-priv fn dm_format_ws_error(move err: http.WsConnError) -> str {
-    match move err {
-        http.WsConnError.Protocol(pe) => {
-            let sanitized: http.WsError = match move pe {
-                http.WsError.BadUrl { url } => http.WsError.BadUrl { url: dm_redact_url(url) },
-                other => other,
-            }
-            dm_redact_urls(std.text.show(sanitized))
-        }
-        http.WsConnError.Transport(te) => dm_format_fetch_error(move te),
-    }
-}
 
 priv fn dm_format_client_error(move err: http.ClientError) -> str {
     let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(96u64)
@@ -362,10 +340,6 @@ priv fn dm_format_client_error(move err: http.ClientError) -> str {
     out.into_str_lossy()
 }
 
-priv fn dm_report_ws(label: str, move err: http.WsConnError) needs { std.Log } {
-    let msg: str = dm_format_ws_error(move err)
-    std.Log.log(.Warn, "bloodtty", label, [.Str("error", msg)])
-}
 
 priv fn dm_report_client(label: str, move err: http.ClientError) needs { std.Log } {
     let msg: str = dm_format_client_error(move err)
