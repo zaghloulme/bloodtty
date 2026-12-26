@@ -1,0 +1,259 @@
+namespace bloodtty
+
+@derive(Copy, Eq, Show)
+priv enum BtSettingsTab {
+    Appearance,
+    Typography,
+    Terminal,
+    Behavior,
+    Keybindings,
+}
+
+priv struct BtThemeChoice {
+    name: str,
+    is_dark: bool,
+    path: str,
+    source: str,
+    builtin: bool,
+    preview: Option<ui.terminal.Theme>,
+}
+
+priv const CH_RESIZE_DEFAULT_NS: u64 = 750_000_000u64
+priv const CH_RESIZE_MAX_NS: u64 = 60_000_000_000u64
+priv const CH_THEME_CATALOG_BASE: u64 = BT_THEME_NAMES.len()
+priv const CH_SETTINGS_THEME_LIMIT: u64 = BT_THEME_NAMES.len() + 96u64
+
+@derive(Copy, Eq, Show)
+priv enum BtConfirmKind {
+    ClosePane(u64),
+    CloseTab(u64),
+    CloseWindow,
+    QuitApp,
+    ImportGhostty,
+    ClipboardWrite,
+    ClipboardRead,
+}
+
+@derive(Copy, Eq, Show)
+priv enum BtTitleTarget {
+    Tab,
+    Surface,
+    Window,
+}
+
+@derive(Eq, Show)
+priv enum BtOverlay {
+    None,
+    Palette { query: str, selected: u64 },
+    Settings { tab: BtSettingsTab },
+    Confirm { kind: BtConfirmKind, running_count: u64, title: str },
+    ContextMenu { x: f32, y: f32 },
+    Prompt { target: BtTitleTarget, value: str },
+    TabColor { value: str },
+}
+
+@derive(Copy, Eq, Show)
+priv enum BtMsg {
+    Noop,
+    SelectTab(u64),
+    CloseTab(u64),
+    NewTab,
+    OpenSettings,
+    OpenPalette,
+    CloseOverlay,
+    SettingsTab(BtSettingsTab),
+    PickTheme(u64),
+    StepFontSize(i32),
+    StepLineHeight(i32),
+    StepCellWidth(i32),
+    StepPadX(i32),
+    StepPadY(i32),
+    StepOpacity(i32),
+    StepUnfocusedOpacity(i32),
+    ToggleGlass,
+    ToggleCursorBlink,
+    StepScrollback(i32),
+    ToggleShellIntegration,
+    CycleOptionAsAlt,
+    ToggleCopyOnSelect,
+    CycleClipboardWrite,
+    ToggleConfirmClose,
+    ToggleBellVisual,
+    ToggleBellHaptic,
+    ToggleAutoUpdate,
+    PickFontPreset(u64),
+    PickHotkeyPreset(u64),
+    ImportGhostty,
+    RevealConfig,
+    ReloadConfig,
+    PalettePick(u64),
+    ContextPick(u64),
+    ConfirmAccept,
+    ConfirmCancel,
+    PromptAccept,
+    TabColorAccept,
+    TabColorPick(u64),
+    TabColorClear,
+}
+
+priv struct BtPaneEntry {
+    id: PaneId,
+    mux_id: u64,
+    state: ui.terminal.PaneState,
+    title: str,
+    cwd: str,
+    running: bool,
+    exited_banner: bool,
+    exit_status: str,
+    is_remote: bool,
+    notif_buf: Vec<DmNotifPending>,
+    a11y_tracker: DmA11yTracker,
+    title_override: Option<str> = .None,
+}
+
+priv struct BtWinModel {
+    win_id: u64,
+    is_quick: bool,
+    is_focused: bool,
+    win_w: f32,
+    win_h: f32,
+    top_inset: f32,
+    ws: LyWorkspace,
+    panes: Vec<BtPaneEntry>,
+    cfg: BtConfig,
+    theme: ui.terminal.Theme,
+    is_dark: bool,
+    home: str,
+    platform: BtPlatform,
+    overlay: BtOverlay,
+    palette_entries: Vec<BtPaletteEntry>,
+    palette_filtered: Vec<u64>,
+    config_error: str,
+    config_warn_count: u64,
+    config_path: str,
+    has_ghostty: bool,
+    toast: str,
+    bell_flash: bool,
+    native_title: str,
+    dirty: bool,
+    pending_msgs: Vec<BtMsg>,
+    config_is_default: bool = true,
+    readonly: bool = false,
+    inspector_open: bool = false,
+    float_on_top: bool = false,
+    theme_catalog: Vec<BtThemeChoice> = [],
+    theme_catalog_loaded: bool = false,
+    resize_overlay_visible: bool = false,
+    resize_overlay_cols: u64 = 0u64,
+    resize_overlay_rows: u64 = 0u64,
+    resize_overlay_until_ns: u64 = 0u64,
+    resize_overlay_seen: bool = false,
+    window_title_override: Option<str> = .None,
+    secure_input_active: bool = false,
+}
+
+priv fn bt_tab_geometry(m: BtWinModel) -> (f32, f32, f32) {
+    let tab_count: u64 = m.ws.tabs.len()
+    let left_pad: f32 = if m.top_inset > 0.0 && !m.is_quick {
+        dm_MAC_TRAFFIC_LIGHT_PAD_PT
+    } else {
+        CH_BAR_PAD_PT
+    }
+    let right_pad: f32 = CH_BAR_PAD_PT
+    let strip_w: f32 = std.f32.max(0.0, m.win_w - left_pad - right_pad - CH_BAR_ACTIONS_W_PT - 6.0)
+    let tab_w: f32 = if tab_count > 0u64 {
+        std.f32.min(CH_TAB_MAX_W_PT, (strip_w + 4.0) / tab_count.to_f32() - 4.0)
+    } else {
+        0.0
+    }
+    (left_pad, tab_w, tab_count.to_f32())
+}
+
+priv fn bt_tab_start_index(m: BtWinModel, px: f32) -> Option<u64> {
+    let n: u64 = m.ws.tabs.len()
+    if n <= 1u64 {
+        return .None
+    }
+    let (left_pad, tab_w, _): (f32, f32, f32) = bt_tab_geometry(m)
+    let step: f32 = tab_w + 4.0
+    if px < left_pad {
+        return .None
+    }
+    let rel: f32 = px - left_pad
+    let idx: u64 = (rel / step).to_u64()
+    if idx >= n {
+        return .None
+    }
+    let x0: f32 = left_pad + idx.to_f32() * step
+    if px > x0 + tab_w - 24.0 {
+        return .None
+    }
+    .Some(idx)
+}
+
+priv fn bt_bar_tab_hit(m: BtWinModel, px: f32) -> Option<u64> {
+    let n: u64 = m.ws.tabs.len()
+    if n == 0u64 {
+        return .None
+    }
+    if n > 1u64 {
+        return bt_tab_start_index(m, px)
+    }
+    let (left_pad, _, _): (f32, f32, f32) = bt_tab_geometry(m)
+    let right_total: f32 = CH_BAR_PAD_PT + CH_BAR_ACTIONS_W_PT + 8.0
+    if px < left_pad {
+        return .None
+    }
+    if std.f32.is_finite(m.win_w) && m.win_w > 0.0 && px > m.win_w - right_total {
+        return .None
+    }
+    .Some(0u64)
+}
+
+priv fn bt_tab_target_index(m: BtWinModel, px: f32) -> u64 {
+    let n: u64 = m.ws.tabs.len()
+    if n <= 1u64 {
+        return 0u64
+    }
+    let (left_pad, tab_w, _): (f32, f32, f32) = bt_tab_geometry(m)
+    let step: f32 = tab_w + 4.0
+    if px <= left_pad {
+        return 0u64
+    }
+    let rel: f32 = px - left_pad
+    let idx: u64 = (rel / step).to_u64()
+    if idx >= n { n - 1u64 } else { idx }
+}
+
+priv fn bt_pane_in_active_tab(ws: LyWorkspace, pane_id: PaneId) -> bool {
+    if ws.active >= ws.tabs.len() {
+        return false
+    }
+    ly_find_pane_in_tab(ws.tabs[ws.active], pane_id) is .Some(_)
+}
+
+priv fn bt_ws_bounds(m: BtWinModel) -> LyRect {
+    let bar_h: f32 = bt_chrome_bar_height(m)
+    let w: f32 = std.f32.max(1.0, if std.f32.is_finite(m.win_w) { m.win_w } else { 1.0 })
+    let h: f32 = std.f32.max(1.0, (if std.f32.is_finite(m.win_h) { m.win_h } else { 1.0 }) - bar_h)
+    LyRect { x: 0.0, y: bar_h, w, h }
+}
+
+priv fn bt_sync_native_title(mut win: BtWin) needs { ui.WindowHost } {
+    let raw: str = if win.model.window_title_override is .Some(t) && t.trim().len() > 0u64 {
+        t.clone()
+    } else if win.model.cfg.title.trim().len() > 0u64 {
+        win.model.cfg.title.clone()
+    } else if win.model.ws.tabs.len() > 0u64 && win.model.ws.active < win.model.ws.tabs.len() {
+        bt_tab_label(win.model, win.model.ws.tabs[win.model.ws.active], win.model.ws.active)
+    } else {
+        dm_DEFAULT_TITLE.clone()
+    }
+    let clean: str = dm_sanitize_title(raw)
+    if clean != win.model.native_title {
+        if win.sh.set_title(clean) {
+            win.model.native_title = clean.clone()
+        }
+    }
+}
+

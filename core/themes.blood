@@ -187,24 +187,10 @@ pub fn bt_theme_index(name: str) -> Option<u64> {
     .None
 }
 
-priv fn bt_theme_is_dark(name: str) -> Option<bool> {
-    let .Some(idx) = bt_theme_index(name) else { return .None }
-    .Some(BT_THEME_IS_DARK[idx])
-}
-
 pub fn bt_theme_by_name(name: str) -> Option<BtTheme> {
     let .Some(idx) = bt_theme_index(name) else { return .None }
     match idx {
-        0u64 => .Some(bt_make_theme(
-            0xe0e4ebu32, 0x0a0c10u32, 0xe6ecf5u32, 0x0a0c10u32,
-            0x2e4670u32, 0.42, 0x4a3c14u32, 0x8a6a20u32, 0x63a9ffu32,
-            [
-                0x161820u32, 0xe06c75u32, 0x98c379u32, 0xe5c07bu32,
-                0x61afefu32, 0xc678ddu32, 0x56b6c2u32, 0xabb2bfu32,
-                0x4a5261u32, 0xff7f89u32, 0xbae29au32, 0xf7d690u32,
-                0x82c6ffu32, 0xdc94f2u32, 0x74d2deu32, 0xeef2f8u32,
-            ],
-        )),
+        0u64 => .Some(BtTheme.dark()),
         1u64 => .Some(BtTheme.light()),
         2u64 => .Some(bt_make_theme(
             0xcdd6f4u32, 0x1e1e2eu32, 0xf5e0dcu32, 0x1e1e2eu32,
@@ -610,59 +596,6 @@ pub fn bt_theme_by_name(name: str) -> Option<BtTheme> {
     }
 }
 
-priv fn bt_resolve_theme(spec: str, kind: BtThemeKind) -> BtTheme {
-    let trimmed: str = spec.trim()
-    let n: u64 = trimmed.len()
-    if n == 0u64 {
-        return BtTheme.for_kind(kind)
-    }
-    let want_dark: bool = kind is BtThemeKind.Dark
-    let has_mode: bool = false
-    let has_other: bool = false
-    let picked: Option<str> = .None
-    let pos: u64 = 0u64
-    while pos < n {
-        let comma: u64 = std.text.find_byte_in(trimmed, pos, n, ',')
-        let seg: str = trimmed[pos..comma].trim()
-        let seg_len: u64 = seg.len()
-        if seg_len > 0u64 {
-            let colon: u64 = std.text.find_byte_in(seg, 0u64, seg_len, ':')
-            if colon < seg_len {
-                let key: str = seg[0u64..colon].trim()
-                if key.eq_ignore_ascii_case("light") {
-                    has_mode = true
-                    if !want_dark {
-                        picked = .Some(seg[colon + 1u64..seg_len].trim())
-                    }
-                } else if key.eq_ignore_ascii_case("dark") {
-                    has_mode = true
-                    if want_dark {
-                        picked = .Some(seg[colon + 1u64..seg_len].trim())
-                    }
-                } else {
-                    has_other = true
-                }
-            } else {
-                has_other = true
-            }
-        }
-        if comma == n {
-            break
-        }
-        pos = comma + 1u64
-    }
-    if has_mode {
-        if has_other {
-            return BtTheme.for_kind(kind)
-        }
-        let .Some(name) = picked else {
-            return BtTheme.for_kind(kind)
-        }
-        return bt_theme_or_default(name, kind)
-    }
-    bt_theme_or_default(trimmed, kind)
-}
-
 pub fn bt_theme_or_default(name: str, kind: BtThemeKind) -> BtTheme {
     match bt_theme_by_name(name) {
         .Some(theme) => theme,
@@ -693,16 +626,6 @@ pub struct BtThemeListEntry {
     mtime_ns: i64 = 0i64,
     ctime_ns: i64 = 0i64,
     file_len: u64 = 0u64,
-}
-
-priv struct BtThemeDirStamp {
-    path: str,
-    present: bool,
-    dev: u64,
-    inode: u64,
-    len: u64,
-    modified_ns: i64,
-    changed_ns: i64,
 }
 
 priv fn bt_theme_str_in(xs: Vec<str>, want: str) -> bool {
@@ -799,25 +722,6 @@ priv fn bt_theme_list_dir_files(dir: str, source: str) -> Vec<BtThemeFile> needs
             }
         },
         .None => {},
-    }
-    out
-}
-
-priv fn bt_discover_theme_files() -> Vec<BtThemeFile> needs { std.sys.Env, std.sys.Fs } {
-    let out: Vec<BtThemeFile> = Vec.with_capacity<BtThemeFile>(64u64)
-    let seen: Set<str> = Set.new<str>()
-    let dirs: Vec<BtThemeSearchDir> = bt_theme_search_dirs()
-    let di: u64 = 0u64
-    while di < dirs.len() {
-        let source: str = if dirs[di].is_user { "user" } else { "resources" }
-        let files: Vec<BtThemeFile> = bt_theme_list_dir_files(dirs[di].path, source)
-        for f in move files {
-            let key: str = std.text.ascii_lower_str(f.name)
-            if seen.insert(key) {
-                out.push(move f)
-            }
-        }
-        di += 1u64
     }
     out
 }
@@ -1415,16 +1319,6 @@ priv fn bt_theme_lookup_disk(name: str) -> Option<BtTheme> needs { std.sys.Env, 
     }
 }
 
-priv fn bt_theme_is_dark_disk(name: str) -> Option<bool> needs { std.sys.Env, std.sys.Fs } {
-    if bt_theme_is_dark(name) is .Some(d) {
-        return .Some(d)
-    }
-    match bt_theme_lookup_disk(name) {
-        .Some(t) => .Some(bt_srgb_dark(t.bg)),
-        .None => .None,
-    }
-}
-
 priv fn bt_theme_or_default_disk(name: str, kind: BtThemeKind) -> BtTheme needs { std.sys.Env, std.sys.Fs } {
     match bt_theme_lookup_disk(name) {
         .Some(theme) => theme,
@@ -1433,25 +1327,8 @@ priv fn bt_theme_or_default_disk(name: str, kind: BtThemeKind) -> BtTheme needs 
 }
 
 pub fn bt_resolve_theme_disk(spec: str, kind: BtThemeKind) -> BtTheme needs { std.sys.Env, std.sys.Fs } {
-    let trimmed: str = spec.trim()
-    if trimmed.len() == 0u64 {
-        return BtTheme.for_kind(kind)
-    }
-    let (has_mode, has_other, light, dark) = bt_theme_spec_split(trimmed)
-    if has_mode {
-        if has_other {
-            return BtTheme.for_kind(kind)
-        }
-        let picked: Option<str> = if kind is BtThemeKind.Dark { dark } else { light }
-        let .Some(name) = picked else {
-            return BtTheme.for_kind(kind)
-        }
-        if name.len() == 0u64 {
-            return BtTheme.for_kind(kind)
-        }
-        return bt_theme_or_default_disk(name, kind)
-    }
-    bt_theme_or_default_disk(trimmed, kind)
+    let (theme, _, _) = bt_resolve_theme_disk_active(spec, kind)
+    theme
 }
 
 pub fn bt_resolve_theme_disk_active(
@@ -1482,6 +1359,186 @@ pub fn bt_resolve_theme_disk_active(
         let is_dark: bool = bt_srgb_dark(theme.bg)
         let kind: BtThemeKind = if is_dark { BtThemeKind.Dark } else { BtThemeKind.Light }
         (theme, kind, is_dark)
+    }
+}
+
+pub fn bt_theme_spec_contains(spec: str, name: str, path: str) -> bool {
+    let s: str = spec.trim()
+    let n: u64 = s.len()
+    if n == 0u64 {
+        return false
+    }
+    if s.eq_ignore_ascii_case(name) {
+        return true
+    }
+    if path.len() > 0u64 && s.eq_ignore_ascii_case(path) {
+        return true
+    }
+    let pos: u64 = 0u64
+    while pos < n {
+        let comma: u64 = std.text.find_byte_in(s, pos, n, ',')
+        let seg: str = s[pos..comma].trim()
+        let seg_len: u64 = seg.len()
+        if seg_len > 0u64 {
+            let colon: u64 = std.text.find_byte_in(seg, 0u64, seg_len, ':')
+            if colon < seg_len {
+                let key: str = seg[0u64..colon].trim()
+                if key.eq_ignore_ascii_case("light") || key.eq_ignore_ascii_case("dark") {
+                    let val: str = seg[(colon + 1u64)..seg_len].trim()
+                    if val.eq_ignore_ascii_case(name) {
+                        return true
+                    }
+                    if path.len() > 0u64 && val.eq_ignore_ascii_case(path) {
+                        return true
+                    }
+                }
+            }
+        }
+        if comma == n {
+            break
+        }
+        pos = comma + 1u64
+    }
+    false
+}
+
+priv fn bt_cfg_explicit_value(cfg: BtConfig, key: str) -> Option<str> {
+    let i: u64 = cfg.ghostty_opts.len()
+    while i > 0u64 {
+        i -= 1u64
+        if cfg.ghostty_opts[i].key == key {
+            return .Some(cfg.ghostty_opts[i].value.clone())
+        }
+    }
+    .None
+}
+
+priv fn bt_theme_override_color(fg: BtSrgb, bg: BtSrgb, raw: str) -> Option<BtSrgb> {
+    match bt_theme_token_kind(raw) {
+        1u8 => .Some(fg),
+        2u8 => .Some(bg),
+        _ => bt_parse_hex_color(raw),
+    }
+}
+
+pub fn bt_theme_with_config_colors(cfg: BtConfig, theme: BtTheme) -> BtTheme {
+    let fg: BtSrgb = theme.fg
+    let bg: BtSrgb = theme.bg
+    let cursor: BtSrgb = theme.cursor
+    let cursor_text: BtSrgb = theme.cursor_text
+    let selection_bg: BtSrgb = theme.selection_bg
+    let selection_alpha: f32 = theme.selection_alpha
+    let match_bg: BtSrgb = theme.match_bg
+    let active_match_bg: BtSrgb = theme.active_match_bg
+    let ansi: [BtSrgb; 16] = theme.ansi
+    if bt_cfg_explicit_value(cfg, "background") is .Some(v) {
+        if bt_parse_hex_color(v) is .Some(c) { bg = c }
+    }
+    if bt_cfg_explicit_value(cfg, "foreground") is .Some(v) {
+        if bt_parse_hex_color(v) is .Some(c) { fg = c }
+    }
+    if bt_cfg_explicit_value(cfg, "cursor-color") is .Some(v) {
+        if bt_theme_override_color(fg, bg, v) is .Some(c) { cursor = c }
+    }
+    if bt_cfg_explicit_value(cfg, "cursor-text") is .Some(v) {
+        if bt_theme_override_color(fg, bg, v) is .Some(c) { cursor_text = c }
+    }
+    if bt_cfg_explicit_value(cfg, "selection-background") is .Some(v) {
+        if bt_theme_override_color(fg, bg, v) is .Some(c) {
+            selection_bg = c
+            selection_alpha = 1.0
+        }
+    }
+    if bt_cfg_explicit_value(cfg, "search-background") is .Some(v) {
+        if bt_theme_override_color(fg, bg, v) is .Some(c) { match_bg = c }
+    }
+    if bt_cfg_explicit_value(cfg, "search-selected-background") is .Some(v) {
+        if bt_theme_override_color(fg, bg, v) is .Some(c) { active_match_bg = c }
+    }
+    let pi: u64 = 0u64
+    while pi < cfg.ghostty_opts.len() {
+        if cfg.ghostty_opts[pi].key == "palette" {
+            let item: str = cfg.ghostty_opts[pi].value.trim()
+            let eq: u64 = std.text.find_byte_in(item, 0u64, item.len(), '=')
+            if eq > 0u64 && eq < item.len() {
+                if dm_parse_u64(item[0u64..eq].trim()) is .Some(idx) && idx < 16u64 {
+                    if bt_parse_hex_color(item[(eq + 1u64)..item.len()]) is .Some(c) {
+                        ansi[idx] = c
+                    }
+                }
+            }
+        }
+        pi += 1u64
+    }
+    BtTheme {
+        fg,
+        bg,
+        cursor,
+        cursor_text,
+        selection_bg,
+        selection_alpha,
+        match_bg,
+        active_match_bg,
+        link_color: theme.link_color,
+        ansi,
+    }
+}
+
+pub fn bt_active_theme(
+    cfg: BtConfig,
+    theme_override: Option<BtThemeKind>,
+    system_dark: bool,
+) -> (BtTheme, BtThemeKind, bool) needs { std.sys.Env, std.sys.Fs } {
+    let wt: str = std.text.ascii_lower_str(cfg.window_theme.trim())
+    let forced_dark: Option<bool> = if wt == "light" {
+        .Some(false)
+    } else if wt == "dark" {
+        .Some(true)
+    } else {
+        .None
+    }
+    let theme_pair: bool = bt_theme_spec_is_pair(cfg.theme)
+    match theme_override {
+        .Some(kind) => {
+            let is_dark: bool = kind is BtThemeKind.Dark
+            let base: BtTheme = BtTheme.for_kind(kind)
+            let window_dark: bool = match forced_dark {
+                .Some(d) => d,
+                .None => is_dark,
+            }
+            (bt_theme_with_config_colors(cfg, base), kind, window_dark)
+        },
+        .None => {
+            let want_theme_dark: bool = match forced_dark {
+                .Some(d) => d,
+                .None => system_dark,
+            }
+            let preferred: BtThemeKind = if want_theme_dark {
+                BtThemeKind.Dark
+            } else {
+                BtThemeKind.Light
+            }
+            let (resolved, _kind, active_dark): (BtTheme, BtThemeKind, bool) = bt_resolve_theme_disk_active(cfg.theme, preferred)
+            let colored: BtTheme = bt_theme_with_config_colors(cfg, resolved)
+            let theme_dark: bool = match bt_cfg_explicit_value(cfg, "background") {
+                .Some(_) => bt_srgb_dark(colored.bg),
+                .None => active_dark,
+            }
+            let kind: BtThemeKind = if theme_dark {
+                BtThemeKind.Dark
+            } else {
+                BtThemeKind.Light
+            }
+            let window_dark: bool = match forced_dark {
+                .Some(d) => d,
+                .None => if wt == "system" || theme_pair {
+                    system_dark
+                } else {
+                    theme_dark
+                },
+            }
+            (move colored, kind, window_dark)
+        }
     }
 }
 

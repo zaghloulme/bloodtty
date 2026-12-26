@@ -49,158 +49,6 @@ priv const CH_SETTINGS_TABS: [BtSettingsTab; 5] = [
     BtSettingsTab.Keybindings,
 ]
 
-@derive(Copy, Eq, Show)
-priv enum BtSettingsTab {
-    Appearance,
-    Typography,
-    Terminal,
-    Behavior,
-    Keybindings,
-}
-
-priv struct BtThemeChoice {
-    name: str,
-    is_dark: bool,
-    path: str,
-    source: str,
-    builtin: bool,
-    preview: Option<ui.terminal.Theme>,
-}
-
-priv const CH_RESIZE_DEFAULT_NS: u64 = 750_000_000u64
-priv const CH_RESIZE_MAX_NS: u64 = 60_000_000_000u64
-priv const CH_THEME_CATALOG_BASE: u64 = BT_THEME_NAMES.len()
-priv const CH_SETTINGS_THEME_LIMIT: u64 = BT_THEME_NAMES.len() + 96u64
-
-@derive(Copy, Eq, Show)
-priv enum BtConfirmKind {
-    ClosePane(u64),
-    CloseTab(u64),
-    CloseWindow,
-    QuitApp,
-    ImportGhostty,
-    ClipboardWrite,
-    ClipboardRead,
-}
-
-@derive(Copy, Eq, Show)
-priv enum BtTitleTarget {
-    Tab,
-    Surface,
-    Window,
-}
-
-@derive(Eq, Show)
-priv enum BtOverlay {
-    None,
-    Palette { query: str, selected: u64 },
-    Settings { tab: BtSettingsTab },
-    Confirm { kind: BtConfirmKind, running_count: u64, title: str },
-    ContextMenu { x: f32, y: f32 },
-    Prompt { target: BtTitleTarget, value: str },
-    TabColor { value: str },
-}
-
-@derive(Copy, Eq, Show)
-priv enum BtMsg {
-    Noop,
-    SelectTab(u64),
-    CloseTab(u64),
-    NewTab,
-    OpenSettings,
-    OpenPalette,
-    CloseOverlay,
-    SettingsTab(BtSettingsTab),
-    PickTheme(u64),
-    StepFontSize(i32),
-    StepLineHeight(i32),
-    StepCellWidth(i32),
-    StepPadX(i32),
-    StepPadY(i32),
-    StepOpacity(i32),
-    StepUnfocusedOpacity(i32),
-    ToggleGlass,
-    ToggleCursorBlink,
-    StepScrollback(i32),
-    ToggleShellIntegration,
-    CycleOptionAsAlt,
-    ToggleCopyOnSelect,
-    CycleClipboardWrite,
-    ToggleConfirmClose,
-    ToggleBellVisual,
-    ToggleBellHaptic,
-    ToggleAutoUpdate,
-    PickFontPreset(u64),
-    PickHotkeyPreset(u64),
-    ImportGhostty,
-    RevealConfig,
-    ReloadConfig,
-    PalettePick(u64),
-    ContextPick(u64),
-    ConfirmAccept,
-    ConfirmCancel,
-    PromptAccept,
-    TabColorAccept,
-    TabColorPick(u64),
-    TabColorClear,
-}
-
-priv struct BtPaneEntry {
-    id: PaneId,
-    mux_id: u64,
-    state: ui.terminal.PaneState,
-    title: str,
-    cwd: str,
-    running: bool,
-    exited_banner: bool,
-    exit_status: str,
-    is_remote: bool,
-    notif_buf: Vec<DmNotifPending>,
-    a11y_tracker: DmA11yTracker,
-    title_override: Option<str> = .None,
-}
-
-priv struct BtWinModel {
-    win_id: u64,
-    is_quick: bool,
-    is_focused: bool,
-    win_w: f32,
-    win_h: f32,
-    top_inset: f32,
-    ws: LyWorkspace,
-    panes: Vec<BtPaneEntry>,
-    cfg: BtConfig,
-    theme: ui.terminal.Theme,
-    is_dark: bool,
-    home: str,
-    platform: BtPlatform,
-    overlay: BtOverlay,
-    palette_entries: Vec<BtPaletteEntry>,
-    palette_filtered: Vec<u64>,
-    config_error: str,
-    config_warn_count: u64,
-    config_path: str,
-    has_ghostty: bool,
-    toast: str,
-    bell_flash: bool,
-    native_title: str,
-    dirty: bool,
-    pending_msgs: Vec<BtMsg>,
-    config_is_default: bool = true,
-    readonly: bool = false,
-    inspector_open: bool = false,
-    float_on_top: bool = false,
-    theme_catalog: Vec<BtThemeChoice> = [],
-    theme_catalog_loaded: bool = false,
-    resize_overlay_visible: bool = false,
-    resize_overlay_cols: u64 = 0u64,
-    resize_overlay_rows: u64 = 0u64,
-    resize_overlay_until_ns: u64 = 0u64,
-    resize_overlay_seen: bool = false,
-    window_title_override: Option<str> = .None,
-    secure_input_active: bool = false,
-}
-
 @derive(Copy)
 priv struct ChPalette {
     bg: ui.terminal.Srgb,
@@ -635,12 +483,6 @@ priv fn bt_theme_catalog_ensure(mut m: BtWinModel) needs { std.sys.Env, std.sys.
     m.theme_catalog_loaded = true
 }
 
-priv fn bt_theme_catalog_reload(mut m: BtWinModel) needs { std.sys.Env, std.sys.Fs } {
-    m.theme_catalog_loaded = false
-    m.theme_catalog = Vec.new<BtThemeChoice>()
-    bt_theme_catalog_ensure(mut m)
-}
-
 priv fn ch_theme_source_label(choice: BtThemeChoice) -> str {
     if choice.builtin {
         return "Built-in"
@@ -651,78 +493,9 @@ priv fn ch_theme_source_label(choice: BtThemeChoice) -> str {
     "Compatible"
 }
 
-priv fn ch_theme_spec_contains(spec: str, choice: BtThemeChoice) -> bool {
-    let s: str = spec.trim()
-    let n: u64 = s.len()
-    if n == 0u64 {
-        return false
-    }
-    if s.eq_ignore_ascii_case(choice.name) {
-        return true
-    }
-    if choice.path.len() > 0u64 && s.eq_ignore_ascii_case(choice.path) {
-        return true
-    }
-    let pos: u64 = 0u64
-    while pos < n {
-        let comma: u64 = std.text.find_byte_in(s, pos, n, ',')
-        let seg: str = s[pos..comma].trim()
-        let seg_len: u64 = seg.len()
-        if seg_len > 0u64 {
-            let colon: u64 = std.text.find_byte_in(seg, 0u64, seg_len, ':')
-            if colon < seg_len {
-                let key: str = seg[0u64..colon].trim()
-                if key.eq_ignore_ascii_case("light") || key.eq_ignore_ascii_case("dark") {
-                    let val: str = seg[(colon + 1u64)..seg_len].trim()
-                    if val.eq_ignore_ascii_case(choice.name) {
-                        return true
-                    }
-                    if choice.path.len() > 0u64 && val.eq_ignore_ascii_case(choice.path) {
-                        return true
-                    }
-                }
-            }
-        }
-        if comma == n {
-            break
-        }
-        pos = comma + 1u64
-    }
-    false
-}
-
-priv fn ch_theme_spec_is_pair(spec: str) -> bool {
-    let s: str = spec.trim()
-    let n: u64 = s.len()
-    let saw_light: bool = false
-    let saw_dark: bool = false
-    let pos: u64 = 0u64
-    while pos < n {
-        let comma: u64 = std.text.find_byte_in(s, pos, n, ',')
-        let seg: str = s[pos..comma].trim()
-        let seg_len: u64 = seg.len()
-        if seg_len > 0u64 {
-            let colon: u64 = std.text.find_byte_in(seg, 0u64, seg_len, ':')
-            if colon < seg_len {
-                let key: str = seg[0u64..colon].trim()
-                if key.eq_ignore_ascii_case("light") {
-                    saw_light = true
-                } else if key.eq_ignore_ascii_case("dark") {
-                    saw_dark = true
-                }
-            }
-        }
-        if comma == n {
-            break
-        }
-        pos = comma + 1u64
-    }
-    saw_light && saw_dark
-}
-
 priv fn ch_theme_choice_selected(m: BtWinModel, choice: BtThemeChoice) -> bool {
-    if ch_theme_spec_contains(m.cfg.theme, choice) {
-        if ch_theme_spec_is_pair(m.cfg.theme) {
+    if bt_theme_spec_contains(m.cfg.theme, choice.name, choice.path) {
+        if bt_theme_spec_is_pair(m.cfg.theme) {
             return choice.is_dark == m.is_dark
         }
         return true
@@ -1103,11 +876,15 @@ priv fn ch_shadow_box(mut v: ui.View<BtMsg>, pal: ChPalette, width: f32, height:
     }
 }
 
+priv fn ch_sheet_line(pal: ChPalette) -> ui.Color {
+    ch_line(pal, if pal.is_dark { 0.10 } else { 0.09 })
+}
+
 priv fn ch_sheet_style(mut v: ui.View<BtMsg>, pal: ChPalette) -> ui.StyleId {
     v.style(ui.Style {
         overlay: true, blocks_input: true, clip_children: true,
         bg: .Some(ch_panel(pal)),
-        border: .Some(ch_line(pal, if pal.is_dark { 0.22 } else { 0.14 })), border_w: 1.0,
+        border: .Some(ch_sheet_line(pal)), border_w: 1.0,
         corners: .Squircle, radius: 14.0,
     })
 }
@@ -1541,7 +1318,7 @@ priv fn bt_draw_resize_overlay(m: BtWinModel, pal: ChPalette, mut v: ui.View<BtM
     let (al, ju): (ui.Align, ui.Justify) = ch_resize_pos_align(pos)
     let pill_st: ui.StyleId = v.style(ui.Style {
         bg: .Some(ch_card(pal).with_alpha(if pal.is_dark { 0.94 } else { 0.96 })),
-        border: .Some(ch_line(pal, 0.20)), border_w: 0.75,
+        border: .Some(ch_sheet_line(pal)), border_w: 0.75,
         corners: .Capsule,
         shadow_blur: 14.0, shadow_dy: 4.0,
         shadow_alpha: if pal.is_dark { 0.32 } else { 0.16 },
@@ -3127,7 +2904,7 @@ priv fn bt_draw_context_menu(
     let panel_st: ui.StyleId = v.style(ui.Style {
         overlay: true, blocks_input: true, clip_children: true,
         bg: .Some(ch_panel(pal)),
-        border: .Some(ch_line(pal, if pal.is_dark { 0.24 } else { 0.16 })), border_w: 1.0,
+        border: .Some(ch_sheet_line(pal)), border_w: 1.0,
         corners: .Squircle, radius: 9.0,
         shadow_blur: 26.0, shadow_dy: 8.0, shadow_alpha: if pal.is_dark { 0.45 } else { 0.22 },
     })

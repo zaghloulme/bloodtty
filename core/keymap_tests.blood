@@ -1,0 +1,21 @@
+namespace bloodtty
+
+test "keymap parses chords and builds defaults" {
+    match km_parse_chord("super+c", BtPlatform.MacOs) {
+        .Some(chord) => {
+            let rendered: str = km_format_chord_display(chord, BtPlatform.MacOs)
+            assert rendered.len() > 0
+        },
+        .None => assert false,
+    }
+    match km_parse_chord("", BtPlatform.MacOs) {
+        .Some(_) => assert false,
+        .None => {},
+    }
+    let km = km_build(BtPlatform.MacOs, [])
+    assert km.bindings.len() > 0
+    let entries = km_palette_entries_for(BtPlatform.MacOs, km)
+    assert entries.len() > 0
+    let hits = km_filter_palette(entries.view_of(), "new tab")
+    assert hits.len() > 0
+}

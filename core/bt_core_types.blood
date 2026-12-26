@@ -30,16 +30,16 @@ pub enum BtThemeKind {
 pub fn BtTheme.dark() -> BtTheme {
     BtTheme {
         fg: BtSrgb { r: 224u8, g: 228u8, b: 235u8 },
-        bg: BtSrgb { r: 15u8, g: 17u8, b: 22u8 },
+        bg: BtSrgb { r: 10u8, g: 12u8, b: 16u8 },
         cursor: BtSrgb { r: 230u8, g: 236u8, b: 245u8 },
-        cursor_text: BtSrgb { r: 15u8, g: 17u8, b: 22u8 },
-        selection_bg: BtSrgb { r: 52u8, g: 78u8, b: 120u8 },
+        cursor_text: BtSrgb { r: 10u8, g: 12u8, b: 16u8 },
+        selection_bg: BtSrgb { r: 46u8, g: 70u8, b: 112u8 },
         selection_alpha: 0.42,
-        match_bg: BtSrgb { r: 88u8, g: 72u8, b: 24u8 },
-        active_match_bg: BtSrgb { r: 154u8, g: 122u8, b: 36u8 },
+        match_bg: BtSrgb { r: 74u8, g: 60u8, b: 20u8 },
+        active_match_bg: BtSrgb { r: 138u8, g: 106u8, b: 32u8 },
         link_color: BtSrgb { r: 99u8, g: 169u8, b: 255u8 },
         ansi: [
-            BtSrgb { r: 24u8, g: 26u8, b: 33u8 },
+            BtSrgb { r: 22u8, g: 24u8, b: 32u8 },
             BtSrgb { r: 224u8, g: 108u8, b: 117u8 },
             BtSrgb { r: 152u8, g: 195u8, b: 121u8 },
             BtSrgb { r: 229u8, g: 192u8, b: 123u8 },

@@ -142,104 +142,53 @@ priv fn cio_read_text_bounded(path: str, prefix: str) -> BtReadResult needs { st
     }
 }
 
-pub fn cfg_clone(cfg: BtConfig) -> BtConfig {
-    let feat_len: u64 = cfg.font_features.len()
-    let font_features: Vec<str> = Vec.with_capacity<str>(feat_len)
-    let fi: u64 = 0u64
-    while fi < feat_len {
-        font_features.push(cfg.font_features[fi].clone())
-        fi += 1u64
+pub fn cio_empty_store(path: str) -> BtConfigStore {
+    BtConfigStore {
+        path: path.clone(),
+        stamp: cio_empty_stamp(),
+        raw: "",
+        status: BtConfigStatus.Default,
+        warnings: Vec.new<str>(),
+        ghostty_path: .None,
+        save_seq: 0u64,
     }
-    let env_len: u64 = cfg.env.len()
-    let env: Vec<str> = Vec.with_capacity<str>(env_len)
-    let ei: u64 = 0u64
-    while ei < env_len {
-        env.push(cfg.env[ei].clone())
-        ei += 1u64
+}
+
+@derive(Copy, Eq, Show)
+pub enum BtConfigLoadMode {
+    DefaultOnly,
+    Disk { skip_default_files: bool },
+}
+
+pub fn cio_load_effective(
+    config_path: Option<str>,
+    mode: BtConfigLoadMode,
+    overrides: [(str, str)],
+) -> (BtConfig, BtConfigStore, Vec<str>) needs { std.sys.Env, std.sys.Fs } {
+    let loaded: (BtConfig, BtConfigStore) = match mode {
+        .DefaultOnly => (cfg_default(), cio_empty_store("")),
+        .Disk { skip_default_files } => {
+            let cfg_path: str = match config_path {
+                .Some(p) => p.clone(),
+                .None => if skip_default_files {
+                    ""
+                } else {
+                    match cio_default_config_path() {
+                        .Some(p) => p,
+                        .None => "",
+                    }
+                },
+            }
+            if cfg_path.is_empty() {
+                (cfg_default(), cio_empty_store(""))
+            } else {
+                cio_load(cfg_path)
+            }
+        },
     }
-    let key_len: u64 = cfg.keys.len()
-    let keys: Vec<BtKeybind> = Vec.with_capacity<BtKeybind>(key_len)
-    let ki: u64 = 0u64
-    while ki < key_len {
-        keys.push(BtKeybind {
-            chord: cfg.keys[ki].chord.clone(),
-            action: cfg.keys[ki].action.clone(),
-        })
-        ki += 1u64
-    }
-    let opt_len: u64 = cfg.ghostty_opts.len()
-    let ghostty_opts: Vec<BtGhosttyOpt> = Vec.with_capacity<BtGhosttyOpt>(opt_len)
-    let oi: u64 = 0u64
-    while oi < opt_len {
-        ghostty_opts.push(BtGhosttyOpt {
-            key: cfg.ghostty_opts[oi].key.clone(),
-            value: cfg.ghostty_opts[oi].value.clone(),
-        })
-        oi += 1u64
-    }
-    BtConfig {
-        theme: cfg.theme.clone(),
-        font_family: cfg.font_family.clone(),
-        font_family_bold: cfg.font_family_bold.clone(),
-        font_family_italic: cfg.font_family_italic.clone(),
-        font_family_bold_italic: cfg.font_family_bold_italic.clone(),
-        font_size: cfg.font_size,
-        line_height: cfg.line_height,
-        cell_width: cfg.cell_width,
-        font_features,
-        padding_x: cfg.padding_x,
-        padding_x2: cfg.padding_x2,
-        padding_y: cfg.padding_y,
-        padding_y2: cfg.padding_y2,
-        background_opacity: cfg.background_opacity,
-        glass: cfg.glass,
-        unfocused_split_opacity: cfg.unfocused_split_opacity,
-        option_as_alt: cfg.option_as_alt,
-        scrollback_lines: cfg.scrollback_lines,
-        scrollback_limit_bytes: cfg.scrollback_limit_bytes,
-        shell_integration: cfg.shell_integration,
-        shell_integration_mode: cfg.shell_integration_mode.clone(),
-        confirm_close: cfg.confirm_close,
-        copy_on_select: cfg.copy_on_select,
-        clipboard_write: cfg.clipboard_write,
-        clipboard_read: cfg.clipboard_read.clone(),
-        bell_visual: cfg.bell_visual,
-        bell_haptic: cfg.bell_haptic,
-        bell_features: cfg.bell_features.clone(),
-        cursor_blink: cfg.cursor_blink,
-        cursor_blink_unset: cfg.cursor_blink_unset,
-        quick_terminal_hotkey: cfg.quick_terminal_hotkey.clone(),
-        quick_terminal_position: cfg.quick_terminal_position.clone(),
-        quick_terminal_autohide: cfg.quick_terminal_autohide,
-        quick_terminal_screen: cfg.quick_terminal_screen.clone(),
-        quick_terminal_size: cfg.quick_terminal_size.clone(),
-        title: cfg.title.clone(),
-        tab_inherit_cwd: cfg.tab_inherit_cwd,
-        split_inherit_cwd: cfg.split_inherit_cwd,
-        window_inherit_cwd: cfg.window_inherit_cwd,
-        split_divider_color: cfg.split_divider_color.clone(),
-        window_theme: cfg.window_theme.clone(),
-        notify_on_command_finish: cfg.notify_on_command_finish.clone(),
-        notify_on_command_finish_action: cfg.notify_on_command_finish_action.clone(),
-        notify_on_command_finish_after: cfg.notify_on_command_finish_after.clone(),
-        desktop_notifications: cfg.desktop_notifications,
-        minimum_contrast: cfg.minimum_contrast,
-        scrollbar: cfg.scrollbar.clone(),
-        link_url: cfg.link_url,
-        link_osc8: cfg.link_osc8,
-        link_previews: cfg.link_previews,
-        background_blur: cfg.background_blur.clone(),
-        selection_clear_on_copy: cfg.selection_clear_on_copy,
-        env,
-        term: cfg.term.clone(),
-        config_default_files: cfg.config_default_files,
-        fullscreen: cfg.fullscreen,
-        maximize: cfg.maximize,
-        window_inherit_font_size: cfg.window_inherit_font_size,
-        window_padding_color: cfg.window_padding_color.clone(),
-        ghostty_opts,
-        keys,
-    }
+    let (cfg, store) = loaded
+    let warnings: Vec<str> = cfg_apply_cli_overrides(mut cfg, overrides)
+    (cfg, store, warnings)
 }
 
 pub fn cio_default_config_path() -> Option<str> needs { std.sys.Env } {

@@ -63,35 +63,12 @@ priv fn bt_gui_parse_hex_color(raw: str) -> Option<ui.terminal.Srgb> {
     }
 }
 
-priv fn bt_gui_bt_hex(v: u32) -> ui.terminal.Srgb {
-    bt_gui_srgb_from_bt(bt_hex(v))
-}
-
-priv fn bt_gui_bt_srgb_dark(c: ui.terminal.Srgb) -> bool {
-    bt_srgb_dark(BtSrgb { r: c.r, g: c.g, b: c.b })
-}
-
-priv fn bt_gui_bt_theme_by_name(name: str) -> Option<ui.terminal.Theme> {
-    match bt_theme_by_name(name) {
-        .Some(t) => .Some(bt_gui_theme_from_bt(t)),
-        .None => .None,
-    }
-}
-
 priv fn bt_gui_bt_theme_or_default(name: str, kind: ui.terminal.ThemeKind) -> ui.terminal.Theme {
     bt_gui_theme_from_bt(bt_theme_or_default(name, bt_gui_theme_kind_to_bt(kind)))
 }
 
 priv fn bt_gui_bt_resolve_theme_disk(spec: str, kind: ui.terminal.ThemeKind) -> ui.terminal.Theme needs { std.sys.Env, std.sys.Fs } {
     bt_gui_theme_from_bt(bt_resolve_theme_disk(spec, bt_gui_theme_kind_to_bt(kind)))
-}
-
-priv fn bt_gui_bt_resolve_theme_disk_active(
-    spec: str,
-    preferred: ui.terminal.ThemeKind,
-) -> (ui.terminal.Theme, ui.terminal.ThemeKind, bool) needs { std.sys.Env, std.sys.Fs } {
-    let (theme, kind, is_dark) = bt_resolve_theme_disk_active(spec, bt_gui_theme_kind_to_bt(preferred))
-    (bt_gui_theme_from_bt(theme), bt_gui_theme_kind_from_bt(kind), is_dark)
 }
 
 priv fn bt_gui_km_to_macos_hotkey(raw: str) -> Option<(u32, ui.Mods)> {

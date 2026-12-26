@@ -1,0 +1,56 @@
+namespace bloodtty
+
+test "ssh duration parser handles units and invalid input" {
+    match bt_parse_ssh_duration("30s") {
+        .Some(v) => assert v == 30i64,
+        .None => assert false,
+    }
+    match bt_parse_ssh_duration("2m") {
+        .Some(v) => assert v == 120i64,
+        .None => assert false,
+    }
+    match bt_parse_ssh_duration("1h") {
+        .Some(v) => assert v == 3600i64,
+        .None => assert false,
+    }
+    match bt_parse_ssh_duration("7d") {
+        .Some(v) => assert v == 604_800i64,
+        .None => assert false,
+    }
+    match bt_parse_ssh_duration("1w") {
+        .Some(v) => assert v == 604_800i64,
+        .None => assert false,
+    }
+    match bt_parse_ssh_duration("0") {
+        .Some(_) => assert false,
+        .None => {},
+    }
+    match bt_parse_ssh_duration("abc") {
+        .Some(_) => assert false,
+        .None => {},
+    }
+}
+
+test "ssh destinations split and match cache entries" {
+    let (host, port) = bt_ssh_split_dest("user@example.com:2222")
+    assert host == "example.com"
+    match port {
+        .Some(p) => assert p == "2222",
+        .None => assert false,
+    }
+    let (host6, port6) = bt_ssh_split_dest("[::1]:22")
+    assert host6 == "[::1]"
+    match port6 {
+        .Some(p) => assert p == "22",
+        .None => assert false,
+    }
+    let (plain, noport) = bt_ssh_split_dest("user@host")
+    assert plain == "host"
+    assert noport is .None
+    assert bt_ssh_valid_dest("user@host")
+    assert !bt_ssh_valid_dest("")
+    assert !bt_ssh_valid_dest("bad host")
+    assert bt_ssh_cache_matches("example.com", "EXAMPLE.COM")
+    assert bt_ssh_cache_matches("user@example.com:2222", "example.com")
+    assert !bt_ssh_cache_matches("example.com", "example.com:2222")
+}

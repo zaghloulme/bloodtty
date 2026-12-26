@@ -1,0 +1,79 @@
+namespace bloodtty
+
+test "option schema has one descriptor row per key and a sorted index" {
+    assert cfg_schema_count() == 193u64
+    assert BT_OPTIONS.len() == cfg_schema_count()
+    assert BT_OPTION_SORTED.len() == cfg_schema_count()
+    let seen: Set<str> = Set.new<str>()
+    let i: u64 = 0u64
+    while i < cfg_schema_count() {
+        let key: str = cfg_schema_key(i)
+        assert key.len() > 0u64
+        assert cfg_schema_kind(i).len() > 0u64
+        assert seen.insert(key.clone())
+        match cfg_schema_index(key) {
+            .Some(idx) => assert idx == i,
+            .None => assert false,
+        }
+        i += 1u64
+    }
+    let prev: str = ""
+    let j: u64 = 0u64
+    while j < BT_OPTION_SORTED.len() {
+        let idx: u64 = BT_OPTION_SORTED[j]
+        let key: str = cfg_schema_key(idx)
+        if j > 0u64 {
+            match std.text.cmp(prev, key) {
+                .Less => {},
+                _ => assert false,
+            }
+        }
+        prev = key
+        j += 1u64
+    }
+}
+
+test "schema descriptors carry kind, default, and native flag" {
+    match cfg_schema_index("font-size") {
+        .Some(i) => {
+            assert cfg_schema_kind(i) == "float"
+            assert cfg_schema_default(i) == "13"
+            assert cfg_schema_native(i)
+        },
+        .None => assert false,
+    }
+    match cfg_schema_index("font-style") {
+        .Some(i) => {
+            assert cfg_schema_kind(i) == "string"
+            assert !cfg_schema_native(i)
+        },
+        .None => assert false,
+    }
+    assert cfg_ghostty_known("quick-terminal-size")
+    assert cfg_ghostty_known("scrollback-limit")
+    assert !cfg_ghostty_known("not-a-real-option")
+    match cfg_ghostty_default("scrollback-limit") {
+        .Some(v) => assert v == "50000000",
+        .None => assert false,
+    }
+    match cfg_ghostty_default("quick-terminal-size") {
+        .Some(v) => assert v == "",
+        .None => assert false,
+    }
+    match cfg_ghostty_default("not-a-real-option") {
+        .Some(_) => assert false,
+        .None => {},
+    }
+}
+
+test "every schema option has a default getter value" {
+    let cfg = cfg_default()
+    assert cfg_schema_count() > 0u64
+    let i: u64 = 0u64
+    while i < cfg_schema_count() {
+        let key: str = cfg_schema_key(i)
+        assert cfg_ghostty_get(cfg, key).is_some()
+        assert cfg_ghostty_default(key).is_some()
+        i += 1u64
+    }
+}

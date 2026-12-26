@@ -15,3 +15,5 @@ cd "$ROOT"
 
 "$BLOOD_BIN" check
 "$BLOOD_BIN" lint bloodtty core cli
+"$BLOOD_BIN" test
+"$ROOT/scripts/version.sh" --check

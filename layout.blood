@@ -693,10 +693,6 @@ priv fn ly_split_side(mut ws: LyWorkspace, dir: SplitDir, new_first: bool) -> Op
     .Some(new_pane)
 }
 
-priv fn ly_split(mut ws: LyWorkspace, dir: SplitDir) -> Option<PaneId> {
-    ly_split_side(mut ws, dir, false)
-}
-
 priv fn ly_close_pane(mut ws: LyWorkspace, pane: PaneId) -> bool {
     let .Some(found) = ly_find_pane(ws, pane) else {
         return false
@@ -747,62 +743,6 @@ priv fn ly_close_tab(mut ws: LyWorkspace, idx: u64) -> Vec<PaneId> {
         .Some(tab) => ly_tab_panes(tab),
         .None => Vec.new<PaneId>(),
     }
-}
-
-priv fn ly_close_other_tabs(mut ws: LyWorkspace, keep_idx: u64) -> Vec<PaneId> {
-    let out: Vec<PaneId> = Vec.new<PaneId>()
-    let n: u64 = ws.tabs.len()
-    if keep_idx >= n {
-        return out
-    }
-    let keep_id: TabId = ws.tabs[keep_idx].id
-    let i: u64 = n
-    while i > 0u64 {
-        i -= 1u64
-        if ws.tabs[i].id == keep_id {
-            continue
-        }
-        match ws.tabs.try_remove(i) {
-            .Some(tab) => {
-                for pane in ly_tab_panes(tab) {
-                    out.push(pane)
-                }
-            }
-            .None => {}
-        }
-    }
-    ws.active = 0u64
-    if ws.tabs.len() > 0u64 {
-        ws.tabs[0u64].unread = false
-    }
-    out
-}
-
-priv fn ly_close_tabs_right(mut ws: LyWorkspace, from_idx: u64) -> Vec<PaneId> {
-    let out: Vec<PaneId> = Vec.new<PaneId>()
-    let n: u64 = ws.tabs.len()
-    if from_idx >= n {
-        return out
-    }
-    let i: u64 = n
-    while i > from_idx + 1u64 {
-        i -= 1u64
-        match ws.tabs.try_remove(i) {
-            .Some(tab) => {
-                for pane in ly_tab_panes(tab) {
-                    out.push(pane)
-                }
-            }
-            .None => {}
-        }
-    }
-    if ws.active > from_idx {
-        ws.active = from_idx
-    }
-    if ws.active == from_idx && from_idx < ws.tabs.len() {
-        ws.tabs[from_idx].unread = false
-    }
-    out
 }
 
 priv fn ly_toggle_zoom(mut ws: LyWorkspace) -> bool {

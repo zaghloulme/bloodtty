@@ -68,7 +68,7 @@ priv struct DmPollStats {
     feed_ns: u64 = 0u64,
 }
 
-priv struct DmTrace {
+priv struct BtTrace {
     interval: u64,
     frames: u64 = 0u64,
     bytes: u64 = 0u64,
@@ -98,7 +98,30 @@ priv fn dm_burst_pace_ns(frame_interval_ns: u64, last_frame_work_ns: u64) -> u64
     }
 }
 
-priv fn dm_trace_flush(mut tr: DmTrace, interval_ns: u64) needs { std.sys.Stdio } {
+@derive(Copy)
+priv struct BtStepStats {
+    drew: bool = false,
+    step_ns: u64 = 0u64,
+    present_ns: u64 = 0u64,
+    a11y_ns: u64 = 0u64,
+}
+
+priv fn bt_app_trace_step(mut app: BtApp, st: BtStepStats) {
+    if !app.trace_on {
+        return
+    }
+    if st.drew {
+        app.trace.frames += 1u64
+    }
+    app.trace.step_ns += st.step_ns
+    app.trace.present_ns += st.present_ns
+    if st.present_ns > app.trace.present_max_ns {
+        app.trace.present_max_ns = st.present_ns
+    }
+    app.trace.a11y_ns += st.a11y_ns
+}
+
+priv fn bt_trace_flush(mut tr: BtTrace, interval_ns: u64) needs { std.sys.Stdio } {
     if tr.interval == 0u64 || (tr.frames == 0u64 && tr.bytes == 0u64) {
         return
     }
@@ -875,7 +898,7 @@ priv fn dm_finish_present(
     mut scene: ui.Scene<u8>,
     step: DmStepResult,
     mut ls: DmLoopState,
-    mut trace: DmTrace,
+    mut trace: BtTrace,
     trace_on: bool,
 ) -> bool needs { ui.WindowHost, std.sys.Clock, std.sys.Stdio } {
     if trace_on && step.step_work_ns > 0u64 {
@@ -929,7 +952,7 @@ priv fn dm_finish_present(
         if trace_on { trace.a11y_ns += dm_elapsed_ns(a0, std.sys.Clock.now()) }
     }
     if trace_on && trace.frames >= trace.interval {
-        dm_trace_flush(mut trace, ls.frame_interval_ns)
+        bt_trace_flush(mut trace, ls.frame_interval_ns)
     }
     submitted_open
 }
@@ -970,7 +993,7 @@ priv fn dm_run_local_threaded(
     mut ev_buf: buf<ui.engine.HostEvent>,
     mut ime_buf: buf<u8>,
     mut tracker: ui.terminal.InputTracker,
-    mut trace: DmTrace,
+    mut trace: BtTrace,
     trace_on: bool,
 ) -> DmThreadedOutcome needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, ui.terminal.KittyTransferSys, DmHostPostSys, std.tasks.Tasks, std.sys.Poll, std.os.Libc, std.sys.Stdio, std.Log, std.sys.Clock } {
     defer std.sys.Waker.release(move waker)
@@ -1263,7 +1286,7 @@ priv fn dm_run_local_threaded(
         sh.close()
         return DmThreadedOutcome.Done(1u8)
     }
-    dm_trace_flush(mut trace, ls.frame_interval_ns)
+    bt_trace_flush(mut trace, ls.frame_interval_ns)
     std.sync.Shared.with_mutex<Vec<DmShared>, ()>(shared, |mut stb: Vec<DmShared>| {
         stb[0u64].app.pane.release_gpu_media(mut sh)
     })
@@ -1512,7 +1535,7 @@ priv fn dm_run_single(parsed: DmArgs) -> u8
     let last_line_mode_check_ns: Option<u64> = .None
     let trace_interval: u64 = dm_parse_trace_interval(std.sys.Env.var("BLOOD_BLOODTTY_TRACE"))
     let trace_on: bool = trace_interval > 0u64
-    let trace: DmTrace = DmTrace {
+    let trace: BtTrace = BtTrace {
         interval: trace_interval,
         buf: if trace_on { std.bytes.Bytes.with_capacity(256u64) } else { std.bytes.Bytes.new() },
     }
@@ -1738,7 +1761,7 @@ priv fn dm_run_single(parsed: DmArgs) -> u8
         }
     }
 
-    dm_trace_flush(mut trace, ls.frame_interval_ns)
+    bt_trace_flush(mut trace, ls.frame_interval_ns)
     app.pane.release_gpu_media(mut sh)
     scene.close()
     sh.close()
@@ -1922,6 +1945,8 @@ priv struct BtApp {
     ev_buf: buf<ui.engine.HostEvent>,
     rx_buf: std.bytes.Bytes,
     notif_clicks: DmNotifClickMap,
+    trace: BtTrace,
+    trace_on: bool = false,
 }
 
 priv fn dm_record_initial_cmd_exit(tracked_mux_id: u64, mux_id: u64, status: pty.ExitStatus, mut recorded: Option<u8>) {
@@ -1955,149 +1980,17 @@ priv fn bt_clone_theme(t: ui.terminal.Theme) -> ui.terminal.Theme {
     }
 }
 
-priv fn bt_srgb_is_dark(c: ui.terminal.Srgb) -> bool {
-    let luma: u32 = c.r.to_u32() * 299u32 + c.g.to_u32() * 587u32 + c.b.to_u32() * 114u32
-    luma < 128_000u32
-}
-
-priv fn bt_cfg_explicit_value(cfg: BtConfig, key: str) -> Option<str> {
-    let i: u64 = cfg.ghostty_opts.len()
-    while i > 0u64 {
-        i -= 1u64
-        if cfg.ghostty_opts[i].key == key {
-            return .Some(cfg.ghostty_opts[i].value.clone())
-        }
-    }
-    .None
-}
-
-priv fn bt_theme_override_color(fg: ui.terminal.Srgb, bg: ui.terminal.Srgb, raw: str) -> Option<ui.terminal.Srgb> {
-    match bt_theme_token_kind(raw) {
-        1u8 => .Some(fg),
-        2u8 => .Some(bg),
-        _ => bt_gui_parse_hex_color(raw),
-    }
-}
-
-priv fn bt_theme_with_config_colors(cfg: BtConfig, theme: ui.terminal.Theme) -> ui.terminal.Theme {
-    let fg: ui.terminal.Srgb = theme.fg
-    let bg: ui.terminal.Srgb = theme.bg
-    let cursor: ui.terminal.Srgb = theme.cursor
-    let cursor_text: ui.terminal.Srgb = theme.cursor_text
-    let selection_bg: ui.terminal.Srgb = theme.selection_bg
-    let selection_alpha: f32 = theme.selection_alpha
-    let match_bg: ui.terminal.Srgb = theme.match_bg
-    let active_match_bg: ui.terminal.Srgb = theme.active_match_bg
-    let ansi: [ui.terminal.Srgb; 16] = theme.ansi
-    if bt_cfg_explicit_value(cfg, "background") is .Some(v) {
-        if bt_gui_parse_hex_color(v) is .Some(c) { bg = c }
-    }
-    if bt_cfg_explicit_value(cfg, "foreground") is .Some(v) {
-        if bt_gui_parse_hex_color(v) is .Some(c) { fg = c }
-    }
-    if bt_cfg_explicit_value(cfg, "cursor-color") is .Some(v) {
-        if bt_theme_override_color(fg, bg, v) is .Some(c) { cursor = c }
-    }
-    if bt_cfg_explicit_value(cfg, "cursor-text") is .Some(v) {
-        if bt_theme_override_color(fg, bg, v) is .Some(c) { cursor_text = c }
-    }
-    if bt_cfg_explicit_value(cfg, "selection-background") is .Some(v) {
-        if bt_theme_override_color(fg, bg, v) is .Some(c) {
-            selection_bg = c
-            selection_alpha = 1.0
-        }
-    }
-    if bt_cfg_explicit_value(cfg, "search-background") is .Some(v) {
-        if bt_theme_override_color(fg, bg, v) is .Some(c) { match_bg = c }
-    }
-    if bt_cfg_explicit_value(cfg, "search-selected-background") is .Some(v) {
-        if bt_theme_override_color(fg, bg, v) is .Some(c) { active_match_bg = c }
-    }
-    let pi: u64 = 0u64
-    while pi < cfg.ghostty_opts.len() {
-        if cfg.ghostty_opts[pi].key == "palette" {
-            let item: str = cfg.ghostty_opts[pi].value.trim()
-            let eq: u64 = std.text.find_byte_in(item, 0u64, item.len(), '=')
-            if eq > 0u64 && eq < item.len() {
-                if dm_parse_u64(item[0u64..eq].trim()) is .Some(idx) && idx < 16u64 {
-                    if bt_gui_parse_hex_color(item[(eq + 1u64)..item.len()]) is .Some(c) {
-                        ansi[idx] = c
-                    }
-                }
-            }
-        }
-        pi += 1u64
-    }
-    ui.terminal.Theme {
-        fg,
-        bg,
-        cursor,
-        cursor_text,
-        selection_bg,
-        selection_alpha,
-        match_bg,
-        active_match_bg,
-        link_color: theme.link_color,
-        ansi,
-    }
-}
-
 priv fn bt_resolve_active_theme(
     cfg: BtConfig,
     theme_override: Option<ui.terminal.ThemeKind>,
     system_dark: bool,
 ) -> (ui.terminal.Theme, ui.terminal.ThemeKind, bool) needs { std.sys.Env, std.sys.Fs } {
-    let wt: str = std.text.ascii_lower_str(cfg.window_theme.trim())
-    let forced_dark: Option<bool> = if wt == "light" {
-        .Some(false)
-    } else if wt == "dark" {
-        .Some(true)
-    } else {
-        .None
+    let bt_override: Option<BtThemeKind> = match theme_override {
+        .Some(kind) => .Some(bt_gui_theme_kind_to_bt(kind)),
+        .None => .None,
     }
-    let theme_pair: bool = bt_theme_spec_is_pair(cfg.theme)
-    match theme_override {
-        .Some(kind) => {
-            let is_dark: bool = kind is ui.terminal.ThemeKind.Dark
-            let base: ui.terminal.Theme = ui.terminal.Theme.for_kind(kind)
-            let window_dark: bool = match forced_dark {
-                .Some(d) => d,
-                .None => is_dark,
-            }
-            (bt_theme_with_config_colors(cfg, base), kind, window_dark)
-        }
-        .None => {
-            let want_theme_dark: bool = match forced_dark {
-                .Some(d) => d,
-                .None => system_dark,
-            }
-            let preferred: ui.terminal.ThemeKind = if want_theme_dark {
-                ui.terminal.ThemeKind.Dark
-            } else {
-                ui.terminal.ThemeKind.Light
-            }
-            let (resolved, _kind, active_dark): (ui.terminal.Theme, ui.terminal.ThemeKind, bool) = bt_gui_bt_resolve_theme_disk_active(cfg.theme, preferred)
-            let colored: ui.terminal.Theme = bt_theme_with_config_colors(cfg, resolved)
-            let theme_dark: bool = match bt_cfg_explicit_value(cfg, "background") {
-                .Some(_) => bt_srgb_is_dark(colored.bg),
-                .None => active_dark,
-            }
-            let kind: ui.terminal.ThemeKind = if theme_dark {
-                ui.terminal.ThemeKind.Dark
-            } else {
-                ui.terminal.ThemeKind.Light
-            }
-            let window_dark: bool = match forced_dark {
-                .Some(d) => d,
-                .None => if wt == "system" || theme_pair {
-                    system_dark
-                } else {
-                    theme_dark
-                },
-            }
-            (move colored, kind, window_dark)
-        }
-    }
+    let (theme, kind, is_dark) = bt_active_theme(cfg, bt_override, system_dark)
+    (bt_gui_theme_from_bt(theme), bt_gui_theme_kind_from_bt(kind), is_dark)
 }
 
 priv fn bt_system_dark_env() -> Option<bool> needs { std.sys.Env } {
@@ -2887,7 +2780,7 @@ priv fn bt_restore_session(
         if bt_open_window_ex(mut app, mux, false, cols, rows, "", "", true, 256u64, now_ns, .Some(saved)) is .Some(id) {
             ids.push(id)
             if bt_find_win_idx(app.wins.view_of(), id) is .Some(wi) {
-                bt_step_present_window(mut app.wins[wi], now_ns, false, true)
+                let _ = bt_step_present_window(mut app.wins[wi], now_ns, false, true, false)
             }
         }
         i += 1u64
@@ -2907,18 +2800,6 @@ priv fn bt_restore_session(
         app.wins[ti].sh.set_visible(true)
     }
     true
-}
-
-priv fn bt_empty_config_store(path: str) -> BtConfigStore {
-    BtConfigStore {
-        path: path.clone(),
-        stamp: cio_empty_stamp(),
-        raw: "",
-        status: BtConfigStatus.Default,
-        warnings: Vec.new<str>(),
-        ghostty_path: .None,
-        save_seq: 0u64,
-    }
 }
 
 priv fn bt_strip_spaces(s: str) -> str {
@@ -3556,86 +3437,6 @@ priv fn bt_clear_win_pointer_state(mut win: BtWin) needs { ui.WindowHost } {
     }
 }
 
-priv fn bt_tab_geometry(m: BtWinModel) -> (f32, f32, f32) {
-    let tab_count: u64 = m.ws.tabs.len()
-    let left_pad: f32 = if m.top_inset > 0.0 && !m.is_quick {
-        dm_MAC_TRAFFIC_LIGHT_PAD_PT
-    } else {
-        CH_BAR_PAD_PT
-    }
-    let right_pad: f32 = CH_BAR_PAD_PT
-    let strip_w: f32 = std.f32.max(0.0, m.win_w - left_pad - right_pad - CH_BAR_ACTIONS_W_PT - 6.0)
-    let tab_w: f32 = if tab_count > 0u64 {
-        std.f32.min(CH_TAB_MAX_W_PT, (strip_w + 4.0) / tab_count.to_f32() - 4.0)
-    } else {
-        0.0
-    }
-    (left_pad, tab_w, tab_count.to_f32())
-}
-
-priv fn bt_tab_start_index(m: BtWinModel, px: f32) -> Option<u64> {
-    let n: u64 = m.ws.tabs.len()
-    if n <= 1u64 {
-        return .None
-    }
-    let (left_pad, tab_w, _): (f32, f32, f32) = bt_tab_geometry(m)
-    let step: f32 = tab_w + 4.0
-    if px < left_pad {
-        return .None
-    }
-    let rel: f32 = px - left_pad
-    let idx: u64 = (rel / step).to_u64()
-    if idx >= n {
-        return .None
-    }
-    let x0: f32 = left_pad + idx.to_f32() * step
-    if px > x0 + tab_w - 24.0 {
-        return .None
-    }
-    .Some(idx)
-}
-
-priv fn bt_bar_tab_hit(m: BtWinModel, px: f32) -> Option<u64> {
-    let n: u64 = m.ws.tabs.len()
-    if n == 0u64 {
-        return .None
-    }
-    if n > 1u64 {
-        return bt_tab_start_index(m, px)
-    }
-    let (left_pad, _, _): (f32, f32, f32) = bt_tab_geometry(m)
-    let right_total: f32 = CH_BAR_PAD_PT + CH_BAR_ACTIONS_W_PT + 8.0
-    if px < left_pad {
-        return .None
-    }
-    if std.f32.is_finite(m.win_w) && m.win_w > 0.0 && px > m.win_w - right_total {
-        return .None
-    }
-    .Some(0u64)
-}
-
-priv fn bt_tab_target_index(m: BtWinModel, px: f32) -> u64 {
-    let n: u64 = m.ws.tabs.len()
-    if n <= 1u64 {
-        return 0u64
-    }
-    let (left_pad, tab_w, _): (f32, f32, f32) = bt_tab_geometry(m)
-    let step: f32 = tab_w + 4.0
-    if px <= left_pad {
-        return 0u64
-    }
-    let rel: f32 = px - left_pad
-    let idx: u64 = (rel / step).to_u64()
-    if idx >= n { n - 1u64 } else { idx }
-}
-
-priv fn bt_pane_in_active_tab(ws: LyWorkspace, pane_id: PaneId) -> bool {
-    if ws.active >= ws.tabs.len() {
-        return false
-    }
-    ly_find_pane_in_tab(ws.tabs[ws.active], pane_id) is .Some(_)
-}
-
 priv fn bt_refresh_palette_entries_win(
     mut win: BtWin,
     platform: BtPlatform,
@@ -3893,31 +3694,6 @@ priv fn bt_apply_config_all(
         )
         bt_sync_window_layout(mut app, wid, mux, now_ns, false)
         i += 1u64
-    }
-}
-
-priv fn bt_ws_bounds(m: BtWinModel) -> LyRect {
-    let bar_h: f32 = bt_chrome_bar_height(m)
-    let w: f32 = std.f32.max(1.0, if std.f32.is_finite(m.win_w) { m.win_w } else { 1.0 })
-    let h: f32 = std.f32.max(1.0, (if std.f32.is_finite(m.win_h) { m.win_h } else { 1.0 }) - bar_h)
-    LyRect { x: 0.0, y: bar_h, w, h }
-}
-
-priv fn bt_sync_native_title(mut win: BtWin) needs { ui.WindowHost } {
-    let raw: str = if win.model.window_title_override is .Some(t) && t.trim().len() > 0u64 {
-        t.clone()
-    } else if win.model.cfg.title.trim().len() > 0u64 {
-        win.model.cfg.title.clone()
-    } else if win.model.ws.tabs.len() > 0u64 && win.model.ws.active < win.model.ws.tabs.len() {
-        bt_tab_label(win.model, win.model.ws.tabs[win.model.ws.active], win.model.ws.active)
-    } else {
-        dm_DEFAULT_TITLE.clone()
-    }
-    let clean: str = dm_sanitize_title(raw)
-    if clean != win.model.native_title {
-        if win.sh.set_title(clean) {
-            win.model.native_title = clean.clone()
-        }
     }
 }
 
@@ -4882,7 +4658,7 @@ priv fn bt_request_quit(
     mut app: BtApp,
     mux: view BtMux,
     now_ns: u64,
-) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.Log } {
+) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.Log, std.sys.Clock } {
     if app.quitting || bt_any_win_confirming_quit(app.wins.view_of()) {
         return
     }
@@ -4911,7 +4687,7 @@ priv fn bt_request_quit(
             bt_show_quick_terminal(mut app, owner_id, mux, now_ns)
         } else {
             app.wins[wi].pending_show = false
-            bt_step_present_window(mut app.wins[wi], now_ns, false, true)
+            let _ = bt_step_present_window(mut app.wins[wi], now_ns, false, true, false)
             app.wins[wi].sh.set_visible(true)
             app.wins[wi].visible = true
             app.focused_win_id = owner_id
@@ -5105,14 +4881,14 @@ priv fn bt_show_quick_terminal(
     quick_id: u64,
     mux: view BtMux,
     now_ns: u64,
-) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.Log } {
+) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.Log, std.sys.Clock } {
     let .Some(wi) = bt_find_win_idx(app.wins.view_of(), quick_id) else { return }
     app.wins[wi].prev_app_pid = app.wins[wi].sh.launch_prev_pid()
     bt_position_quick_window(mut app.wins[wi])
     app.wins[wi].model.is_focused = true
     app.wins[wi].visible = true
     app.wins[wi].pending_show = false
-    bt_step_present_window(mut app.wins[wi], now_ns, false, true)
+    let _ = bt_step_present_window(mut app.wins[wi], now_ns, false, true, false)
     app.wins[wi].sh.set_visible(true)
     app.focused_win_id = quick_id
     bt_sync_window_layout(mut app, quick_id, mux, now_ns, false)
@@ -6079,1261 +5855,6 @@ priv fn bt_split_preserve_zoom(cfg: BtConfig) -> bool {
     }
 }
 
-priv fn bt_exec_action(
-    mut app: BtApp,
-    win_id: u64,
-    action: BtAction,
-    mux: view BtMux,
-    now_ns: u64,
-) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, BtMacSys, BtUpdateSys } {
-    match action {
-        .Unbound => {}
-        .Ignore => {}
-        .NewTab => bt_exec_new_tab(mut app, win_id, mux, now_ns),
-        .CloseTab => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                let active: u64 = app.wins[wi].model.ws.active
-                bt_request_close_tab(mut app, win_id, active, mux, now_ns)
-            }
-        }
-        .ClosePane => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                if ly_active_pane(app.wins[wi].model.ws) is .Some(pid) {
-                    bt_request_close_pane(mut app, win_id, pid, mux, now_ns)
-                }
-            }
-        }
-        .CloseWindow => bt_request_close_window(mut app, win_id, mux),
-        .QuitApp => bt_request_quit(mut app, mux, now_ns),
-        .CloseAllWindows => {}
-        .NextTab => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                if ly_cycle_tab(mut app.wins[wi].model.ws, 1i64) {
-                    bt_sync_window_layout(mut app, win_id, mux, now_ns, false)
-                }
-            }
-        }
-        .PrevTab => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                if ly_cycle_tab(mut app.wins[wi].model.ws, -1i64) {
-                    bt_sync_window_layout(mut app, win_id, mux, now_ns, false)
-                }
-            }
-        }
-        .SelectTab(idx) => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                let n: u64 = app.wins[wi].model.ws.tabs.len()
-                let target: u64 = if idx < n {
-                    idx
-                } else if idx == 8u64 && n > 0u64 {
-                    n - 1u64
-                } else {
-                    n
-                }
-                if target < n && ly_select_tab(mut app.wins[wi].model.ws, target) {
-                    bt_sync_window_layout(mut app, win_id, mux, now_ns, false)
-                }
-            }
-        }
-        .MoveTabLeft => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                let cur: u64 = app.wins[wi].model.ws.active
-                if cur > 0u64 && ly_move_tab(mut app.wins[wi].model.ws, cur, cur - 1u64) {
-                    app.wins[wi].model.dirty = true
-                }
-            }
-        }
-        .MoveTabRight => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                let cur: u64 = app.wins[wi].model.ws.active
-                if cur + 1u64 < app.wins[wi].model.ws.tabs.len() && ly_move_tab(mut app.wins[wi].model.ws, cur, cur + 1u64) {
-                    app.wins[wi].model.dirty = true
-                }
-            }
-        }
-        .SplitRight => bt_exec_split(mut app, win_id, SplitDir.Horizontal, false, mux, now_ns),
-        .SplitDown => bt_exec_split(mut app, win_id, SplitDir.Vertical, false, mux, now_ns),
-        .SplitLeft => bt_exec_split(mut app, win_id, SplitDir.Horizontal, true, mux, now_ns),
-        .SplitUp => bt_exec_split(mut app, win_id, SplitDir.Vertical, true, mux, now_ns),
-        .SplitAuto => {
-            let dir: SplitDir = if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                if ly_active_pane(app.wins[wi].model.ws) is .Some(pid) {
-                    let rect: LyRect = bt_pane_rect_for(app.wins[wi].model, pid)
-                    if rect.w >= rect.h {
-                        SplitDir.Horizontal
-                    } else {
-                        SplitDir.Vertical
-                    }
-                } else {
-                    SplitDir.Horizontal
-                }
-            } else {
-                SplitDir.Horizontal
-            }
-            bt_exec_split(mut app, win_id, dir, false, mux, now_ns)
-        },
-        .FocusLeft => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                let bounds: LyRect = bt_ws_bounds(app.wins[wi].model)
-                let moved: bool = if bt_split_preserve_zoom(app.cfg) {
-                    ly_focus_dir_preserving_zoom(mut app.wins[wi].model.ws, NavDir.Left, bounds)
-                } else {
-                    ly_focus_dir(mut app.wins[wi].model.ws, NavDir.Left, bounds)
-                }
-                if moved {
-                    bt_sync_window_layout(mut app, win_id, mux, now_ns, false)
-                }
-            }
-        }
-        .FocusRight => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                let bounds: LyRect = bt_ws_bounds(app.wins[wi].model)
-                let moved: bool = if bt_split_preserve_zoom(app.cfg) {
-                    ly_focus_dir_preserving_zoom(mut app.wins[wi].model.ws, NavDir.Right, bounds)
-                } else {
-                    ly_focus_dir(mut app.wins[wi].model.ws, NavDir.Right, bounds)
-                }
-                if moved {
-                    bt_sync_window_layout(mut app, win_id, mux, now_ns, false)
-                }
-            }
-        }
-        .FocusUp => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                let bounds: LyRect = bt_ws_bounds(app.wins[wi].model)
-                let moved: bool = if bt_split_preserve_zoom(app.cfg) {
-                    ly_focus_dir_preserving_zoom(mut app.wins[wi].model.ws, NavDir.Up, bounds)
-                } else {
-                    ly_focus_dir(mut app.wins[wi].model.ws, NavDir.Up, bounds)
-                }
-                if moved {
-                    bt_sync_window_layout(mut app, win_id, mux, now_ns, false)
-                }
-            }
-        }
-        .FocusDown => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                let bounds: LyRect = bt_ws_bounds(app.wins[wi].model)
-                let moved: bool = if bt_split_preserve_zoom(app.cfg) {
-                    ly_focus_dir_preserving_zoom(mut app.wins[wi].model.ws, NavDir.Down, bounds)
-                } else {
-                    ly_focus_dir(mut app.wins[wi].model.ws, NavDir.Down, bounds)
-                }
-                if moved {
-                    bt_sync_window_layout(mut app, win_id, mux, now_ns, false)
-                }
-            }
-        }
-        .EqualizeSplits => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                if ly_equalize(mut app.wins[wi].model.ws) {
-                    bt_sync_window_layout(mut app, win_id, mux, now_ns, false)
-                }
-            }
-        }
-        .ToggleZoom => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                if ly_toggle_zoom(mut app.wins[wi].model.ws) {
-                    bt_sync_window_layout(mut app, win_id, mux, now_ns, false)
-                }
-            }
-        }
-        .ResizeLeft => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                if bt_nudge_split(mut app.wins[wi].model.ws, SplitDir.Horizontal, -0.05) {
-                    bt_sync_window_layout(mut app, win_id, mux, now_ns, false)
-                }
-            }
-        }
-        .ResizeRight => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                if bt_nudge_split(mut app.wins[wi].model.ws, SplitDir.Horizontal, 0.05) {
-                    bt_sync_window_layout(mut app, win_id, mux, now_ns, false)
-                }
-            }
-        }
-        .ResizeUp => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                if bt_nudge_split(mut app.wins[wi].model.ws, SplitDir.Vertical, -0.05) {
-                    bt_sync_window_layout(mut app, win_id, mux, now_ns, false)
-                }
-            }
-        }
-        .ResizeDown => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                if bt_nudge_split(mut app.wins[wi].model.ws, SplitDir.Vertical, 0.05) {
-                    bt_sync_window_layout(mut app, win_id, mux, now_ns, false)
-                }
-            }
-        }
-        .NewWindow => {
-            let cwd: str = if app.cfg.window_inherit_cwd {
-                bt_focused_cwd(app, win_id)
-            } else {
-                app.home.clone()
-            }
-            if bt_open_window(mut app, mux, false, app.default_cols, app.default_rows, cwd, "", true, 256u64, now_ns) is .Some(new_id) {
-                if bt_find_win_idx(app.wins.view_of(), new_id) is .Some(nwi) {
-                    bt_step_present_window(mut app.wins[nwi], now_ns, false, true)
-                }
-            } else {
-                bt_set_toast(mut app, win_id, "Failed to open window", now_ns)
-            }
-        }
-        .ToggleQuickTerminal => bt_toggle_quick_terminal(mut app, mux, now_ns),
-        .OpenSettings => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                bt_clear_pending_clipboard_if_overlay(mut app, wi)
-                bt_open_settings(mut app.wins[wi], app.keymap)
-            }
-        }
-        .OpenPalette => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                bt_clear_pending_clipboard_if_overlay(mut app, wi)
-                bt_open_palette(mut app.wins[wi], app.keymap)
-            }
-        }
-        .OpenFind => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                bt_clear_pending_clipboard_if_overlay(mut app, wi)
-                bt_clear_win_pointer_state(mut app.wins[wi])
-                app.wins[wi].model.overlay = BtOverlay.None
-                app.wins[wi].model.dirty = true
-            }
-            bt_send_focused_input(mut app, win_id, ui.terminal.PaneInput.OpenFind, mux, now_ns)
-        }
-        .Copy => bt_send_focused_input(mut app, win_id, ui.terminal.PaneInput.Copy, mux, now_ns),
-        .Paste => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                let clip_opt: Option<str> = app.wins[wi].sh.clipboard_read()
-                if clip_opt is .Some(clip) && clip.len() > 0u64 {
-                    if app.wins[wi].model.overlay is BtOverlay.Palette { .. } {
-                        bt_palette_append(mut app.wins[wi], clip)
-                    } else if (app.wins[wi].model.overlay is BtOverlay.Prompt { .. }) || (app.wins[wi].model.overlay is BtOverlay.TabColor { .. }) {
-                        bt_modal_append(mut app, win_id, clip)
-                    } else if app.wins[wi].model.overlay is BtOverlay.None {
-                        bt_send_focused_input(mut app, win_id, ui.terminal.PaneInput.Paste(clip), mux, now_ns)
-                    }
-                }
-            }
-        }
-        .FontIncrease => bt_set_font_size(mut app, win_id, app.cfg.font_size + 1.0, mux, now_ns),
-        .FontDecrease => bt_set_font_size(mut app, win_id, app.cfg.font_size - 1.0, mux, now_ns),
-        .FontReset => bt_set_font_size(mut app, win_id, dm_FONT_SIZE_PT, mux, now_ns),
-        .ReloadConfig => bt_reload_config(mut app, win_id, mux, now_ns, true),
-        .JumpPrevPrompt => bt_send_focused_input(mut app, win_id, ui.terminal.PaneInput.JumpPrompt(-1i64), mux, now_ns),
-        .JumpNextPrompt => bt_send_focused_input(mut app, win_id, ui.terminal.PaneInput.JumpPrompt(1i64), mux, now_ns),
-        .ClearScrollback => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                if ly_active_pane(app.wins[wi].model.ws) is .Some(pid) {
-                    if bt_find_pane_idx(app.wins[wi].model.panes.view_of(), pid) is .Some(pi) {
-                        app.wins[wi].model.panes[pi].state.clear_scrollback()
-                        app.wins[wi].model.dirty = true
-                    }
-                }
-            }
-        }
-        .SendText(idx) => {
-            if idx < app.keymap.send_texts.len() {
-                let payload: std.bytes.Bytes = std.bytes.Bytes.new()
-                payload.push_str(app.keymap.send_texts[idx])
-                bt_send_focused_bytes(mut app, win_id, move payload, mux)
-            }
-        }
-        .SendCsi(idx) => {
-            if idx < app.keymap.send_texts.len() {
-                let payload: std.bytes.Bytes = std.bytes.Bytes.new()
-                payload.push_str("\x1b[")
-                payload.push_str(app.keymap.send_texts[idx])
-                bt_send_focused_bytes(mut app, win_id, move payload, mux)
-            }
-        }
-        .SendEsc(idx) => {
-            if idx < app.keymap.send_texts.len() {
-                let payload: std.bytes.Bytes = std.bytes.Bytes.new()
-                payload.push_str("\x1b")
-                payload.push_str(app.keymap.send_texts[idx])
-                bt_send_focused_bytes(mut app, win_id, move payload, mux)
-            }
-        }
-        .SendCursorKey(idx) => {
-            if idx < app.keymap.send_texts.len() {
-                let key_name: str = std.text.ascii_lower_str(app.keymap.send_texts[idx].trim())
-                let letter: str = match key_name {
-                    "up" | "arrow_up" => "A",
-                    "down" | "arrow_down" => "B",
-                    "right" | "arrow_right" => "C",
-                    "left" | "arrow_left" => "D",
-                    "home" => "H",
-                    "end" => "F",
-                    _ => "",
-                }
-                if letter.len() > 0u64 {
-                    let app_cursor: bool = if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                        if ly_active_pane(app.wins[wi].model.ws) is .Some(pid) {
-                            if bt_find_pane_idx(app.wins[wi].model.panes.view_of(), pid) is .Some(pi) {
-                                app.wins[wi].model.panes[pi].state.term.modes().app_cursor
-                            } else {
-                                false
-                            }
-                        } else {
-                            false
-                        }
-                    } else {
-                        false
-                    }
-                    let payload: std.bytes.Bytes = std.bytes.Bytes.new()
-                    payload.push_str(if app_cursor { "\x1bO" } else { "\x1b[" })
-                    payload.push_str(letter)
-                    bt_send_focused_bytes(mut app, win_id, move payload, mux)
-                }
-            }
-        }
-        .Reset => bt_focus_pane_reset(mut app, win_id),
-        .PasteFromSelection => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                if app.wins[wi].sh.clipboard_read() is .Some(clip) && clip.len() > 0u64 {
-                    if app.wins[wi].model.overlay is BtOverlay.None {
-                        bt_send_focused_input(mut app, win_id, ui.terminal.PaneInput.Paste(clip), mux, now_ns)
-                    }
-                }
-            }
-        }
-        .CopyUrl => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                if ly_active_pane(app.wins[wi].model.ws) is .Some(pid) {
-                    if bt_find_pane_idx(app.wins[wi].model.panes.view_of(), pid) is .Some(pi) {
-                        if app.wins[wi].model.panes[pi].state.hover is .Some(h) {
-                            if h.target is ui.terminal.LinkTarget.Url(url) {
-                                let _ = app.wins[wi].sh.clipboard_write(url)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        .CopyTitle => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                if ly_active_pane(app.wins[wi].model.ws) is .Some(pid) {
-                    if bt_find_pane_idx(app.wins[wi].model.panes.view_of(), pid) is .Some(pi) {
-                        let title: str = app.wins[wi].model.panes[pi].state.published_title()
-                        if title.len() > 0u64 {
-                            let _ = app.wins[wi].sh.clipboard_write(title)
-                        }
-                    }
-                }
-            }
-        }
-        .FontIncreaseBy(v) => bt_set_font_size(mut app, win_id, app.cfg.font_size + v.to_f32() / 100.0, mux, now_ns),
-        .FontDecreaseBy(v) => bt_set_font_size(mut app, win_id, app.cfg.font_size - v.to_f32() / 100.0, mux, now_ns),
-        .SetFontSize(v) => bt_set_font_size(mut app, win_id, v.to_f32() / 100.0, mux, now_ns),
-        .SearchText(idx) => {
-            if idx < app.keymap.send_texts.len() {
-                let query: str = app.keymap.send_texts[idx].clone()
-                bt_focus_pane_set_find(mut app, win_id, query)
-            }
-        }
-        .SearchSelection => {
-            let sel: str = bt_focus_pane_selection_text(app, win_id)
-            if sel.len() > 0u64 {
-                bt_focus_pane_set_find(mut app, win_id, sel)
-            }
-        }
-        .NavigateSearchPrev => bt_focus_pane_find_next(mut app, win_id, -1i64),
-        .NavigateSearchNext => bt_focus_pane_find_next(mut app, win_id, 1i64),
-        .EndSearch => bt_focus_pane_end_search(mut app, win_id),
-        .SelectAll => bt_focus_pane_select_all(mut app, win_id),
-        .ScrollToTop => bt_focus_pane_scroll(mut app, win_id, vt.ScrollTarget.Top),
-        .ScrollToBottom => bt_focus_pane_scroll(mut app, win_id, vt.ScrollTarget.Bottom),
-        .ScrollToSelection => bt_focus_pane_scroll_selection(mut app, win_id),
-        .ScrollToRow(row) => bt_focus_pane_scroll_row(mut app, win_id, row),
-        .ScrollPageUp => bt_focus_pane_scroll(mut app, win_id, vt.ScrollTarget.PageUp),
-        .ScrollPageDown => bt_focus_pane_scroll(mut app, win_id, vt.ScrollTarget.PageDown),
-        .ScrollPageFractional(v) => bt_focus_pane_scroll_fraction(mut app, win_id, v),
-        .ScrollPageLines(lines) => {
-            if lines != 0i32 {
-                bt_focus_pane_scroll(mut app, win_id, vt.ScrollTarget.Delta(0i64 - lines.to_i64()))
-            }
-        }
-        .AdjustSelection(idx) => {
-            if idx < app.keymap.send_texts.len() {
-                let dir: str = app.keymap.send_texts[idx].clone()
-                bt_focus_pane_adjust_selection(mut app, win_id, dir)
-            }
-        }
-        .JumpPromptBy(v) => {
-            let step: i64 = if v > 0i32 { 1i64 } else { -1i64 }
-            let count: u64 = if v < 0i32 { (0i32 - v).to_u64() } else { v.to_u64() }
-            let i: u64 = 0u64
-            let guard: u64 = if count > 1000u64 { 1000u64 } else { count }
-            while i < guard {
-                bt_send_focused_input(mut app, win_id, ui.terminal.PaneInput.JumpPrompt(step), mux, now_ns)
-                i += 1u64
-            }
-        }
-        .WriteScrollbackFile(idx) => {
-            if idx < app.keymap.send_texts.len() {
-                let spec: str = app.keymap.send_texts[idx].clone()
-                bt_write_focused_file(mut app, win_id, 0u8, spec, mux, now_ns)
-            }
-        }
-        .WriteScreenFile(idx) => {
-            if idx < app.keymap.send_texts.len() {
-                let spec: str = app.keymap.send_texts[idx].clone()
-                bt_write_focused_file(mut app, win_id, 1u8, spec, mux, now_ns)
-            }
-        }
-        .WriteSelectionFile(idx) => {
-            if idx < app.keymap.send_texts.len() {
-                let spec: str = app.keymap.send_texts[idx].clone()
-                bt_write_focused_file(mut app, win_id, 2u8, spec, mux, now_ns)
-            }
-        }
-        .LastTab => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                let n: u64 = app.wins[wi].model.ws.tabs.len()
-                if n > 0u64 && ly_select_tab(mut app.wins[wi].model.ws, n - 1u64) {
-                    bt_sync_window_layout(mut app, win_id, mux, now_ns, false)
-                }
-            }
-        }
-        .CloseOtherTabs | .CloseTabsRight => {
-            let right_only: bool = action is .CloseTabsRight
-            let keep: Option<TabId> = if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                if app.wins[wi].model.ws.tabs.len() > 0u64 {
-                    .Some(app.wins[wi].model.ws.tabs[app.wins[wi].model.ws.active].id)
-                } else {
-                    .None
-                }
-            } else {
-                .None
-            }
-            if keep is .Some(keep_id) {
-                let guard: u64 = 0u64
-                while guard < 128u64 {
-                    let victim: Option<u64> = if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                        let ws = app.wins[wi].model.ws
-                        let active_ix: Option<u64> = for j in 0u64..ws.tabs.len() {
-                            if ws.tabs[j].id == keep_id {
-                                break .Some(j)
-                            }
-                        } else {
-                            .None
-                        }
-                        match active_ix {
-                            .Some(ai) => {
-                                let chosen: Option<u64> = .None
-                                let j: u64 = ws.tabs.len()
-                                while j > 0u64 {
-                                    j -= 1u64
-                                    if j != ai && (!right_only || j > ai) {
-                                        chosen = .Some(j)
-                                        break
-                                    }
-                                }
-                                chosen
-                            },
-                            .None => .None,
-                        }
-                    } else {
-                        .None
-                    }
-                    if victim is .Some(vi) {
-                        bt_close_tab_force(mut app, win_id, vi, mux, now_ns)
-                    } else {
-                        break
-                    }
-                    guard += 1u64
-                }
-            }
-        }
-        .MoveTabBy(offset) => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                let n: u64 = app.wins[wi].model.ws.tabs.len()
-                let cur: u64 = app.wins[wi].model.ws.active
-                if n > 1u64 && cur < n {
-                    let ni: i64 = cur.to_i64() + offset.to_i64()
-                    let wrapped: i64 = if ni < 0i64 {
-                        n.to_i64() + (ni % n.to_i64())
-                    } else {
-                        ni % n.to_i64()
-                    }
-                    let target: u64 = wrapped.to_u64()
-                    if target < n && target != cur && ly_move_tab(mut app.wins[wi].model.ws, cur, target) {
-                        app.wins[wi].model.dirty = true
-                    }
-                }
-            }
-        }
-        .MoveTabToNewWindow => {}
-        .ToggleTabOverview => {}
-        .FocusPrevPane | .FocusNextPane => {
-            let delta: i64 = if action is .FocusNextPane { 1i64 } else { -1i64 }
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                if app.wins[wi].model.ws.tabs.len() > 0u64 && app.wins[wi].model.ws.active < app.wins[wi].model.ws.tabs.len() {
-                    let tab = app.wins[wi].model.ws.tabs[app.wins[wi].model.ws.active]
-                    let panes: Vec<PaneId> = ly_tab_panes(tab)
-                    let cur_pane: PaneId = tab.focused
-                    if panes.len() > 1u64 {
-                        let cur_ix: Option<u64> = for j in 0u64..panes.len() {
-                            if panes[j] == cur_pane {
-                                break .Some(j)
-                            }
-                        } else {
-                            .None
-                        }
-                        if cur_ix is .Some(ci) {
-                            let n: i64 = panes.len().to_i64()
-                            let ni: i64 = ci.to_i64() + delta
-                            let target: u64 = if ni < 0i64 {
-                                (n - 1i64).to_u64()
-                            } else if ni >= n {
-                                0u64
-                            } else {
-                                ni.to_u64()
-                            }
-                            let focused: bool = if bt_split_preserve_zoom(app.cfg) {
-                                ly_focus_pane_preserving_zoom(mut app.wins[wi].model.ws, panes[target])
-                            } else {
-                                ly_focus_pane(mut app.wins[wi].model.ws, panes[target])
-                            }
-                            if focused {
-                                bt_sync_window_layout(mut app, win_id, mux, now_ns, false)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        .GotoWindowPrev | .GotoWindowNext => {
-            let step: i64 = if action is .GotoWindowNext { 1i64 } else { -1i64 }
-            let n: u64 = app.wins.len()
-            if n > 1u64 && bt_find_win_idx(app.wins.view_of(), win_id) is .Some(ci) {
-                let idx: i64 = ci.to_i64()
-                let tries: u64 = 0u64
-                while tries < n {
-                    let ni: i64 = idx + step * (tries.to_i64() + 1i64)
-                    let wrapped: i64 = ni % n.to_i64()
-                    if wrapped < 0i64 {
-                        wrapped += n.to_i64()
-                    }
-                    let cand: u64 = wrapped.to_u64()
-                    if !app.wins[cand].model.is_quick {
-                        let target_id: u64 = app.wins[cand].model.win_id
-                        let j: u64 = 0u64
-                        while j < n {
-                            app.wins[j].model.is_focused = app.wins[j].model.win_id == target_id
-                            j += 1u64
-                        }
-                        app.focused_win_id = target_id
-                        app.wins[cand].visible = true
-                        app.wins[cand].pending_show = false
-                        let _ = app.wins[cand].sh.set_visible(true)
-                        app.wins[cand].model.dirty = true
-                        bt_sync_window_layout(mut app, target_id, mux, now_ns, false)
-                        break
-                    }
-                    tries += 1u64
-                }
-            }
-        }
-        .ToggleReadonly => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                app.wins[wi].model.readonly = !app.wins[wi].model.readonly
-                let msg: str = if app.wins[wi].model.readonly { "Read-only mode on" } else { "Read-only mode off" }
-                bt_set_toast(mut app, win_id, msg, now_ns)
-                app.wins[wi].model.dirty = true
-            }
-        }
-        .ResizeSplitBy(amount, code) => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                let bounds: LyRect = bt_ws_bounds(app.wins[wi].model)
-                let horizontal: bool = code <= 1u8
-                let span: f32 = if horizontal { bounds.w } else { bounds.h }
-                let step: f32 = std.f32.max(0.01, amount.to_f32() / std.f32.max(span, 1.0))
-                let negative: bool = code == 0u8 || code == 2u8
-                let delta: f32 = if negative { 0.0 - step } else { step }
-                let dir: SplitDir = if horizontal { SplitDir.Horizontal } else { SplitDir.Vertical }
-                if bt_nudge_split(mut app.wins[wi].model.ws, dir, delta) {
-                    bt_sync_window_layout(mut app, win_id, mux, now_ns, false)
-                }
-            }
-        }
-        .ResetWindowSize => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                let top_inset: f32 = if app.wins[wi].model.is_quick { 0.0 } else { dm_top_inset_pt(app.is_headless) }
-                let init_bar_h: f32 = if !app.wins[wi].model.is_quick && top_inset > 0.0 { BT_TABBAR_H_PT } else { 0.0 }
-                let metrics: ui.terminal.CellMetrics = bt_measure_metrics(app.wins[wi].sh, app.cfg, app.wins[wi].reg_face, app.is_headless)
-                let w_pt: u32 = dm_ceil_u32(app.default_cols.to_f32() * metrics.cell_w + (metrics.pad_x + app.cfg.padding_x) * 2.0)
-                let h_pt: u32 = dm_ceil_u32(app.default_rows.to_f32() * metrics.cell_h + (metrics.pad_y + app.cfg.padding_y) * 2.0 + init_bar_h)
-                app.wins[wi].sh.set_logical_size(w_pt, h_pt)
-                app.wins[wi].model.win_w = w_pt.to_f32()
-                app.wins[wi].model.win_h = h_pt.to_f32()
-                app.wins[wi].model.dirty = true
-                bt_sync_window_layout(mut app, win_id, mux, now_ns, false)
-            }
-        }
-        .ToggleFullscreen => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                let _ = ui.WindowHost.toggle_fullscreen(app.wins[wi].sh.host_handle())
-                app.wins[wi].model.dirty = true
-            }
-        }
-        .ToggleWindowFloatOnTop => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                app.wins[wi].model.float_on_top = !app.wins[wi].model.float_on_top
-                let level: ui.WindowLevel = if app.wins[wi].model.float_on_top {
-                    ui.WindowLevel.Floating
-                } else {
-                    ui.WindowLevel.Normal
-                }
-                let _ = app.wins[wi].sh.set_window_level(level)
-            }
-        }
-        .ToggleVisibility => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                if app.wins[wi].visible {
-                    app.wins[wi].visible = false
-                    app.wins[wi].model.is_focused = false
-                    app.wins[wi].sh.set_visible(false)
-                } else {
-                    app.wins[wi].visible = true
-                    app.wins[wi].pending_show = false
-                    app.wins[wi].model.is_focused = true
-                    app.focused_win_id = win_id
-                    let _ = app.wins[wi].sh.set_visible(true)
-                }
-                app.wins[wi].model.dirty = true
-            }
-        }
-        .ToggleBackgroundOpacity => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                if app.cfg.background_opacity < 1.0 {
-                    let next: f32 = if app.wins[wi].model.cfg.background_opacity < 0.999 {
-                        1.0
-                    } else {
-                        app.cfg.background_opacity
-                    }
-                    app.wins[wi].model.cfg.background_opacity = next
-                    let alpha: f32 = bt_effective_bg_alpha(app.wins[wi].model.cfg)
-                    let pi: u64 = 0u64
-                    while pi < app.wins[wi].model.panes.len() {
-                        app.wins[wi].model.panes[pi].state.bg_alpha = alpha
-                        pi += 1u64
-                    }
-                    app.wins[wi].model.dirty = true
-                }
-            }
-        }
-        .PromptSurfaceTitle => bt_open_title_prompt(mut app, win_id, BtTitleTarget.Surface),
-        .PromptTabTitle => bt_open_title_prompt(mut app, win_id, BtTitleTarget.Tab),
-        .PromptWindowTitle => bt_open_title_prompt(mut app, win_id, BtTitleTarget.Window),
-        .PromptTabColor => bt_open_tab_color_prompt(mut app, win_id),
-        .ClearTabColor => bt_apply_tab_color(mut app, win_id, .None),
-        .SetSurfaceTitle(idx) => {
-            if idx < app.keymap.send_texts.len() {
-                let raw: str = app.keymap.send_texts[idx].clone()
-                if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                    if ly_active_pane(app.wins[wi].model.ws) is .Some(pid) {
-                        if bt_find_pane_idx(app.wins[wi].model.panes.view_of(), pid) is .Some(pi) {
-                            let next: Option<str> = ch_tab_title_value(raw)
-                            if next is .Some(t) {
-                                app.wins[wi].model.panes[pi].title_override = .Some(t.clone())
-                            } else {
-                                app.wins[wi].model.panes[pi].title_override = .None
-                                app.wins[wi].model.panes[pi].title = dm_DEFAULT_TITLE.clone()
-                            }
-                            app.wins[wi].model.dirty = true
-                            bt_sync_native_title(mut app.wins[wi])
-                        }
-                    }
-                }
-            }
-        }
-        .SetTabTitle(idx) => {
-            if idx < app.keymap.send_texts.len() {
-                let raw: str = app.keymap.send_texts[idx].clone()
-                if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                    let active: u64 = app.wins[wi].model.ws.active
-                    let next: Option<str> = ch_tab_title_value(raw)
-                    if ly_rename_tab(mut app.wins[wi].model.ws, active, next) {
-                        app.wins[wi].model.dirty = true
-                        bt_sync_native_title(mut app.wins[wi])
-                    }
-                }
-            }
-        }
-        .SetWindowTitle(idx) => {
-            if idx < app.keymap.send_texts.len() {
-                let raw: str = app.keymap.send_texts[idx].clone()
-                if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                    app.wins[wi].model.window_title_override = ch_tab_title_value(raw)
-                    app.wins[wi].model.dirty = true
-                    bt_sync_native_title(mut app.wins[wi])
-                }
-            }
-        }
-        .Inspector(code) => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                app.wins[wi].model.inspector_open = match code {
-                    1u8 => true,
-                    2u8 => false,
-                    _ => !app.wins[wi].model.inspector_open,
-                }
-                app.wins[wi].model.dirty = true
-            }
-        }
-        .ToggleMaximize => {}
-        .ToggleWindowDecorations => {}
-        .ToggleSecureInput => {
-            if !app.is_headless {
-                app.secure_input_manual = !app.secure_input_manual
-                bt_sync_secure_input(mut app, win_id, now_ns, true)
-            } else {
-                bt_set_toast(mut app, win_id, "Secure keyboard entry is only available on macOS", now_ns)
-            }
-        }
-        .ToggleMouseReporting => {}
-        .CheckForUpdates => {
-            let rc: i32 = BtUpdateSys.check_for_updates()
-            if rc == 0i32 {
-                bt_set_toast(mut app, win_id, "Checking for updates...", now_ns)
-            } else {
-                bt_set_toast(mut app, win_id, "Could not start update check", now_ns)
-            }
-        },
-        .Undo => {}
-        .Redo => {}
-        .EndKeySequence => {}
-        .ActivateKeyTable(idx) | .ActivateKeyTableOnce(idx) => {
-            if idx < app.keymap.send_texts.len() {
-                bt_set_toast(mut app, win_id, "Key tables are not supported yet", now_ns)
-            }
-        }
-        .DeactivateKeyTable => {}
-        .DeactivateAllKeyTables => {}
-        .Crash => {}
-    }
-}
-
-priv fn bt_handle_msg(
-    mut app: BtApp,
-    win_id: u64,
-    msg: BtMsg,
-    mux: view BtMux,
-    now_ns: u64,
-) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, BtMacSys, BtUpdateSys } {
-    match msg {
-        .Noop => {}
-        .SelectTab(idx) => bt_exec_action(mut app, win_id, BtAction.SelectTab(idx), mux, now_ns),
-        .CloseTab(idx) => bt_request_close_tab(mut app, win_id, idx, mux, now_ns),
-        .NewTab => bt_exec_action(mut app, win_id, BtAction.NewTab, mux, now_ns),
-        .OpenSettings => bt_exec_action(mut app, win_id, BtAction.OpenSettings, mux, now_ns),
-        .OpenPalette => bt_exec_action(mut app, win_id, BtAction.OpenPalette, mux, now_ns),
-        .CloseOverlay => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                if app.wins[wi].model.overlay is BtOverlay.None {
-                    app.wins[wi].model.inspector_open = false
-                } else {
-                    bt_clear_pending_clipboard_if_overlay(mut app, wi)
-                    app.wins[wi].model.overlay = BtOverlay.None
-                }
-                app.wins[wi].model.dirty = true
-            }
-        }
-        .SettingsTab(tab) => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                bt_clear_pending_clipboard_if_overlay(mut app, wi)
-                app.wins[wi].model.overlay = BtOverlay.Settings { tab }
-                app.wins[wi].model.dirty = true
-            }
-        }
-        .PickTheme(idx) => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                if bt_theme_pick_name(app.wins[wi].model, idx) is .Some(name) {
-                    app.theme_override = .None
-                    app.cfg.theme = name.clone()
-                    bt_persist_field(mut app, win_id, "theme", name, true, now_ns)
-                    bt_apply_config_all(mut app, mux, now_ns, false)
-                }
-            }
-        }
-        .StepFontSize(dir) => {
-            bt_set_font_size(mut app, win_id, app.cfg.font_size + dir.to_f32(), mux, now_ns)
-        }
-        .StepLineHeight(dir) => {
-            let next: f32 = bt_round_2(ch_clamp_f32(app.cfg.line_height + dir.to_f32() * 0.05, 0.8, 2.5))
-            if next != app.cfg.line_height {
-                app.cfg.line_height = next
-                bt_persist_field(mut app, win_id, "line_height", bt_fmt_f32_toml(next), false, now_ns)
-                bt_apply_config_all(mut app, mux, now_ns, true)
-            }
-        }
-        .StepCellWidth(dir) => {
-            let next: f32 = bt_round_2(ch_clamp_f32(app.cfg.cell_width + dir.to_f32() * 0.05, 0.7, 1.8))
-            if next != app.cfg.cell_width {
-                app.cfg.cell_width = next
-                bt_persist_field(mut app, win_id, "cell_width", bt_fmt_f32_toml(next), false, now_ns)
-                bt_apply_config_all(mut app, mux, now_ns, true)
-            }
-        }
-        .StepPadX(dir) => {
-            let next: f32 = bt_round_2(ch_clamp_f32(app.cfg.padding_x + dir.to_f32() * 2.0, 0.0, 64.0))
-            if next != app.cfg.padding_x {
-                app.cfg.padding_x = next
-                bt_persist_field(mut app, win_id, "padding_x", bt_fmt_f32_toml(next), false, now_ns)
-                bt_apply_config_all(mut app, mux, now_ns, true)
-            }
-        }
-        .StepPadY(dir) => {
-            let next: f32 = bt_round_2(ch_clamp_f32(app.cfg.padding_y + dir.to_f32() * 2.0, 0.0, 64.0))
-            if next != app.cfg.padding_y {
-                app.cfg.padding_y = next
-                bt_persist_field(mut app, win_id, "padding_y", bt_fmt_f32_toml(next), false, now_ns)
-                bt_apply_config_all(mut app, mux, now_ns, true)
-            }
-        }
-        .StepOpacity(dir) => {
-            let next: f32 = bt_round_2(ch_clamp_f32(app.cfg.background_opacity + dir.to_f32() * 0.05, 0.1, 1.0))
-            if next != app.cfg.background_opacity {
-                app.cfg.background_opacity = next
-                bt_persist_field(mut app, win_id, "background_opacity", bt_fmt_f32_toml(next), false, now_ns)
-                bt_apply_config_all(mut app, mux, now_ns, false)
-            }
-        }
-        .StepUnfocusedOpacity(dir) => {
-            let next: f32 = bt_round_2(ch_clamp_f32(app.cfg.unfocused_split_opacity + dir.to_f32() * 0.05, 0.1, 1.0))
-            if next != app.cfg.unfocused_split_opacity {
-                app.cfg.unfocused_split_opacity = next
-                bt_persist_field(mut app, win_id, "unfocused_split_opacity", bt_fmt_f32_toml(next), false, now_ns)
-                bt_apply_config_all(mut app, mux, now_ns, false)
-            }
-        }
-        .ToggleGlass => {
-            let on: bool = !bt_glass_effective(app.cfg)
-            app.cfg.glass = on
-            app.cfg.background_blur = ""
-            let raw: str = if on { "true" } else { "false" }
-            bt_persist_field(mut app, win_id, "glass", raw, false, now_ns)
-            bt_persist_field(mut app, win_id, "background_blur", "", true, now_ns)
-            bt_apply_config_all(mut app, mux, now_ns, false)
-        }
-        .ToggleCursorBlink => {
-            app.cfg.cursor_blink = !app.cfg.cursor_blink
-            let raw: str = if app.cfg.cursor_blink { "true" } else { "false" }
-            bt_persist_field(mut app, win_id, "cursor_blink", raw, false, now_ns)
-            bt_apply_config_all(mut app, mux, now_ns, false)
-        }
-        .StepScrollback(dir) => {
-            let next: u64 = bt_step_scrollback(app.cfg.scrollback_lines, dir)
-            if next != app.cfg.scrollback_lines {
-                app.cfg.scrollback_lines = next
-                bt_persist_field(mut app, win_id, "scrollback_lines", bt_fmt_u64_toml(next), false, now_ns)
-                bt_apply_config_all(mut app, mux, now_ns, false)
-            }
-        }
-        .ToggleShellIntegration => {
-            app.cfg.shell_integration = !app.cfg.shell_integration
-            let raw: str = if app.cfg.shell_integration { "true" } else { "false" }
-            bt_persist_field(mut app, win_id, "shell_integration", raw, false, now_ns)
-            bt_apply_config_all(mut app, mux, now_ns, false)
-        }
-        .CycleOptionAsAlt => {
-            let next: vt.OptionAsAlt = match app.cfg.option_as_alt {
-                .None => vt.OptionAsAlt.Left,
-                .Left => vt.OptionAsAlt.Right,
-                .Right => vt.OptionAsAlt.Both,
-                .Both => vt.OptionAsAlt.None,
-            }
-            app.cfg.option_as_alt = next
-            bt_persist_field(mut app, win_id, "option_as_alt", cfg_option_as_alt_str(next), true, now_ns)
-            bt_apply_config_all(mut app, mux, now_ns, false)
-        }
-        .ToggleCopyOnSelect => {
-            app.cfg.copy_on_select = !app.cfg.copy_on_select
-            let raw: str = if app.cfg.copy_on_select { "true" } else { "false" }
-            bt_persist_field(mut app, win_id, "copy_on_select", raw, false, now_ns)
-            bt_apply_config_all(mut app, mux, now_ns, false)
-        }
-        .CycleClipboardWrite => {
-            let next: BtClipboardPolicy = match app.cfg.clipboard_write {
-                .Allow => BtClipboardPolicy.Deny,
-                .Deny => BtClipboardPolicy.Ask,
-                .Ask => BtClipboardPolicy.Allow,
-            }
-            app.cfg.clipboard_write = next
-            bt_persist_field(mut app, win_id, "clipboard_write", cfg_clipboard_policy_str(next), true, now_ns)
-            bt_apply_config_all(mut app, mux, now_ns, false)
-        }
-        .ToggleConfirmClose => {
-            app.cfg.confirm_close = !app.cfg.confirm_close
-            let raw: str = if app.cfg.confirm_close { "true" } else { "false" }
-            bt_persist_field(mut app, win_id, "confirm_close", raw, false, now_ns)
-            bt_apply_config_all(mut app, mux, now_ns, false)
-        }
-        .ToggleBellVisual => {
-            app.cfg.bell_visual = !app.cfg.bell_visual
-            let raw: str = if app.cfg.bell_visual { "true" } else { "false" }
-            bt_persist_field(mut app, win_id, "bell_visual", raw, false, now_ns)
-            bt_apply_config_all(mut app, mux, now_ns, false)
-        }
-        .ToggleBellHaptic => {
-            app.cfg.bell_haptic = !app.cfg.bell_haptic
-            let raw: str = if app.cfg.bell_haptic { "true" } else { "false" }
-            bt_persist_field(mut app, win_id, "bell_haptic", raw, false, now_ns)
-            bt_apply_config_all(mut app, mux, now_ns, false)
-        }
-        .ToggleAutoUpdate => {
-            let next_on: bool = !bt_auto_update_on(app.cfg)
-            let raw: str = if next_on { "check" } else { "off" }
-            bt_persist_field(mut app, win_id, "auto-update", raw, true, now_ns)
-            bt_apply_config_all(mut app, mux, now_ns, false)
-            if next_on {
-                app.last_update_check_ns = now_ns
-            }
-        }
-        .PickFontPreset(idx) => {
-            if idx < BT_FONT_PRESETS.len() {
-                let fam: str = BT_FONT_PRESETS[idx].clone()
-                app.cfg.font_family = fam.clone()
-                bt_persist_field(mut app, win_id, "font_family", fam, true, now_ns)
-                bt_apply_config_all(mut app, mux, now_ns, true)
-            }
-        }
-        .PickHotkeyPreset(idx) => {
-            if idx < BT_HOTKEY_PRESETS.len() {
-                let hk: str = BT_HOTKEY_PRESETS[idx].clone()
-                app.cfg.quick_terminal_hotkey = hk.clone()
-                bt_persist_field(mut app, win_id, "quick_terminal_hotkey", hk, true, now_ns)
-                bt_apply_config_all(mut app, mux, now_ns, false)
-                bt_sync_hotkey(mut app, mux, now_ns)
-            }
-        }
-        .ImportGhostty => {
-            let imported: Result<BtConfig, str> = cio_import_ghostty(mut app.cfg_store, false)
-            match move imported {
-                .Ok(next_cfg) => {
-                    bt_apply_imported_config(mut app, win_id, move next_cfg, "Imported config", mux, now_ns)
-                }
-                .Err(err_msg) => {
-                    if err_msg == CIO_ERR_EXISTS {
-                        if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                            bt_clear_pending_clipboard_if_overlay(mut app, wi)
-                            bt_clear_win_pointer_state(mut app.wins[wi])
-                            app.wins[wi].model.overlay = BtOverlay.Confirm {
-                                kind: BtConfirmKind.ImportGhostty,
-                                running_count: 0u64,
-                                title: app.cfg_store.path.clone(),
-                            }
-                            app.wins[wi].model.dirty = true
-                        }
-                    } else {
-                        bt_sync_config_meta(mut app)
-                        bt_set_toast(mut app, win_id, err_msg, now_ns)
-                    }
-                }
-            }
-        }
-        .RevealConfig => {
-            let path: str = app.cfg_store.path.clone()
-            if path.is_empty() {
-                bt_set_toast(mut app, win_id, "No config file configured", now_ns)
-                return
-            }
-            if cio_stat_checked(path) is .Missing {
-                let _ = cio_save_config(mut app.cfg_store, app.cfg)
-                bt_sync_config_meta(mut app)
-            }
-            let norm: str = path.clone()
-            let err_opt: Option<str> = try {
-                ui.desktop.reveal_file(norm)?
-                .None
-            } catch {
-                ui.desktop.Error.Unsupported => .Some("Reveal in file manager unsupported on this platform"),
-                ui.desktop.Error.InvalidInput { .. } | ui.desktop.Error.InvalidUrl { .. } => .Some("Invalid config file path"),
-                ui.desktop.Error.Failed { message } => .Some(message),
-            }
-            if err_opt is .Some(err_msg) {
-                bt_set_toast(mut app, win_id, err_msg, now_ns)
-            }
-        }
-        .ReloadConfig => bt_reload_config(mut app, win_id, mux, now_ns, true),
-        .PalettePick(row_idx) => {
-            let picked: Option<(BtAction, Option<u64>)> = if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                if row_idx < app.wins[wi].model.palette_filtered.len() {
-                    let ei: u64 = app.wins[wi].model.palette_filtered[row_idx]
-                    if ei < app.wins[wi].model.palette_entries.len() {
-                        .Some((
-                            app.wins[wi].model.palette_entries[ei].action,
-                            app.wins[wi].model.palette_entries[ei].theme_idx,
-                        ))
-                    } else {
-                        .None
-                    }
-                } else {
-                    .None
-                }
-            } else {
-                .None
-            }
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi2) {
-                app.wins[wi2].model.overlay = BtOverlay.None
-                app.wins[wi2].model.dirty = true
-            }
-            if picked is .Some((action, theme_idx_opt)) {
-                match theme_idx_opt {
-                    .Some(ti) => bt_handle_msg(mut app, win_id, BtMsg.PickTheme(ti), mux, now_ns),
-                    .None => bt_exec_action(mut app, win_id, action, mux, now_ns),
-                }
-            }
-        }
-        .ContextPick(idx) => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                app.wins[wi].model.overlay = BtOverlay.None
-                app.wins[wi].model.dirty = true
-            }
-            let act: Option<BtAction> = match idx {
-                0u64 => .Some(BtAction.Copy),
-                1u64 => .Some(BtAction.Paste),
-                2u64 => .Some(BtAction.SelectAll),
-                3u64 => .Some(BtAction.SplitRight),
-                4u64 => .Some(BtAction.SplitLeft),
-                5u64 => .Some(BtAction.SplitDown),
-                6u64 => .Some(BtAction.SplitUp),
-                7u64 => {
-                    let multi: bool = if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                        if app.wins[wi].model.ws.tabs.len() > 0u64 && app.wins[wi].model.ws.active < app.wins[wi].model.ws.tabs.len() {
-                            ly_tab_panes(app.wins[wi].model.ws.tabs[app.wins[wi].model.ws.active]).len() > 1u64
-                        } else {
-                            false
-                        }
-                    } else {
-                        false
-                    }
-                    if multi { .Some(BtAction.ClosePane) } else { .None }
-                }
-                8u64 => .Some(BtAction.Reset),
-                9u64 => .Some(BtAction.Inspector(0u8)),
-                10u64 => .Some(BtAction.ToggleReadonly),
-                11u64 => .Some(BtAction.NewTab),
-                12u64 => .Some(BtAction.CloseTab),
-                13u64 => .Some(BtAction.MoveTabLeft),
-                14u64 => .Some(BtAction.MoveTabRight),
-                15u64 => .None,
-                16u64 => .Some(BtAction.PromptTabTitle),
-                17u64 => .Some(BtAction.PromptTabColor),
-                18u64 => .Some(BtAction.ClearTabColor),
-                _ => .None,
-            }
-            if idx == 15u64 {
-                bt_open_quick_look(mut app, win_id, now_ns)
-            } else {
-                match act {
-                    .Some(action) => bt_exec_action(mut app, win_id, action, mux, now_ns),
-                    .None => {}
-                }
-            }
-        }
-        .PromptAccept => {
-            let pending: Option<(BtTitleTarget, str)> = if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                let prev: BtOverlay = std.mem.replace(mut app.wins[wi].model.overlay, BtOverlay.None)
-                app.wins[wi].model.dirty = true
-                match move prev {
-                    .Prompt { target, value } => .Some((target, move value)),
-                    other => {
-                        app.wins[wi].model.overlay = move other
-                        .None
-                    },
-                }
-            } else {
-                .None
-            }
-            if pending is .Some((target, raw)) {
-                let next_title: Option<str> = ch_tab_title_value(raw)
-                match target {
-                    .Tab => {
-                        if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                            let active: u64 = app.wins[wi].model.ws.active
-                            if ly_rename_tab(mut app.wins[wi].model.ws, active, next_title) {
-                                app.wins[wi].model.dirty = true
-                                bt_sync_native_title(mut app.wins[wi])
-                            }
-                        }
-                    },
-                    .Surface => {
-                        if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                            if ly_active_pane(app.wins[wi].model.ws) is .Some(pid) {
-                                if bt_find_pane_idx(app.wins[wi].model.panes.view_of(), pid) is .Some(pi) {
-                                    if next_title is .Some(t) {
-                                        app.wins[wi].model.panes[pi].title_override = .Some(t.clone())
-                                    } else {
-                                        app.wins[wi].model.panes[pi].title_override = .None
-                                        app.wins[wi].model.panes[pi].title = dm_DEFAULT_TITLE.clone()
-                                    }
-                                    app.wins[wi].model.dirty = true
-                                    bt_sync_native_title(mut app.wins[wi])
-                                }
-                            }
-                        }
-                    },
-                    .Window => {
-                        if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                            app.wins[wi].model.window_title_override = next_title
-                            app.wins[wi].model.dirty = true
-                            bt_sync_native_title(mut app.wins[wi])
-                        }
-                    },
-                }
-            }
-        }
-        .TabColorAccept => {
-            let pending: Option<str> = if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                let prev: BtOverlay = std.mem.replace(mut app.wins[wi].model.overlay, BtOverlay.None)
-                match move prev {
-                    .TabColor { value } => .Some(move value),
-                    other => {
-                        app.wins[wi].model.overlay = move other
-                        .None
-                    },
-                }
-            } else {
-                .None
-            }
-            if pending is .Some(raw) {
-                let trimmed: str = raw.trim()
-                if trimmed.is_empty() {
-                    bt_apply_tab_color(mut app, win_id, .None)
-                    if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                        app.wins[wi].model.dirty = true
-                    }
-                } else {
-                    match ch_normalize_hex_color(trimmed) {
-                        .Some(hex) => {
-                            bt_apply_tab_color(mut app, win_id, .Some(hex))
-                        },
-                        .None => {
-                            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                                app.wins[wi].model.overlay = BtOverlay.TabColor { value: raw }
-                                app.wins[wi].model.dirty = true
-                            }
-                        },
-                    }
-                }
-            }
-        }
-        .TabColorPick(idx) => {
-            if idx < CH_TAB_COLOR_PRESETS.len() {
-                if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                    if app.wins[wi].model.overlay is BtOverlay.TabColor { .. } {
-                        app.wins[wi].model.overlay = BtOverlay.None
-                    }
-                }
-                bt_apply_tab_color(mut app, win_id, .Some(CH_TAB_COLOR_PRESETS[idx].clone()))
-            }
-        }
-        .TabColorClear => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                if app.wins[wi].model.overlay is BtOverlay.TabColor { .. } {
-                    app.wins[wi].model.overlay = BtOverlay.None
-                    app.wins[wi].model.dirty = true
-                }
-            }
-            bt_apply_tab_color(mut app, win_id, .None)
-        }
-        .ConfirmAccept => {
-            let kind_opt: Option<BtConfirmKind> = if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                let prev: BtOverlay = std.mem.replace(mut app.wins[wi].model.overlay, BtOverlay.None)
-                app.wins[wi].model.dirty = true
-                match move prev {
-                    .Confirm { kind, .. } => .Some(kind),
-                    _ => .None,
-                }
-            } else {
-                .None
-            }
-            if kind_opt is .Some(kind) {
-                match kind {
-                    .ClosePane(raw) => {
-                        if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                            if bt_find_pane_by_raw(app.wins[wi].model.panes.view_of(), raw) is .Some(pid) {
-                                bt_close_pane_force(mut app, win_id, pid, mux, now_ns)
-                            }
-                        }
-                    }
-                    .CloseTab(raw) => {
-                        if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                            if bt_find_tab_by_raw(app.wins[wi].model.ws.tabs.view_of(), raw) is .Some(ti) {
-                                bt_close_tab_force(mut app, win_id, ti, mux, now_ns)
-                            }
-                        }
-                    }
-                    .CloseWindow => bt_close_window_force(mut app, win_id, mux),
-                    .QuitApp => { app.quitting = true }
-                    .ImportGhostty => {
-                        if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                            app.wins[wi].model.overlay = BtOverlay.Settings { tab: BtSettingsTab.Appearance }
-                            app.wins[wi].model.dirty = true
-                        }
-                        let imported: Result<BtConfig, str> = cio_import_ghostty(mut app.cfg_store, true)
-                        match move imported {
-                            .Ok(next_cfg) => {
-                                bt_apply_imported_config(mut app, win_id, move next_cfg, "Imported config (saved .bak)", mux, now_ns)
-                            }
-                            .Err(err_msg) => {
-                                bt_sync_config_meta(mut app)
-                                bt_set_toast(mut app, win_id, err_msg, now_ns)
-                            }
-                        }
-                    }
-                    .ClipboardWrite => {
-                        if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                            let clip: str = std.mem.replace(mut app.wins[wi].pending_clipboard, "")
-                            let _ = app.wins[wi].sh.clipboard_write(clip)
-                            bt_set_toast(mut app, win_id, "Copied to clipboard", now_ns)
-                        }
-                    }
-                    .ClipboardRead => {
-                        if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                            match std.mem.replace(mut app.wins[wi].pending_clipboard_read, .None) {
-                                .Some(pr) => {
-                                    if bt_find_pane_idx(app.wins[wi].model.panes.view_of(), pr.pane_id) is .Some(pi) {
-                                        if app.wins[wi].model.panes[pi].mux_id == pr.mux_id {
-                                            let clip: str = app.wins[wi].sh.clipboard_read() ?? ""
-                                            let reply: std.bytes.Bytes = bt_osc52_reply_bytes(pr.selection, clip, pr.term)
-                                            bt_send_pty_bytes(mut app, pr.mux_id, move reply, mux)
-                                        }
-                                    }
-                                },
-                                .None => {},
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        .ConfirmCancel => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                let prev: BtOverlay = std.mem.replace(mut app.wins[wi].model.overlay, BtOverlay.None)
-                if move prev is .Confirm { kind, .. } {
-                    match kind {
-                        .ImportGhostty => {
-                            app.wins[wi].model.overlay = BtOverlay.Settings { tab: BtSettingsTab.Appearance }
-                        }
-                        .ClipboardWrite => {
-                            app.wins[wi].pending_clipboard = ""
-                        }
-                        .ClipboardRead => {
-                            app.wins[wi].pending_clipboard_read = .None
-                        }
-                        .ClosePane(_) | .CloseTab(_) | .CloseWindow | .QuitApp => {}
-                    }
-                }
-                app.wins[wi].model.dirty = true
-            }
-        }
-    }
-}
-
 priv fn bt_drain_win_msgs(
     mut app: BtApp,
     win_id: u64,
@@ -7800,7 +6321,7 @@ priv fn bt_handle_host_event(
         if !bt_has_standard_win(app.wins.view_of()) {
             if bt_open_window(mut app, mux, false, app.default_cols, app.default_rows, app.initial_cwd.clone(), "", true, 256u64, now_ns) is .Some(new_id) {
                 if bt_find_win_idx(app.wins.view_of(), new_id) is .Some(nwi) {
-                    bt_step_present_window(mut app.wins[nwi], now_ns, false, true)
+                    let _ = bt_step_present_window(mut app.wins[nwi], now_ns, false, true, false)
                 }
             }
         } else {
@@ -8325,9 +6846,10 @@ priv fn bt_step_present_window(
     now_ns: u64,
     offscreen: bool,
     force_draw: bool,
-) needs { ui.WindowHost } {
+    trace_on: bool,
+) -> BtStepStats needs { ui.WindowHost, std.sys.Clock } {
     if !win.sh.is_open() {
-        return
+        return BtStepStats {}
     }
     let any_pane_dirty: bool = false
     let any_pane_pending: bool = false
@@ -8350,15 +6872,16 @@ priv fn bt_step_present_window(
     let chrome_dirty: bool = win.model.dirty || win.input_dirty || win.first_frame || win.pending_show || force_draw
     let need_draw: bool = chrome_dirty || any_pane_dirty || any_pane_pending || (offscreen && !win.has_presented)
     if !need_draw && !submit_pending {
-        return
+        return BtStepStats {}
     }
     let soft_pace: bool = win.frame_interval_ns > dm_MIN_FRAME_NS
     if !offscreen && win.has_presented && !force_draw && !win.first_frame && !win.pending_show && !submit_pending
         && (soft_pace || !chrome_dirty)
         && dm_elapsed_ns(win.last_present_ns, now_ns) < win.frame_interval_ns
     {
-        return
+        return BtStepStats {}
     }
+    let stats: BtStepStats = BtStepStats {}
     let kind: ui.engine.FrameKind = ui.engine.FrameKind.Idle
     let announce: Option<str> = .None
     if need_draw {
@@ -8378,7 +6901,13 @@ priv fn bt_step_present_window(
             }
             j += 1u64
         }
-        kind = bt_win_step_host(mut win)
+        if trace_on {
+            let s0: u64 = std.sys.Clock.now()
+            kind = bt_win_step_host(mut win)
+            stats.step_ns = dm_elapsed_ns(s0, std.sys.Clock.now())
+        } else {
+            kind = bt_win_step_host(mut win)
+        }
         if !offscreen && win.sh.has_cap(ui.CAP_A11Y) {
             if ly_active_pane(win.model.ws) is .Some(pid) {
                 if bt_find_pane_idx(win.model.panes.view_of(), pid) is .Some(pi) {
@@ -8393,11 +6922,20 @@ priv fn bt_step_present_window(
         }
     }
     if !(kind is ui.engine.FrameKind.Idle) || submit_pending {
-        if offscreen {
+        if trace_on {
+            let s0: u64 = std.sys.Clock.now()
+            if offscreen {
+                let _ = win.sh.present_offscreen(mut win.scene, kind, false)
+            } else {
+                let _ = win.sh.present(mut win.scene, kind, win.scene.wants_frame())
+            }
+            stats.present_ns = dm_elapsed_ns(s0, std.sys.Clock.now())
+        } else if offscreen {
             let _ = win.sh.present_offscreen(mut win.scene, kind, false)
         } else {
             let _ = win.sh.present(mut win.scene, kind, win.scene.wants_frame())
         }
+        stats.drew = true
         win.last_present_ns = now_ns
         win.has_presented = true
         if !offscreen && !win.sh.has_pending_submit() {
@@ -8416,14 +6954,24 @@ priv fn bt_step_present_window(
         win.pending_show = false
     }
     if !offscreen && need_draw && win.sh.has_cap(ui.CAP_A11Y) {
-        let _ = win.sh.flush_a11y()
-        if announce is .Some(msg) {
-            let _ = win.sh.a11y_announce(msg, true)
+        if trace_on {
+            let s0: u64 = std.sys.Clock.now()
+            let _ = win.sh.flush_a11y()
+            if announce is .Some(msg) {
+                let _ = win.sh.a11y_announce(msg, true)
+            }
+            stats.a11y_ns = dm_elapsed_ns(s0, std.sys.Clock.now())
+        } else {
+            let _ = win.sh.flush_a11y()
+            if announce is .Some(msg) {
+                let _ = win.sh.a11y_announce(msg, true)
+            }
         }
     }
     if !offscreen && need_draw {
         bt_sync_cursor_and_ime(mut win, true)
     }
+    stats
 }
 
 priv fn bt_poll_inline_locals(
@@ -8868,7 +7416,7 @@ priv fn bt_run_headless_demo(
             rounds += 1u64
         }
         app.wins[wi].model.dirty = true
-        bt_step_present_window(mut app.wins[wi], now0, true, true)
+        let _ = bt_step_present_window(mut app.wins[wi], now0, true, true, false)
         ok = app.wins[wi].sh.screenshot(shot_path)
     }
     bt_close_all(mut app, mux)
@@ -8920,11 +7468,14 @@ priv fn bt_run_app_inner(
             if app.initial_cmd.len() > 0u64 && app.wins[wi].model.panes.len() > 0u64 {
                 app.initial_cmd_mux_id = app.wins[wi].model.panes[0u64].mux_id
             }
-            bt_step_present_window(mut app.wins[wi], now0, false, true)
+            let _ = bt_step_present_window(mut app.wins[wi], now0, false, true, false)
         }
     }
     bt_sync_hotkey(mut app, mux, now0)
     while !app.quitting && app.wins.len() > 0u64 {
+        if app.trace_on {
+            app.trace.loops += 1u64
+        }
         app.quit_prompted_this_tick = false
         if BtLaunchSys.quit_requested() != 0i32 {
             app.quitting = true
@@ -9022,16 +7573,26 @@ priv fn bt_run_app_inner(
         }
         for wid in move win_ids {
             if bt_find_win_idx(app.wins.view_of(), wid) is .Some(idx) {
-                bt_step_present_window(mut app.wins[idx], post_ns, false, false)
+                let t_on: bool = app.trace_on
+                let st: BtStepStats = bt_step_present_window(mut app.wins[idx], post_ns, false, false, t_on)
+                bt_app_trace_step(mut app, st)
             }
             bt_drain_win_msgs(mut app, wid, mux, post_ns)
         }
         bt_reconcile_hotkey_and_liveness(mut app, mux, post_ns)
+        if app.trace_on && app.trace.frames >= app.trace.interval {
+            let pace: u64 = if app.wins.len() > 0u64 { app.wins[0u64].frame_interval_ns } else { dm_MIN_FRAME_NS }
+            bt_trace_flush(mut app.trace, pace)
+        }
+    }
+    if app.trace_on {
+        let pace: u64 = if app.wins.len() > 0u64 { app.wins[0u64].frame_interval_ns } else { dm_MIN_FRAME_NS }
+        bt_trace_flush(mut app.trace, pace)
     }
     if state_ok {
         let mode_save: str = bt_state_policy(app.cfg)
         if mode_save == "never" {
-            bt_state_remove(app.home.clone())
+            bt_state_remove(app.home)
         } else {
             let _ = bt_state_save(app)
         }
@@ -9088,32 +7649,16 @@ priv fn bt_run_app(parsed: DmArgs) -> u8
         }
         soi += 1u64
     }
-    let (cfg, cfg_store) = if deterministic_shot {
-        (cfg_default(), bt_empty_config_store(""))
+    let load_mode: BtConfigLoadMode = if deterministic_shot {
+        BtConfigLoadMode.DefaultOnly
     } else {
-        let cfg_path: str = match parsed.config_path {
-            .Some(p) => p.clone(),
-            .None => if skip_default_files {
-                ""
-            } else {
-                match cio_default_config_path() {
-                    .Some(p) => p,
-                    .None => "",
-                }
-            },
-        }
-        if cfg_path.is_empty() {
-            (cfg_default(), bt_empty_config_store(""))
-        } else {
-            cio_load(cfg_path)
-        }
+        BtConfigLoadMode.Disk { skip_default_files }
     }
-    let override_warnings: Vec<str> = Vec.new<str>()
-    let oi: u64 = 0u64
-    while oi < parsed.cli_overrides.len() {
-        cfg_cli_override(mut cfg, parsed.cli_overrides[oi].0, parsed.cli_overrides[oi].1, mut override_warnings)
-        oi += 1u64
-    }
+    let (cfg, cfg_store, override_warnings) = cio_load_effective(
+        parsed.config_path,
+        load_mode,
+        parsed.cli_overrides.view_of(),
+    )
     for ow in override_warnings {
         if ow.starts_with("unknown config key") {
             dm_write_stderr(std.text.concat("bloodtty: ", std.text.concat(ow, "\n")))
@@ -9159,6 +7704,8 @@ priv fn bt_run_app(parsed: DmArgs) -> u8
         .Some(d) => d.clone(),
         .None => cfg_cwd,
     }
+    let trace_interval: u64 = dm_parse_trace_interval(std.sys.Env.var("BLOOD_BLOODTTY_TRACE"))
+    let trace_on: bool = trace_interval > 0u64
     let app: BtApp = BtApp {
         is_demo,
         is_headless,
@@ -9183,6 +7730,11 @@ priv fn bt_run_app(parsed: DmArgs) -> u8
         ),
         rx_buf: std.bytes.Bytes.with_capacity(dm_LOCAL_RX_CAP),
         notif_clicks: dm_notif_click_map_new(),
+        trace: BtTrace {
+            interval: trace_interval,
+            buf: if trace_on { std.bytes.Bytes.with_capacity(256u64) } else { std.bytes.Bytes.new() },
+        },
+        trace_on,
     }
     if !is_demo && !is_headless && (parsed.mode is DmMode.Local { .. }) {
         let mode_state: str = bt_state_policy(app.cfg)

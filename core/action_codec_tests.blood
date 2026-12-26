@@ -1,0 +1,84 @@
+namespace bloodtty
+
+test "ghostty action list is unique and complete" {
+    assert BT_GHOSTTY_ACTIONS.len() == 86u64
+    let seen: Set<str> = Set.new<str>()
+    let i: u64 = 0u64
+    while i < BT_GHOSTTY_ACTIONS.len() {
+        assert seen.insert(BT_GHOSTTY_ACTIONS[i].clone())
+        i += 1u64
+    }
+}
+
+test "action parse and format round-trip is stable" {
+    let raws: [str; 27] = [
+        "new_tab",
+        "close_tab:right",
+        "goto_tab:3",
+        "move_tab:-2",
+        "new_split:left",
+        "goto_split:next",
+        "resize_split:left,10",
+        "increase_font_size:1.5",
+        "set_font_size:14",
+        "jump_to_prompt:-2",
+        "scroll_to_row:10",
+        "scroll_page_fractional:0.25",
+        "adjust_selection:left",
+        "write_screen_file:copy,plain",
+        "inspector:show",
+        "search:needle",
+        "text:hello\\x20world",
+        "csi:A",
+        "esc:b",
+        "cursor_key:up",
+        "activate_key_table:copy",
+        "set_tab_title:hello",
+        "open_config:os_open",
+        "copy_to_clipboard:mixed",
+        "toggle_command_palette",
+        "reload_config",
+        "crash",
+    ]
+    assert raws.len() == 27u64
+    let i: u64 = 0u64
+    while i < raws.len() {
+        let raw: str = raws[i]
+        let texts: Vec<str> = Vec.new<str>()
+        let parsed = km_parse_action(raw, mut texts)
+        assert parsed.is_some()
+        let action = match parsed {
+            .Some(a) => a,
+            .None => BtAction.Ignore,
+        }
+        let formatted = km_format_action(action, texts.view_of())
+        assert formatted.is_some()
+        let first: str = match formatted {
+            .Some(s) => s,
+            .None => "",
+        }
+        let texts2: Vec<str> = Vec.new<str>()
+        let parsed2 = km_parse_action(first, mut texts2)
+        assert parsed2.is_some()
+        let action2 = match parsed2 {
+            .Some(a) => a,
+            .None => BtAction.Ignore,
+        }
+        let formatted2 = km_format_action(action2, texts2.view_of())
+        assert formatted2.is_some()
+        let second: str = match formatted2 {
+            .Some(s) => s,
+            .None => "",
+        }
+        assert first == second
+        i += 1u64
+    }
+}
+
+test "invalid action text is rejected" {
+    let texts: Vec<str> = Vec.new<str>()
+    assert km_parse_action("not_a_real_action", mut texts) is .None
+    assert km_parse_action("goto_tab:", mut texts) is .None
+    let texts2: Vec<str> = Vec.new<str>()
+    assert km_parse_action("resize_split:sideways,10", mut texts2) is .None
+}

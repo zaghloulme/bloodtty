@@ -1,0 +1,34 @@
+namespace bloodtty
+
+test "argument parser handles help, version, demo, and errors" {
+    let ver = dm_parse_args(["--version"])
+    assert ver.show_version
+    assert ver.error is .None
+    assert !ver.show_help
+
+    let help = dm_parse_args(["--help"])
+    assert help.show_help
+    assert help.error is .None
+
+    let demo = dm_parse_args(["--demo", "--cols", "120", "--rows", "40"])
+    assert demo.error is .None
+    assert demo.mode is DmMode.Demo
+    assert demo.cols == 120
+    assert demo.rows == 40
+
+    let bad = dm_parse_args(["--not-a-real-flag"])
+    assert bad.error is .Some(_)
+}
+
+test "argument helpers parse numbers and sanitize text" {
+    match dm_parse_u64("42") {
+        .Some(n) => assert n == 42,
+        .None => assert false,
+    }
+    match dm_parse_u64("nope") {
+        .Some(_) => assert false,
+        .None => {},
+    }
+    assert dm_sanitize_line_bounded("  hello\tworld  ", 64, true) == "hello world"
+    assert dm_parse_trace_interval(.None) == 0
+}

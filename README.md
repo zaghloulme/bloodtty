@@ -94,22 +94,24 @@ Pushing a tag such as `v1.0.3` runs `.github/workflows/release.yml`, which lints
 | `assets/` | App icon, logo/wordmark, screenshots |
 | `scripts/` | Packaging, DMG, notarization, Sparkle appcast, installers, lint |
 | `packaging/` | Homebrew cask template and DMG background |
-| `site/` | `bloodtty.org` website (Astro, Cloudflare Pages) |
-| `licenses/` | Third-party license texts |
 | `.github/workflows/` | CI (`build.yml`), tag releases (`release.yml`), manual packaging (`macos.yml`) |
+
+The `bloodtty.org` website lives in a separate repository: [zaghloulme/bloodtty-website](https://github.com/zaghloulme/bloodtty-website).
 
 ## Performance
 
-Release builds compile with `--opt=3 --lto=full`. Measured with `scripts/bench.sh` on an Apple M5 (macOS 27.2.1, arm64), v1.0.0 build:
+Release builds compile with `--opt=3 --lto=full`. Measured with `scripts/bench.sh` on an Apple M5 (macOS 27.2.1, arm64), v1.0.3 host release build (15 runs):
 
 | Metric | Result |
 | --- | ---: |
-| `bloodtty +version` startup, median of 25 runs | 2.00 ms |
-| Headless demo render to PNG, median of 5 runs | 85.4 ms |
-| CLI binary | 2.70 MiB |
-| GUI binary (universal) | 11.17 MiB |
+| `bloodtty +version` startup, median | 2.26 ms |
+| `bloodtty +version` peak RSS | 2.22 MiB |
+| Headless demo terminal render to PNG, median | 69.4 ms |
+| Headless demo terminal peak RSS | 67.0 MiB |
+| CLI binary | 1.36 MiB |
+| GUI binary (arm64, stripped) | 5.42 MiB |
 
-Run it locally: `scripts/bench.sh <bloodtty-cli> <bloodtty-gui>`.
+Run it locally: `scripts/bench.sh <bloodtty-cli> <bloodtty-gui>`. Save a baseline with `--save <path>.json` and fail on regressions with `--compare <path>.json` (default threshold 5 %); use `--json` for machine output and `--runs N` for repetitions.
 
 ## Limitations
 

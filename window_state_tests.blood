@@ -1,0 +1,93 @@
+namespace bloodtty
+
+priv fn ws_test_model(win_w: f32, win_h: f32, quick: bool, top_inset: f32, tabs: u64) -> BtWinModel {
+    let (ws, _pane) = ly_workspace_new()
+    let extra: u64 = if tabs > 0u64 { tabs - 1u64 } else { 0u64 }
+    let i: u64 = 0u64
+    while i < extra {
+        let _ = ly_new_tab(mut ws)
+        i += 1u64
+    }
+    BtWinModel {
+        win_id: 1u64,
+        is_quick: quick,
+        is_focused: false,
+        win_w,
+        win_h,
+        top_inset,
+        ws,
+        panes: Vec.new<BtPaneEntry>(),
+        cfg: cfg_default(),
+        theme: ui.terminal.Theme.for_kind(ui.terminal.ThemeKind.Dark),
+        is_dark: true,
+        home: "",
+        platform: BtPlatform.MacOs,
+        overlay: BtOverlay.None,
+        palette_entries: Vec.new<BtPaletteEntry>(),
+        palette_filtered: Vec.new<u64>(),
+        config_error: "",
+        config_warn_count: 0u64,
+        config_path: "",
+        has_ghostty: false,
+        toast: "",
+        bell_flash: false,
+        native_title: "",
+        dirty: false,
+        pending_msgs: Vec.new<BtMsg>(),
+    }
+}
+
+test "tab geometry and hit testing are pure" {
+    let m = ws_test_model(1000.0, 600.0, false, 0.0, 3u64)
+    let (left, tab_w, count) = bt_tab_geometry(m)
+    assert left == CH_BAR_PAD_PT
+    assert tab_w == CH_TAB_MAX_W_PT
+    assert count == 3.0
+    match bt_tab_start_index(m, 10.0) {
+        .Some(i) => assert i == 0u64,
+        .None => assert false,
+    }
+    match bt_tab_start_index(m, 300.0) {
+        .Some(i) => assert i == 1u64,
+        .None => assert false,
+    }
+    assert bt_tab_start_index(m, 0.0) is .None
+    match bt_bar_tab_hit(m, 300.0) {
+        .Some(i) => assert i == 1u64,
+        .None => assert false,
+    }
+    assert bt_tab_target_index(m, 0.0) == 0u64
+    assert bt_tab_target_index(m, 300.0) == 1u64
+    let bounds = bt_ws_bounds(m)
+    assert bounds.y == BT_TABBAR_H_PT
+    assert bounds.h == 600.0 - BT_TABBAR_H_PT
+}
+
+test "layout state transitions stay pure" {
+    let (ws, first) = ly_workspace_new()
+    assert ws.tabs.len() == 1u64
+    let _ = ly_new_tab(mut ws)
+    assert ws.tabs.len() == 2u64
+    assert ly_select_tab(mut ws, 0u64)
+    let new_pane = match ly_split_side(mut ws, SplitDir.Horizontal, false) {
+        .Some(p) => p,
+        .None => first,
+    }
+    assert ly_pane_count(ws.tabs[0u64]) == 2u64
+    assert ws.tabs[0u64].focused == new_pane
+    assert ly_rename_tab(mut ws, 0u64, .Some("logs"))
+    match ws.tabs[0u64].title {
+        .Some(t) => assert t == "logs",
+        .None => assert false,
+    }
+    assert ly_toggle_zoom(mut ws)
+    match ws.tabs[0u64].zoomed {
+        .Some(p) => assert p == new_pane,
+        .None => assert false,
+    }
+    assert ly_close_pane(mut ws, new_pane)
+    assert ly_pane_count(ws.tabs[0u64]) == 1u64
+    assert ly_select_tab(mut ws, 1u64)
+    assert ly_close_tab(mut ws, 0u64).len() == 1u64
+    assert ws.tabs.len() == 1u64
+}

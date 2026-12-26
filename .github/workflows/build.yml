@@ -49,6 +49,9 @@ jobs:
           BLOODTTY_INSTALL_DIR="$RUNNER_TEMP/installed-app" BLOODTTY_BIN_DIR="$RUNNER_TEMP/installed-bin" scripts/install.sh --version "$VERSION" --archive "$RUNNER_TEMP/dist/Bloodtty-$VERSION-macos-universal.zip" --checksums "$RUNNER_TEMP/checksums.txt"
           "$RUNNER_TEMP/installed-bin/bloodtty" +version | grep "$VERSION"
           test -f "$RUNNER_TEMP/installed-app/Bloodtty.app/Contents/Resources/Bloodtty.sdef"
+          scripts/bench.sh --runs 3 --save "$RUNNER_TEMP/bench.json" \
+            "$RUNNER_TEMP/installed-bin/bloodtty" \
+            "$RUNNER_TEMP/installed-app/Bloodtty.app/Contents/MacOS/bloodtty-gui"
           BLOODTTY_INSTALL_DIR="$RUNNER_TEMP/installed-app" BLOODTTY_BIN_DIR="$RUNNER_TEMP/installed-bin" scripts/uninstall.sh
           test ! -e "$RUNNER_TEMP/installed-app/Bloodtty.app"
           test ! -e "$RUNNER_TEMP/installed-bin/bloodtty"

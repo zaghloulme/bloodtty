@@ -1,0 +1,881 @@
+namespace bloodtty
+
+@derive(Copy, Eq, Show)
+pub enum BtAction {
+    Unbound,
+    Ignore,
+    NewTab,
+    CloseTab,
+    CloseOtherTabs,
+    CloseTabsRight,
+    ClosePane,
+    CloseWindow,
+    CloseAllWindows,
+    QuitApp,
+    NextTab,
+    PrevTab,
+    LastTab,
+    SelectTab(u64),
+    MoveTabLeft,
+    MoveTabRight,
+    MoveTabBy(i32),
+    MoveTabToNewWindow,
+    ToggleTabOverview,
+    SplitRight,
+    SplitDown,
+    SplitLeft,
+    SplitUp,
+    SplitAuto,
+    FocusLeft,
+    FocusRight,
+    FocusUp,
+    FocusDown,
+    FocusPrevPane,
+    FocusNextPane,
+    GotoWindowPrev,
+    GotoWindowNext,
+    EqualizeSplits,
+    ToggleZoom,
+    ToggleReadonly,
+    ResizeLeft,
+    ResizeRight,
+    ResizeUp,
+    ResizeDown,
+    ResizeSplitBy(u32, u8),
+    ResetWindowSize,
+    NewWindow,
+    ToggleQuickTerminal,
+    ToggleMaximize,
+    ToggleFullscreen,
+    ToggleWindowDecorations,
+    ToggleWindowFloatOnTop,
+    ToggleSecureInput,
+    ToggleMouseReporting,
+    ToggleVisibility,
+    ToggleBackgroundOpacity,
+    OpenSettings,
+    OpenPalette,
+    OpenFind,
+    EndSearch,
+    SearchText(u64),
+    SearchSelection,
+    NavigateSearchPrev,
+    NavigateSearchNext,
+    Copy,
+    Paste,
+    PasteFromSelection,
+    CopyUrl,
+    CopyTitle,
+    FontIncrease,
+    FontDecrease,
+    FontReset,
+    FontIncreaseBy(u32),
+    FontDecreaseBy(u32),
+    SetFontSize(u32),
+    ReloadConfig,
+    JumpPrevPrompt,
+    JumpNextPrompt,
+    JumpPromptBy(i32),
+    ClearScrollback,
+    SelectAll,
+    ScrollToTop,
+    ScrollToBottom,
+    ScrollToSelection,
+    ScrollToRow(u64),
+    ScrollPageUp,
+    ScrollPageDown,
+    ScrollPageFractional(i32),
+    ScrollPageLines(i32),
+    AdjustSelection(u64),
+    WriteScrollbackFile(u64),
+    WriteScreenFile(u64),
+    WriteSelectionFile(u64),
+    PromptSurfaceTitle,
+    PromptTabTitle,
+    PromptWindowTitle,
+    PromptTabColor,
+    ClearTabColor,
+    SetSurfaceTitle(u64),
+    SetTabTitle(u64),
+    SetWindowTitle(u64),
+    Inspector(u8),
+    Reset,
+    SendCsi(u64),
+    SendEsc(u64),
+    SendCursorKey(u64),
+    SendText(u64),
+    CheckForUpdates,
+    Undo,
+    Redo,
+    EndKeySequence,
+    ActivateKeyTable(u64),
+    ActivateKeyTableOnce(u64),
+    DeactivateKeyTable,
+    DeactivateAllKeyTables,
+    Crash,
+}
+
+priv const BT_GHOSTTY_ACTIONS: [str; 86] = [
+    "ignore",
+    "unbind",
+    "csi",
+    "esc",
+    "text",
+    "cursor_key",
+    "reset",
+    "copy_to_clipboard",
+    "paste_from_clipboard",
+    "paste_from_selection",
+    "copy_url_to_clipboard",
+    "copy_title_to_clipboard",
+    "increase_font_size",
+    "decrease_font_size",
+    "reset_font_size",
+    "set_font_size",
+    "search",
+    "search_selection",
+    "navigate_search",
+    "start_search",
+    "end_search",
+    "clear_screen",
+    "select_all",
+    "scroll_to_top",
+    "scroll_to_bottom",
+    "scroll_to_selection",
+    "scroll_to_row",
+    "scroll_page_up",
+    "scroll_page_down",
+    "scroll_page_fractional",
+    "scroll_page_lines",
+    "adjust_selection",
+    "jump_to_prompt",
+    "write_scrollback_file",
+    "write_screen_file",
+    "write_selection_file",
+    "new_window",
+    "new_tab",
+    "previous_tab",
+    "next_tab",
+    "last_tab",
+    "goto_tab",
+    "move_tab",
+    "move_tab_to_new_window",
+    "toggle_tab_overview",
+    "prompt_surface_title",
+    "prompt_tab_title",
+    "prompt_window_title",
+    "set_surface_title",
+    "set_tab_title",
+    "set_window_title",
+    "new_split",
+    "goto_split",
+    "goto_window",
+    "toggle_split_zoom",
+    "toggle_readonly",
+    "resize_split",
+    "equalize_splits",
+    "reset_window_size",
+    "inspector",
+    "open_config",
+    "reload_config",
+    "close_surface",
+    "close_tab",
+    "close_window",
+    "close_all_windows",
+    "toggle_maximize",
+    "toggle_fullscreen",
+    "toggle_window_decorations",
+    "toggle_window_float_on_top",
+    "toggle_secure_input",
+    "toggle_mouse_reporting",
+    "toggle_command_palette",
+    "toggle_quick_terminal",
+    "toggle_visibility",
+    "toggle_background_opacity",
+    "check_for_updates",
+    "undo",
+    "redo",
+    "end_key_sequence",
+    "activate_key_table",
+    "activate_key_table_once",
+    "deactivate_key_table",
+    "deactivate_all_key_tables",
+    "quit",
+    "crash",
+]
+
+pub fn km_text(km: BtKeymap, idx: u64) -> Option<str> {
+    if idx < km.send_texts.len() {
+        .Some(km.send_texts[idx].clone())
+    } else {
+        .None
+    }
+}
+
+pub fn km_action_list_count() -> u64 {
+    BT_GHOSTTY_ACTIONS.len()
+}
+
+pub fn km_action_list_name(idx: u64) -> Option<str> {
+    if idx < BT_GHOSTTY_ACTIONS.len() {
+        .Some(BT_GHOSTTY_ACTIONS[idx].clone())
+    } else {
+        .None
+    }
+}
+
+priv fn km_parse_i32_text(raw: str) -> Option<i32> {
+    let s: str = raw.trim()
+    if s.len() == 0u64 {
+        return .None
+    }
+    let norm: str = if s.byte(0u64) == '+' {
+        s[1u64..s.len()].clone()
+    } else {
+        s.clone()
+    }
+    if norm.len() == 0u64 {
+        return .None
+    }
+    try {
+        let v: i64 = std.text.parse_i64(norm)?
+        if v < -2_147_483_648i64 || v > 2_147_483_647i64 {
+            return .None
+        }
+        .Some(v.to_i32())
+    } catch {
+        std.Malformed { .. } => .None,
+        std.Overflow { .. } => .None,
+    }
+}
+
+priv fn km_parse_scaled(raw: str, scale: u64) -> Option<i64> {
+    let s: str = raw.trim()
+    let n: u64 = s.len()
+    if n == 0u64 || scale > 6u64 {
+        return .None
+    }
+    let neg: bool = false
+    let i: u64 = 0u64
+    if s.byte(0u64) == '-' {
+        neg = true
+        i = 1u64
+    } else if s.byte(0u64) == '+' {
+        i = 1u64
+    }
+    if i >= n {
+        return .None
+    }
+    let whole: i64 = 0i64
+    let wdigits: u64 = 0u64
+    while i < n && s.byte(i) != '.' {
+        let b: u8 = s.byte(i)
+        if !std.text.is_ascii_digit(b) {
+            return .None
+        }
+        whole = whole * 10i64 + (b - '0').to_i64()
+        if whole > 1_000_000_000i64 {
+            return .None
+        }
+        wdigits += 1u64
+        i += 1u64
+    }
+    let frac: i64 = 0i64
+    let fdigits: u64 = 0u64
+    if i < n && s.byte(i) == '.' {
+        i += 1u64
+        while i < n && fdigits < scale {
+            let b: u8 = s.byte(i)
+            if !std.text.is_ascii_digit(b) {
+                return .None
+            }
+            frac = frac * 10i64 + (b - '0').to_i64()
+            fdigits += 1u64
+            i += 1u64
+        }
+        while i < n && std.text.is_ascii_digit(s.byte(i)) {
+            i += 1u64
+        }
+    }
+    if i != n || (wdigits == 0u64 && scale == 0u64) {
+        return .None
+    }
+    if wdigits == 0u64 && fdigits == 0u64 && scale > 0u64 {
+        return .None
+    }
+    while fdigits < scale {
+        frac *= 10i64
+        fdigits += 1u64
+    }
+    let mult: i64 = 1i64
+    let k: u64 = 0u64
+    while k < scale {
+        mult *= 10i64
+        k += 1u64
+    }
+    let val: i64 = whole * mult + frac
+    .Some(if neg { 0i64 - val } else { val })
+}
+
+pub fn km_parse_action(raw: str, mut send_texts: Vec<str>) -> Option<BtAction> {
+    let lead: str = raw.trim_start()
+    if lead.len() == 0u64 {
+        return .None
+    }
+    let colon: u64 = std.text.find_byte_in(lead, 0u64, lead.len(), ':')
+    let has_param: bool = colon < lead.len()
+    let base_raw: str = if has_param {
+        lead[0u64..colon].trim()
+    } else {
+        lead.trim()
+    }
+    let param: str = if has_param {
+        lead[(colon + 1u64)..lead.len()].clone()
+    } else {
+        ""
+    }
+    let base: str = std.text.ascii_lower_str(base_raw)
+    if base.len() == 0u64 {
+        return .None
+    }
+    if base == "text" {
+        if !has_param {
+            return .None
+        }
+        let idx: u64 = send_texts.len()
+        send_texts.push(cfg_unescape_keybind_text(param))
+        return .Some(BtAction.SendText(idx))
+    }
+    if base == "csi" || base == "esc" || base == "cursor_key" {
+        if !has_param {
+            return .None
+        }
+        let idx: u64 = send_texts.len()
+        send_texts.push(cfg_unescape_keybind_text(param))
+        if base == "csi" {
+            return .Some(BtAction.SendCsi(idx))
+        } else if base == "esc" {
+            return .Some(BtAction.SendEsc(idx))
+        }
+        return .Some(BtAction.SendCursorKey(idx))
+    }
+    let ptrim: str = param.trim()
+    let plower: str = std.text.ascii_lower_str(ptrim)
+    match base {
+        "ignore" => .Some(BtAction.Ignore),
+        "unbind" => .Some(BtAction.Unbound),
+        "reset" => .Some(BtAction.Reset),
+        "copy_to_clipboard" => .Some(BtAction.Copy),
+        "paste_from_clipboard" => .Some(BtAction.Paste),
+        "paste_from_selection" => .Some(BtAction.PasteFromSelection),
+        "copy_url_to_clipboard" => .Some(BtAction.CopyUrl),
+        "copy_title_to_clipboard" => .Some(BtAction.CopyTitle),
+        "increase_font_size" => if has_param && ptrim.len() > 0u64 {
+            match km_parse_scaled(ptrim, 2u64) {
+                .Some(v) => if v > 0i64 && v <= 72_000i64 { .Some(BtAction.FontIncreaseBy(v.to_u32())) } else { .None },
+                .None => .None,
+            }
+        } else {
+            .Some(BtAction.FontIncrease)
+        },
+        "decrease_font_size" => if has_param && ptrim.len() > 0u64 {
+            match km_parse_scaled(ptrim, 2u64) {
+                .Some(v) => if v > 0i64 && v <= 72_000i64 { .Some(BtAction.FontDecreaseBy(v.to_u32())) } else { .None },
+                .None => .None,
+            }
+        } else {
+            .Some(BtAction.FontDecrease)
+        },
+        "reset_font_size" => .Some(BtAction.FontReset),
+        "set_font_size" => match km_parse_scaled(ptrim, 2u64) {
+            .Some(v) => if v > 0i64 && v <= 72_000i64 { .Some(BtAction.SetFontSize(v.to_u32())) } else { .None },
+            .None => .None,
+        },
+        "search" => {
+            if !has_param {
+                return .None
+            }
+            let idx: u64 = send_texts.len()
+            send_texts.push(cfg_unescape_keybind_text(param))
+            .Some(BtAction.SearchText(idx))
+        },
+        "search_selection" => .Some(BtAction.SearchSelection),
+        "navigate_search" => match plower {
+            "next" => .Some(BtAction.NavigateSearchNext),
+            "previous" => .Some(BtAction.NavigateSearchPrev),
+            _ => .None,
+        },
+        "start_search" => .Some(BtAction.OpenFind),
+        "end_search" => .Some(BtAction.EndSearch),
+        "clear_screen" => .Some(BtAction.ClearScrollback),
+        "select_all" => .Some(BtAction.SelectAll),
+        "scroll_to_top" => .Some(BtAction.ScrollToTop),
+        "scroll_to_bottom" => .Some(BtAction.ScrollToBottom),
+        "scroll_to_selection" => .Some(BtAction.ScrollToSelection),
+        "scroll_to_row" => match km_parse_scaled(ptrim, 0u64) {
+            .Some(v) => if v >= 0i64 { .Some(BtAction.ScrollToRow(v.to_u64())) } else { .None },
+            .None => .None,
+        },
+        "scroll_page_up" => .Some(BtAction.ScrollPageUp),
+        "scroll_page_down" => .Some(BtAction.ScrollPageDown),
+        "scroll_page_fractional" => match km_parse_scaled(ptrim, 3u64) {
+            .Some(v) => if v >= -1_000_000i64 && v <= 1_000_000i64 { .Some(BtAction.ScrollPageFractional(v.to_i32())) } else { .None },
+            .None => .None,
+        },
+        "scroll_page_lines" => match km_parse_i32_text(ptrim) {
+            .Some(v) => .Some(BtAction.ScrollPageLines(v)),
+            .None => .None,
+        },
+        "adjust_selection" => if plower.len() == 0u64 {
+            .None
+        } else {
+            let idx: u64 = send_texts.len()
+            send_texts.push(plower.clone())
+            .Some(BtAction.AdjustSelection(idx))
+        },
+        "jump_to_prompt" => match km_parse_i32_text(ptrim) {
+            .Some(-1i32) => .Some(BtAction.JumpPrevPrompt),
+            .Some(1i32) => .Some(BtAction.JumpNextPrompt),
+            .Some(v) => if v != 0i32 { .Some(BtAction.JumpPromptBy(v)) } else { .None },
+            .None => .None,
+        },
+        "write_scrollback_file" | "write_screen_file" | "write_selection_file" => if plower.len() == 0u64 {
+            .None
+        } else {
+            let idx: u64 = send_texts.len()
+            send_texts.push(plower.clone())
+            if base == "write_scrollback_file" {
+                .Some(BtAction.WriteScrollbackFile(idx))
+            } else if base == "write_screen_file" {
+                .Some(BtAction.WriteScreenFile(idx))
+            } else {
+                .Some(BtAction.WriteSelectionFile(idx))
+            }
+        },
+        "new_window" => .Some(BtAction.NewWindow),
+        "new_tab" => .Some(BtAction.NewTab),
+        "previous_tab" => .Some(BtAction.PrevTab),
+        "next_tab" => .Some(BtAction.NextTab),
+        "last_tab" => .Some(BtAction.LastTab),
+        "goto_tab" => match km_parse_scaled(ptrim, 0u64) {
+            .Some(v) => if v >= 1i64 { .Some(BtAction.SelectTab((v - 1i64).to_u64())) } else { .None },
+            .None => .None,
+        },
+        "move_tab" => match km_parse_i32_text(ptrim) {
+            .Some(-1i32) => .Some(BtAction.MoveTabLeft),
+            .Some(1i32) => .Some(BtAction.MoveTabRight),
+            .Some(v) => if v != 0i32 { .Some(BtAction.MoveTabBy(v)) } else { .None },
+            .None => .None,
+        },
+        "move_tab_to_new_window" => .Some(BtAction.MoveTabToNewWindow),
+        "toggle_tab_overview" => .Some(BtAction.ToggleTabOverview),
+        "prompt_surface_title" => .Some(BtAction.PromptSurfaceTitle),
+        "prompt_tab_title" => .Some(BtAction.PromptTabTitle),
+        "prompt_window_title" => .Some(BtAction.PromptWindowTitle),
+        "prompt_tab_color" => .Some(BtAction.PromptTabColor),
+        "clear_tab_color" => .Some(BtAction.ClearTabColor),
+        "set_surface_title" | "set_tab_title" | "set_window_title" => {
+            if !has_param {
+                return .None
+            }
+            let idx: u64 = send_texts.len()
+            send_texts.push(cfg_unescape_keybind_text(param))
+            if base == "set_surface_title" {
+                .Some(BtAction.SetSurfaceTitle(idx))
+            } else if base == "set_tab_title" {
+                .Some(BtAction.SetTabTitle(idx))
+            } else {
+                .Some(BtAction.SetWindowTitle(idx))
+            }
+        },
+        "new_split" => match plower {
+            "right" | "" => .Some(BtAction.SplitRight),
+            "down" => .Some(BtAction.SplitDown),
+            "left" => .Some(BtAction.SplitLeft),
+            "up" => .Some(BtAction.SplitUp),
+            "auto" => .Some(BtAction.SplitAuto),
+            _ => .None,
+        },
+        "goto_split" => match plower {
+            "left" => .Some(BtAction.FocusLeft),
+            "right" => .Some(BtAction.FocusRight),
+            "up" => .Some(BtAction.FocusUp),
+            "down" => .Some(BtAction.FocusDown),
+            "previous" => .Some(BtAction.FocusPrevPane),
+            "next" => .Some(BtAction.FocusNextPane),
+            _ => .None,
+        },
+        "goto_window" => match plower {
+            "previous" => .Some(BtAction.GotoWindowPrev),
+            "next" => .Some(BtAction.GotoWindowNext),
+            _ => .None,
+        },
+        "toggle_split_zoom" => .Some(BtAction.ToggleZoom),
+        "toggle_readonly" => .Some(BtAction.ToggleReadonly),
+        "resize_split" => {
+            let comma: u64 = std.text.find_byte_in(param, 0u64, param.len(), ',')
+            let dir_s: str = if comma < param.len() {
+                std.text.ascii_lower_str(param[0u64..comma].trim())
+            } else {
+                plower.clone()
+            }
+            let dir_code: Option<u8> = match dir_s {
+                "left" => .Some(0u8),
+                "right" => .Some(1u8),
+                "up" => .Some(2u8),
+                "down" => .Some(3u8),
+                _ => .None,
+            }
+            let .Some(code) = dir_code else { return .None }
+            if comma < param.len() {
+                let amt_s: str = param[(comma + 1u64)..param.len()].trim()
+                match km_parse_scaled(amt_s, 0u64) {
+                    .Some(v) => if v > 0i64 && v <= 10_000i64 {
+                        .Some(BtAction.ResizeSplitBy(v.to_u32(), code))
+                    } else {
+                        .None
+                    },
+                    .None => .None,
+                }
+            } else {
+                match code {
+                    0u8 => .Some(BtAction.ResizeLeft),
+                    1u8 => .Some(BtAction.ResizeRight),
+                    2u8 => .Some(BtAction.ResizeUp),
+                    _ => .Some(BtAction.ResizeDown),
+                }
+            }
+        },
+        "equalize_splits" => .Some(BtAction.EqualizeSplits),
+        "reset_window_size" => .Some(BtAction.ResetWindowSize),
+        "inspector" => match plower {
+            "" | "toggle" => .Some(BtAction.Inspector(0u8)),
+            "show" => .Some(BtAction.Inspector(1u8)),
+            "hide" => .Some(BtAction.Inspector(2u8)),
+            _ => .None,
+        },
+        "open_config" => .Some(BtAction.OpenSettings),
+        "open_settings" => .Some(BtAction.OpenSettings),
+        "reload_config" => .Some(BtAction.ReloadConfig),
+        "close_surface" | "close_pane" => .Some(BtAction.ClosePane),
+        "close_tab" => match plower {
+            "" | "this" => .Some(BtAction.CloseTab),
+            "other" => .Some(BtAction.CloseOtherTabs),
+            "right" => .Some(BtAction.CloseTabsRight),
+            _ => .None,
+        },
+        "close_window" => .Some(BtAction.CloseWindow),
+        "close_all_windows" => .Some(BtAction.CloseAllWindows),
+        "toggle_maximize" => .Some(BtAction.ToggleMaximize),
+        "toggle_fullscreen" => .Some(BtAction.ToggleFullscreen),
+        "toggle_window_decorations" => .Some(BtAction.ToggleWindowDecorations),
+        "toggle_window_float_on_top" => .Some(BtAction.ToggleWindowFloatOnTop),
+        "toggle_secure_input" => .Some(BtAction.ToggleSecureInput),
+        "toggle_mouse_reporting" => .Some(BtAction.ToggleMouseReporting),
+        "toggle_command_palette" => .Some(BtAction.OpenPalette),
+        "toggle_quick_terminal" => .Some(BtAction.ToggleQuickTerminal),
+        "toggle_visibility" => .Some(BtAction.ToggleVisibility),
+        "toggle_background_opacity" => .Some(BtAction.ToggleBackgroundOpacity),
+        "check_for_updates" => .Some(BtAction.CheckForUpdates),
+        "undo" => .Some(BtAction.Undo),
+        "redo" => .Some(BtAction.Redo),
+        "end_key_sequence" => .Some(BtAction.EndKeySequence),
+        "activate_key_table" | "activate_key_table_once" => if plower.len() == 0u64 {
+            .None
+        } else {
+            let idx: u64 = send_texts.len()
+            send_texts.push(plower.clone())
+            if base == "activate_key_table" {
+                .Some(BtAction.ActivateKeyTable(idx))
+            } else {
+                .Some(BtAction.ActivateKeyTableOnce(idx))
+            }
+        },
+        "deactivate_key_table" => .Some(BtAction.DeactivateKeyTable),
+        "deactivate_all_key_tables" => .Some(BtAction.DeactivateAllKeyTables),
+        "quit" => .Some(BtAction.QuitApp),
+        "crash" => .Some(BtAction.Crash),
+        _ => .None,
+    }
+}
+
+pub fn km_format_chord(chord: BtChord) -> Option<str> {
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(32u64)
+    if chord.super_key {
+        out.push_str("super+")
+    }
+    if chord.ctrl {
+        out.push_str("ctrl+")
+    }
+    if chord.alt {
+        out.push_str("alt+")
+    }
+    if chord.shift {
+        out.push_str("shift+")
+    }
+    if !km_push_key_name(mut out, chord.key) {
+        return .None
+    }
+    .Some(out.into_str_lossy())
+}
+
+pub fn km_action_name(action: BtAction) -> Option<str> {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    match action {
+        .Unbound => out.push_str("unbind"),
+        .Ignore => out.push_str("ignore"),
+        .NewTab => out.push_str("new_tab"),
+        .CloseTab => out.push_str("close_tab:this"),
+        .CloseOtherTabs => out.push_str("close_tab:other"),
+        .CloseTabsRight => out.push_str("close_tab:right"),
+        .ClosePane => out.push_str("close_surface"),
+        .CloseWindow => out.push_str("close_window"),
+        .CloseAllWindows => out.push_str("close_all_windows"),
+        .QuitApp => out.push_str("quit"),
+        .NextTab => out.push_str("next_tab"),
+        .PrevTab => out.push_str("previous_tab"),
+        .LastTab => out.push_str("last_tab"),
+        .SelectTab(idx) => {
+            if idx == std.u64.MAX {
+                return .None
+            }
+            out.push_str("goto_tab:")
+            out.push_u64(idx + 1u64)
+        },
+        .MoveTabLeft => out.push_str("move_tab:-1"),
+        .MoveTabRight => out.push_str("move_tab:1"),
+        .MoveTabBy(v) => {
+            out.push_str("move_tab:")
+            cli_push_i32(mut out, v)
+        },
+        .MoveTabToNewWindow => out.push_str("move_tab_to_new_window"),
+        .ToggleTabOverview => out.push_str("toggle_tab_overview"),
+        .SplitRight => out.push_str("new_split:right"),
+        .SplitDown => out.push_str("new_split:down"),
+        .SplitLeft => out.push_str("new_split:left"),
+        .SplitUp => out.push_str("new_split:up"),
+        .SplitAuto => out.push_str("new_split:auto"),
+        .FocusLeft => out.push_str("goto_split:left"),
+        .FocusRight => out.push_str("goto_split:right"),
+        .FocusUp => out.push_str("goto_split:up"),
+        .FocusDown => out.push_str("goto_split:down"),
+        .FocusPrevPane => out.push_str("goto_split:previous"),
+        .FocusNextPane => out.push_str("goto_split:next"),
+        .GotoWindowPrev => out.push_str("goto_window:previous"),
+        .GotoWindowNext => out.push_str("goto_window:next"),
+        .EqualizeSplits => out.push_str("equalize_splits"),
+        .ToggleZoom => out.push_str("toggle_split_zoom"),
+        .ToggleReadonly => out.push_str("toggle_readonly"),
+        .ResizeLeft => out.push_str("resize_split:left"),
+        .ResizeRight => out.push_str("resize_split:right"),
+        .ResizeUp => out.push_str("resize_split:up"),
+        .ResizeDown => out.push_str("resize_split:down"),
+        .ResizeSplitBy(amount, code) => {
+            out.push_str("resize_split:")
+            match code {
+                0u8 => out.push_str("left"),
+                1u8 => out.push_str("right"),
+                2u8 => out.push_str("up"),
+                _ => out.push_str("down"),
+            }
+            out.push_byte(',')
+            out.push_u64(amount.to_u64())
+        },
+        .ResetWindowSize => out.push_str("reset_window_size"),
+        .NewWindow => out.push_str("new_window"),
+        .ToggleQuickTerminal => out.push_str("toggle_quick_terminal"),
+        .ToggleMaximize => out.push_str("toggle_maximize"),
+        .ToggleFullscreen => out.push_str("toggle_fullscreen"),
+        .ToggleWindowDecorations => out.push_str("toggle_window_decorations"),
+        .ToggleWindowFloatOnTop => out.push_str("toggle_window_float_on_top"),
+        .ToggleSecureInput => out.push_str("toggle_secure_input"),
+        .ToggleMouseReporting => out.push_str("toggle_mouse_reporting"),
+        .ToggleVisibility => out.push_str("toggle_visibility"),
+        .ToggleBackgroundOpacity => out.push_str("toggle_background_opacity"),
+        .OpenSettings => out.push_str("open_config:os_open"),
+        .OpenPalette => out.push_str("toggle_command_palette"),
+        .OpenFind => out.push_str("start_search"),
+        .EndSearch => out.push_str("end_search"),
+        .SearchSelection => out.push_str("search_selection"),
+        .NavigateSearchPrev => out.push_str("navigate_search:previous"),
+        .NavigateSearchNext => out.push_str("navigate_search:next"),
+        .Copy => out.push_str("copy_to_clipboard:mixed"),
+        .Paste => out.push_str("paste_from_clipboard"),
+        .PasteFromSelection => out.push_str("paste_from_selection"),
+        .CopyUrl => out.push_str("copy_url_to_clipboard"),
+        .CopyTitle => out.push_str("copy_title_to_clipboard"),
+        .FontIncrease => out.push_str("increase_font_size"),
+        .FontDecrease => out.push_str("decrease_font_size"),
+        .FontReset => out.push_str("reset_font_size"),
+        .FontIncreaseBy(v) => {
+            out.push_str("increase_font_size:")
+            cli_push_decimal(mut out, v.to_i64(), 2u64)
+        },
+        .FontDecreaseBy(v) => {
+            out.push_str("decrease_font_size:")
+            cli_push_decimal(mut out, v.to_i64(), 2u64)
+        },
+        .SetFontSize(v) => {
+            out.push_str("set_font_size:")
+            cli_push_decimal(mut out, v.to_i64(), 2u64)
+        },
+        .ReloadConfig => out.push_str("reload_config"),
+        .JumpPrevPrompt => out.push_str("jump_to_prompt:-1"),
+        .JumpNextPrompt => out.push_str("jump_to_prompt:1"),
+        .JumpPromptBy(v) => {
+            out.push_str("jump_to_prompt:")
+            cli_push_i32(mut out, v)
+        },
+        .ClearScrollback => out.push_str("clear_screen"),
+        .SelectAll => out.push_str("select_all"),
+        .ScrollToTop => out.push_str("scroll_to_top"),
+        .ScrollToBottom => out.push_str("scroll_to_bottom"),
+        .ScrollToSelection => out.push_str("scroll_to_selection"),
+        .ScrollToRow(r) => {
+            out.push_str("scroll_to_row:")
+            out.push_u64(r)
+        },
+        .ScrollPageUp => out.push_str("scroll_page_up"),
+        .ScrollPageDown => out.push_str("scroll_page_down"),
+        .ScrollPageFractional(v) => {
+            out.push_str("scroll_page_fractional:")
+            cli_push_decimal(mut out, v.to_i64(), 3u64)
+        },
+        .ScrollPageLines(v) => {
+            out.push_str("scroll_page_lines:")
+            cli_push_i32(mut out, v)
+        },
+        .PromptSurfaceTitle => out.push_str("prompt_surface_title"),
+        .PromptTabTitle => out.push_str("prompt_tab_title"),
+        .PromptWindowTitle => out.push_str("prompt_window_title"),
+        .PromptTabColor => out.push_str("prompt_tab_color"),
+        .ClearTabColor => out.push_str("clear_tab_color"),
+        .Inspector(code) => match code {
+            1u8 => out.push_str("inspector:show"),
+            2u8 => out.push_str("inspector:hide"),
+            _ => out.push_str("inspector:toggle"),
+        },
+        .Reset => out.push_str("reset"),
+        .CheckForUpdates => out.push_str("check_for_updates"),
+        .Undo => out.push_str("undo"),
+        .Redo => out.push_str("redo"),
+        .EndKeySequence => out.push_str("end_key_sequence"),
+        .DeactivateKeyTable => out.push_str("deactivate_key_table"),
+        .DeactivateAllKeyTables => out.push_str("deactivate_all_key_tables"),
+        .Crash => out.push_str("crash"),
+        .SendText(_)
+        | .SendCsi(_)
+        | .SendEsc(_)
+        | .SendCursorKey(_)
+        | .SearchText(_)
+        | .AdjustSelection(_)
+        | .WriteScrollbackFile(_)
+        | .WriteScreenFile(_)
+        | .WriteSelectionFile(_)
+        | .SetSurfaceTitle(_)
+        | .SetTabTitle(_)
+        | .SetWindowTitle(_)
+        | .ActivateKeyTable(_)
+        | .ActivateKeyTableOnce(_) => return .None,
+    }
+    .Some(out.into_str_lossy())
+}
+
+pub fn km_format_action(action: BtAction, send_texts: [str]) -> Option<str> {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    match action {
+        .SendText(idx) => {
+            if idx >= send_texts.len() {
+                return .None
+            }
+            out.push_str("text:")
+            cli_push_escaped_bytes(mut out, send_texts[idx], CliEscapeMode.KeybindText)
+            return .Some(out.into_str_lossy())
+        },
+        .SendCsi(idx) | .SendEsc(idx) | .SendCursorKey(idx) => {
+            if idx >= send_texts.len() {
+                return .None
+            }
+            if action is .SendCsi(_) {
+                out.push_str("csi:")
+            } else if action is .SendEsc(_) {
+                out.push_str("esc:")
+            } else {
+                out.push_str("cursor_key:")
+            }
+            cli_push_escaped_bytes(mut out, send_texts[idx], CliEscapeMode.KeybindText)
+            return .Some(out.into_str_lossy())
+        },
+        .SearchText(idx) | .SetSurfaceTitle(idx) | .SetTabTitle(idx) | .SetWindowTitle(idx) => {
+            if idx >= send_texts.len() {
+                return .None
+            }
+            if action is .SearchText(_) {
+                out.push_str("search:")
+            } else if action is .SetSurfaceTitle(_) {
+                out.push_str("set_surface_title:")
+            } else if action is .SetTabTitle(_) {
+                out.push_str("set_tab_title:")
+            } else {
+                out.push_str("set_window_title:")
+            }
+            cli_push_escaped_bytes(mut out, send_texts[idx], CliEscapeMode.KeybindText)
+            return .Some(out.into_str_lossy())
+        },
+        .AdjustSelection(idx) | .WriteScrollbackFile(idx) | .WriteScreenFile(idx) | .WriteSelectionFile(idx) => {
+            if idx >= send_texts.len() {
+                return .None
+            }
+            if action is .AdjustSelection(_) {
+                out.push_str("adjust_selection:")
+            } else if action is .WriteScrollbackFile(_) {
+                out.push_str("write_scrollback_file:")
+            } else if action is .WriteScreenFile(_) {
+                out.push_str("write_screen_file:")
+            } else {
+                out.push_str("write_selection_file:")
+            }
+            out.push_str(send_texts[idx])
+            return .Some(out.into_str_lossy())
+        },
+        .ActivateKeyTable(idx) | .ActivateKeyTableOnce(idx) => {
+            if idx >= send_texts.len() {
+                return .None
+            }
+            if action is .ActivateKeyTable(_) {
+                out.push_str("activate_key_table:")
+            } else {
+                out.push_str("activate_key_table_once:")
+            }
+            out.push_str(send_texts[idx])
+            return .Some(out.into_str_lossy())
+        },
+        _ => {},
+    }
+    km_action_name(action)
+}
+
+pub fn km_format_keybinds(km: BtKeymap, with_docs: bool) -> str {
+    let n: u64 = km.bindings.len()
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(n * 44u64)
+    let i: u64 = 0u64
+    while i < n {
+        let chord: BtChord = km.bindings[i].chord
+        let action: BtAction = km.bindings[i].action
+        if km_format_chord(chord) is .Some(chord_str) {
+            if km_format_action(action, km.send_texts.view_of()) is .Some(name) {
+                out.push_str("keybind = ")
+                out.push_str(chord_str)
+                out.push_byte('=')
+                out.push_str(name)
+                out.push_byte('\n')
+                if with_docs {
+                    out.push_byte('\n')
+                }
+            }
+        }
+        i += 1u64
+    }
+    out.into_str_lossy()
+}
+

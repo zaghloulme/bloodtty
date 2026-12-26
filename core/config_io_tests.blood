@@ -1,0 +1,19 @@
+namespace bloodtty
+
+test "load_effective applies overrides and returns diagnostics" {
+    provide { std.sys.MemFs(), std.sys.Env.Test } {
+        std.sys.Env.Test.unset("XDG_CONFIG_HOME")
+        std.sys.Env.Test.unset("HOME")
+        let (cfg, store, warnings) = cio_load_effective(
+            .None,
+            BtConfigLoadMode.DefaultOnly,
+            [("theme", "Nord"), ("font-size", "16")],
+        )
+        assert warnings.len() == 0u64
+        assert cfg.theme == "Nord"
+        assert cfg.font_size == 16.0
+        assert store.path == ""
+        let (_, _, bad) = cio_load_effective(.None, BtConfigLoadMode.DefaultOnly, [("not-a-real-key", "x")])
+        assert bad.len() == 1u64
+    }
+}

@@ -368,10 +368,6 @@ priv fn dm_notif_click_map_take(mut map: DmNotifClickMap, id: str) -> Option<DmN
     .None
 }
 
-priv fn dm_notif_click_map_len(map: DmNotifClickMap) -> u64 {
-    map.entries.len()
-}
-
 priv fn dm_notif_ingest_tracked(
     notification: vt.KittyNotification,
     mut notif_buf: Vec<DmNotifPending>,
@@ -401,14 +397,6 @@ priv fn dm_notif_click_poll(mut map: DmNotifClickMap) -> Option<DmNotifClickTarg
     match clicked {
         .Some(id) => dm_notif_click_map_take(mut map, id),
         .None => .None,
-    }
-}
-
-priv fn dm_notif_timeout_deadline_ns(ready: DmReadyNotif, now_ns: u64) -> Option<u64> {
-    if ready.timeout_ms > 0i32 {
-        .Some(now_ns.saturating_add(ready.timeout_ms.to_u64().saturating_mul(1_000_000u64)))
-    } else {
-        .None
     }
 }
 

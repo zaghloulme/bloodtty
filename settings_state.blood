@@ -1,0 +1,225 @@
+namespace bloodtty
+
+priv struct BtSettingEdit {
+    handled: bool = false,
+    changed: bool = false,
+    key: str = "",
+    raw_value: str = "",
+    as_string: bool = false,
+    second_key: str = "",
+    second_raw: str = "",
+    second_as_string: bool = false,
+    remeasure: bool = false,
+    sync_hotkey: bool = false,
+    mark_update_check: bool = false,
+}
+
+priv fn bt_apply_setting_msg(mut cfg: BtConfig, msg: BtMsg) -> BtSettingEdit {
+    let edit: BtSettingEdit = BtSettingEdit {}
+    match msg {
+        .StepFontSize(dir) => {
+            edit.handled = true
+            let next: f32 = bt_round_2(ch_clamp_f32(cfg.font_size + dir.to_f32(), 6.0, 72.0))
+            if next != cfg.font_size {
+                cfg.font_size = next
+                edit.changed = true
+                edit.key = "font_size"
+                edit.raw_value = bt_fmt_f32_toml(next)
+                edit.remeasure = true
+            }
+        },
+        .StepLineHeight(dir) => {
+            edit.handled = true
+            let next: f32 = bt_round_2(ch_clamp_f32(cfg.line_height + dir.to_f32() * 0.05, 0.8, 2.5))
+            if next != cfg.line_height {
+                cfg.line_height = next
+                edit.changed = true
+                edit.key = "line_height"
+                edit.raw_value = bt_fmt_f32_toml(next)
+                edit.remeasure = true
+            }
+        },
+        .StepCellWidth(dir) => {
+            edit.handled = true
+            let next: f32 = bt_round_2(ch_clamp_f32(cfg.cell_width + dir.to_f32() * 0.05, 0.7, 1.8))
+            if next != cfg.cell_width {
+                cfg.cell_width = next
+                edit.changed = true
+                edit.key = "cell_width"
+                edit.raw_value = bt_fmt_f32_toml(next)
+                edit.remeasure = true
+            }
+        },
+        .StepPadX(dir) => {
+            edit.handled = true
+            let next: f32 = bt_round_2(ch_clamp_f32(cfg.padding_x + dir.to_f32() * 2.0, 0.0, 64.0))
+            if next != cfg.padding_x {
+                cfg.padding_x = next
+                edit.changed = true
+                edit.key = "padding_x"
+                edit.raw_value = bt_fmt_f32_toml(next)
+                edit.remeasure = true
+            }
+        },
+        .StepPadY(dir) => {
+            edit.handled = true
+            let next: f32 = bt_round_2(ch_clamp_f32(cfg.padding_y + dir.to_f32() * 2.0, 0.0, 64.0))
+            if next != cfg.padding_y {
+                cfg.padding_y = next
+                edit.changed = true
+                edit.key = "padding_y"
+                edit.raw_value = bt_fmt_f32_toml(next)
+                edit.remeasure = true
+            }
+        },
+        .StepOpacity(dir) => {
+            edit.handled = true
+            let next: f32 = bt_round_2(ch_clamp_f32(cfg.background_opacity + dir.to_f32() * 0.05, 0.1, 1.0))
+            if next != cfg.background_opacity {
+                cfg.background_opacity = next
+                edit.changed = true
+                edit.key = "background_opacity"
+                edit.raw_value = bt_fmt_f32_toml(next)
+            }
+        },
+        .StepUnfocusedOpacity(dir) => {
+            edit.handled = true
+            let next: f32 = bt_round_2(ch_clamp_f32(cfg.unfocused_split_opacity + dir.to_f32() * 0.05, 0.1, 1.0))
+            if next != cfg.unfocused_split_opacity {
+                cfg.unfocused_split_opacity = next
+                edit.changed = true
+                edit.key = "unfocused_split_opacity"
+                edit.raw_value = bt_fmt_f32_toml(next)
+            }
+        },
+        .ToggleGlass => {
+            edit.handled = true
+            let on: bool = !bt_glass_effective(cfg)
+            cfg.glass = on
+            cfg.background_blur = ""
+            edit.changed = true
+            edit.key = "glass"
+            edit.raw_value = if on { "true" } else { "false" }
+            edit.second_key = "background_blur"
+            edit.second_raw = ""
+            edit.second_as_string = true
+        },
+        .ToggleCursorBlink => {
+            edit.handled = true
+            cfg.cursor_blink = !cfg.cursor_blink
+            edit.changed = true
+            edit.key = "cursor_blink"
+            edit.raw_value = if cfg.cursor_blink { "true" } else { "false" }
+        },
+        .StepScrollback(dir) => {
+            edit.handled = true
+            let next: u64 = bt_step_scrollback(cfg.scrollback_lines, dir)
+            if next != cfg.scrollback_lines {
+                cfg.scrollback_lines = next
+                edit.changed = true
+                edit.key = "scrollback_lines"
+                edit.raw_value = bt_fmt_u64_toml(next)
+            }
+        },
+        .ToggleShellIntegration => {
+            edit.handled = true
+            cfg.shell_integration = !cfg.shell_integration
+            edit.changed = true
+            edit.key = "shell_integration"
+            edit.raw_value = if cfg.shell_integration { "true" } else { "false" }
+        },
+        .CycleOptionAsAlt => {
+            edit.handled = true
+            let next: vt.OptionAsAlt = match cfg.option_as_alt {
+                .None => vt.OptionAsAlt.Left,
+                .Left => vt.OptionAsAlt.Right,
+                .Right => vt.OptionAsAlt.Both,
+                .Both => vt.OptionAsAlt.None,
+            }
+            cfg.option_as_alt = next
+            edit.changed = true
+            edit.key = "option_as_alt"
+            edit.raw_value = cfg_option_as_alt_str(next)
+            edit.as_string = true
+        },
+        .ToggleCopyOnSelect => {
+            edit.handled = true
+            cfg.copy_on_select = !cfg.copy_on_select
+            edit.changed = true
+            edit.key = "copy_on_select"
+            edit.raw_value = if cfg.copy_on_select { "true" } else { "false" }
+        },
+        .CycleClipboardWrite => {
+            edit.handled = true
+            let next: BtClipboardPolicy = match cfg.clipboard_write {
+                .Allow => BtClipboardPolicy.Deny,
+                .Deny => BtClipboardPolicy.Ask,
+                .Ask => BtClipboardPolicy.Allow,
+            }
+            cfg.clipboard_write = next
+            edit.changed = true
+            edit.key = "clipboard_write"
+            edit.raw_value = cfg_clipboard_policy_str(next)
+            edit.as_string = true
+        },
+        .ToggleConfirmClose => {
+            edit.handled = true
+            cfg.confirm_close = !cfg.confirm_close
+            edit.changed = true
+            edit.key = "confirm_close"
+            edit.raw_value = if cfg.confirm_close { "true" } else { "false" }
+        },
+        .ToggleBellVisual => {
+            edit.handled = true
+            cfg.bell_visual = !cfg.bell_visual
+            edit.changed = true
+            edit.key = "bell_visual"
+            edit.raw_value = if cfg.bell_visual { "true" } else { "false" }
+        },
+        .ToggleBellHaptic => {
+            edit.handled = true
+            cfg.bell_haptic = !cfg.bell_haptic
+            edit.changed = true
+            edit.key = "bell_haptic"
+            edit.raw_value = if cfg.bell_haptic { "true" } else { "false" }
+        },
+        .ToggleAutoUpdate => {
+            edit.handled = true
+            let next_on: bool = !bt_auto_update_on(cfg)
+            let raw: str = if next_on { "check" } else { "off" }
+            let warnings: Vec<str> = Vec.new<str>()
+            cfg_ghostty_set(mut cfg, "auto-update", raw, mut warnings)
+            edit.changed = true
+            edit.key = "auto-update"
+            edit.raw_value = raw
+            edit.as_string = true
+            edit.mark_update_check = next_on
+        },
+        .PickFontPreset(idx) => {
+            edit.handled = true
+            if idx < BT_FONT_PRESETS.len() {
+                let fam: str = BT_FONT_PRESETS[idx].clone()
+                cfg.font_family = fam.clone()
+                edit.changed = true
+                edit.key = "font_family"
+                edit.raw_value = fam
+                edit.as_string = true
+                edit.remeasure = true
+            }
+        },
+        .PickHotkeyPreset(idx) => {
+            edit.handled = true
+            if idx < BT_HOTKEY_PRESETS.len() {
+                let hk: str = BT_HOTKEY_PRESETS[idx].clone()
+                cfg.quick_terminal_hotkey = hk.clone()
+                edit.changed = true
+                edit.key = "quick_terminal_hotkey"
+                edit.raw_value = hk
+                edit.as_string = true
+                edit.sync_hotkey = true
+            }
+        },
+        _ => {},
+    }
+    edit
+}

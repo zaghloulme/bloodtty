@@ -1,0 +1,63 @@
+namespace bloodtty
+
+test "settings reducer applies numeric edits with clamps" {
+    let cfg = cfg_default()
+    let font = bt_apply_setting_msg(mut cfg, BtMsg.StepFontSize(1i32))
+    assert font.handled && font.changed && font.remeasure
+    assert font.key == "font_size"
+    assert font.raw_value == "14.0"
+    assert cfg.font_size == 14.0
+    let big = bt_apply_setting_msg(mut cfg, BtMsg.StepFontSize(100i32))
+    assert big.changed
+    assert cfg.font_size == 72.0
+    let same = bt_apply_setting_msg(mut cfg, BtMsg.StepFontSize(1i32))
+    assert same.handled && !same.changed
+    let pad = bt_apply_setting_msg(mut cfg, BtMsg.StepPadX(1i32))
+    assert pad.changed && pad.remeasure
+    assert cfg.padding_x == 2.0
+    let opacity = bt_apply_setting_msg(mut cfg, BtMsg.StepOpacity(-1i32))
+    assert opacity.changed && !opacity.remeasure
+    assert cfg.background_opacity == 0.95
+    let sb = bt_apply_setting_msg(mut cfg, BtMsg.StepScrollback(1i32))
+    assert sb.changed && sb.key == "scrollback_lines"
+    assert cfg.scrollback_lines == 25_000u64
+}
+
+test "settings reducer cycles toggles and reports paired edits" {
+    let cfg = cfg_default()
+    let glass = bt_apply_setting_msg(mut cfg, BtMsg.ToggleGlass)
+    assert glass.changed && cfg.glass
+    assert glass.key == "glass" && glass.second_key == "background_blur"
+    let alt = bt_apply_setting_msg(mut cfg, BtMsg.CycleOptionAsAlt)
+    assert alt.changed && alt.as_string
+    assert cfg.option_as_alt is vt.OptionAsAlt.Left
+    assert alt.raw_value == "left"
+    let clip = bt_apply_setting_msg(mut cfg, BtMsg.CycleClipboardWrite)
+    assert clip.raw_value == "deny"
+    assert cfg.clipboard_write is BtClipboardPolicy.Deny
+    let auto = bt_apply_setting_msg(mut cfg, BtMsg.ToggleAutoUpdate)
+    assert auto.changed && auto.as_string && !auto.mark_update_check
+    assert auto.key == "auto-update" && auto.raw_value == "off"
+    let auto2 = bt_apply_setting_msg(mut cfg, BtMsg.ToggleAutoUpdate)
+    assert auto2.mark_update_check && auto2.raw_value == "check"
+    let confirm = bt_apply_setting_msg(mut cfg, BtMsg.ToggleConfirmClose)
+    assert confirm.changed && !cfg.confirm_close
+    let bell = bt_apply_setting_msg(mut cfg, BtMsg.ToggleBellVisual)
+    assert bell.changed && !cfg.bell_visual
+}
+
+test "settings presets and unrelated messages are handled correctly" {
+    let cfg = cfg_default()
+    let font = bt_apply_setting_msg(mut cfg, BtMsg.PickFontPreset(1u64))
+    assert font.handled && font.changed && font.remeasure
+    assert cfg.font_family == "SF Mono"
+    let bad = bt_apply_setting_msg(mut cfg, BtMsg.PickFontPreset(99u64))
+    assert bad.handled && !bad.changed
+    let hot = bt_apply_setting_msg(mut cfg, BtMsg.PickHotkeyPreset(1u64))
+    assert hot.handled && hot.changed && hot.sync_hotkey
+    assert cfg.quick_terminal_hotkey == "ctrl+grave"
+    let noop = bt_apply_setting_msg(mut cfg, BtMsg.Noop)
+    assert !noop.handled && !noop.changed
+    let tab = bt_apply_setting_msg(mut cfg, BtMsg.NewTab)
+    assert !tab.handled
+}

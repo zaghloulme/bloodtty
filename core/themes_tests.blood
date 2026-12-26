@@ -1,0 +1,72 @@
+namespace bloodtty
+
+test "built-in themes resolve by name and kind" {
+    match bt_theme_index("Blood Dark") {
+        .Some(idx) => assert idx == 0u64,
+        .None => assert false,
+    }
+    match bt_theme_by_name("Blood Dark") {
+        .Some(t) => {
+            assert t.bg == bt_hex(0x0a0c10u32)
+            assert t == BtTheme.dark()
+        },
+        .None => assert false,
+    }
+    match bt_theme_by_name("does-not-exist") {
+        .Some(_) => assert false,
+        .None => {},
+    }
+    match bt_theme_by_name("Blood Light") {
+        .Some(t) => {
+            assert t.bg == bt_hex(0xfafbfdu32)
+            assert t == BtTheme.light()
+        },
+        .None => assert false,
+    }
+}
+
+test "theme specs recognize light/dark pairs" {
+    assert bt_theme_spec_is_pair("light:Catppuccin Latte,dark:Catppuccin Mocha")
+    assert !bt_theme_spec_is_pair("Catppuccin Mocha")
+    assert !bt_theme_spec_is_pair("")
+}
+
+test "theme spec membership uses the shared parser" {
+    assert bt_theme_spec_contains("light:Catppuccin Latte,dark:Catppuccin Mocha", "Catppuccin Latte", "")
+    assert bt_theme_spec_contains("light:Catppuccin Latte,dark:Catppuccin Mocha", "Catppuccin Mocha", "")
+    assert !bt_theme_spec_contains("light:Catppuccin Latte,dark:Catppuccin Mocha", "Nord", "")
+    assert bt_theme_spec_contains("Nord", "Nord", "")
+    assert bt_theme_spec_contains("/tmp/my-theme", "x", "/tmp/my-theme")
+}
+
+test "config color overrides apply to a BtTheme" {
+    let cfg = cfg_default()
+    cfg.ghostty_opts.push(BtGhosttyOpt { key: "background", value: "#123456" })
+    cfg.ghostty_opts.push(BtGhosttyOpt { key: "foreground", value: "#abcdef" })
+    cfg.ghostty_opts.push(BtGhosttyOpt { key: "palette", value: "0=#010203" })
+    let out = bt_theme_with_config_colors(cfg, BtTheme.dark())
+    assert out.bg == bt_hex(0x123456u32)
+    assert out.fg == bt_hex(0xabcdefu32)
+    assert out.ansi[0] == bt_hex(0x010203u32)
+}
+
+test "active theme resolves pair and override by appearance" {
+    provide { std.sys.MemFs(), std.sys.Env.Test } {
+        std.sys.Env.Test.unset("XDG_CONFIG_HOME")
+        std.sys.Env.Test.unset("HOME")
+        let cfg = cfg_default()
+        cfg.theme = "light:Catppuccin Latte,dark:Catppuccin Mocha"
+        let (dark_theme, dark_kind, is_dark) = bt_active_theme(cfg, .None, true)
+        assert is_dark
+        assert dark_kind is BtThemeKind.Dark
+        assert dark_theme.bg == bt_hex(0x1e1e2eu32)
+        let (light_theme, light_kind, is_light_dark) = bt_active_theme(cfg, .None, false)
+        assert !is_light_dark
+        assert light_kind is BtThemeKind.Light
+        assert light_theme.bg == bt_hex(0xeff1f5u32)
+        let (forced_theme, forced_kind, forced_window_dark) = bt_active_theme(cfg, .Some(BtThemeKind.Light), true)
+        assert forced_kind is BtThemeKind.Light
+        assert !forced_window_dark
+        assert forced_theme.bg == bt_hex(0xfafbfdu32)
+    }
+}

@@ -1,0 +1,127 @@
+namespace bloodtty
+
+test "config defaults are stable" {
+    let cfg = cfg_default()
+    assert cfg.theme == "Blood Dark"
+    assert cfg.font_size == 13.0
+    assert cfg.scrollback_lines == 10000
+    assert cfg.background_opacity == 1.0
+    assert cfg.shell_integration
+    assert cfg.confirm_close
+    match cfg_ghostty_get(cfg, "theme") {
+        .Some(v) => assert v == "Blood Dark",
+        .None => assert false,
+    }
+    match cfg_ghostty_get(cfg, "font-size") {
+        .Some(v) => assert v == "13.0",
+        .None => assert false,
+    }
+    match cfg_ghostty_get(cfg, "not-a-real-option") {
+        .Some(_) => assert false,
+        .None => {},
+    }
+}
+
+test "TOML parse applies native keys" {
+    let parsed = cfg_parse_toml("theme = \"Nord\"\nfont_size = 15.5\nscrollback_lines = 2000\n")
+    match parsed {
+        .Ok(load) => {
+            assert load.warnings.len() == 0
+            assert load.config.theme == "Nord"
+            assert load.config.font_size == 15.5
+            assert load.config.scrollback_lines == 2000
+        },
+        .Err(_) => assert false,
+    }
+}
+
+test "TOML parse reports syntax errors" {
+    let res = cfg_parse_toml("theme = [")
+    match res {
+        .Ok(_) => assert false,
+        .Err(msg) => assert msg.len() > 0,
+    }
+}
+
+test "ghostty set updates typed fields and warns on unknown keys" {
+    let cfg = cfg_default()
+    let warnings = Vec.new<str>()
+    cfg_ghostty_set(mut cfg, "font-size", "15.5", mut warnings)
+    assert cfg.font_size == 15.5
+    assert warnings.len() == 0
+    match cfg_ghostty_get(cfg, "font-size") {
+        .Some(v) => assert v == "15.5",
+        .None => assert false,
+    }
+    cfg_ghostty_set(mut cfg, "no-such-option", "1", mut warnings)
+    assert warnings.len() == 1
+}
+
+test "CLI override list applies through one helper" {
+    let cfg = cfg_default()
+    let warnings = cfg_apply_cli_overrides(mut cfg, [("theme", "Nord"), ("font-size", "16")])
+    assert warnings.len() == 0
+    assert cfg.theme == "Nord"
+    assert cfg.font_size == 16.0
+}
+
+test "reset restores a default after a set" {
+    let cfg = cfg_default()
+    let warnings = Vec.new<str>()
+    cfg_ghostty_set(mut cfg, "font-size", "15.5", mut warnings)
+    cfg_ghostty_set(mut cfg, "theme", "Nord", mut warnings)
+    assert cfg.font_size == 15.5
+    assert cfg.theme == "Nord"
+    cfg_reset_key(mut cfg, "font-size")
+    cfg_reset_key(mut cfg, "theme")
+    assert cfg.font_size == 13.0
+    assert cfg.theme == "Blood Dark"
+}
+
+test "clone copies values and owned collections" {
+    let cfg = cfg_default()
+    let warnings = Vec.new<str>()
+    cfg_ghostty_set(mut cfg, "theme", "Nord", mut warnings)
+    cfg.env.push("A=1")
+    let copy = cfg_clone(cfg)
+    assert copy.theme == "Nord"
+    assert copy.env.len() == 1
+    cfg.env.push("B=2")
+    assert cfg.env.len() == 2
+    assert copy.env.len() == 1
+    assert copy.env[0] == "A=1"
+}
+
+test "rendered config parses back to the same values" {
+    let cfg = cfg_default()
+    let warnings = Vec.new<str>()
+    cfg_ghostty_set(mut cfg, "theme", "Nord", mut warnings)
+    cfg_ghostty_set(mut cfg, "font-size", "15.5", mut warnings)
+    cfg_ghostty_set(mut cfg, "window-padding-x", "4,8", mut warnings)
+    cfg_ghostty_set(mut cfg, "keybind", "super+u=new_tab", mut warnings)
+    let text: str = cfg_render_toml(cfg)
+    match cfg_parse_toml(text) {
+        .Ok(load) => {
+            assert load.config.theme == "Nord"
+            assert load.config.font_size == 15.5
+            assert load.config.padding_x == 4.0
+            assert load.config.padding_x2 == 8.0
+            assert load.config.keys.len() == 1
+            assert load.config.keys[0].chord == "super+u"
+            assert load.config.keys[0].action == "new_tab"
+        },
+        .Err(_) => assert false,
+    }
+}
+
+test "CLI overrides use the same config value" {
+    let cfg = cfg_default()
+    let warnings = Vec.new<str>()
+    cfg_cli_override(mut cfg, "theme", "Nord", mut warnings)
+    assert cfg.theme == "Nord"
+    cfg_cli_override(mut cfg, "font-size", "17", mut warnings)
+    assert cfg.font_size == 17.0
+    assert warnings.len() == 0
+    cfg_cli_override(mut cfg, "unknown-key", "x", mut warnings)
+    assert warnings.len() == 1
+}

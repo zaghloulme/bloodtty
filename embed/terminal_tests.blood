@@ -1,0 +1,14 @@
+namespace bloodtty.embed
+
+test "embed palettes match the Bloodtty built-in dark and light colors" {
+    let dark = Theme.palette(.Dark)
+    assert dark.base_fg.r == 224u8 && dark.base_fg.g == 228u8 && dark.base_fg.b == 235u8
+    assert dark.base_bg.r == 10u8 && dark.base_bg.g == 12u8 && dark.base_bg.b == 16u8
+    assert dark.base_cursor.r == 230u8 && dark.base_cursor.g == 236u8 && dark.base_cursor.b == 245u8
+    assert dark.base_ansi[0u64].r == 22u8 && dark.base_ansi[0u64].g == 24u8 && dark.base_ansi[0u64].b == 32u8
+    assert dark.base_ansi[1u64].r == 224u8 && dark.base_ansi[1u64].g == 108u8 && dark.base_ansi[1u64].b == 117u8
+    let light = Theme.palette(.Light)
+    assert light.base_fg.r == 31u8 && light.base_fg.g == 35u8 && light.base_fg.b == 40u8
+    assert light.base_bg.r == 250u8 && light.base_bg.g == 251u8 && light.base_bg.b == 253u8
+    assert light.base_ansi[1u64].r == 207u8 && light.base_ansi[1u64].g == 34u8 && light.base_ansi[1u64].b == 46u8
+}

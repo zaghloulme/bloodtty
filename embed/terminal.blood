@@ -15,6 +15,25 @@ pub enum Theme {
     Light,
 }
 
+priv const DARK_ANSI: [vt.Rgb; 16] = [
+    vt.Rgb { r: 22u8, g: 24u8, b: 32u8 },
+    vt.Rgb { r: 224u8, g: 108u8, b: 117u8 },
+    vt.Rgb { r: 152u8, g: 195u8, b: 121u8 },
+    vt.Rgb { r: 229u8, g: 192u8, b: 123u8 },
+    vt.Rgb { r: 97u8, g: 175u8, b: 239u8 },
+    vt.Rgb { r: 198u8, g: 120u8, b: 221u8 },
+    vt.Rgb { r: 86u8, g: 182u8, b: 194u8 },
+    vt.Rgb { r: 171u8, g: 178u8, b: 191u8 },
+    vt.Rgb { r: 74u8, g: 82u8, b: 97u8 },
+    vt.Rgb { r: 255u8, g: 127u8, b: 137u8 },
+    vt.Rgb { r: 186u8, g: 226u8, b: 154u8 },
+    vt.Rgb { r: 247u8, g: 214u8, b: 144u8 },
+    vt.Rgb { r: 130u8, g: 198u8, b: 255u8 },
+    vt.Rgb { r: 220u8, g: 148u8, b: 242u8 },
+    vt.Rgb { r: 116u8, g: 210u8, b: 222u8 },
+    vt.Rgb { r: 238u8, g: 242u8, b: 248u8 },
+]
+
 priv const LIGHT_ANSI: [vt.Rgb; 16] = [
     vt.Rgb { r: 31u8, g: 35u8, b: 40u8 },
     vt.Rgb { r: 207u8, g: 34u8, b: 46u8 },
@@ -36,7 +55,16 @@ priv const LIGHT_ANSI: [vt.Rgb; 16] = [
 
 pub fn Theme.palette(theme: Theme) -> vt.Palette {
     match theme {
-        .Dark => vt.Palette.default_dark(),
+        .Dark => vt.Palette {
+            base_ansi: DARK_ANSI,
+            base_fg: vt.Rgb { r: 224u8, g: 228u8, b: 235u8 },
+            base_bg: vt.Rgb { r: 10u8, g: 12u8, b: 16u8 },
+            base_cursor: vt.Rgb { r: 230u8, g: 236u8, b: 245u8 },
+            overrides: Vec.new<Option<vt.Rgb>>(),
+            fg_override: .None,
+            bg_override: .None,
+            cursor_override: .None,
+        },
         .Light => vt.Palette {
             base_ansi: LIGHT_ANSI,
             base_fg: vt.Rgb { r: 31u8, g: 35u8, b: 40u8 },
