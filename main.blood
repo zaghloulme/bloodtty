@@ -6783,7 +6783,6 @@ priv fn bt_exec_action(
                 app.wins[wi].model.dirty = true
             }
         }
-        .ShowOnScreenKeyboard => {}
         .ToggleMaximize => {}
         .ToggleWindowDecorations => {}
         .ToggleSecureInput => {

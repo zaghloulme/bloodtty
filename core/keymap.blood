@@ -104,7 +104,6 @@ pub enum BtAction {
     SetTabTitle(u64),
     SetWindowTitle(u64),
     Inspector(u8),
-    ShowOnScreenKeyboard,
     Reset,
     SendCsi(u64),
     SendEsc(u64),
@@ -121,7 +120,7 @@ pub enum BtAction {
     Crash,
 }
 
-priv const BT_GHOSTTY_ACTIONS: [str; 87] = [
+priv const BT_GHOSTTY_ACTIONS: [str; 86] = [
     "ignore",
     "unbind",
     "csi",
@@ -182,7 +181,6 @@ priv const BT_GHOSTTY_ACTIONS: [str; 87] = [
     "equalize_splits",
     "reset_window_size",
     "inspector",
-    "show_on_screen_keyboard",
     "open_config",
     "reload_config",
     "close_surface",
@@ -993,7 +991,6 @@ priv fn km_parse_action(raw: str, mut send_texts: Vec<str>) -> Option<BtAction> 
             "hide" => .Some(BtAction.Inspector(2u8)),
             _ => .None,
         },
-        "show_on_screen_keyboard" => .Some(BtAction.ShowOnScreenKeyboard),
         "open_config" => .Some(BtAction.OpenSettings),
         "open_settings" => .Some(BtAction.OpenSettings),
         "reload_config" => .Some(BtAction.ReloadConfig),
@@ -1265,7 +1262,6 @@ priv fn km_action_allows_repeat(action: BtAction) -> bool {
         | .SetTabTitle(_)
         | .SetWindowTitle(_)
         | .Inspector(_)
-        | .ShowOnScreenKeyboard
         | .Reset
         | .SendCsi(_)
         | .SendEsc(_)

@@ -797,7 +797,6 @@ priv fn bt_action_name(action: BtAction) -> Option<str> {
             2u8 => out.push_str("inspector:hide"),
             _ => out.push_str("inspector:toggle"),
         },
-        .ShowOnScreenKeyboard => out.push_str("show_on_screen_keyboard"),
         .Reset => out.push_str("reset"),
         .CheckForUpdates => out.push_str("check_for_updates"),
         .Undo => out.push_str("undo"),
