@@ -1,9 +1,9 @@
-/* Darwin (macOS and iOS) Keychain backend for `pkg/ui/desktop` (ARC only).
- *
- * Uses only `Foundation` and `Security` (no AppKit or UIKit imports) so the same
- * translation unit builds identically on macOS and iOS targets. All operations talk
- * directly to Security.framework with no in-memory plaintext cache.
- */
+
+
+
+
+
+
 #include "keychain_darwin.h"
 
 #import <Foundation/Foundation.h>
@@ -140,8 +140,8 @@ int32_t blood_ui_desktop_cred_set(
             return BLOOD_UI_CRED_ERR_INVALID_SECRET;
         }
 
-        /* Borrow the caller's secret buffer directly for the synchronous SecItem* call
-         * instead of copying plaintext into a second immutable heap buffer. */
+        
+
         NSData *data = [NSData dataWithBytesNoCopy:(void *)(uintptr_t)secret
                                             length:(NSUInteger)secret_len
                                       freeWhenDone:NO];

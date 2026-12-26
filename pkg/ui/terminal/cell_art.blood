@@ -1,10 +1,10 @@
-/// Pixel-snapped vector cell art in normalized cell coordinates (x in 0..1, y in 0..1):
-/// rects, lines, quad Beziers and triangles for Box Drawing, Block Elements, Braille Patterns,
-/// Powerline separators and text underlines. Pure arithmetic over u32/u8/f32 with no heap work.
+
+
+
 namespace ui.terminal
 
-/// One vector primitive in a cell. Coordinates are normalized to the cell box so the renderer
-/// scales them to the device pixel grid; alpha is clamped to 0..1.
+
+
 @derive(Copy, Eq, Show)
 pub enum ArtPrim {
     Rect { x: f32, y: f32, w: f32, h: f32, alpha: f32 }
@@ -13,8 +13,8 @@ pub enum ArtPrim {
     Tri { x0: f32, y0: f32, x1: f32, y1: f32, x2: f32, y2: f32, flags: u32 = 0u32 }
 }
 
-/// Fixed inline stack list of up to 12 primitives: covers every box glyph (four double-weight arms
-/// at two lines each = 8), all 8 Braille dots, and Powerline shapes without any heap allocation.
+
+
 pub struct ArtList {
     priv prims: [ArtPrim; 12]
     priv len: u8
@@ -57,9 +57,9 @@ pub fn ArtList.get(a: ArtList, i: u64) -> Option<ArtPrim> {
     }
 }
 
-/// True for every codepoint this module can draw as cell art: Box Drawing (U+2500..=U+257F),
-/// Block Elements (U+2580..=U+259F), Braille Patterns (U+2800..=U+28FF), and Powerline
-/// separators (U+E0B0..=U+E0B7). U+2800 is the blank Braille cell and yields no primitives.
+
+
+
 @budget(max_heap_allocs: 0)
 pub fn is_cell_art(cp: u32) -> bool {
     (cp >= 0x2500u32 && cp <= 0x259fu32)
@@ -134,8 +134,8 @@ priv fn ca_push_v(mut out: ArtList, weight: u8, y0: f32, y1: f32, cx: f32, t: f3
     }
 }
 
-/// Two bits per arm (up, right, down, left) for U+2500..=U+257F: 0 none, 1 light, 2 heavy,
-/// 3 double. Dashed, rounded-arc and diagonal codepoints hold 0 and take explicit paths.
+
+
 priv const ca_box_arms_table: [u8; 128] = [
     0x44, 0x88, 0x11, 0x22, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x14, 0x18, 0x24, 0x28,
@@ -431,8 +431,8 @@ priv fn ca_powerline_art(cp: u32, cw: f32, ch: f32, t: f32, mut out: ArtList) {
     }
 }
 
-/// Primitives for one cell-art glyph, snapped to the cell dimensions (no allocation). Returns an
-/// empty list for non-art codepoints, U+2800 (blank Braille), and non-finite or non-positive sizes.
+
+
 @budget(max_heap_allocs: 0)
 pub fn cell_art_prims(cp: u32, cell_w: f32, cell_h: f32) -> ArtList {
     let out: ArtList = ArtList.empty()
@@ -452,7 +452,7 @@ pub fn cell_art_prims(cp: u32, cell_w: f32, cell_h: f32) -> ArtList {
     out
 }
 
-/// Underline treatments. Each maps to a distinct merged geometry across a run of cells.
+
 @derive(Copy, Eq, Hash, Show)
 pub enum UnderlineStyle {
     None
@@ -463,12 +463,12 @@ pub enum UnderlineStyle {
     Dashed
 }
 
-/// Appends underline primitives spanning `cols` cells into `out`. `baseline_y` is the normalized
-/// baseline within the cell (0 top, 1 bottom); Single and Double are one merged rect per line,
-/// Dotted and Dashed emit per-cell segments, and Curly is two continuous alternating quad Beziers
-/// per cell that meet with matching tangent at the baseline. Returns without appending when `cols`
-/// is 0 or exceeds 65535, when `cell_w`, `cell_h`, or `baseline_y` is non-finite or `<= 0.0`, or
-/// when `cell_w` or `cell_h` exceeds `1_000_000.0`.
+
+
+
+
+
+
 pub fn underline_prims(style: UnderlineStyle, cols: u64, cell_w: f32, cell_h: f32, baseline_y: f32, mut out: Vec<ArtPrim>) {
     if style == UnderlineStyle.None || cols == 0u64 || cols > ca_MAX_UNDERLINE_COLS { return }
     if !ca_pos_finite(cell_w) || !ca_pos_finite(cell_h) || !ca_pos_finite(baseline_y) { return }

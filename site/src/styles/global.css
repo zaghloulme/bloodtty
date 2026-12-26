@@ -1,6 +1,6 @@
-/* ==========================================================================
-   Bloodtty design system — ink, crimson, terminal.
-   ========================================================================== */
+
+
+
 
 :root {
   color-scheme: dark;
@@ -109,9 +109,9 @@ html[data-theme='light'] {
   --shadow-lg: 0 36px 90px -38px rgba(60, 35, 25, 0.32), 0 0 0 1px rgba(20, 22, 34, 0.05);
 }
 
-/* --------------------------------------------------------------------------
-   Reset & base
-   -------------------------------------------------------------------------- */
+
+
+
 
 *,
 *::before,
@@ -214,7 +214,7 @@ h4 {
   display: none !important;
 }
 
-/* Scrollbars */
+ 
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
@@ -230,9 +230,9 @@ h4 {
   background-clip: padding-box;
 }
 
-/* --------------------------------------------------------------------------
-   Typography & layout utilities
-   -------------------------------------------------------------------------- */
+
+
+
 
 .wrap {
   width: min(100% - 48px, var(--container));
@@ -379,7 +379,7 @@ h4 {
   transform: none;
 }
 
-/* Scroll reveal */
+ 
 .js .reveal {
   opacity: 0;
   transform: translateY(22px);
@@ -408,9 +408,9 @@ h4 {
   transform: none;
 }
 
-/* --------------------------------------------------------------------------
-   Buttons, pills, badges
-   -------------------------------------------------------------------------- */
+
+
+
 
 .btn {
   display: inline-flex;
@@ -608,9 +608,9 @@ html[data-theme='light'] .badge-warn {
   border-color: rgba(180, 120, 20, 0.22);
 }
 
-/* --------------------------------------------------------------------------
-   Header
-   -------------------------------------------------------------------------- */
+
+
+
 
 .site-header {
   position: sticky;
@@ -819,7 +819,7 @@ html[data-theme='light'] .theme-toggle .icon-moon {
   display: none;
 }
 
-/* Mobile menu */
+ 
 .mobile-menu {
   display: none;
   position: absolute;
@@ -872,9 +872,9 @@ html[data-theme='light'] .theme-toggle .icon-moon {
   flex: 1;
 }
 
-/* --------------------------------------------------------------------------
-   Footer
-   -------------------------------------------------------------------------- */
+
+
+
 
 .site-footer {
   position: relative;
@@ -979,9 +979,9 @@ html[data-theme='light'] .theme-toggle .icon-moon {
   color: var(--muted);
 }
 
-/* --------------------------------------------------------------------------
-   Code blocks & inline code
-   -------------------------------------------------------------------------- */
+
+
+
 
 code {
   font-family: var(--font-mono);
@@ -1133,7 +1133,7 @@ code {
   color: #747c92;
 }
 
-/* Install chip with copy */
+ 
 .install-chip {
   display: inline-flex;
   align-items: center;
@@ -1163,9 +1163,9 @@ code {
   min-width: 0;
 }
 
-/* --------------------------------------------------------------------------
-   Terminal window (hero demo + theme preview)
-   -------------------------------------------------------------------------- */
+
+
+
 
 .term {
   position: relative;
@@ -1423,7 +1423,7 @@ code {
   display: none;
 }
 
-/* Hero stage */
+ 
 .hero-stage {
   position: relative;
 }
@@ -1484,9 +1484,9 @@ code {
   animation: float-a 9s ease-in-out infinite reverse;
 }
 
-/* --------------------------------------------------------------------------
-   Marquee ticker
-   -------------------------------------------------------------------------- */
+
+
+
 
 .ticker {
   overflow: hidden;
@@ -1559,9 +1559,9 @@ code {
   flex: none;
 }
 
-/* --------------------------------------------------------------------------
-   Bento grid
-   -------------------------------------------------------------------------- */
+
+
+
 
 .bento {
   display: grid;
@@ -1690,9 +1690,9 @@ html[data-theme='light'] .bento-card::before {
   color: var(--accent-bright);
 }
 
-/* --------------------------------------------------------------------------
-   Theme Studio
-   -------------------------------------------------------------------------- */
+
+
+
 
 .studio {
   display: grid;
@@ -2087,7 +2087,7 @@ html[data-theme='light'] .bento-card::before {
   color: var(--faint);
 }
 
-/* Gallery cards */
+ 
 .theme-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -2227,9 +2227,9 @@ html[data-theme='light'] .bento-card::before {
   transform: translateX(2px);
 }
 
-/* --------------------------------------------------------------------------
-   Search modal
-   -------------------------------------------------------------------------- */
+
+
+
 
 .search-modal {
   position: fixed;
@@ -2438,9 +2438,9 @@ html[data-theme='light'] .bento-card::before {
   color: var(--muted);
 }
 
-/* --------------------------------------------------------------------------
-   Docs layout
-   -------------------------------------------------------------------------- */
+
+
+
 
 .docs-shell {
   display: grid;
@@ -2746,7 +2746,7 @@ html[data-theme='light'] .bento-card::before {
   color: var(--accent-bright);
 }
 
-/* Prose */
+ 
 .prose {
   font-size: 15.75px;
   line-height: 1.72;
@@ -3112,9 +3112,9 @@ kbd.kbd {
   margin: 0 0 14px;
 }
 
-/* --------------------------------------------------------------------------
-   Home sections
-   -------------------------------------------------------------------------- */
+
+
+
 
 .hero {
   position: relative;
@@ -3293,7 +3293,7 @@ kbd.kbd {
   background: var(--border-strong);
 }
 
-/* Benchmark / performance panel */
+ 
 .perf-panel {
   position: relative;
   overflow: hidden;
@@ -3559,7 +3559,7 @@ kbd.kbd {
   color: #737b90;
 }
 
-/* Screenshot carousel */
+ 
 .carousel {
   position: relative;
 }
@@ -3698,7 +3698,7 @@ kbd.kbd {
   color: var(--faint);
 }
 
-/* Video / launch film */
+ 
 .film-frame {
   position: relative;
   overflow: hidden;
@@ -3772,7 +3772,7 @@ kbd.kbd {
   flex: none;
 }
 
-/* CTA cards */
+ 
 .cta-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
@@ -3817,7 +3817,7 @@ kbd.kbd {
 }
 
 
-/* Feature rows (marketing pages) */
+ 
 .split-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -3872,7 +3872,7 @@ kbd.kbd {
   flex: none;
 }
 
-/* Generic page hero for inner pages */
+ 
 .page-hero {
   position: relative;
   overflow: clip;
@@ -3935,7 +3935,7 @@ kbd.kbd {
   justify-content: center;
 }
 
-/* Download page */
+ 
 .os-toggle {
   display: inline-flex;
   align-items: center;
@@ -4158,7 +4158,7 @@ kbd.kbd {
   color: var(--text-2);
 }
 
-/* Fact grid / info cards */
+ 
 .info-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -4204,7 +4204,7 @@ kbd.kbd {
   margin-top: 8px;
 }
 
-/* Docs home hero */
+ 
 .docs-home-hero {
   position: relative;
   overflow: hidden;
@@ -4327,7 +4327,7 @@ kbd.kbd {
   color: var(--accent-bright);
 }
 
-/* Option reference */
+ 
 .ref-toolbar {
   position: sticky;
   top: calc(var(--header-h) + 8px);
@@ -4633,7 +4633,7 @@ kbd.kbd {
   display: block;
 }
 
-/* Keybindings / actions */
+ 
 .kb-filters {
   display: flex;
   flex-wrap: wrap;
@@ -4745,7 +4745,7 @@ kbd.kbd {
   align-items: center;
 }
 
-/* Release timeline */
+ 
 .timeline {
   position: relative;
   display: flex;
@@ -4860,7 +4860,7 @@ kbd.kbd {
   margin-top: 20px;
 }
 
-/* Roadmap */
+ 
 .roadmap-col {
   padding: clamp(22px, 3vw, 32px);
   border: 1px solid var(--border);
@@ -4916,7 +4916,7 @@ kbd.kbd {
 }
 
 
-/* Press kit */
+ 
 .press-assets {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -5044,7 +5044,7 @@ kbd.kbd {
   color: var(--text-2);
 }
 
-/* 404 */
+ 
 .not-found {
   position: relative;
   display: grid;
@@ -5086,9 +5086,9 @@ kbd.kbd {
   justify-content: center;
 }
 
-/* --------------------------------------------------------------------------
-   Animations
-   -------------------------------------------------------------------------- */
+
+
+
 
 @keyframes blink {
   0%, 52% { opacity: 1; }
@@ -5134,9 +5134,9 @@ kbd.kbd {
   to { opacity: 1; transform: none; }
 }
 
-/* --------------------------------------------------------------------------
-   Responsive
-   -------------------------------------------------------------------------- */
+
+
+
 
 @media (max-width: 1180px) {
   .main-nav a {

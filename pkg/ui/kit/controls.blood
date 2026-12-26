@@ -1,9 +1,9 @@
-/// Segmented picker and single-line text field controls with standard kit chrome.
+
 namespace ui.kit
 
-/// One shared selection plate moves behind the actions. Labels and hit targets never
-/// travel with it. Each label must be unique within its row. Empty `labels`, non-finite
-/// widths, and `width <= 4.0` are ignored.
+
+
+
 fn segment_item<Msg>(mut v: ui.View<Msg>, lbl: str, width: f32, selected: bool, theme: ui.tokens.Theme, move msg: Msg) {
     let t = kit_theme(theme)
     let id = v.scope_id().child(lbl)
@@ -55,8 +55,8 @@ pub fn segments<Msg>(mut v: ui.View<Msg>, key: str, labels: [str], choice: u64, 
     }
 }
 
-/// Declares a single-line text field with standard kit chrome. Accepts bare `fn`
-/// pointers as well as inline and capturing closures.
+
+
 pub fn field<Msg>(mut v: ui.View<Msg>, key: str, label: str, f: ui.TextField, theme: ui.tokens.Theme, send: |move ui.FieldChange| -> Msg) {
     let t = kit_theme(theme)
     let id = v.scope_id().child(key)

@@ -1,7 +1,7 @@
-/* ==========================================================================
-   Bloodtty editorial theme — black, crimson, Anton, JetBrains Mono.
-   A reaction against rounded SaaS gradients: flat, sharp, typographic.
-   ========================================================================== */
+
+
+
+
 
 @font-face {
   font-family: 'Anton';
@@ -55,7 +55,7 @@
 }
 
 
-/* Hard editorial edges everywhere. */
+ 
 *,
 *::before,
 *::after {
@@ -133,9 +133,9 @@ a {
   padding-inline: 32px;
 }
 
-/* --------------------------------------------------------------------------
-   Header
-   -------------------------------------------------------------------------- */
+
+
+
 
 .site-header,
 .ed-header {
@@ -304,7 +304,7 @@ a {
   color: var(--accent);
 }
 
-/* Buttons */
+ 
 .ed-btn,
 .btn {
   display: inline-flex;
@@ -376,7 +376,7 @@ a {
   transition: none !important;
 }
 
-/* Pills / badges become square terminal labels */
+ 
 .pill,
 .badge {
   display: inline-flex;
@@ -418,9 +418,9 @@ a {
   animation: none !important;
 }
 
-/* --------------------------------------------------------------------------
-   Homepage
-   -------------------------------------------------------------------------- */
+
+
+
 
 .ed-home {
   background: var(--bg);
@@ -937,9 +937,9 @@ a {
   text-decoration: underline;
 }
 
-/* --------------------------------------------------------------------------
-   Footer
-   -------------------------------------------------------------------------- */
+
+
+
 
 .site-footer,
 .ed-footer {
@@ -1026,9 +1026,9 @@ a {
   color: var(--accent);
 }
 
-/* --------------------------------------------------------------------------
-   Inner pages — flatten the legacy design onto the editorial system
-   -------------------------------------------------------------------------- */
+
+
+
 
 .eyebrow {
   display: block;
@@ -1234,7 +1234,7 @@ pre.code-block,
   color: var(--muted) !important;
 }
 
-/* Search modal */
+ 
 .search-panel,
 .search-dialog,
 .search-modal-panel {
@@ -1243,7 +1243,7 @@ pre.code-block,
   box-shadow: none !important;
 }
 
-/* Docs */
+ 
 .docs-page {
   background: var(--bg);
 }
@@ -1431,7 +1431,7 @@ pre.code-block,
   color: var(--accent);
 }
 
-/* Flat code callouts and helper boxes across docs pages */
+ 
 .doc-callout,
 .callout {
   border-left: 2px solid var(--accent) !important;
@@ -1439,21 +1439,21 @@ pre.code-block,
   color: var(--text-2);
 }
 
-/* Inline search modal overlay fallback */
+ 
 .search-overlay,
 .modal-backdrop {
   background: rgba(0, 0, 0, 0.72) !important;
   backdrop-filter: none !important;
 }
 
-/* Tables and stat strips elsewhere */
+ 
 table {
   font-family: var(--font-mono);
 }
 
-/* --------------------------------------------------------------------------
-   Responsive
-   -------------------------------------------------------------------------- */
+
+
+
 
 @media (max-width: 980px) {
   .ed-nav,

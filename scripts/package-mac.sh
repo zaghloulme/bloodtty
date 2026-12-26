@@ -19,7 +19,7 @@ Build, bundle, sign, verify, and optionally install Bloodtty.app on macOS.
   --blood <path>         Blood compiler binary (default: BLOOD env or blood on PATH)
   --db <dir>             Blood store directory (default: <out>/store)
   --id <bundle-id>       Override CFBundleIdentifier (also reads BLOODTTY_BUNDLE_ID)
-  --version <ver>        Override CFBundleShortVersionString (default: 1.0.2; BLOODTTY_VERSION)
+  --version <ver>        Override CFBundleShortVersionString (default: 1.0.3; BLOODTTY_VERSION)
   --build-number <n>     Override CFBundleVersion (default: 1; BLOODTTY_BUILD_NUMBER)
   --sign-id <identity>   Override codesign identity (also reads BLOODTTY_SIGN_ID)
   --feed-url <url>       SUFeedURL for appcast updates (also reads BLOODTTY_FEED_URL)
@@ -89,7 +89,7 @@ OUT_DIR="$REPO_ROOT/target/bloodtty-mac"
 BLOOD_BIN="${BLOOD:-}"
 DB_DIR=""
 BUNDLE_ID_OVERRIDE="${BLOODTTY_BUNDLE_ID:-}"
-APP_VERSION="${BLOODTTY_VERSION:-1.0.2}"
+APP_VERSION="${BLOODTTY_VERSION:-1.0.3}"
 BUILD_NUMBER="${BLOODTTY_BUILD_NUMBER:-1}"
 SIGN_ID="${BLOODTTY_SIGN_ID:-}"
 MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-15.0}"

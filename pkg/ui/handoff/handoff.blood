@@ -1,26 +1,26 @@
-/// Codec internals behind `contract.blood`: framing offsets, kind widths and the field walks.
+
 namespace ui.handoff
 
-/// BUI1 magic, then schema_ver at 4 and payload_len at 8 in the 12-byte header.
+
 const MAGIC: [u8; 4] = b"BUI1"
 const MAGIC_LEN: u64 = 4
 const VERSION_AT: u64 = 4
 const PAYLOAD_LEN_AT: u64 = 8
 const HEADER_LEN: u64 = 12
-/// Each field prefix holds its tag at 0, kind at 4 and payload length at 5, 9 bytes in all.
+
 const FIELD_KIND_AT: u64 = 4
 const FIELD_LEN_AT: u64 = 5
 const FIELD_PREFIX_LEN: u64 = 9
 const MAX_FIELD_LEN: u64 = 0xffff_ffff
 
-/// Wire kind tags, in `Value` order.
+
 const KIND_U64: u8 = 1
 const KIND_F32: u8 = 2
 const KIND_BOOL: u8 = 3
 const KIND_TEXT: u8 = 4
 const KIND_BYTES: u8 = 5
 
-/// One decoded field prefix: its wire kind and the payload window it spans.
+
 @derive(Copy)
 priv struct FieldSpan {
     priv kind: u8
@@ -28,7 +28,7 @@ priv struct FieldSpan {
     priv len: u64
 }
 
-/// The exact payload width of a fixed-width kind; none for Text, Bytes and unknown kinds.
+
 fn fixed_width(kind: u8) -> Option<u64> {
     if kind == KIND_U64 { return .Some(8) }
     if kind == KIND_F32 { return .Some(4) }
@@ -36,7 +36,7 @@ fn fixed_width(kind: u8) -> Option<u64> {
     .None
 }
 
-/// Opens a record with the fixed header and a zero payload length that `finish` backpatches.
+
 fn begin_record(schema_ver: u32) -> Buf {
     let bytes = std.bytes.Bytes.with_capacity(HEADER_LEN)
     bytes.push_bytes(MAGIC)
@@ -45,8 +45,8 @@ fn begin_record(schema_ver: u32) -> Buf {
     Buf { bytes }
 }
 
-/// Appends one field in insertion order, refusing duplicate and zero tags and oversized
-/// payloads before the first byte is written.
+
+
 priv fn write_field_unchecked(mut bytes: std.bytes.Bytes, tag: u32, value: Value) -> bool {
     let total = bytes.len()
     let kind: u8 = field_kind(value)
@@ -73,7 +73,7 @@ priv fn append_field_indexed(mut bytes: std.bytes.Bytes, mut seen: std.Set<u32>,
     true
 }
 
-/// Backpatches the payload length so the record can be validated as a whole.
+
 fn seal_record(move buf: Buf) -> Buf {
     let Buf { bytes } = move buf
     let total = bytes.len()
@@ -83,7 +83,7 @@ fn seal_record(move buf: Buf) -> Buf {
     Buf { bytes }
 }
 
-/// Checks the magic and that the whole header is present, the gate every walk opens through.
+
 fn check_header(bytes: [u8]) fails { DecodeError } {
     if bytes.len < MAGIC_LEN { fail DecodeError.Truncated }
     if !std.bytes.eq(bytes[0..MAGIC_LEN], MAGIC) { fail DecodeError.Header }
@@ -118,7 +118,7 @@ priv fn validate_record_into(bytes: [u8], min_ver: u32, max_ver: u32, mut spans:
     version
 }
 
-/// Reads one field prefix at `at`, bounding every width by subtraction before it indexes.
+
 priv fn field_at(bytes: [u8], at: u64) -> FieldSpan fails { DecodeError } {
     let total = bytes.len
     if at > total { fail DecodeError.Truncated }
@@ -130,7 +130,7 @@ priv fn field_at(bytes: [u8], at: u64) -> FieldSpan fails { DecodeError } {
     FieldSpan { kind, at: payload, len }
 }
 
-/// The wire kind of a value.
+
 fn field_kind(value: Value) -> u8 {
     match value {
         .U64(_) => KIND_U64,
@@ -141,7 +141,7 @@ fn field_kind(value: Value) -> u8 {
     }
 }
 
-/// The exact payload byte count of a value on the wire.
+
 fn field_len(value: Value) -> u64 {
     match value {
         .U64(_) => 8u64,
@@ -152,7 +152,7 @@ fn field_len(value: Value) -> u64 {
     }
 }
 
-/// Decodes a validated span as the kind the fallback asked for, re-checking its width.
+
 priv fn decode_span(bytes: [u8], span: FieldSpan, kind: u8) -> Value fails { DecodeError } {
     if span.kind != kind { fail DecodeError.TypeMismatch }
     if fixed_width(kind) is .Some(width) {
@@ -173,7 +173,7 @@ priv fn decode_span(bytes: [u8], span: FieldSpan, kind: u8) -> Value fails { Dec
     decode_bytes(bytes, span)
 }
 
-/// Copies a text payload into an owned UTF-8 string, refusing invalid bytes.
+
 priv fn decode_text(bytes: [u8], span: FieldSpan) -> Value fails { DecodeError } {
     let text: str = try { std.text.from_utf8_slice(bytes[span.at..span.at + span.len])? } catch {
         std.Malformed { .. } => fail DecodeError.InvalidUtf8
@@ -181,14 +181,14 @@ priv fn decode_text(bytes: [u8], span: FieldSpan) -> Value fails { DecodeError }
     .Text(text)
 }
 
-/// Copies a binary payload into a fresh owned buffer.
+
 priv fn decode_bytes(bytes: [u8], span: FieldSpan) -> Value {
     let out = std.bytes.Bytes.with_capacity(span.len)
     out.push_bytes(bytes[span.at..span.at + span.len])
     .Bytes(out)
 }
 
-/// Every scalar feeding a retarget must be finite; signed zeros stay legal.
+
 @budget(max_heap_allocs: 0)
 fn sample_finite(sample: MorphSnapshot) -> bool {
     let at: u64 = 0

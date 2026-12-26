@@ -1,5 +1,5 @@
-/// The resident route projection. Input reads the confirmed stamp, never the
-/// slab currently being encoded. Supplemental data moves on the same receipt.
+
+
 namespace ui.engine
 
 @derive(Copy)
@@ -8,8 +8,8 @@ struct ActionSlot { key: u64, msg: u32 }
 @derive(Copy)
 struct Shortcut { binding: KeyBind, target: Option<ui.authority.Target> }
 
-/// One declaration's message data. Paint-only frames share this block.
-/// A new declaration cannot reuse a displayed or submitted block.
+
+
 pub struct Bindings<Msg> {
     msgs: Vec<Msg>
     actions: Vec<ActionSlot>
@@ -70,28 +70,28 @@ namespace ui.engine
 @derive(Copy)
 pub struct ScrollRange { key: u64, height: f32, most: f32 }
 
-/// Unclipped presented bounds of one draggable control captured under a confirmed route stamp.
+
 @derive(Copy, Eq)
 pub struct DisplayedDrag { key: u64, rect: ui.Rect }
 
-/// Unclipped presented bounds of one `View.on_input` node captured under a confirmed route stamp.
+
 @derive(Copy, Eq)
 pub struct DisplayedInput { key: u64, rect: ui.Rect }
 
-/// Focused, enabled, non-occluded `View.on_input` node clipped out of the visible viewport.
-/// Kept separate from `RouteTable.rows` so offscreen nodes stay unpickable while keyboard and
-/// IME events continue to route through `View.on_input` with unclipped bounds.
+
+
+
 @derive(Copy, Eq)
 pub struct FocusedInputRoute { target: ui.authority.Target, rect: ui.Rect }
 
-/// The editor's lifetime belongs to its document, separate from the control
-/// that currently presents it in this window.
+
+
 @derive(Copy, Eq)
 pub struct EditorTarget { field: ui.Id, document: ui.authority.Owner, target: ui.authority.Target }
 
-/// Presented single-line field geometry captured alongside its `FieldRoute` stops,
-/// so deferred-presentation hit-testing never mixes confirmed stops with an
-/// unconfirmed or dropped frame's rect, alignment, or horizontal scroll.
+
+
+
 @derive(Copy)
 pub struct DisplayedField {
     target: ui.authority.Target
@@ -103,19 +103,19 @@ pub struct DisplayedField {
     value_len: u32
 }
 
-/// Confirmed node index, resolved overlay flag, and modal-backdrop occlusion flag for one
-/// `KeyBind` slot captured alongside `FrameData`, so `bound_key_slot` never reads unconfirmed,
-/// resized, or aborted slab state. `occluded` is `true` for scoped `View.key` entries whose
-/// resolved scope node is fully covered by an active modal backdrop.
+
+
+
+
 @derive(Copy, Eq)
 pub struct DisplayedKey { node: u32, overlay: bool, occluded: bool = false }
 
 pub struct FrameData {
     block: Option<u64> = .None
     focus: Option<ui.authority.Target> = .None
-    /// Focused, enabled, non-occluded single-line field clipped out of the visible viewport.
-    /// Kept separate from `RouteTable.rows` so offscreen controls stay unpickable with no
-    /// displayed route (`Scene.control` stays `.None`) while typing and IME commits still route.
+    
+    
+    
     focused_field: Option<ui.authority.FieldRoute> = .None
     focused_input: Option<FocusedInputRoute> = .None
     top_modal: Option<u32> = .None
@@ -160,8 +160,8 @@ pub struct Routing {
     staged: FrameData
     submitted: FrameData
     displayed: FrameData
-    /// Last presented route geometry frozen across mid-batch route steps so queued pointer events
-    /// in a mixed batch (e.g. Delete -> Key -> Send) never hit an unsubmitted layout shift.
+    
+    
     pointer_routes: ui.authority.RouteTable
     pointer_frame: FrameData
     pointer_frozen: bool = false
@@ -193,9 +193,9 @@ pub fn Routing.new(window: u64, cap: u64) -> Routing {
     }
 }
 
-/// Snapshots `src` (rows, field routes, glyph stops) and the displayed `FrameData` (binding
-/// block, scroll ranges, displayed fields) once before the first mid-batch route step; later
-/// steps in the same batch keep the earliest presented geometry until a normal `Window.step`.
+
+
+
 pub fn Routing.freeze_pointer(mut r: Routing, src: ui.authority.RouteTable) {
     if r.pointer_frozen { return }
     r.pointer_routes.stamp = src.stamp
@@ -250,9 +250,9 @@ fn push_field(mut r: Routing, target: ui.authority.Target, decl: Decl, laid: Lai
     }
 }
 
-/// Preserve declaration order for keyboard traversal. Only the point-pick
-/// projection is layered: collect overlay geometry in scratch and append it
-/// above the entire base, keeping each layer stable.
+
+
+
 @budget(max_heap_allocs: 0)
 fn add_region(mut r: Routing, overlay: bool, area: ui.authority.Region) {
     if overlay { r.overlays.push(area) } else { r.scratch.rows.push(area) }
@@ -414,7 +414,7 @@ priv fn find_decl_node(d: Decl, m: Membership, use_m_index: bool, id: ui.Id) -> 
     }
 }
 
-/// Stages the frame's routes, prepares the displayed latch, and returns the hover pick.
+
 fn Routing.prepare_at(mut r: Routing, mut latch: ui.authority.DisplayedLatch, m: Membership,
     d: Decl, laid: Laid, shown: Shown, hits: [Hit], fields: [FieldBinding], stops: [ui.authority.GlyphStop],
     pick_hover: bool, px: f32, py: f32, vw: f32, vh: f32, focus: ui.Id, use_m_index: bool) -> Option<ui.authority.Pick> {
@@ -567,8 +567,8 @@ fn Routing.staged_has_tab(r: Routing, target: ui.authority.Target) -> bool {
     false
 }
 
-/// Auto mode publishes on return from Shell.present (encoding for Window).
-/// Deferred hosts submit and confirm independently using actual display receipts.
+
+
 @budget(max_heap_allocs: 0)
 pub fn Routing.publish(mut r: Routing, mut latch: ui.authority.DisplayedLatch) {
     let .Some(stamp) = r.prepared else { return }
@@ -646,8 +646,8 @@ pub fn Scene.pick<Msg>(w: Scene<Msg>, lane: ui.authority.Lane, x: f32, y: f32) -
         let p = ui.authority.pick(w.latch.routes(), lane, x, y)?
         return if ui.authority.admit(w.authority, p) is .Some(_) { .Some(p) } else { .None }
     }
-    // Keep the frozen stamp intact so `dispatch_pick` reads the displayed binding block rather than
-    // a newly stepped one, while requiring live authority and a matching route in the same lane.
+    
+    
     let p = ui.authority.pick(w.routing.pointer_routes, lane, x, y)?
     if ui.authority.admit(w.authority, p) is .None { return .None }
     if ui.engine.has_live_route(w.latch.routes(), lane, p.target) { .Some(p) } else { .None }
@@ -821,7 +821,7 @@ pub fn Scene.scroll_range<Msg>(w: Scene<Msg>, x: f32, y: f32) -> Option<ui.engin
     w.scroll_range_for(picked.target.owner.key)
 }
 
-/// Next enclosing admitted scroll range at `(x, y)` strictly below row `before` (stops on blockers).
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.scroll_range_below<Msg>(w: Scene<Msg>, x: f32, y: f32, before: u64) -> Option<(ui.engine.ScrollRange, u64)> {
     let cursor = before

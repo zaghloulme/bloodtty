@@ -1,5 +1,5 @@
-/// Switch geometry and spring-pose primitives for Slab controls. The caller owns
-/// the setting; the pose only ever records where the thumb is on screen.
+
+
 namespace ui.kit
 
 @derive(Copy)
@@ -13,7 +13,7 @@ pub fn SwitchSize.track(size: SwitchSize, right: f32, cy: f32) -> ui.Rect {
     ui.Rect.new(right - size.w, cy - size.h * 0.5, size.w, size.h)
 }
 
-/// Concentric ends. Stretch consumes travel, never the two-point inset.
+
 @budget(max_heap_allocs: 0)
 pub fn SwitchSize.thumb(size: SwitchSize, position: f32, stretch: f32) -> ui.Rect {
     let available = size.w - 4.0
@@ -29,8 +29,8 @@ pub fn SwitchPose.rest(checked: bool) -> SwitchPose {
     SwitchPose { x: if checked { 1.0 } else { 0.0 } }
 }
 
-/// Sample the same response as the Slab thumb. A reversal keeps velocity;
-/// once settled there is no more work for the display link.
+
+
 @budget(max_heap_allocs: 0)
 pub fn SwitchPose.step(mut p: SwitchPose, checked: bool, dt: f32) -> bool {
     let goal: f32 = if checked { 1.0 } else { 0.0 }
@@ -43,8 +43,8 @@ pub fn SwitchPose.step(mut p: SwitchPose, checked: bool, dt: f32) -> bool {
     moving
 }
 
-/// Advance once per presented frame, including frames with no switches.
-/// Reducing motion starts a new sequence so every switch snaps on that frame.
+
+
 @derive(Copy)
 pub struct SwitchClock { previous_ns: u64 = 0, now_ns: u64 = 0 }
 
@@ -54,9 +54,9 @@ pub fn SwitchClock.advance(mut c: SwitchClock, now_ns: u64, snap: bool) {
     c.now_ns = now_ns
 }
 
-/// Direct views with a frame clock keep one track per stable setting.
-/// Missing a frame means the control was hidden. A long idle interval
-/// before the first tap must not consume the first half of its animation.
+
+
+
 @derive(Copy)
 pub struct SwitchTrack {
     pose: SwitchPose = SwitchPose {}
@@ -79,13 +79,13 @@ pub fn SwitchTrack.drive(mut t: SwitchTrack, checked: bool, clock: SwitchClock) 
     t.pose.step(checked, dt)
 }
 
-/// One message target for the label and track. `checked` comes from the model: the tree, its
-/// keys and the button's id never depend on it. The thumb and track are paint only.
+
+
 pub fn switch<Msg>(mut v: ui.View<Msg>, key: str, label: str, checked: bool, move msg: Msg, theme: ui.tokens.Theme) {
     switch_sized(mut v, key, label, checked, move msg, theme, REGULAR_SWITCH)
 }
 
-/// Like `switch`, using `COMPACT_SWITCH` track geometry.
+
 pub fn switch_compact<Msg>(mut v: ui.View<Msg>, key: str, label: str, checked: bool, move msg: Msg, theme: ui.tokens.Theme) {
     switch_sized(mut v, key, label, checked, move msg, theme, COMPACT_SWITCH)
 }
@@ -109,8 +109,8 @@ priv fn switch_sized<Msg>(mut v: ui.View<Msg>, key: str, label: str, checked: bo
         v.row("overlay", ui.Box { h: .Fill, align: ui.Align.Center, style: overlay_st }, |mut v| {
             v.decorative()
             v.spacer("lead", ui.Sizing.Fill, ui.Sizing.Fill)
-            // The accent and knob share one response curve. Relayout of the parent
-            // still uses the regular reflow spring, independent of the switch.
+            
+            
             let response = ui.motion.SNAP.enter
             let track_st = v.style(ui.Style { corners: .Capsule, bg: .Some(off_color), focus_for: owner })
             v.stack("track", ui.Box { w: .Fixed { pt: size.w }, h: .Fixed { pt: size.h }, style: track_st }, |mut v| {

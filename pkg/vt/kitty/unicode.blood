@@ -1,11 +1,11 @@
-/// Kitty graphics protocol unicode placeholder (`U+10EEEE`) diacritic table,
-/// single-cell decoder, and coalescing viewport scanner (matching `libghostty-vt` 1.1.0).
+
+
 namespace vt
 
-/// Unicode scalar for the Kitty graphics virtual placement placeholder character.
+
 pub const KITTY_PLACEHOLDER: u32 = 0x10EEEEu32
 
-/// Number of diacritic scalars in the Kitty row/column/MSB placeholder table.
+
 pub const KITTY_DIACRITIC_COUNT: u64 = 297u64
 
 priv const KU_DIACRITIC_MIN: u32 = 0x0305u32
@@ -14,8 +14,8 @@ priv const KU_TAG_SCALAR_MASK: u64 = (CELL_TAG_MASK << CELL_TAG_SHIFT) | CELL_SC
 priv const KU_PLACEHOLDER_U64: u64 = 0x10EEEEu64
 priv const KU_IMAGE_ID_LOW_MASK: u32 = 0x00FF_FFFFu32
 
-/// Strictly ascending table of the 297 Kitty placeholder diacritics (index = encoded value),
-/// matching `rowcolumn-diacritics.txt` / `libghostty-vt` `terminal/kitty/graphics_unicode.zig`.
+
+
 priv const KU_DIACRITICS: [u32; 297] = [
     0x0305u32, 0x030Du32, 0x030Eu32, 0x0310u32, 0x0312u32, 0x033Du32, 0x033Eu32, 0x033Fu32,
     0x0346u32, 0x034Au32, 0x034Bu32, 0x034Cu32, 0x0350u32, 0x0351u32, 0x0352u32, 0x0357u32,
@@ -57,8 +57,8 @@ priv const KU_DIACRITICS: [u32; 297] = [
     0x1D244u32,
 ]
 
-/// Return the 0-based Kitty placeholder index for diacritic scalar `cp`, or `.None`
-/// if `cp` is not one of the 297 row/column/MSB diacritics.
+
+
 pub fn kitty_diacritic_index(cp: u32) -> Option<u16> {
     if cp < KU_DIACRITIC_MIN || cp > KU_DIACRITIC_MAX {
         return .None
@@ -79,7 +79,7 @@ pub fn kitty_diacritic_index(cp: u32) -> Option<u16> {
     .None
 }
 
-/// Return the diacritic scalar at 0-based index `idx`, or `.None` if out of range.
+
 @inline(always)
 pub fn kitty_index_diacritic(idx: u16) -> Option<u32> {
     let i: u64 = idx.to_u64()
@@ -89,8 +89,8 @@ pub fn kitty_index_diacritic(idx: u16) -> Option<u32> {
     .Some(KU_DIACRITICS[i])
 }
 
-/// Decoded placement metadata carried by a single `U+10EEEE` placeholder cell.
-/// `image_id` already incorporates `msb_byte` shifted into bits 24..31 when present.
+
+
 @derive(Copy, Eq, Hash, Show)
 pub struct KittyPlaceholderCell {
     pub image_id: u32,
@@ -100,7 +100,7 @@ pub struct KittyPlaceholderCell {
     pub msb_byte: Option<u8>,
 }
 
-/// A contiguous horizontal run of compatible `U+10EEEE` placeholder cells on one viewport row.
+
 @derive(Copy, Eq, Hash, Show)
 pub struct KittyVirtualRun {
     pub image_id: u32,
@@ -133,14 +133,14 @@ priv fn ku_color_to_id(c: Color) -> u32 {
     }
 }
 
-/// Decode a single `U+10EEEE` placeholder cell from its foreground color (`fg`),
-/// underline color (`ul`), and trailing combining scalars (`extras`) after `U+10EEEE`.
-///
-/// `fg` supplies bits 0..23 of `image_id` and `ul` supplies `placement_id` (indexed colors
-/// encode their index directly; `.Default` yields `0`). `extras[0]` decodes `row`,
-/// `extras[1]` decodes `col`, and `extras[2]` decodes `msb_byte` when its index is
-/// `<= 255` (OR'd into bits 24..31 of `image_id`). Unrecognized diacritics yield `.None`
-/// for their respective slot and extra scalars beyond the third are ignored.
+
+
+
+
+
+
+
+
 pub fn kitty_decode_placeholder(fg: Color, ul: Color, extras: [u32]) -> KittyPlaceholderCell {
     let image_id: u32 = ku_color_to_id(fg)
     let placement_id: u32 = ku_color_to_id(ul)
@@ -348,8 +348,8 @@ priv fn ku_scan_row_page(
     }
 }
 
-/// Fast single-pass check for whether the slice `[cell_off, cell_off + cols)` on `p`
-/// contains any `U+10EEEE` placeholder cell (bare codepoint or multi-scalar grapheme).
+
+
 pub fn kitty_row_has_placeholder(p: Page, cell_off: u64, cols: u64) -> bool {
     let cells: [u64] = std.buf.view_of<u64>(p.cells)
     let clen: u64 = cells.len()
@@ -381,13 +381,13 @@ pub fn kitty_row_has_placeholder(p: Page, cell_off: u64, cols: u64) -> bool {
     false
 }
 
-/// Scan the visible viewport rows of `s` (honoring `s.scroll_offset` and decoding cold
-/// scrollback pages via `PageReadCache` when `s.pages.cold_count > 0`) and return coalesced
-/// horizontal `KittyVirtualRun` spans.
-///
-/// Indexed colors encode their palette index directly rather than resolving through `palette`.
-/// Returns an empty `Vec` with zero heap allocations when visited pages are live and contain
-/// no `U+10EEEE` placeholder cells.
+
+
+
+
+
+
+
 pub fn kitty_scan_screen_placeholders(s: Screen, palette: Palette) -> Vec<KittyVirtualRun> {
     let _ = palette.base_fg
     let out: Vec<KittyVirtualRun> = Vec.new<KittyVirtualRun>()
@@ -430,8 +430,8 @@ pub fn kitty_scan_screen_placeholders(s: Screen, palette: Palette) -> Vec<KittyV
     out
 }
 
-/// Scan the visible viewport rows of `t`'s active screen (primary or alternate) and return
-/// coalesced horizontal `KittyVirtualRun` spans.
+
+
 pub fn kitty_scan_viewport_placeholders(t: Terminal) -> Vec<KittyVirtualRun> {
     match t.modes.screen {
         .Primary => kitty_scan_screen_placeholders(t.primary, t.palette),

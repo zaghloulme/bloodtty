@@ -2,7 +2,7 @@
 #import <Foundation/Foundation.h>
 #include <dlfcn.h>
 
-/* Sparkle 2 is loaded at runtime from Contents/Frameworks when bundled. */
+ 
 @interface SPUUpdater : NSObject
 - (void)checkForUpdatesInBackground;
 @end

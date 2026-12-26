@@ -152,7 +152,7 @@ import Icon from './Icon.astro';
       var query = q.trim().toLowerCase();
       if (!entries) return [];
       if (!query) {
-        // Default: docs and key pages first
+        
         var defaults = entries.filter(function (e) { return e.k === 'Doc' || e.k === 'Page'; });
         return defaults.slice(0, 16);
       }
@@ -240,7 +240,7 @@ import Icon from './Icon.astro';
       if (idx !== active) setActive(idx);
     });
 
-    // Focus trap for Tab
+    
     modal.addEventListener('keydown', function (e) {
       if (e.key !== 'Tab') return;
       var focusables = modal.querySelectorAll('input, a[href], button');

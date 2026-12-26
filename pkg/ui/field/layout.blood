@@ -1,5 +1,5 @@
-/// A field owns its shaped line. Resizing, dragging, blinking or changing the
-/// selection reuses the same stops. Geometry is relative to the text viewport.
+
+
 namespace ui
 
 @derive(Copy)
@@ -47,7 +47,7 @@ fn FieldLine.shape(mut line: FieldLine, text: str, host: u64, font: FieldFont) n
         }
     }
     if line.x.len() > 0 { return }
-    // Deterministic metrics for hostless tests or an unavailable font.
+    
     line.x.push(0.0)
     for i in 1..count {
         let cells = std.text.grapheme_width(text[line.bytes[i - 1]..line.bytes[i]])
@@ -78,7 +78,7 @@ fn FieldLine.nearest(line: FieldLine, target: f32) -> u64 {
             if target < (line.x[mid] + line.x[mid + 1]) * 0.5 { hi = mid } else { lo = mid + 1 }
         }
     } else {
-        // A right-to-left run reverses logical and visual order.
+        
         for i in 1..count {
             if std.f32.abs(target - line.x[i]) < std.f32.abs(target - line.x[lo]) { lo = i }
         }
@@ -86,7 +86,7 @@ fn FieldLine.nearest(line: FieldLine, target: f32) -> u64 {
     lo
 }
 
-/// x is in points from the left edge of the unpadded text viewport.
+
 pub fn TextField.hit(f: TextField, x: f32) -> u64 {
     if f.line.dirty || f.line.x.len() == 0 { return if x <= 0.0 { 0 } else { f.value.len } }
     let byte = f.line.bytes[f.line.nearest(x + f.line.scroll)]
@@ -103,8 +103,8 @@ fn field_range(f: TextField) -> FieldSelection {
     if f.marked_line.len > 0 { f.clause } else { f.selection }
 }
 
-/// Shapes only on changes, then reveals the moving end, leaving some context
-/// for the next keystroke. The fixed end stays put on direction changes.
+
+
 pub fn TextField.layout(mut f: TextField, host: u64, font: FieldFont, width: f32) needs { ui.WindowHost } {
     if f.marked_line.len > 0 { f.line.shape(f.marked_line, host, font) }
     else { f.line.shape(f.value, host, font) }
@@ -121,10 +121,10 @@ pub fn TextField.caret_x(f: TextField) -> f32 {
     f.line.offset(field_range(f).caret) - f.line.scroll
 }
 
-/// Returns the x offset (in points from the left edge of the unpadded text viewport) for
-/// committed byte offset `byte`, or `.None` when the line needs shaping, has no measured stops,
-/// or has active IME marked text. Matches the coordinate space of [[TextField.caret_x]],
-/// [[TextField.hit]], and [[TextField.append_stops]].
+
+
+
+
 @budget(max_heap_allocs: 0)
 pub fn TextField.byte_x(f: TextField, byte: u64) -> Option<f32> {
     if f.line.dirty || f.marked_line.len() != 0 || f.line.bytes.len() == 0 || f.line.bytes.len() != f.line.x.len() {
@@ -134,8 +134,8 @@ pub fn TextField.byte_x(f: TextField, byte: u64) -> Option<f32> {
     .Some(f.line.offset(clamped) - f.line.scroll)
 }
 
-/// AppKit locates marked text relative to the original UTF-16 replacement
-/// range. Its candidate panel follows the *displayed* insertion point.
+
+
 pub fn TextField.ime_cursor(f: TextField, viewport: ui.Rect) -> ui.ImeCursor {
     if f.read_only { return ui.ImeCursor.inactive() }
     let s = f.selection
@@ -181,9 +181,9 @@ fn field_run_text(mut fb: ui.engine.FrameBuffers, mut bytes: Vec<u8>, text: str,
         ui.linear_to_srgb_u8(ink.r), ui.linear_to_srgb_u8(ink.g), ui.linear_to_srgb_u8(ink.b), (ui.clamp01(ink.a) * 255.0 + 0.5).to_u8()))
 }
 
-/// Bound draw-time work and glyph-atlas usage even if a pasted line is
-/// longer than the entire frame's glyph budget. Context on both sides keeps
-/// shaping at the clip edge stable. Mixed-direction lines stay intact.
+
+
+
 fn field_paint_line(mut fb: ui.engine.FrameBuffers, mut bytes: Vec<u8>, text: str, line: FieldLine, clip: ui.Rect, ink: ui.Color) {
     let count = line.bytes.len()
     let start: u64 = 0
@@ -204,8 +204,8 @@ fn field_paint_line(mut fb: ui.engine.FrameBuffers, mut bytes: Vec<u8>, text: st
     field_run_text(mut fb, mut bytes, text[start..end], r, clip, line.font, ink)
 }
 
-/// Paint into an unpadded viewport. Keep the run wide so a scrolling
-/// editor is clipped, never ellipsized by the label renderer.
+
+
 pub fn TextField.paint(f: TextField, mut fb: ui.engine.FrameBuffers, mut bytes: Vec<u8>, viewport: ui.Rect,
     placeholder: str, ink: FieldInk, focus: FieldFocus) {
     if viewport.w <= 0.0 || viewport.h <= 0.0 { return }
@@ -226,8 +226,8 @@ pub fn TextField.paint(f: TextField, mut fb: ui.engine.FrameBuffers, mut bytes: 
     }
 }
 
-/// Copy only a measured committed line. Never publish stops from a provisional
-/// replacement or an invalidated shape as offsets in the committed text.
+
+
 pub fn TextField.append_stops(f: TextField, mut out: Vec<ui.authority.GlyphStop>) -> u32 {
     if f.line.dirty || f.marked_line.len() != 0 { return 0 }
     for i in 0..f.line.bytes.len() {

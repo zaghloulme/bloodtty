@@ -1,14 +1,14 @@
-/// Navigation, pointer selection and change application for a single-line TextField. Caret
-/// steps, word runs and the shortcut table live in the shared `text_edit_core.blood`.
+
+
 namespace ui
 
-/// `TextField`'s caret step over its whole value, through the shared `ui.edit_step` core.
+
 @budget(max_heap_allocs: 0)
 priv fn field_step(s: str, from: u64, right: bool, unit: ui.CaretUnit) -> u64 {
     ui.edit_step(s, 0, s.len, from, right, unit)
 }
 
-/// The double-click run around `at` (`ui.edit_run`).
+
 @budget(max_heap_allocs: 0)
 fn field_run(s: str, at: u64) -> FieldSelection {
     let (lo, hi) = ui.edit_run(s, 0, s.len, at)
@@ -33,8 +33,8 @@ priv fn field_delete(mut f: TextField, right: bool, unit: ui.CaretUnit, ns: u64)
     field_edit(mut f, span.start(), span.end(), "", kind, ns)
 }
 
-/// HostEvent's primary bit is Command on macOS and Control on Linux/Windows.
-/// Let the containing form decide what Return, Tab, Escape and vertical arrows do.
+
+
 pub fn TextField.key(mut f: TextField, ev: ui.engine.HostEvent) -> FieldAction {
     let mods = ui.engine.mac_mods(ev.mods)
     if ev.kind == ui.engine.EV_TEXT {
@@ -70,8 +70,8 @@ fn FieldPointer.repeated(p: FieldPointer, x: f32, ns: u64) -> bool {
     p.clicks > 0 && ns > p.time && ns - p.time <= 450_000_000 && std.f32.abs(x - p.x) <= 4.0
 }
 
-/// `at` is a byte offset returned by `hit`. Double-click then drag extends
-/// by whole words in either direction. Triple-click selects the entire line.
+
+
 pub fn TextField.press(mut f: TextField, at: u64, x: f32, extend: bool, ns: u64) {
     let p = f.pointer
     let again = !extend && p.repeated(x, ns)
@@ -104,8 +104,8 @@ pub fn TextField.drag(mut f: TextField, at: u64) {
 
 pub fn TextField.release(mut f: TextField) { f.pointer.down = false }
 
-/// Positions are UTF-8 bytes in the last committed value. The platform owns
-/// transient composition. A committed replacement is one undoable edit.
+
+
 @derive(Copy)
 pub enum FieldOperation { Select, Type, Commit, Paste, Backspace, ForwardDelete, Cut, Undo, Redo }
 
@@ -114,8 +114,8 @@ pub struct FieldChange {
     selection: FieldSelection
     text: str = ""
     time_ns: u64 = 0
-    /// Set for offsets derived from a specific text snapshot. An unstamped
-    /// continuation after a write must use the editor's live selection.
+    
+    
     basis: Option<u64> = .None
 }
 

@@ -1,25 +1,25 @@
-/// Pure-Blood Kitty graphics protocol engine (`caps: []`, zero FFI, zero `unsafe`).
-///
-/// Implements command parsing, base64 + optional zlib payload decoding, PNG IHDR probing
-/// (storing compressed `.Png` bytes without depending on `pkg/image`), bounded multi-chunk
-/// reassembly, FIFO byte-budget eviction, absolute/virtual/relative placements, all 11
-/// Kitty delete modes (lowercase retain / uppercase free), and eager-RGBA animation
-/// frames, control, and composition.
+
+
+
+
+
+
+
 namespace vt
 
-/// Default maximum total pixel/frame payload bytes retained by `KittyGraphicsStore` (64 MiB).
+
 pub const KITTY_DEFAULT_MAX_BYTES: u64 = 64u64 * 1024u64 * 1024u64
 
-/// Hard upper bound on pixels (`width * height`) per transmitted image or frame (64M pixels).
+
 pub const KITTY_MAX_PIXELS: u64 = 64u64 * 1024u64 * 1024u64
 
-/// Maximum number of frames per image including the root frame.
+
 pub const KITTY_MAX_FRAMES: u64 = 1024u64
 
-/// Maximum buffered base64 bytes accepted across a single chunked (`m=1`) transmission (32 MiB).
+
 pub const KITTY_MAX_CHUNK_BYTES: u64 = 32u64 * 1024u64 * 1024u64
 
-/// Maximum concurrent Kitty placements stored per `KittyGraphicsStore`.
+
 pub const KITTY_MAX_PLACEMENTS: u64 = 32_768u64
 
 priv const KG_DEFAULT_GAP_MS: i32 = 40i32
@@ -27,7 +27,7 @@ priv const KG_U32_MAX_U64: u64 = 4294967295u64
 priv const KG_I32_MAX_U64: u64 = 2147483647u64
 priv const KG_I32_MIN_MAG: u64 = 2147483648u64
 
-/// Primary action selected by the `a=` key (`t` when omitted).
+
 @derive(Copy, Eq, Hash, Show)
 pub enum KittyAction {
     Transmit,
@@ -40,7 +40,7 @@ pub enum KittyAction {
     Compose,
 }
 
-/// Wire pixel/container format selected by `f=` (`24`, `32`, `100`; `0` aliases `32`).
+
 @derive(Copy, Eq, Hash, Show)
 pub enum KittyFormat {
     Rgb24,
@@ -48,8 +48,8 @@ pub enum KittyFormat {
     Png,
 }
 
-/// Transmission medium selected by `t=` (`d`, `f`, `t`, `s`). `Direct` executes inline;
-/// non-direct media pause for host loading in `Terminal.feed_until_kitty_transfer`.
+
+
 @derive(Copy, Eq, Hash, Show)
 pub enum KittyMedium {
     Direct,
@@ -58,7 +58,7 @@ pub enum KittyMedium {
     SharedMem,
 }
 
-/// Deletion selector parsed from `d=` on `a=d` (`a/A, i/I, n/N, c/C, f/F, p/P, q/Q, r/R, x/X, y/Y, z/Z`).
+
 @derive(Copy, Eq, Hash, Show)
 pub enum KittyDeleteTarget {
     All,
@@ -74,21 +74,21 @@ pub enum KittyDeleteTarget {
     ByZIndex,
 }
 
-/// Deletion selector paired with whether an uppercase code requests freeing unreferenced images.
+
 @derive(Copy, Eq, Hash, Show)
 pub struct KittyDeleteSpec {
     pub target: KittyDeleteTarget,
     pub free_data: bool,
 }
 
-/// Pixel composition mode for animation frame loading (`X=0|1` on `a=f`) and compose (`C=0|1` on `a=c`).
+
 @derive(Copy, Eq, Hash, Show)
 pub enum KittyComposition {
     AlphaBlend,
     Overwrite,
 }
 
-/// Animation playback state set by `s=1|2|3` on `a=a`.
+
 @derive(Copy, Eq, Hash, Show)
 pub enum KittyAnimState {
     Stopped,
@@ -96,7 +96,7 @@ pub enum KittyAnimState {
     Running,
 }
 
-/// Reply suppression mode set by `q=0|1|2` (values `> 2` also map to `Silent`).
+
 @derive(Copy, Eq, Hash, Show)
 pub enum KittyQuiet {
     All,
@@ -104,15 +104,15 @@ pub enum KittyQuiet {
     Silent,
 }
 
-/// Parsed Kitty graphics APC command (`ESC _ G <control>;<payload> ST`, slice starting after `G`).
-///
-/// Key mapping follows `graphics_command.zig`:
-/// - `a=f`: `s/v` -> `width/height`, `x/y` -> `src_x/src_y`, `c` -> `base_frame`, `r` -> `edit_frame`,
-///   `z` -> `gap_ms`, `X` -> `composition`, `Y` -> `bg_rgba`.
-/// - `a=a`: `s` -> `anim_state`, `v` -> `loops`, `r` -> `edit_frame`, `z` -> `gap_ms`, `c` -> `root_frame`.
-/// - `a=c`: `c` -> `base_frame` (dest), `r` -> `edit_frame` (src), `w/h` -> `src_w/src_h`,
-///   `x/y` -> `src_x/src_y` (dest offset), `X/Y` -> `cell_x_off/cell_y_off` (src offset), `C` -> `composition`.
-/// - `a=d`: `x/y` -> `src_x/src_y`, `z` -> `z_index`, `r` -> `edit_frame`.
+
+
+
+
+
+
+
+
+
 @derive(Eq, Hash, Show)
 pub struct KittyCommand {
     pub action: KittyAction,
@@ -159,14 +159,14 @@ pub struct KittyCommand {
     pub payload_start: u64,
 }
 
-/// Owned pixel or compressed PNG payload for an image root frame or animation frame.
+
 pub enum KittyImageData {
     Rgb(std.bytes.Bytes),
     Rgba(std.bytes.Bytes),
     Png { width: u32, height: u32, bytes: std.bytes.Bytes },
 }
 
-/// One extra animation frame (`number` is 1-based, starting at `2`; root frame is `1`).
+
 pub struct KittyFrame {
     pub number: u32,
     pub width: u32,
@@ -181,7 +181,7 @@ pub struct KittyFrame {
     pub data_gen: u64,
 }
 
-/// Stored Kitty image plus its animation frames and playback state.
+
 pub struct KittyImage {
     pub id: u32,
     pub number: u32,
@@ -198,7 +198,7 @@ pub struct KittyImage {
     pub byte_size: u64,
 }
 
-/// Positioning anchor for a `KittyPlacement`.
+
 @derive(Copy, Eq, Hash, Show)
 pub enum KittyPlacementAnchor {
     Absolute { row_id: RowId, abs_row: u64, col: u32 },
@@ -206,7 +206,7 @@ pub enum KittyPlacementAnchor {
     Relative { parent_image_id: u32, parent_placement_id: u32, offset_col: i32, offset_row: i32 },
 }
 
-/// One active placement of a stored `KittyImage` on either the primary or alternate screen.
+
 @derive(Eq, Hash, Show)
 pub struct KittyPlacement {
     pub image_id: u32,
@@ -226,7 +226,7 @@ pub struct KittyPlacement {
     pub z_index: i32,
 }
 
-/// Structured terminal-to-application APC response.
+
 pub struct KittyReply {
     pub image_id: u32,
     pub image_number: u32,
@@ -237,7 +237,7 @@ pub struct KittyReply {
     pub message: str,
 }
 
-/// Outcome of executing one Kitty graphics APC payload against a `KittyGraphicsStore`.
+
 pub struct KittyExecResult {
     pub reply: Option<std.bytes.Bytes>,
     pub cursor_dx: u32,
@@ -245,7 +245,7 @@ pub struct KittyExecResult {
     pub dirty: bool,
 }
 
-/// Failure reported by a host loader when fulfilling a non-direct Kitty transfer (`t=f`, `t=t`, `t=s`).
+
 @derive(Copy, Eq, Hash, Show)
 pub enum KittyTransferError {
     Unsupported,
@@ -257,7 +257,7 @@ pub enum KittyTransferError {
     IoFailed,
 }
 
-/// Decoded request for an external Kitty graphics payload (`t=f`, `t=t`, or `t=s`).
+
 @derive(Eq, Show)
 pub struct KittyTransferRequest {
     pub medium: KittyMedium,
@@ -268,7 +268,7 @@ pub struct KittyTransferRequest {
     pub is_query: bool,
 }
 
-/// Result of `Terminal.feed_until_kitty_transfer`.
+
 @derive(Eq, Show)
 pub struct KittyFeedStep {
     pub consumed: u64,
@@ -291,9 +291,9 @@ priv enum KgExternalPrep {
     Pending { pending: KgPendingTransfer, request: KittyTransferRequest },
 }
 
-/// Bounded pure-Blood Kitty graphics store (zero heap allocations when empty).
-/// `images` are shared across primary and alternate screens in ascending insertion/replacement
-/// order so index `0` is oldest for FIFO eviction; `placements` are keyed per `alt_screen`.
+
+
+
 pub struct KittyGraphicsStore {
     pub images: Vec<KittyImage>,
     pub placements: Vec<KittyPlacement>,
@@ -690,12 +690,12 @@ priv fn kg_apply_display_keys(mut cmd: KittyCommand, kv: KgKv) {
     if kg_kv_has(kv, 'V') { cmd.rel_row = kv.val_v }
 }
 
-/// Parses a Kitty graphics APC command starting immediately after `ESC _ G`.
-///
-/// Strictly rejects empty input without `;`, malformed `k=v` pairs, integer overflow on known
-/// numeric keys, unknown `a=`, `t=`, `o=`, or `d=` (on `a=d`) values, and simultaneous
-/// non-zero `i=` and `I=`. Unknown `f=` integers set `format_unknown` so execution replies
-/// `EINVAL` carrying `i=`/`I=`. Unknown single-letter ASCII keys (such as `N=`) are ignored.
+
+
+
+
+
+
 pub fn kitty_parse_command(raw: [u8]) -> Option<KittyCommand> {
     let n: u64 = raw.len()
     if n == 0u64 { return .None }
@@ -813,7 +813,7 @@ pub fn kitty_parse_command(raw: [u8]) -> Option<KittyCommand> {
     cmd.data_size = kg_kv_u32_or(kv, 'S', 0u32).to_u64()
     cmd.data_offset = kg_kv_u32_or(kv, 'O', 0u32).to_u64()
 
-    // Per Kitty and Ghostty, `m` is ignored on non-direct media and non-transmission actions.
+    
     if cmd.medium is .Direct && kg_is_transmission_action(cmd.action) {
         if kg_kv_get(kv, 'm') is .Some(mv) {
             cmd.more = mv > 0u32
@@ -944,7 +944,7 @@ priv fn kg_parse_continuation(raw: [u8]) -> Option<KgCont> {
     .Some(out)
 }
 
-/// Validates the 8-byte PNG signature and leading `IHDR` header, returning non-zero `(width, height)`.
+
 pub fn kitty_parse_png_dims(bytes: [u8]) -> Option<(u32, u32)> {
     if bytes.len() < 24u64 { return .None }
     if bytes[0u64] != 0x89u8
@@ -969,8 +969,8 @@ pub fn kitty_parse_png_dims(bytes: [u8]) -> Option<(u32, u32)> {
     .Some((w, h))
 }
 
-/// Encodes `r` as `\x1b_G[i=...][,I=...][,p=...][,r=...];(OK|CODE[:MESSAGE])\x1b\\`,
-/// returning an empty buffer when both `image_id` and `image_number` are zero.
+
+
 pub fn kitty_format_reply(r: KittyReply) -> std.bytes.Bytes {
     if r.image_id == 0u32 && r.image_number == 0u32 {
         return std.bytes.Bytes.new()
@@ -1143,8 +1143,8 @@ priv fn kg_decode_raw_payload(
         fail .InvalidFormat
     }
     let decoded: Vec<u8> = move decoded_in
-    // External uncompressed raw transfers without an explicit `S=` may include trailing bytes
-    // (for example macOS `shm_open` `fstat` rounding up to the VM page size).
+    
+    
     let allow_trailing: bool = !(cmd.medium is .Direct) && !cmd.zlib && cmd.data_size == 0u64
     match cmd.format {
         .Rgb24 => {
@@ -2811,12 +2811,12 @@ priv fn kg_clear_pending(mut st: KittyGraphicsStore) {
     st.pending_buf = std.bytes.Bytes.new()
 }
 
-/// Creates an empty `KittyGraphicsStore` capped at `KITTY_DEFAULT_MAX_BYTES` (zero heap allocations).
+
 pub fn KittyGraphicsStore.new() -> KittyGraphicsStore {
     KittyGraphicsStore.with_limit(KITTY_DEFAULT_MAX_BYTES)
 }
 
-/// Creates an empty `KittyGraphicsStore` capped at `max_bytes` (zero heap allocations).
+
 pub fn KittyGraphicsStore.with_limit(max_bytes: u64) -> KittyGraphicsStore {
     KittyGraphicsStore {
         images: Vec.new<KittyImage>(),
@@ -2833,7 +2833,7 @@ pub fn KittyGraphicsStore.with_limit(max_bytes: u64) -> KittyGraphicsStore {
     }
 }
 
-/// Executes one Kitty graphics APC payload (bytes immediately after `ESC _ G`).
+
 pub fn KittyGraphicsStore.execute(
     mut st: KittyGraphicsStore,
     payload: [u8],
@@ -2920,37 +2920,37 @@ pub fn KittyGraphicsStore.execute(
     kg_dispatch(mut st, cmd, raw_b64, cursor_row, cursor_col, abs_row, row_id, alt_screen, grid, pixel_size)
 }
 
-/// Monotonic revision incremented on any image, placement, or animation-frame mutation.
+
 @inline(always)
 pub fn KittyGraphicsStore.revision(st: KittyGraphicsStore) -> u64 {
     st.rev
 }
 
-/// Returns `true` when an incomplete multi-chunk (`m=1`) transmission is buffered in `st`.
+
 @inline(always)
 pub fn KittyGraphicsStore.has_pending_transmission(st: KittyGraphicsStore) -> bool {
     st.has_pending
 }
 
-/// Number of currently stored images.
+
 @inline(always)
 pub fn KittyGraphicsStore.image_count(st: KittyGraphicsStore) -> u64 {
     st.images.len()
 }
 
-/// Number of currently stored placements across both screens.
+
 @inline(always)
 pub fn KittyGraphicsStore.placement_count(st: KittyGraphicsStore) -> u64 {
     st.placements.len()
 }
 
-/// Total payload bytes across all stored images and animation frames.
+
 @inline(always)
 pub fn KittyGraphicsStore.used_bytes(st: KittyGraphicsStore) -> u64 {
     st.used
 }
 
-/// Returns the index in `st.images` of the image with `id`, or `.None` if absent.
+
 pub fn KittyGraphicsStore.get_image(st: KittyGraphicsStore, id: u32) -> Option<u64> {
     if id == 0u32 { return .None }
     let i: u64 = 0u64
@@ -2962,7 +2962,7 @@ pub fn KittyGraphicsStore.get_image(st: KittyGraphicsStore, id: u32) -> Option<u
     .None
 }
 
-/// Returns the image ID of the newest image carrying `number == num`, or `.None` if absent.
+
 pub fn KittyGraphicsStore.find_by_number(st: KittyGraphicsStore, num: u32) -> Option<u32> {
     if num == 0u32 { return .None }
     let i: u64 = st.images.len()
@@ -2973,7 +2973,7 @@ pub fn KittyGraphicsStore.find_by_number(st: KittyGraphicsStore, num: u32) -> Op
     .None
 }
 
-/// Returns all placements on `alt_screen` sorted by ascending `(z_index, image_id, placement_id)`.
+
 pub fn KittyGraphicsStore.placements_sorted(st: KittyGraphicsStore, alt_screen: bool) -> Vec<KittyPlacement> {
     let out: Vec<KittyPlacement> = Vec.new<KittyPlacement>()
     let i: u64 = 0u64
@@ -2997,7 +2997,7 @@ pub fn KittyGraphicsStore.placements_sorted(st: KittyGraphicsStore, alt_screen: 
     out
 }
 
-/// Removes all placements belonging to `alt_screen`, preserving stored images and the other screen.
+
 pub fn KittyGraphicsStore.clear_screen(mut st: KittyGraphicsStore, alt_screen: bool) {
     let n: u64 = st.placements.len()
     let write: u64 = 0u64
@@ -3016,7 +3016,7 @@ pub fn KittyGraphicsStore.clear_screen(mut st: KittyGraphicsStore, alt_screen: b
     }
 }
 
-/// Drops all images, placements, and pending chunk state.
+
 pub fn KittyGraphicsStore.clear_all(mut st: KittyGraphicsStore) {
     if st.images.len() > 0u64 || st.placements.len() > 0u64 {
         st.rev += 1u64
@@ -3029,9 +3029,9 @@ pub fn KittyGraphicsStore.clear_all(mut st: KittyGraphicsStore) {
     kg_clear_pending(mut st)
 }
 
-/// Removes primary-screen `.Absolute` placements with `abs_row < min_abs_row` and cascades
-/// removal to primary-screen `.Relative` descendants whose parent was removed, keeping
-/// virtual, surviving relative, alternate-screen placements, and stored images intact.
+
+
+
 pub fn KittyGraphicsStore.prune_before_abs_row(mut st: KittyGraphicsStore, min_abs_row: u64) {
     let n: u64 = st.placements.len()
     if n == 0u64 { return }
@@ -3060,8 +3060,8 @@ pub fn KittyGraphicsStore.prune_before_abs_row(mut st: KittyGraphicsStore, min_a
     }
 }
 
-/// Collects `(placement_idx, abs_row, col)` for every `.Absolute` placement on `alt_screen`.
-/// Allocates no heap memory when `st` holds no placements.
+
+
 pub fn KittyGraphicsStore.collect_absolute_anchors(st: KittyGraphicsStore, alt_screen: bool) -> Vec<(u64, u64, u32)> {
     let out: Vec<(u64, u64, u32)> = Vec.new<(u64, u64, u32)>()
     let n: u64 = st.placements.len()
@@ -3080,9 +3080,9 @@ pub fn KittyGraphicsStore.collect_absolute_anchors(st: KittyGraphicsStore, alt_s
     out
 }
 
-/// Applies remapped `.Absolute` anchor coordinates on `alt_screen` and removes entries with
-/// `alive[k] == false`, cascading removal to `.Relative` descendants while preserving stored images.
-/// Allocates no heap memory when `st` holds no placements or no entries are removed.
+
+
+
 pub fn KittyGraphicsStore.apply_remapped_anchors(
     mut st: KittyGraphicsStore,
     alt_screen: bool,
@@ -3134,10 +3134,10 @@ pub fn KittyGraphicsStore.apply_remapped_anchors(
     }
 }
 
-/// Removes `.Absolute` placements on `alt_screen` with `abs_row < min_abs_row` or
-/// `col >= max_cols`, cascading removal to `.Relative` descendants while keeping virtual,
-/// surviving relative, other-screen placements, and stored images intact.
-/// Allocates no heap memory when `st` holds no placements or nothing is removed.
+
+
+
+
 pub fn KittyGraphicsStore.remap_crop_pad(
     mut st: KittyGraphicsStore,
     alt_screen: bool,
@@ -3175,9 +3175,9 @@ pub fn KittyGraphicsStore.remap_crop_pad(
     }
 }
 
-/// Advances `current_frame` to the next non-gapless (`gap_ms > 0`) frame when `image_id` is
-/// `.Running` or `.Loading`, returning the new 1-based frame number. In `.Loading` mode,
-/// playback parks on the last frame instead of wrapping or counting a loop.
+
+
+
 pub fn KittyGraphicsStore.advance_frame(mut st: KittyGraphicsStore, image_id: u32) -> Option<u32> {
     let idx: u64 = match st.get_image(image_id) {
         .Some(i) => i,
@@ -3186,7 +3186,7 @@ pub fn KittyGraphicsStore.advance_frame(mut st: KittyGraphicsStore, image_id: u3
     st.advance_frame_at(idx)
 }
 
-/// Same as `advance_frame`, addressed directly by index into `st.images` to avoid linear lookup.
+
 pub fn KittyGraphicsStore.advance_frame_at(mut st: KittyGraphicsStore, idx: u64) -> Option<u32> {
     if idx >= st.images.len() {
         return .None

@@ -1,10 +1,10 @@
-/// The app is a value and two functions, and `Window.step` is the one function holding a frame's
-/// phases: build (`App.draw` into `View`), layout (`place`), paint (`commit` and `project`) and
-/// present (`Shell.present`, then `Shell.access` when the a11y tree changed). Each phase reads the groups before it and writes only its own.
+
+
+
 namespace ui
 
-/// `draw` declares the current model, including its input eligibility; `on` is the only place
-/// app state changes, recording follow-up effects in `cmds`.
+
+
 pub trait App<Msg> {
     fn draw(s: Self, mut v: ui.View<Msg>)
     fn on(mut s: Self, msg: Msg, mut cmds: ui.Cmds<Msg>) from {}
@@ -12,25 +12,25 @@ pub trait App<Msg> {
 
 namespace ui.engine
 
-/// Where a committed frame goes: a window and its GPU, a terminal, or `FakeShell`.
+
 pub trait Backend {
     fn present(mut sh: Self, decl: ui.engine.Decl, shown: ui.engine.Shown, out: ui.engine.Projected, kind: ui.engine.FrameKind)
-    /// The frame's a11y tree, handed over only when `a.update` is not empty.
+    
     fn access(mut sh: Self, a: ui.engine.Access)
-    /// Takes the window into full screen or back out; a shell with no window ignores it.
+    
     fn fullscreen(mut sh: Self)
-    /// Whether `present` reads `Projected`'s `quads` and `runs`. A shell that encodes `shown` into
-    /// its own buffers answers `false`, so a frame builds only the hit targets it needs and no
-    /// second projection of the same nodes that `present` would throw away.
+    
+    
+    
     fn projects_paint() -> bool
 }
 
 namespace ui
 
-/// A key the shell delivers: the named keys, function keys `F { n }` (`n` in `1..=12`), every
-/// other character as `Char`, its Unicode scalar (with Shift already applied, lowercase under Cmd
-/// or Ctrl), and a system-wide hotkey as `Hotkey`, the id it was registered under
-/// (`MacShell.register_hotkey`), bound like any key.
+
+
+
+
 @derive(Eq, Show, Hash, Copy)
 pub enum KeyIn {
     Tab
@@ -52,21 +52,21 @@ pub enum KeyIn {
     Hotkey { id: u32 }
 }
 
-/// The modifiers held with a key.
+
 @derive(Eq, Show, Hash, Copy)
 pub struct Mods { cmd: bool = false, shift: bool = false, opt: bool = false, ctrl: bool = false }
 
 namespace ui.engine
 
-/// A binding declared by `View.key` (window/scope shortcut, `owner == Id.none()`) or
-/// `View.on_key` (focus-owned control key, `owner` = attached node's id).
+
+
 @derive(Eq, Show, Copy)
 pub struct KeyBind { key: ui.KeyIn, mods: ui.Mods, msg: u32, id: ui.Id, scope: ui.Id, owner: ui.Id = ui.Id.none() }
 
 namespace ui
 
-/// Lifecycle phase of a trackpad or momentum scroll gesture (`NSEventPhase` on macOS).
-/// Discrete mouse wheels and platforms without phase reporting emit `None`.
+
+
 @derive(Eq, Show, Hash, Copy)
 pub enum ScrollPhase {
     None
@@ -78,16 +78,16 @@ pub enum ScrollPhase {
     Cancelled
 }
 
-/// One input from the shell, in the window's unit.
+
 pub enum Input {
     Move { x: f32, y: f32 }
     Down { x: f32, y: f32 }
     Up { x: f32, y: f32 }
-    /// A wheel or trackpad scroll in viewport-offset points (`+dx` scrolls right, `+dy` scrolls
-    /// down toward `most`; `HostEvent.input` negates `EV_SCROLL`'s content-motion wire deltas).
-    /// `phase` reports the direct-touch gesture lifecycle, `momentum_phase`
-    /// reports post-release coasting, and `precise` is true for point-precise devices (such as
-    /// macOS trackpads) rather than discrete wheel detents.
+    
+    
+    
+    
+    
     Wheel {
         x: f32
         y: f32
@@ -97,19 +97,19 @@ pub enum Input {
         momentum_phase: ui.ScrollPhase = ui.ScrollPhase.None
         precise: bool = false
     }
-    /// A trackpad scroll: precise, rubber-banded past the ends, springing back.
+    
     Pan { x: f32, y: f32, dy: f32 }
     Key { key: ui.KeyIn, mods: ui.Mods = ui.Mods {} }
-    /// Active IME preedit updated in the focused field; an empty `text` clears composition.
+    
     Preedit { text: str, cursor_start: u32 = 0u32, cursor_end: u32 = 0u32 }
-    /// Committed text for the focused field (`composed` is true when IME preedit preceded it).
+    
     Commit { text: str, composed: bool = false }
-    /// Drop pointer capture without committing a click (blur or pointer cancellation).
+    
     Cancel
-    /// Focus or activate an enabled control in the last presented frame by stable identity.
+    
     Focus { id: ui.Id }
     Activate { id: ui.Id }
-    /// The VoiceOver cursor moved to `id`.
+    
     Voice { id: ui.Id }
     Resize { width: f32, height: f32 }
     Tick { now_ns: u64 }
@@ -117,33 +117,33 @@ pub enum Input {
 
 namespace ui.engine
 
-/// A message `Cmds.after` asked for, due at `due_ns`.
+
 @derive(Copy)
 pub struct Later<Msg> { due_ns: u64, msg: Msg }
 
-/// Minimum concurrent `Cmds.after` timers pre-allocated at window open so warm ticks never grow `later`.
+
 pub const LATER_RESERVE: u64 = 32
 
 namespace ui
 
-/// Per-event `WindowHost` clipboard outcome so Cut never erases on write failure and Paste never uses stale cache.
+
 @derive(Eq, Copy)
 enum HostClip { Local, Wrote, Read, Rejected }
 
-/// One window: its slab, its `Ephemera`, its moving values, and the frame its inputs have
-/// asked for so far. `now_ns` is the next frame's present time; `shown_ns` the last painted one's.
+
+
 pub struct Scene<Msg> {
     slab: ui.engine.Frame<Msg>
     eph: ui.engine.Ephemera
     motion: ui.engine.Tracks
-    /// Motion clock driven by `Input.Tick` and anchored by `Scene.rebase_clock` for app-owned
-    /// `ui.motion` tracks; `motion`, `Cmds.after` timers, and scroll still sample `now_ns`.
+    
+    
     priv clock: ui.motion.Clock = ui.motion.Clock.new(0)
     a11y: ui.engine.Access
     authority: ui.authority.ControlRegistry
     latch: ui.authority.DisplayedLatch
     auto_confirm: bool = true
-    /// Last prepared route revision owned by the previous code image.
+    
     image_boundary: u64 = 0
     routing: ui.engine.Routing
     members: ui.engine.Membership
@@ -158,79 +158,79 @@ pub struct Scene<Msg> {
     shown_ns: u64
     frames: u64
     quit: bool
-    /// Set when an effect asked to enter or leave full screen; the next step hands it to the shell.
+    
     fullscreen: bool
-    /// Field clipboard last written by Cmd+C/Cmd+X and read by Cmd+V.
+    
     clipboard: str
-    /// True after a local copy/cut until the next sync_field_clipboard_out flush attempt (not retried on failure without a host change counter).
+    
     clipboard_dirty: bool = false
     host_clip: HostClip = .Local
-    /// True iff the most recent painted step changed any `View.surface` placement; cleared on `Idle`.
+    
     surfaces_dirty: bool = false
-    /// Set when wheel or pan changed a scroll offset so the next paint re-picks hover against post-scroll hits.
+    
     scroll_moved: bool = false
-    /// At most one deferred `Effect.Focus` request waiting for a newly mounted route in this update.
+    
     pending_focus: Option<ui.authority.Target> = .None
-    /// Fingerprint of `members` after the latest live `Membership.sync`.
+    
     live_routes_hash: u64 = 0
-    /// Tracked reserved capacities for lazily-allocated `Decl` and rotating `Shown` sidecars.
+    
     sidecars: ui.engine.SidecarCaps = ui.engine.SidecarCaps {}
-    /// True iff the pending `.Paint` came solely from updating hover.
+    
     priv hover_only_paint: bool = false
-    /// Pose generation of `slab.shown` (`0` before the first commit or after an external step).
+    
     priv shown_pose_gen: u64 = 0u64
-    /// Pose generation of `slab.prev` rotated from `slab.shown`.
+    
     priv prev_pose_gen: u64 = 0u64
-    /// `eph.focus` recorded at the latest full commit.
+    
     priv last_commit_focus: ui.Id = ui.Id.none()
-    /// `eph.press` recorded at the latest full commit.
+    
     priv last_commit_press: ui.Id = ui.Id.none()
-    /// `eph.pointer_focus` recorded at the latest full commit.
+    
     priv last_commit_pointer_focus: bool = false
-    /// `Backend.projects_paint()` recorded at the latest full projection into `slab.out`.
+    
     priv last_projects_paint: bool = false
-    /// `auto_confirm` recorded at the latest full commit.
+    
     priv last_commit_auto_confirm: bool = true
-    /// `eph.scroll_clock` recorded at the latest full commit.
+    
     priv last_commit_scroll_clock: u64 = 0u64
-    /// `sidecars` recorded at the latest full commit (invalidates if `Scene.trim` resets `prev`).
+    
     priv last_commit_sidecars: ui.engine.SidecarCaps = ui.engine.SidecarCaps {}
-    /// `frames` at the end of the latest `step_finish_ops` (invalidates after synchronous live resize).
+    
     priv last_step_frames: u64 = 0u64
-    /// `slab.v.edit_gen` recorded at the latest full commit (catches `View.*` mutations).
+    
     priv last_commit_edit_gen: u64 = 0u64
-    /// `slab.v.decl.styles.len()` recorded at the latest full commit.
+    
     priv last_commit_styles_len: u64 = 0u64
-    /// `slab.v.decl.palette_gen` recorded at the latest full commit (catches direct `Decl.intern_style` tail reuse).
+    
     priv last_commit_palette_gen: u64 = 0u64
-    /// `decl_style_sig(slab.v.decl)` recorded at the latest full commit (catches direct `Decl` edits).
+    
     priv last_commit_style_sig: u64 = 0u64
-    /// True iff `motion.items` or `motion.handoffs` was non-empty before `sweep` at the latest full commit.
+    
     priv last_commit_had_tracks: bool = false
-    /// Wrapping counter incremented by `Scene.trim` (prevents `trim` + `reserve_paint` aliasing `sidecars`).
+    
     priv trim_gen: u64 = 0u64
-    /// `trim_gen` recorded at the latest full commit.
+    
     priv last_commit_trim_gen: u64 = 0u64
-    /// Count of quiescent hover-only `.Paint` frames served via `sync_hover_state` (skipping `commit`/`project`/`a11y.sync`).
+    
     hover_fast_hits: u64 = 0u64
     input_stashed: Option<ui.Input> = .None
     input_pending_msg: Vec<Msg> = []
     input_pending_grip: Option<ui.engine.InputGrip> = .None
-    /// At most one `on_input` target whose control left the pointer (scroll/slide)
-    /// during `step_finish_ops` and still needs a `.Leave` probe on the next tick.
+    
+    
     input_pending_leave: Option<ui.engine.InputTarget> = .None
     priv probe_view: Option<View<Msg>> = .None
     priv has_staged_backup: bool = false
     priv staged_measure_dropped: bool = false
 }
 
-/// A window of `vw` by `vh` with room for `cap` live nodes (and `cap` simultaneous ghosts);
-/// its first frame rebuilds.
+
+
 pub fn Scene.open<Msg>(cap: u64, vw: f32, vh: f32) -> ui.Scene<Msg> {
     Scene.open_in<Msg>(1, cap, vw, vh)
 }
 
-/// Supply a distinct stable window id when hosting more than one window.
+
 pub fn Scene.open_in<Msg>(window: u64, cap: u64, vw: f32, vh: f32) -> Scene<Msg> {
     let later_cap: u64 = if cap == 0u64 { 0u64 } else { std.num.max<u64>(ui.engine.LATER_RESERVE, cap / 2u64) }
     ui.Scene<Msg> {
@@ -258,7 +258,7 @@ pub fn Scene.open_in<Msg>(window: u64, cap: u64, vw: f32, vh: f32) -> Scene<Msg>
     }
 }
 
-/// Sets how much the window moves from the next frame on.
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.prefer<Msg>(mut w: ui.Scene<Msg>, pref: ui.MotionPref) {
     w.hover_only_paint = false
@@ -276,58 +276,58 @@ pub fn Scene.prefer<Msg>(mut w: ui.Scene<Msg>, pref: ui.MotionPref) {
     w.motion.restrict(pref)
 }
 
-/// Returns a copy of the scene's motion clock, driven by `Input.Tick` and anchored by
-/// `Scene.rebase_clock` for app-owned `ui.motion` tracks. Internal `Tracks` (`w.motion`),
-/// `Cmds.after` timers, and scroll still sample `w.now_ns` until wired in a follow-up.
+
+
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.clock<Msg>(w: ui.Scene<Msg>) -> ui.motion.Clock { w.clock }
 
-/// Pauses the scene's motion clock without jumping when resumed.
-/// Affects only `Scene.clock()` (driven by `Input.Tick` / `rebase_clock` for app-owned
-/// `ui.motion` tracks); internal `Tracks` (`w.motion`), `Cmds.after` timers, and scroll
-/// continue sampling `w.now_ns` until wired in a follow-up.
+
+
+
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.pause_motion<Msg>(mut w: ui.Scene<Msg>) { w.clock.pause() }
 
-/// Resumes the scene's motion clock at its current scale.
-/// Affects only `Scene.clock()` (driven by `Input.Tick` / `rebase_clock` for app-owned
-/// `ui.motion` tracks); internal `Tracks` (`w.motion`), `Cmds.after` timers, and scroll
-/// continue sampling `w.now_ns` until wired in a follow-up.
+
+
+
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.resume_motion<Msg>(mut w: ui.Scene<Msg>) { w.clock.resume() }
 
-/// Toggles the scene's motion clock between paused and running.
-/// Affects only `Scene.clock()` (driven by `Input.Tick` / `rebase_clock` for app-owned
-/// `ui.motion` tracks); internal `Tracks` (`w.motion`), `Cmds.after` timers, and scroll
-/// continue sampling `w.now_ns` until wired in a follow-up.
+
+
+
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.toggle_motion<Msg>(mut w: ui.Scene<Msg>) { w.clock.toggle() }
 
-/// Sets the scene's motion clock speed in thousandths (`1000` = `1x`, `0` = halted), clamped to `100_000`.
-/// Affects only `Scene.clock()` (driven by `Input.Tick` / `rebase_clock` for app-owned
-/// `ui.motion` tracks); internal `Tracks` (`w.motion`), `Cmds.after` timers, and scroll
-/// continue sampling `w.now_ns` until wired in a follow-up.
+
+
+
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.set_motion_scale<Msg>(mut w: ui.Scene<Msg>, scale_milli: u32) { w.clock.set_scale(scale_milli) }
 
-/// Explicitly steps the scene's motion clock by `dt_ns` (even while paused) and returns its new time.
-/// Affects only `Scene.clock()` (driven by `Input.Tick` / `rebase_clock` for app-owned
-/// `ui.motion` tracks); internal `Tracks` (`w.motion`), `Cmds.after` timers, and scroll
-/// continue sampling `w.now_ns` until wired in a follow-up.
+
+
+
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.step_motion<Msg>(mut w: ui.Scene<Msg>, dt_ns: u64) -> u64 { w.clock.step(dt_ns) }
 
-/// Whether the shell must request the very next display refresh immediately: a frame is pending,
-/// a spring or scroll track is moving, or a canvas stroke drifts, or a deferred pointer-leave probe
-/// is queued. Unlike `wants_frame`, this stays
-/// false when only a future `Cmds.after` timer is queued, so hosts can wait until `next_deadline_ns`.
+
+
+
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.wants_frame_now<Msg>(w: ui.Scene<Msg>) -> bool {
     !(w.pending is ui.engine.FrameKind.Idle) || moving(w)
         || (!w.quit && w.eph.input_grip is .None && w.eph.drag is .None && w.input_pending_leave is .Some(_))
 }
 
-/// Earliest `due_ns` among queued `Cmds.after` timers, or `.None` when no timer is pending.
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.next_deadline_ns<Msg>(w: ui.Scene<Msg>) -> Option<u64> {
     let n = w.later.len()
@@ -340,15 +340,15 @@ pub fn Scene.next_deadline_ns<Msg>(w: ui.Scene<Msg>) -> Option<u64> {
     .Some(best)
 }
 
-/// Whether the shell should keep its display link running: a frame is asked for, something
-/// shown in the last one is still moving, a canvas stroke drifts, or a `Cmds.after` is still to fire.
+
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.wants_frame<Msg>(w: ui.Scene<Msg>) -> bool {
     w.wants_frame_now() || w.later.len() > 0
 }
 
-/// Marks app state dirty after an external mutation outside `App.on` (such as draining async I/O),
-/// discarding any staged draft view and scheduling a `.Rebuild`.
+
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.invalidate<Msg>(mut w: ui.Scene<Msg>) {
     w.hover_only_paint = false
@@ -356,29 +356,29 @@ pub fn Scene.invalidate<Msg>(mut w: ui.Scene<Msg>) {
     w.pending = w.pending.join(.Rebuild { cause: .Msg })
 }
 
-/// Internal to `pkg/ui` (bare `Vis.Public` only because `priv` is file-scoped in Blood):
-/// advances `trim_gen` when `Scene.trim` shrinks rotating sidecars.
+
+
 @budget(max_heap_allocs: 0)
 fn Scene.note_trim<Msg>(mut w: ui.Scene<Msg>) {
     w.hover_only_paint = false
     w.trim_gen = w.trim_gen.wrapping_add(1u64)
 }
 
-/// Interns `s` into the scene's current declaration palette (`w.slab.v`), returning a `StyleId`
-/// valid until the next `Rebuild` (`View.begin`). Inside `App.draw`, call `View.style`.
+
+
 pub fn Scene.intern_style<Msg>(mut w: ui.Scene<Msg>, s: ui.Style) -> ui.StyleId {
     w.hover_only_paint = false
     w.slab.v.style(s)
 }
 
-/// Looks up `id` in the scene's current declaration palette (`Style.plain()` when none or out of range).
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.lookup_style<Msg>(w: ui.Scene<Msg>, id: ui.StyleId) -> ui.Style {
     w.slab.v.lookup_style(id)
 }
 
-/// Returns the presented rectangle (in logical points) of the live node `id`, or `.None` when
-/// `id` is absent from the current declaration or has not yet been stepped into `shown`.
+
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.rect_of<Msg>(w: ui.Scene<Msg>, id: ui.Id) -> Option<ui.Rect> {
     if id.is_none() { return .None }
@@ -390,44 +390,44 @@ pub fn Scene.rect_of<Msg>(w: ui.Scene<Msg>, id: ui.Id) -> Option<ui.Rect> {
     .Some(w.slab.shown.presented[u])
 }
 
-/// Returns the target vertical scroll offset (in logical points) for `id`, or `0.0` if never scrolled.
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.scroll_of<Msg>(w: ui.Scene<Msg>, id: ui.Id) -> f32 {
     w.eph.scroll_of(id)
 }
 
-/// Returns the scene's current viewport size in logical points.
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.vp<Msg>(w: ui.Scene<Msg>) -> ui.Size {
     ui.Size { w: w.slab.v.vw, h: w.slab.v.vh }
 }
 
-/// Returns the number of declared nodes in the current scene.
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.node_count<Msg>(w: ui.Scene<Msg>) -> u64 {
     w.slab.v.decl.len()
 }
 
-/// Returns the currently hovered control `Id`, or `Id.none()` when none is hovered.
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.hovered<Msg>(w: ui.Scene<Msg>) -> ui.Id {
     w.eph.hover
 }
 
-/// Returns the currently focused control `Id`, or `Id.none()` when none is focused.
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.focused<Msg>(w: ui.Scene<Msg>) -> ui.Id {
     w.eph.focus
 }
 
-/// Returns the currently pressed control `Id`, or `Id.none()` when none is pressed.
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.pressed<Msg>(w: ui.Scene<Msg>) -> ui.Id {
     w.eph.press
 }
 
-/// Whether pending route or focus changes require stepping `w` before the next
-/// dependent input so newly mounted controls or bindings can receive focus or activation.
+
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.needs_routes_step<Msg>(w: ui.Scene<Msg>) -> bool {
     let dirty = !(w.pending is ui.engine.FrameKind.Idle) || w.staged
@@ -542,27 +542,27 @@ priv fn resolve_pending_focus<Msg>(mut w: Scene<Msg>) -> Option<ui.authority.Tar
     .None
 }
 
-/// Number of semantic accessibility nodes committed in the window's latest frame.
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.a11y_count<Msg>(w: ui.Scene<Msg>) -> u64 {
     w.a11y.curr.nodes.len()
 }
 
-/// True when logical focus should render visible focus chrome (keyboard or programmatic
-/// focus, or a pointer-focused enabled editable field).
+
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.focus_visible<Msg>(w: ui.Scene<Msg>) -> bool {
     if w.staged { ui.engine.focus_is_visible(w.draft.decl, w.eph) }
     else { ui.engine.focus_is_visible(w.slab.v.decl, w.eph) }
 }
 
-/// Internal to `pkg/ui`: whether the last draw left a `View.spring` moving, so `draw` has to run
-/// again. No clock comes into it: a frame shown without drawing must not make the spring look done.
+
+
 @budget(max_heap_allocs: 0)
 fn springing<Msg>(w: ui.Scene<Msg>) -> bool { w.slab.v.springs.moving || w.draft.springs.moving }
 
-/// Why `draw` has to run for a hover it has not seen. What the pointer does asks for `Msg` itself, so
-/// any other change right after a slide belongs to the slide, and must not start slides of its own.
+
+
 @budget(max_heap_allocs: 0)
 priv fn hover_cause<Msg>(w: ui.Scene<Msg>) -> ui.engine.Cause {
     if w.slab.v.springs.slides() || w.draft.springs.slides() { .Motion } else { .Msg }
@@ -573,8 +573,8 @@ priv fn moving<Msg>(w: ui.Scene<Msg>) -> bool {
     springing(w) || w.motion.busy(w.shown_ns) || w.eph.scroll_busy(w.shown_ns) || w.eph.scroll_clock != w.last_commit_scroll_clock || w.slab.v.decl.drifting()
 }
 
-/// Internal to `pkg/ui`: swaps `w.slab.v` and `w.draft` so single-site inline pump loops always
-/// draw into `w.draft` without allocating.
+
+
 @budget(max_heap_allocs: 0)
 fn swap_draw_target<Msg>(mut w: Scene<Msg>) {
     let old = move w.slab.v
@@ -582,22 +582,22 @@ fn swap_draw_target<Msg>(mut w: Scene<Msg>) {
     w.draft = move old
 }
 
-/// Idempotent no-op retained for callers that call `scene.close()` alongside `Window.close()`.
-/// `Scene` stores all buffers and `View.field*` state inline with no external `std.hot` slots.
+
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.close<Msg>(mut w: Scene<Msg>) {
     let _ = w.staged
 }
 
-/// Internal to `pkg/ui`: drops `View.field*` entries whose authority owner was retired or replaced.
+
 @budget(max_heap_allocs: 0)
 fn purge_retired_simple_fields<Msg>(mut w: Scene<Msg>) {
     w.slab.v.purge_retired_simple_fields(w.authority, w.routing.window)
     w.draft.purge_retired_simple_fields(w.authority, w.routing.window)
 }
 
-/// Reuses a matching staged draft declaration, or prepares `w.slab.v` for a fresh `draw` call
-/// (returning `true` when the caller must invoke `draw` then `step_end_draw`).
+
+
 priv fn prepare_build_view<Msg>(mut w: Scene<Msg>) -> bool {
     let measure_dropped = w.staged_measure_dropped
     w.staged_measure_dropped = false
@@ -634,7 +634,7 @@ priv fn finalize_build_phase<Msg>(mut w: Scene<Msg>, kind: ui.engine.FrameKind) 
     w.slab.ran.push(ui.engine.Phase.Build)
 }
 
-/// Internal to `pkg/ui`: finishes the build phase after an inline `draw(app, mut w.slab.v)` call.
+
 fn step_end_draw<Msg>(mut w: Scene<Msg>, kind: ui.engine.FrameKind) {
     w.slab.v.finish_build()
     w.slab.v.prune_simple_fields()
@@ -679,9 +679,9 @@ fn begin_draft<Msg>(mut w: Scene<Msg>) {
     w.draft.now_ns = w.now_ns
 }
 
-/// Internal to `pkg/ui`: restores a staged live `View` backed up around a scratch probe draw.
-/// When `restage` is `true`, moves `memo`, `simple_fields`, `springs` and `measure` back onto `w.draft`
-/// and restores `w.staged = true` so subsequent same-batch edits see the staged declaration.
+
+
+
 @budget(max_heap_allocs: 0)
 priv fn restore_staged_probe<Msg>(mut w: Scene<Msg>, restage: bool) {
     w.slab.v.take_springs(mut w.draft)
@@ -713,7 +713,7 @@ priv fn restore_staged_probe<Msg>(mut w: Scene<Msg>, restage: bool) {
     }
 }
 
-/// Internal to `pkg/ui`: discards any cached scratch probe `View` on hot-reload morph resume.
+
 @budget(max_heap_allocs: 0)
 fn Scene.clear_probe_backup<Msg>(mut w: Scene<Msg>) {
     if w.has_staged_backup || w.draft.is_probe {
@@ -772,19 +772,19 @@ priv fn begin_probe_draw<Msg>(mut w: Scene<Msg>) {
     w.draft.now_ns = w.now_ns
 }
 
-/// Starts a scratch field request draw without advancing or disturbing the live memo book.
+
 fn begin_request<Msg>(mut w: Scene<Msg>, move req: ui.engine.FieldRequest) {
     begin_probe_draw(mut w)
     w.draft.request = .Some(move req)
 }
 
-/// Starts a scratch drag request draw without advancing or disturbing the live memo book.
+
 fn begin_drag_request<Msg>(mut w: Scene<Msg>, req: ui.engine.DragRequest) {
     begin_probe_draw(mut w)
     w.draft.drag_request = .Some(req)
 }
 
-/// Finishes a scratch drag probe draw and returns `(reply, consumed, unconsumed_key)`.
+
 fn finish_drag_draft<Msg>(mut w: Scene<Msg>) -> (Option<Msg>, bool, u64) {
     w.draft.finish_build()
     let consumed = w.draft.request_consumed
@@ -807,13 +807,13 @@ fn finish_drag_draft<Msg>(mut w: Scene<Msg>) -> (Option<Msg>, bool, u64) {
     (move reply, consumed, req_key)
 }
 
-/// Starts a scratch `View.on_input` probe draw without advancing or disturbing the live memo book.
+
 fn begin_input_request<Msg>(mut w: Scene<Msg>, key: u64, move event: ui.InputEvent) {
     begin_probe_draw(mut w)
     w.draft.input_request = .Some(ui.engine.InputRequest { key, event: move event })
 }
 
-/// Finishes a scratch `View.on_input` probe draw and returns `(reply_msg, reply_kind)`.
+
 fn finish_input_draft<Msg>(mut w: Scene<Msg>) -> (Option<Msg>, u8) {
     w.draft.finish_build()
     let consumed = w.draft.request_consumed
@@ -835,13 +835,13 @@ fn finish_input_draft<Msg>(mut w: Scene<Msg>) -> (Option<Msg>, u8) {
     (move reply, reply_kind)
 }
 
-/// True while a `View.on_drag` pointer gesture is active on this scene.
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.is_dragging<Msg>(w: Scene<Msg>) -> bool {
     w.eph.drag is .Some(_)
 }
 
-/// Control `Id` currently capturing a `View.on_drag` gesture, or `ui.Id.none()` when idle.
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.drag_id<Msg>(w: Scene<Msg>) -> ui.Id {
     match w.eph.drag {
@@ -850,11 +850,11 @@ pub fn Scene.drag_id<Msg>(w: Scene<Msg>) -> ui.Id {
     }
 }
 
-/// Internal to `pkg/ui`: finishes staging `w.draft` after `draw(app, mut w.draft)` during an
-/// update turn, without disturbing the visible frame's declaration, routes, or message data.
-/// When `w.draft` still has pending text measurements (e.g. a hostless `dispatch`/`input` or a
-/// host mismatch, unlike `RouteDriver`/`RunDriver` which retry first), stages the fallback
-/// declaration normally and marks `Rebuild` via `note_measure_stale()` for the next host `step`.
+
+
+
+
+
 fn finish_refresh_live<Msg>(mut w: Scene<Msg>) {
     w.draft.finish_build()
     w.draft.prune_simple_fields()
@@ -876,7 +876,7 @@ fn finish_refresh_live<Msg>(mut w: Scene<Msg>) {
     if w.draft.has_pending_measure() { w.note_measure_stale() }
 }
 
-/// Internal step state carried between `step_begin` and `step_finish*`.
+
 @derive(Copy)
 struct StepCtx {
     kind: ui.engine.FrameKind = ui.engine.FrameKind.Idle
@@ -887,7 +887,7 @@ priv const STEP_FLAG_HOVER_ONLY: u8 = 1u8
 priv const STEP_FLAG_FULLSCREEN: u8 = 2u8
 const STEP_FLAG_NEED_DRAW: u8 = 4u8
 
-/// Internal to `pkg/ui`: runs the pre-draw prologue of a frame step.
+
 fn step_begin<Msg, S: ui.engine.Backend>(mut w: ui.Scene<Msg>, mut shell: S) -> StepCtx {
     if !w.routing.preserve_pointer {
         w.routing.pointer_frozen = false
@@ -942,7 +942,7 @@ fn step_begin<Msg, S: ui.engine.Backend>(mut w: ui.Scene<Msg>, mut shell: S) -> 
     StepCtx { kind, flags }
 }
 
-/// Internal to `pkg/ui`: finishes layout, paint, and present under `NoHostText`.
+
 fn step_finish<Msg, S: ui.engine.Backend, T: ui.engine.TextSystem>(
     mut w: ui.Scene<Msg>,
     mut shell: S,
@@ -952,10 +952,10 @@ fn step_finish<Msg, S: ui.engine.Backend, T: ui.engine.TextSystem>(
     provide { ui.engine.NoHostText } { w.step_finish_ops(mut shell, text, ctx) }
 }
 
-/// Internal to `pkg/ui` (bare `Vis.Public` only because `priv` is file-scoped in Blood):
-/// restores the draw target, rolls back partial `SimpleFieldBook` mutations, resets
-/// in-flight memo recording, discards any stale staged draft, and re-queues `kind` when
-/// an inline `draw` unwinds mid-step.
+
+
+
+
 @budget(max_heap_allocs: 0)
 fn step_abort_draw<Msg>(mut w: ui.Scene<Msg>, kind: ui.engine.FrameKind) {
     swap_draw_target(mut w)
@@ -972,7 +972,7 @@ fn step_abort_draw<Msg>(mut w: ui.Scene<Msg>, kind: ui.engine.FrameKind) {
     w.pending = w.pending.join(kind)
 }
 
-/// Runs the frame the inputs asked for using `draw`, its phases in order, and returns it.
+
 @inline
 pub fn Scene.step_with<A, Msg: std.Storable, S: ui.engine.Backend, T: ui.engine.TextSystem>(
     mut w: ui.Scene<Msg>,
@@ -995,7 +995,7 @@ pub fn Scene.step_with<A, Msg: std.Storable, S: ui.engine.Backend, T: ui.engine.
     step_finish(mut w, mut shell, text, ctx)
 }
 
-/// Runs the frame the inputs asked for, its phases in order, and returns it.
+
 pub fn Scene.step<A: ui.App<Msg>, Msg, S: ui.engine.Backend, T: ui.engine.TextSystem>(mut w: ui.Scene<Msg>, app: A, mut shell: S, text: T) -> ui.engine.FrameKind {
     prepare_headless_measure(mut w)
     let ctx = step_begin(mut w, mut shell)
@@ -1019,7 +1019,7 @@ fn step_finish_host<Msg, S: ui.engine.Backend>(
 
 namespace ui
 
-/// Internal to `pkg/ui` (bare `Vis.Public` only because `priv` is file-scoped in Blood; do not call outside `pkg/ui`).
+
 fn Scene.step_host_text<A: ui.App<Msg>, Msg, S: ui.engine.Backend>(mut w: ui.Scene<Msg>, app: A, mut shell: S, text: ui.engine.HostText) -> ui.engine.FrameKind needs { ui.WindowHost } {
     provide { ui.engine.LiveMeasureTextHost } { w.step_host_text_measured(app, mut shell, text) }
 }
@@ -1029,7 +1029,7 @@ fn Scene.step_host_text_with<A, Msg: std.Storable, S: ui.engine.Backend>(mut w: 
     provide { ui.engine.LiveMeasureTextHost } { w.step_host_text_measured_with(app, mut shell, text, draw) }
 }
 
-/// Internal to `pkg/ui`: closure form of `Scene.step_host_text`, parameterized over `MeasureTextHost`.
+
 @inline
 fn Scene.step_host_text_measured_with<A, Msg: std.Storable, S: ui.engine.Backend>(mut w: ui.Scene<Msg>, app: A, mut shell: S, text: ui.engine.HostText, draw: |A, mut ui.View<Msg>| -> () from { draw }) -> ui.engine.FrameKind needs { ui.WindowHost, ui.engine.MeasureTextHost } {
     prepare_host_measure(mut w, text)
@@ -1051,7 +1051,7 @@ fn Scene.step_host_text_measured_with<A, Msg: std.Storable, S: ui.engine.Backend
     ui.engine.step_finish_host(mut w, mut shell, text, ctx)
 }
 
-/// Internal to `pkg/ui`: `Scene.step_host_text` parameterized over `MeasureTextHost` for tests.
+
 fn Scene.step_host_text_measured<A: ui.App<Msg>, Msg, S: ui.engine.Backend>(mut w: ui.Scene<Msg>, app: A, mut shell: S, text: ui.engine.HostText) -> ui.engine.FrameKind needs { ui.WindowHost, ui.engine.MeasureTextHost } {
     prepare_host_measure(mut w, text)
     let ctx = step_begin(mut w, mut shell)
@@ -1086,10 +1086,10 @@ priv fn justify_tag(j: ui.Justify) -> u64 {
     }
 }
 
-/// Fingerprint of per-node style slots, `Box` layout columns, and `Decl` sidecar lengths.
-/// `Decl.styles` entries are treated as immutable outside `Decl.intern_style` / `View.style`
-/// (matching `Decl.has_routes` and `Decl.has_overlay`); same-length raw edits to other `Decl`
-/// columns are outside `pkg/ui`'s supported mutation boundary.
+
+
+
+
 @budget(max_heap_allocs: 0)
 priv fn decl_style_sig(d: ui.engine.Decl) -> u64 {
     let n = d.len()
@@ -1127,7 +1127,7 @@ priv fn decl_style_sig(d: ui.engine.Decl) -> u64 {
     h
 }
 
-/// True when a hover-only `.Paint` frame sees the exact same quiescent inputs as `slab.shown`.
+
 @budget(max_heap_allocs: 0)
 priv fn can_reuse_shown_pose<Msg>(
     w: ui.Scene<Msg>,
@@ -1199,8 +1199,8 @@ priv fn Scene.step_finish_ops<Msg, S: ui.engine.Backend, T: ui.engine.TextSystem
     let hover_only = (ctx.flags & STEP_FLAG_HOVER_ONLY) != 0u8
     let did_fullscreen = (ctx.flags & STEP_FLAG_FULLSCREEN) != 0u8
     let build = kind is ui.engine.FrameKind.Rebuild { cause: _ }
-    // Flush deferred selection after build_view (covers staged rebuilds where preedit cleared
-    // after dispatch, as well as non-rebuild steps when IME was canceled without a commit).
+    
+    
     let flushed_deferred_selection = ui.engine.flush_deferred_selection(mut w)
     if flushed_deferred_selection {
         kind = kind.join(ui.engine.FrameKind.Paint)
@@ -1235,9 +1235,9 @@ priv fn Scene.step_finish_ops<Msg, S: ui.engine.Backend, T: ui.engine.TextSystem
             && !w.a11y.moving
             && !w.a11y.scrolling
         if fast_hover {
-            // `slab.prev` already shares the exact quiescent pose of `slab.shown`; rotate it into
-            // place in O(1) so `slab.prev` keeps the exact prior frame (including `state`), then
-            // rewrite only the hover bit on the rotated `slab.shown` and projected quads.
+            
+            
+            
             w.hover_fast_hits = w.hover_fast_hits.wrapping_add(1u64)
             w.slab.swap_shown()
             sync_hover_state(mut w.slab.shown, mut w.slab.out, projects_paint, w.eph.hover)
@@ -1271,7 +1271,7 @@ priv fn Scene.step_finish_ops<Msg, S: ui.engine.Backend, T: ui.engine.TextSystem
             ui.engine.refresh_field_chrome_with(w.slab.v.decl, w.slab.v.fields, w.slab.v.field_stops.view_of(), w.slab.laid, text, mut w.slab.shown, w.eph)
             let scrolled = w.scroll_moved || w.slab.shown.scrolling || w.slab.prev.scrolling
             w.scroll_moved = false
-            // Whatever moved on its own may have left the pointer, or come under it.
+            
             let slid = w.slab.v.springs.show() && w.eph.pointer is .Hovers
             let repick = (scrolled || slid) && w.eph.pointer_x >= 0.0 && w.eph.pointer_y >= 0.0
             ui.engine.project(w.slab.v.decl, w.slab.shown, projects_paint, mut w.slab.out)
@@ -1392,7 +1392,7 @@ fn scene_reads_hover<Msg>(w: ui.Scene<Msg>) -> bool {
     if w.staged { w.draft.reads_hover } else { w.slab.v.reads_hover }
 }
 
-/// Internal to `pkg/ui`: upgrades pending work to a rebuild when hover changed while active draw reads hover.
+
 @budget(max_heap_allocs: 0)
 fn Scene.note_hover_changed<Msg>(mut w: ui.Scene<Msg>) {
     if scene_reads_hover(w) {
@@ -1401,8 +1401,8 @@ fn Scene.note_hover_changed<Msg>(mut w: ui.Scene<Msg>) {
     }
 }
 
-/// Internal to `pkg/ui`: queues or clears `input_pending_leave` for an uncaptured
-/// `input_hover` target against `picked`.
+
+
 @budget(max_heap_allocs: 0)
 fn Scene.sync_pending_input_leave<Msg>(mut w: ui.Scene<Msg>, picked: Option<ui.authority.Pick>) {
     if w.eph.input_grip is .Some(_) || w.eph.drag is .Some(_) { return }
@@ -1425,7 +1425,7 @@ fn Scene.sync_pending_input_leave<Msg>(mut w: ui.Scene<Msg>, picked: Option<ui.a
     }
 }
 
-/// Internal to `pkg/ui`: upgrades pending work to a rebuild when cached text measurements became stale.
+
 @budget(max_heap_allocs: 0)
 fn Scene.note_measure_stale<Msg>(mut w: ui.Scene<Msg>) {
     w.hover_only_paint = false
@@ -1483,7 +1483,7 @@ priv fn drain_sink<Msg>(mut sink: ui.Cmds<Msg>, mut dst: Vec<ui.Effect<Msg>>) {
     }
 }
 
-/// Internal to `pkg/ui`: marks a rebuild and takes the reusable `Cmds` sink before calling `on`.
+
 fn dispatch_prepare<Msg>(mut w: ui.Scene<Msg>) -> ui.Cmds<Msg> {
     w.hover_only_paint = false
     w.pending = w.pending.join(ui.engine.FrameKind.Rebuild { cause: ui.engine.Cause.Msg })
@@ -1492,8 +1492,8 @@ fn dispatch_prepare<Msg>(mut w: ui.Scene<Msg>) -> ui.Cmds<Msg> {
     sink
 }
 
-/// Internal to `pkg/ui`: moves `sink`'s effects onto `w.cmd_pending`, returns `sink` to `w`,
-/// and prepares `w.draft` for `draw(app, mut w.draft)`.
+
+
 fn dispatch_commit<Msg>(mut w: ui.Scene<Msg>, move sink: ui.Cmds<Msg>) {
     drain_sink(mut sink, mut w.cmd_pending)
     w.cmd_buf = move sink
@@ -1501,7 +1501,7 @@ fn dispatch_commit<Msg>(mut w: ui.Scene<Msg>, move sink: ui.Cmds<Msg>) {
     w.draft.clear_simple_field_rollback()
 }
 
-/// Internal to `pkg/ui`: runs non-`Send` effects above `floor` and returns the next `Send` message.
+
 fn pop_next_send<Msg>(mut w: ui.Scene<Msg>, floor: u64) -> Option<Msg> {
     loop {
         if w.cmd_pending.len() <= floor { return .None }
@@ -1550,8 +1550,8 @@ priv fn abort_dispatch_state<Msg>(mut w: ui.Scene<Msg>, floor: u64, clear_clip: 
     w.pending = w.pending.join(need)
 }
 
-/// Internal to `pkg/ui`: callback action yielded by `InputDriver`, `RouteDriver`, and `RunDriver`.
-/// Keeps every `@inline` `*_with` entrypoint to one `draw` call site and one `on` call site.
+
+
 namespace ui.engine
 
 @derive(Copy)
@@ -1568,7 +1568,7 @@ enum EditDraft<Msg> {
     Reply { msg: Msg }
 }
 
-/// Side-channel host metadata for `View.on_input` without altering `pub enum ui.Input`.
+
 @derive(Copy, Eq)
 pub struct InputMeta {
     button: ui.Button = ui.Button.Left
@@ -1627,19 +1627,19 @@ priv enum PendingHostKey {
 @derive(Copy, Eq)
 priv enum HoverUndo {
     None
-    /// Standalone `MoveLeave` (probe or `.On` in flight): abort restores `prev` while `input_hover` is `.None`.
+    
     Leave { prev: InputTarget }
-    /// Standalone `MoveHover` `.Send` (`.On` in flight): abort restores `prev` while `input_hover == .Some(target)`.
+    
     Hover { target: InputTarget, prev: Option<InputTarget> }
-    /// Armed by `accept_input_down` returning `.Send`: while `leave_sent` is `false`, abort restores `prev`
-    /// (if live); once `Leave` finishes (`.None` reply or `INP_PROV_LEAVE_COMMIT` in `.AfterDraw`),
-    /// `leave_sent` becomes `true` so abort clears `expected` unless `prev == .Some(expected)`.
-    /// `.Take` sets `commit_grip_on_leave: true` so the grip commits when the queued `Leave` completes.
+    
+    
+    
+    
     WithGrip { expected: InputTarget, prev: Option<InputTarget>, leave_sent: bool, commit_grip_on_leave: bool }
 }
 
-/// Zero-allocation state machine driving `dispatch_pick_with`, `edit_field_with`, `input_with`,
-/// and `input_serial_with` across `draw` and `on` turns.
+
+
 struct InputDriver {
     phase: InputPhase = .Done
     floor: u64 = 0u64
@@ -1749,9 +1749,9 @@ priv fn commit_pending_leave<Msg>(mut d: InputDriver, mut w: ui.Scene<Msg>) {
     }
 }
 
-/// Internal to `pkg/ui`: rolls back queued effects above `d.floor`, discards any stale staged
-/// draft, clears transient field/clipboard state, and preserves pending rebuild/paint when an
-/// inline `draw` or `on` unwinds mid-dispatch.
+
+
+
 fn InputDriver.abort<Msg>(mut d: InputDriver, mut w: ui.Scene<Msg>) {
     let phase = d.phase
     let was_drag_start = phase is .AfterDragDraw && (d.flags & DRV_DRAG_START) != 0u8
@@ -2025,7 +2025,7 @@ priv fn arm_leave_if_drag_cleared<Msg>(mut d: InputDriver, w: ui.Scene<Msg>, had
 
 priv fn stage_deferred_input_leave<Msg>(mut d: InputDriver, mut w: ui.Scene<Msg>) {
     if w.eph.input_grip is .Some(_) || w.eph.drag is .Some(_) || w.routing.pointer_frozen { return }
-    // Intentionally consumed before probing so an unwinding .Leave handler cannot spin-loop via wants_frame_now().
+    
     let pending = std.mem.replace(mut w.input_pending_leave, .None)
     let .Some(lo) = pending else { return }
     if w.eph.input_hover != .Some(lo) {
@@ -2794,8 +2794,8 @@ fn InputDriver.begin_mods<Msg>(mut w: ui.Scene<Msg>, mods: ui.Mods, time_ns: u64
     (InputDriver {}, .Done)
 }
 
-/// Advances `d` after the caller invoked `draw(app, mut w.draft)` (both for scratch field draws
-/// and for the `refresh_live` draw triggered immediately after `on` + `dispatch_commit`).
+
+
 fn InputDriver.after_draw<Msg: std.Clone>(mut d: InputDriver, mut w: ui.Scene<Msg>) -> Pump<Msg> {
     match d.phase {
         .Done => .Done
@@ -3188,7 +3188,7 @@ fn InputDriver.after_draw<Msg: std.Clone>(mut d: InputDriver, mut w: ui.Scene<Ms
 
 namespace ui
 
-/// Shared pump loop for `App<Msg>` entry points driving `InputDriver`.
+
 fn pump_input_app<A: ui.App<Msg>, Msg: std.Clone>(
     mut w: ui.Scene<Msg>,
     mut app: A,
@@ -3213,8 +3213,8 @@ fn pump_input_app<A: ui.App<Msg>, Msg: std.Clone>(
     }
 }
 
-/// Hands `msg` to `on`, refreshes the draft view via `draw`, and runs the effects recorded;
-/// nested `Cmds.send` calls run depth-first (FIFO within each frame) and the next frame rebuilds.
+
+
 @inline
 pub fn dispatch_with<A, Msg: std.Clone + std.Storable>(
     mut w: ui.Scene<Msg>,
@@ -3245,7 +3245,7 @@ pub fn dispatch_with<A, Msg: std.Clone + std.Storable>(
     done = true
 }
 
-/// Hands `msg` to `App.on` and runs the effects it records; the next frame rebuilds.
+
 pub fn dispatch<A: ui.App<Msg>, Msg: std.Clone>(mut w: ui.Scene<Msg>, mut app: A, msg: Msg) {
     let drv = ui.engine.InputDriver.for_dispatch(w.cmd_pending.len())
     let sink = dispatch_prepare(mut w)
@@ -3254,8 +3254,8 @@ pub fn dispatch<A: ui.App<Msg>, Msg: std.Clone>(mut w: ui.Scene<Msg>, mut app: A
     pump_input_app(mut w, mut app, mut drv, .Draw)
 }
 
-/// Giving a button keyboard focus ends text editing, even when the previous
-/// pointer focus happened to name the same button.
+
+
 @budget(max_heap_allocs: 0)
 fn focus_button(mut eph: ui.engine.Ephemera, id: ui.Id) -> bool {
     let editing = eph.caret is Option.Some || eph.selection is Option.Some
@@ -3281,8 +3281,8 @@ fn take_pick_msg<Msg: std.Clone>(mut w: Scene<Msg>, p: ui.authority.Pick) -> Opt
     .Some(w.bindings[b].msgs[i.to_u64()].clone())
 }
 
-/// Dispatch only a confirmed declaration's message, after live admission, using `draw` and `on`.
-/// No lookup ever interprets a displayed node in the current declaration.
+
+
 @inline
 pub fn Scene.dispatch_pick_with<A, Msg: std.Clone + std.Storable>(
     mut w: Scene<Msg>,
@@ -3312,14 +3312,14 @@ pub fn Scene.dispatch_pick_with<A, Msg: std.Clone + std.Storable>(
     done = true
 }
 
-/// Dispatch only a confirmed declaration's message, after live admission.
-/// No lookup ever interprets a displayed node in the current declaration.
+
+
 pub fn Scene.dispatch_pick<A: App<Msg>, Msg: std.Clone>(mut w: Scene<Msg>, mut app: A, p: ui.authority.Pick) {
     let (drv, pump) = ui.engine.InputDriver.begin_pick(mut w, p)
     pump_input_app(mut w, mut app, mut drv, move pump)
 }
 
-/// Internal to `pkg/ui`: starts a scratch single-line field edit request if `id` is admitted.
+
 fn begin_edit_field<Msg>(mut w: Scene<Msg>, id: ui.Id, change: ui.FieldChange) -> bool {
     w.hover_only_paint = false
     let .Some(route) = w.field_route(id) else { return false }
@@ -3328,8 +3328,8 @@ fn begin_edit_field<Msg>(mut w: Scene<Msg>, id: ui.Id, change: ui.FieldChange) -
     true
 }
 
-/// Internal to `pkg/ui`: stages a live refresh after an engine-held field consumed an edit
-/// (such as a selection-only change) without emitting a message to `on`.
+
+
 fn begin_edit_refresh<Msg>(mut w: Scene<Msg>) {
     let (rb, tx) = w.slab.v.take_simple_field_rollback()
     w.pending = w.pending.join(ui.engine.FrameKind.Rebuild { cause: ui.engine.Cause.Msg })
@@ -3337,8 +3337,8 @@ fn begin_edit_refresh<Msg>(mut w: Scene<Msg>) {
     w.draft.restore_simple_field_rollback(move rb, tx)
 }
 
-/// Internal to `pkg/ui`: finishes the scratch field draw and returns whether the request was
-/// ignored, consumed without emitting a message, or answered with a message.
+
+
 fn finish_edit_field_draft<Msg>(mut w: Scene<Msg>) -> ui.engine.EditDraft<Msg> {
     w.draft.finish_build()
     let consumed = w.draft.request_consumed
@@ -3367,9 +3367,9 @@ fn finish_edit_field_draft<Msg>(mut w: Scene<Msg>) -> ui.engine.EditDraft<Msg> {
     }
 }
 
-/// Bridge a single-line field constructor using `draw` and `on`. The request
-/// is data only, already admitted by owner and epoch. Scratch owns its answer;
-/// it cannot change the frame's declaration, geometry, messages or focus.
+
+
+
 @inline
 pub fn Scene.edit_field_with<A, Msg: std.Clone + std.Storable>(
     mut w: Scene<Msg>,
@@ -3401,16 +3401,16 @@ pub fn Scene.edit_field_with<A, Msg: std.Clone + std.Storable>(
     drv.edited()
 }
 
-/// Bridge a single-line field constructor in the current image. The request
-/// is data only, already admitted by owner and epoch. Scratch owns its answer;
-/// it cannot change the frame's declaration, geometry, messages or focus.
+
+
+
 pub fn Scene.edit_field<A: App<Msg>, Msg: std.Clone>(mut w: Scene<Msg>, mut app: A, id: ui.Id, change: ui.FieldChange) -> bool {
     let (drv, pump) = ui.engine.InputDriver.begin_edit(mut w, id, change)
     pump_input_app(mut w, mut app, mut drv, move pump)
     drv.edited()
 }
 
-/// Cycle confirmed, still-admitted controls, wrapping in either direction.
+
 @budget(max_heap_allocs: 0)
 fn tab_focus<Msg>(w: Scene<Msg>, reverse: bool) -> ui.Id {
     let table = w.latch.routes()
@@ -3430,8 +3430,8 @@ fn tab_focus<Msg>(w: Scene<Msg>, reverse: bool) -> ui.Id {
     first
 }
 
-/// Initial pose for an `Effect.Animate` track that has no prior motion track yet: reads the
-/// node's current displayed value from `shown` so size/style springs leave from what is on screen.
+
+
 @budget(max_heap_allocs: 0)
 priv fn shown_prop_pose(shown: ui.engine.Shown, id: ui.Id, prop: ui.Prop) -> ui.motion.Pose {
     let x: f32 = match shown.find(id) {
@@ -3465,7 +3465,7 @@ fn bound_owned_key_slot<Msg>(w: Scene<Msg>, key: KeyIn, mods: Mods) -> Option<(u
     for i in 0..entries.len() {
         let k = entries[i]
         if k.binding.key != key || k.binding.mods != mods { continue }
-        // A disabled or later duplicate-id binding never shadows another binding or the default.
+        
         let .Some(target) = k.target else { continue }
         let layer = layers[i]
         let behind = match top_modal {
@@ -3493,7 +3493,7 @@ priv fn bound_scope_key_slot<Msg>(w: Scene<Msg>, key: KeyIn, mods: Mods) -> Opti
     for i in 0..entries.len() {
         let k = entries[i]
         if k.binding.key != key || k.binding.mods != mods { continue }
-        // A disabled or later duplicate-id binding never shadows another binding or the default.
+        
         let .Some(target) = k.target else { continue }
         let layer = layers[i]
         let behind = match top_modal {
@@ -3559,12 +3559,12 @@ priv fn field_action<Msg>(move pending: Option<ui.engine.PendingField>) -> Input
     }
 }
 
-/// Editing chords decode once through `ui.edit_key`, the table `TextField.key` reads too: arrows
-/// step graphemes, Option (Control off macOS) words and Command line edges, Home/End jump to the
-/// edges, Shift extends, and Backspace/Delete remove the same units in the focused field.
-/// Tab / Shift+Tab cycle focus across visible enabled buttons, plain Enter or Space presses the
-/// focused one, Up/Down jump a single-line field to its edges on macOS, and Escape collapses a
-/// field's selection.
+
+
+
+
+
+
 priv fn own_key<Msg: std.Clone>(mut w: ui.Scene<Msg>, key: ui.KeyIn, mods: ui.Mods) -> (ui.engine.FrameKind, InputAction<Msg>) {
     let edit = ui.edit_key(key, mods)
     if !(edit is .Pass) { return own_edit(mut w, edit) }
@@ -3608,12 +3608,12 @@ priv fn own_key<Msg: std.Clone>(mut w: ui.Scene<Msg>, key: ui.KeyIn, mods: ui.Mo
     }
 }
 
-/// Applies one decoded editing chord to the focused single-line field. Clipboard, history and
-/// deletion need an editable field; caret moves also walk a read-only field's caret.
+
+
 priv fn own_edit<Msg>(mut w: ui.Scene<Msg>, edit: ui.EditKey) -> (ui.engine.FrameKind, InputAction<Msg>) {
     if edit is ui.EditKey.Move { unit, right, extend } { return (ui.engine.step_caret_key(mut w, unit, right, extend), .Done) }
     let .Some(f) = ui.engine.focused_single_field(w) else {
-        // Backspace with no editable field keeps its old meaning: step the caret left.
+        
         let back = match edit {
             ui.EditKey.Delete { unit, right } => unit is .Grapheme && !right
             _ => false
@@ -3639,8 +3639,8 @@ fn sat_add_u64(a: u64, b: u64) -> u64 {
     if b > std.u64.MAX - a { std.u64.MAX } else { a + b }
 }
 
-/// Anchors timers and active springs started while `w.now_ns == 0` onto the first monotonic host
-/// timestamp `now_ns` so they run their full duration instead of firing or snapping on tick 1.
+
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.rebase_clock<Msg>(mut w: ui.Scene<Msg>, now_ns: u64) {
     w.hover_only_paint = false
@@ -3719,8 +3719,8 @@ fn on_pan<Msg>(mut w: Scene<Msg>, x: f32, y: f32, dy: f32) -> ui.engine.FrameKin
     paint_if(moved)
 }
 
-/// Internal to `pkg/ui`: removes and returns the next `Cmds.after` message due by `now_ns` in
-/// FIFO order among the initial `rem` slots without cloning non-due or newly queued timers.
+
+
 fn pop_due_timer<Msg>(mut w: ui.Scene<Msg>, now_ns: u64, mut i: u64, mut rem: u64) -> Option<Msg> {
     loop {
         if i >= rem || i >= w.later.len() { return .None }
@@ -3975,10 +3975,10 @@ fn input_finish<Msg>(mut w: Scene<Msg>, need: ui.engine.FrameKind) {
     w.pending = w.pending.join(need)
 }
 
-/// Routes one input from an ordered source using `draw` and `on`: `Ephemera` moves ask for a
-/// `Paint`, a resize for a `Relayout` (or a `Rebuild` when `draw` read the viewport), a message
-/// for a `Rebuild`, and a tick for a `Rebuild` for a moving `View.spring`, a `Relayout` for a live
-/// size spring or `Paint` for other motion.
+
+
+
+
 @inline
 pub fn Scene.input_with<A, Msg: std.Clone + std.Storable>(
     mut w: ui.Scene<Msg>,
@@ -4008,23 +4008,23 @@ pub fn Scene.input_with<A, Msg: std.Clone + std.Storable>(
     done = true
 }
 
-/// Routes one input from an ordered source: `Ephemera` moves ask for a `Paint`, a resize for a
-/// `Relayout` (or a `Rebuild` when `draw` read the viewport), a message for a `Rebuild`, and a tick for a
-/// `Rebuild` for a moving `View.spring`, a `Relayout` for a live size spring or `Paint` for other motion.
+
+
+
 pub fn Scene.input<A: ui.App<Msg>, Msg: std.Clone>(mut w: ui.Scene<Msg>, mut app: A, ev: ui.Input) {
     w.input_serial(mut app, ev, 0)
 }
 
-/// Sources that can reorder releases supply the same nonzero serial on both
-/// sides of a press. An obsolete Up cannot consume a different capture.
+
+
 pub fn Scene.input_serial<A: App<Msg>, Msg: std.Clone>(mut w: Scene<Msg>, mut app: A, ev: Input, serial: u64) {
     let (drv, pump) = ui.engine.InputDriver.begin_input(mut w, ev, serial)
     pump_input_app(mut w, mut app, mut drv, move pump)
 }
 
-/// Sources that can reorder releases supply the same nonzero serial on both
-/// sides of a press, routing dispatched messages and field edits through `draw` and `on`.
-/// An obsolete Up cannot consume a different capture.
+
+
+
 @inline
 pub fn Scene.input_serial_with<A, Msg: std.Clone + std.Storable>(
     mut w: Scene<Msg>,

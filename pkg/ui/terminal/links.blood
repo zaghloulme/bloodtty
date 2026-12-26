@@ -1,14 +1,14 @@
 namespace ui.terminal
 
-/// A link target resolved from terminal text: either a URL or a file location.
+
 @derive(Eq, Show)
 pub enum LinkTarget {
     Url(str),
     File { path: str, line: Option<u64>, col: Option<u64> },
 }
 
-/// One clickable span in a logical (soft-wrap-joined) line. Offsets are byte offsets into that
-/// logical line, so a caller maps them back to (row, col) through its wrap map.
+
+
 @derive(Eq, Show)
 pub struct DetectedLink {
     start_byte: u64,
@@ -16,9 +16,9 @@ pub struct DetectedLink {
     target: LinkTarget,
 }
 
-/// Whether a URI scheme is safe to hand to the desktop opener. Only http, https, file and mailto
-/// are allowed, case-insensitively. Unknown schemes, shell-like schemes and control characters
-/// are rejected.
+
+
+
 pub fn is_safe_uri_scheme(uri: str) -> bool {
     let n: u64 = uri.len()
     if n == 0u64 {
@@ -75,10 +75,10 @@ priv fn lt_hex_val(b: u8) -> Option<u8> {
     }
 }
 
-/// Convert an OSC 7 cwd or file URI into a plain path: file://hostname/home/alice/proj becomes
-/// /home/alice/proj, decoding all valid `%XX` UTF-8 escapes and returning `""` if the decoded bytes
-/// contain NUL, ASCII control characters, or invalid UTF-8. Plain paths pass through unchanged
-/// (returning `""` if they contain ASCII control characters).
+
+
+
+
 pub fn strip_file_uri_cwd(cwd: str) -> str {
     let n: u64 = cwd.len()
     if !lt_matches_at_ci(cwd, 0u64, "file://") {
@@ -165,8 +165,8 @@ priv fn lt_next_link(
     .None
 }
 
-/// Detect every clickable URL or file location on one logical line, appending them to out in
-/// ascending byte order with no overlaps. Relative file paths resolve against cwd.
+
+
 pub fn detect_links(line: str, cwd: str, mut out: Vec<DetectedLink>) {
     let cwd_cache: str = ""
     let cwd_ready: bool = false
@@ -182,7 +182,7 @@ pub fn detect_links(line: str, cwd: str, mut out: Vec<DetectedLink>) {
     }
 }
 
-/// The link covering byte_offset on this logical line, or None.
+
 pub fn detect_link_at(line: str, cwd: str, byte_offset: u64) -> Option<DetectedLink> {
     let n: u64 = line.len()
     if byte_offset >= n {
@@ -480,7 +480,7 @@ priv fn lt_parse_colon_suffix(line: str, start: u64, j: u64, raw: str, raw_cwd: 
                 end = k2
             }
             .None => {
-                // Allow a trailing diagnostic colon like `src/a.c:12: error` or end-of-line `src/a.c:12:`.
+                
                 if end + 1u64 < n && line.byte(end + 1u64) > 32u8 {
                     return .None
                 }

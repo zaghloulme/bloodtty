@@ -1,11 +1,11 @@
-/* macOS desktop integration for `pkg/ui_desktop` (ARC only):
- * - Modal NSOpenPanel / NSSavePanel
- * - NSApp.dockTile.badgeLabel
- * - NSWorkspace openURL: with strict https/http/mailto scheme validation
- * - UNUserNotificationCenter guarded against missing .app bundle identifiers, plus click FIFO
- * - NSPasteboard file-URL and PNG/TIFF->PNG read/write
- * Note: window-level file drop (NSDraggingDestination) is wired on pkg/ui's NSWindow, not here.
- */
+
+
+
+
+
+
+
+
 #include "../desktop_abi.h"
 
 #import <AppKit/AppKit.h>
@@ -184,7 +184,7 @@ static bool desktop_has_app(void) {
     return NSApp != nil;
 }
 
-/* Must run exclusively on the main queue/thread. */
+ 
 static UNUserNotificationCenter *desktop_notification_center(void) {
 #ifdef BLOOD_UI_DESKTOP_TESTING
     if (g_test_use_notif_center) {
@@ -194,7 +194,7 @@ static UNUserNotificationCenter *desktop_notification_center(void) {
     return [UNUserNotificationCenter currentNotificationCenter];
 }
 
-/* Must run exclusively on the main queue/thread. */
+ 
 static NSPasteboard *desktop_pasteboard(void) {
 #ifdef BLOOD_UI_DESKTOP_TESTING
     if (g_test_use_pasteboard) {
@@ -204,7 +204,7 @@ static NSPasteboard *desktop_pasteboard(void) {
     return [NSPasteboard generalPasteboard];
 }
 
-/* Must run exclusively on the main queue/thread. */
+ 
 static BOOL desktop_open_url_on_main(NSURL *url) {
 #ifdef BLOOD_UI_DESKTOP_TESTING
     if (g_test_url_opener != nil) {
@@ -214,7 +214,7 @@ static BOOL desktop_open_url_on_main(NSURL *url) {
     return [[NSWorkspace sharedWorkspace] openURL:url];
 }
 
-/* Must run exclusively on the main queue/thread. */
+ 
 static void desktop_reveal_url_on_main(NSURL *url) {
 #ifdef BLOOD_UI_DESKTOP_TESTING
     if (g_test_file_revealer != nil) {
@@ -244,7 +244,7 @@ static bool desktop_has_ascii_iprefix(const uint8_t *ptr, size_t len, const char
     return true;
 }
 
-/* Matches `std.url.is_ipvfuture_byte` (RFC 3986 §3.2.2 `unreserved / sub-delims / ":"`). */
+ 
 static bool desktop_is_rfc3986_userinfo_byte(uint8_t b) {
     if (b < 64u) {
         return (UINT64_C(0x2fff7fd200000000) & (UINT64_C(1) << b)) != 0u;
@@ -255,7 +255,7 @@ static bool desktop_is_rfc3986_userinfo_byte(uint8_t b) {
     return false;
 }
 
-/* Matches `std.url.is_forbidden_host_decoded` (WHATWG forbidden host bytes plus C0/DEL). */
+ 
 static bool desktop_is_forbidden_host_decoded(uint8_t b) {
     return b <= 0x20u || b == 0x7fu ||
            b == (uint8_t)'#' || b == (uint8_t)'/' || b == (uint8_t)':' ||
@@ -358,9 +358,9 @@ static bool desktop_scan_bracket_host(const uint8_t *ptr, size_t host_start, siz
     return true;
 }
 
-/* Validates `http://` / `https://` authority bytes using the same rules as `std.url.parse` so
- * direct C callers cannot slip duplicate `@`, out-of-range ports, malformed `%XX`, percent-encoded
- * forbidden/C1 host bytes, or invalid IP-literals past `NSURL`'s permissive parser. */
+
+
+
 static bool desktop_url_authority_valid(const uint8_t *ptr, size_t auth_start, size_t auth_end) {
     size_t at_sign = auth_end;
     for (size_t i = auth_start; i < auth_end; i++) {
@@ -493,7 +493,7 @@ static NSURL *desktop_parse_allowed_url(const uint8_t *ptr, uint64_t len) {
     return url;
 }
 
-/* ---- Bounded mutex-guarded result buffer table ---- */
+ 
 
 #define BLOOD_DESKTOP_SLOT_CAP 64
 
@@ -580,7 +580,7 @@ void blood_ui_desktop_result_free(uint64_t token) {
     free(to_free);
 }
 
-/* ---- File dialogs ---- */
+ 
 
 int32_t blood_ui_desktop_open_files(
     const uint8_t *title_ptr, uint64_t title_len,
@@ -611,8 +611,8 @@ int32_t blood_ui_desktop_open_files(
             !desktop_parse_extensions(exts_ptr, exts_len, &types)) {
             return BLOOD_DESKTOP_ERR_INVALID_ARG;
         }
-        /* Guard before allocating the block or synchronizing with the main queue so headless
-         * callers fail fast and never deadlock waiting on an unpumped main queue. */
+        
+
         if (NSApp == nil) return BLOOD_DESKTOP_ERR_NO_APP;
         BOOL is_main = [NSThread isMainThread];
 
@@ -694,8 +694,8 @@ int32_t blood_ui_desktop_save_file(
             !desktop_parse_extensions(exts_ptr, exts_len, &types)) {
             return BLOOD_DESKTOP_ERR_INVALID_ARG;
         }
-        /* Guard before allocating the block or synchronizing with the main queue so headless
-         * callers fail fast and never deadlock waiting on an unpumped main queue. */
+        
+
         if (NSApp == nil) return BLOOD_DESKTOP_ERR_NO_APP;
         BOOL is_main = [NSThread isMainThread];
 
@@ -758,7 +758,7 @@ int32_t blood_ui_desktop_save_file(
     }
 }
 
-/* ---- Dock badge ---- */
+ 
 
 static int32_t desktop_apply_dock_badge_on_main(NSString *label) {
     if (NSApp == nil) return BLOOD_DESKTOP_ERR_NO_APP;
@@ -783,7 +783,7 @@ int32_t blood_ui_desktop_set_dock_badge(uint32_t has_label, const uint8_t *label
                 label = nil;
             }
         }
-        /* `label` is copied into an ARC-owned NSString above before any async dispatch. */
+         
         if ([NSThread isMainThread]) {
             return desktop_apply_dock_badge_on_main(label);
         }
@@ -796,11 +796,11 @@ int32_t blood_ui_desktop_set_dock_badge(uint32_t has_label, const uint8_t *label
     }
 }
 
-/* ---- Open URL ---- */
+ 
 
 int32_t blood_ui_desktop_open_url(const uint8_t *url_ptr, uint64_t url_len) {
     @autoreleasepool {
-        /* Copy and validate into an ARC-owned NSURL before any async dispatch. */
+         
         NSURL *url = desktop_parse_allowed_url(url_ptr, url_len);
         if (url == nil) return BLOOD_DESKTOP_ERR_INVALID_URL;
         if ([NSThread isMainThread]) {
@@ -816,9 +816,9 @@ int32_t blood_ui_desktop_open_url(const uint8_t *url_ptr, uint64_t url_len) {
     }
 }
 
-/* ---- Reveal file ---- */
+ 
 
-/* Must run exclusively on the main queue/thread. */
+ 
 static int32_t desktop_reveal_file_on_main(NSString *path) {
     if (!desktop_has_app()) return BLOOD_DESKTOP_ERR_NO_APP;
     NSURL *url = nil;
@@ -838,7 +838,7 @@ static int32_t desktop_reveal_file_on_main(NSString *path) {
 int32_t blood_ui_desktop_reveal_file(const uint8_t *path_ptr, uint64_t path_len) {
     if (path_len == 0) return BLOOD_DESKTOP_ERR_INVALID_ARG;
     @autoreleasepool {
-        /* Copy and validate into an ARC-owned NSString before any async dispatch. */
+         
         NSString *path = nil;
         if (!desktop_copy_utf8(path_ptr, path_len, false, BLOOD_DESKTOP_MAX_INPUT_BYTES, &path) ||
             path == nil || path.length == 0 || ![path hasPrefix:@"/"]) {
@@ -857,11 +857,11 @@ int32_t blood_ui_desktop_reveal_file(const uint8_t *path_ptr, uint64_t path_len)
     }
 }
 
-/* ---- User notifications & click FIFO ---- */
+ 
 
 #define BLOOD_DESKTOP_PENDING_NOTIF_CAP 64
 
-/* Lock order: `g_notif_clicks_mu` -> `g_slots_mu` (`g_slots_mu` is a strict leaf lock). */
+ 
 static pthread_mutex_t g_notif_clicks_mu = PTHREAD_MUTEX_INITIALIZER;
 static NSMutableArray<NSData *> *g_notif_clicks = nil;
 
@@ -918,10 +918,10 @@ didReceiveNotificationResponse:(UNNotificationResponse *)response
 }
 @end
 
-/* Accessed exclusively on the main queue/thread (strong global retains weak `center.delegate`).
- * Authorization is rechecked via `getNotificationSettingsWithCompletionHandler:` whenever no
- * settings check or prompt is already in flight so permission restoration and revocation take
- * effect without latching denial or re-prompting. */
+
+
+
+
 static bool g_notif_auth_in_flight = false;
 static uint64_t g_notif_auth_epoch = 0;
 static NSMutableArray<UNNotificationRequest *> *g_pending_notifs = nil;
@@ -974,9 +974,9 @@ static void desktop_ensure_notif_delegate_on_main(UNUserNotificationCenter *cent
 }
 @end
 
-/* Strict leaf lock guarding `g_notif_delegate_install_wait` (never held while waiting,
- * dispatching, or calling into `UNUserNotificationCenter`). Coalesces concurrent and timed-out
- * cold-install calls into one queued main-queue block so poll loops cannot flood the main queue. */
+
+
+
 static pthread_mutex_t g_notif_install_mu = PTHREAD_MUTEX_INITIALIZER;
 static BloodNotifInstallWait *g_notif_delegate_install_wait = nil;
 
@@ -988,7 +988,7 @@ static int64_t desktop_delegate_install_timeout_ns(void) {
     return BLOOD_DESKTOP_DELEGATE_INSTALL_TIMEOUT_NS;
 }
 
-/* Must run exclusively on the main queue/thread. */
+ 
 static int32_t desktop_install_notif_delegate_on_main(void) {
     UNUserNotificationCenter *center = nil;
     @try {
@@ -1015,8 +1015,8 @@ static int32_t desktop_ensure_notif_delegate_sync(void) {
     if (atomic_load_explicit(&g_notif_delegate_installed, memory_order_acquire)) {
         return BLOOD_DESKTOP_OK;
     }
-    /* Guard before queueing on the main queue so headless callers without a running
-     * `NSApplication` fail fast instead of waiting on an unpumped main queue. */
+    
+
     if (!desktop_has_app()) {
         return BLOOD_DESKTOP_ERR_NO_APP;
     }
@@ -1047,8 +1047,8 @@ static int32_t desktop_ensure_notif_delegate_sync(void) {
 #ifdef BLOOD_UI_DESKTOP_TESTING
         atomic_fetch_add_explicit(&g_test_install_dispatches, 1u, memory_order_relaxed);
 #endif
-        /* `wait` is ARC-retained by the block so callers timing out cannot dangle stack state,
-         * and this block is the sole caller of `dispatch_group_leave`. */
+        
+
         dispatch_async(dispatch_get_main_queue(), ^{
             int32_t rc = BLOOD_DESKTOP_ERR_FAILED;
             @try {
@@ -1094,7 +1094,7 @@ static bool desktop_auth_status_is_allowed(UNAuthorizationStatus status) {
            status == UNAuthorizationStatusProvisional;
 }
 
-/* Must run exclusively on the main queue/thread. */
+ 
 static void desktop_deliver_notifs_on_main(NSArray<UNNotificationRequest *> *queued) {
     if (queued == nil || queued.count == 0) return;
     UNUserNotificationCenter *center = nil;
@@ -1112,7 +1112,7 @@ static void desktop_deliver_notifs_on_main(NSArray<UNNotificationRequest *> *que
     }
 }
 
-/* Must run exclusively on the main queue/thread. */
+ 
 static void desktop_request_notif_auth_on_main(UNUserNotificationCenter *center) {
     uint64_t req_epoch = ++g_notif_auth_epoch;
     [center requestAuthorizationWithOptions:(UNAuthorizationOptionAlert | UNAuthorizationOptionBadge | UNAuthorizationOptionSound)
@@ -1120,8 +1120,8 @@ static void desktop_request_notif_auth_on_main(UNUserNotificationCenter *center)
         dispatch_async(dispatch_get_main_queue(), ^{
             @autoreleasepool {
                 if (!g_notif_auth_in_flight || req_epoch != g_notif_auth_epoch) return;
-                /* Keep the pending snapshot outside `@try` so ARC releases it even if
-                 * an Objective-C exception fires without `-fobjc-arc-exceptions`. */
+                
+
                 NSArray<UNNotificationRequest *> *queued = [g_pending_notifs copy];
                 g_pending_notifs = nil;
                 g_notif_auth_in_flight = false;
@@ -1133,7 +1133,7 @@ static void desktop_request_notif_auth_on_main(UNUserNotificationCenter *center)
     }];
 }
 
-/* Must run exclusively on the main queue/thread. */
+ 
 static int32_t desktop_notify_on_main(UNNotificationRequest *req) {
     bool started_check = false;
     uint64_t check_epoch = 0;
@@ -1162,8 +1162,8 @@ static int32_t desktop_notify_on_main(UNNotificationRequest *req) {
                         g_notif_auth_in_flight = false;
                         return;
                     }
-                    /* Keep ARC-owned locals outside `@try` so ARC releases them even if
-                     * an Objective-C exception fires without `-fobjc-arc-exceptions`. */
+                    
+
                     NSArray<UNNotificationRequest *> *queued = nil;
                     UNUserNotificationCenter *c = nil;
                     bool should_deliver = false;
@@ -1185,8 +1185,8 @@ static int32_t desktop_notify_on_main(UNNotificationRequest *req) {
                                 g_notif_auth_in_flight = false;
                             }
                         } else {
-                            /* Denied (or nil settings): drop queued notifications without re-prompting.
-                             * The next call rechecks settings so delivery resumes once permission changes. */
+                            
+
                             g_pending_notifs = nil;
                             g_notif_auth_in_flight = false;
                         }
@@ -1251,12 +1251,12 @@ int32_t blood_ui_desktop_notify(
                 return BLOOD_DESKTOP_ERR_INVALID_ARG;
             }
         }
-        /* Guard before touching UNUserNotificationCenter: unbundled CLI binaries otherwise raise
-         * NSInternalInconsistencyException inside +currentNotificationCenter. */
+        
+
         if (!desktop_can_use_notifications()) {
             return BLOOD_DESKTOP_ERR_NO_BUNDLE;
         }
-        /* Build the immutable request from ARC-owned NSStrings before any async dispatch. */
+         
         UNNotificationRequest *req = nil;
         @try {
             UNMutableNotificationContent *content = [[UNMutableNotificationContent alloc] init];
@@ -1282,7 +1282,7 @@ int32_t blood_ui_desktop_notify(
     }
 }
 
-/* Must run exclusively on the main queue/thread. */
+ 
 static int32_t desktop_dismiss_notification_on_main(NSString *identifier) {
     if (g_pending_notifs != nil) {
         NSUInteger i = g_pending_notifs.count;
@@ -1349,8 +1349,8 @@ int32_t blood_ui_desktop_poll_notification_click(uint64_t *out_token, uint64_t *
         uint64_t tok = 0;
         uint64_t len = 0;
         NSData *head = nil;
-        /* Hold `g_notif_clicks_mu` across `desktop_slot_store_bounded` (strict leaf `g_slots_mu`)
-         * so concurrent failed polls cannot invert FIFO order via remove-then-restore. */
+        
+
         pthread_mutex_lock(&g_notif_clicks_mu);
         @try {
             if (g_notif_clicks != nil && g_notif_clicks.count > 0) {
@@ -1446,7 +1446,7 @@ void blood_ui_desktop_test_reset(void) {
 }
 #endif
 
-/* ---- Clipboard file URLs & PNG images ---- */
+ 
 
 int32_t blood_ui_desktop_clipboard_read_files(uint64_t *out_token, uint64_t *out_len) {
     if (out_token == NULL || out_len == NULL || out_token == out_len) return BLOOD_DESKTOP_ERR_INVALID_ARG;

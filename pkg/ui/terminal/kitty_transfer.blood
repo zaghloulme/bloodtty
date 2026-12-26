@@ -1,12 +1,12 @@
-/// Safe local Kitty graphics transfer loader (`t=f`, `t=t`, `t=s`) for trusted PTY streams
-/// (`namespace ui.terminal`).
-///
-/// Only wired from `PaneState.feed_local`; `PaneState.feed` stays pure and rejects non-direct
-/// media in `vt`. Linux and macOS resolve regular files via `O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC | O_NOCTTY`,
-/// traverse `t=t` paths under allowlisted temp roots with descriptor-relative `openat`/`unlinkat`
-/// (rejecting symlinks and non-regular files before unlinking), and read/unlink `t=s` objects via
-/// the bounded opaque-token `KittyTransferSys` FFI (`kitty_transfer.c`). Windows and Wasm return
-/// `vt.KittyTransferError.Unsupported`.
+
+
+
+
+
+
+
+
+
 namespace ui.terminal
 
 priv const kt_OK: i32 = 0i32
@@ -20,11 +20,11 @@ priv const kt_INVALID_OFFSET: i32 = 6i32
 priv const kt_MAX_PATH: u64 = 4096u64
 priv const kt_TEMP_MARKER: str = "tty-graphics-protocol"
 
-/// Low-level POSIX transfer ABI backing local Kitty `t=f`, `t=t`, and `t=s` loads
-/// (`kitty_transfer.c`).
-///
-/// Thread-safe: `kitty_transfer.c` guards its 16-slot result table with a `pthread_mutex_t` and
-/// hands back opaque monotonic nonzero tokens so Blood never holds raw pointers.
+
+
+
+
+
 pub shareable extern service KittyTransferSys {
     @target(os = "macos")
     priv fn file_take(
@@ -64,8 +64,8 @@ pub shareable extern service KittyTransferSys {
     priv fn free(token: u64) = "blood_ui_terminal_kt_free"
 }
 
-/// Policy controlling which non-direct Kitty graphics transmission media (`t=f`, `t=t`, `t=s`)
-/// `load_kitty_transfer` and `PaneState.feed_local` will read from the local host.
+
+
 @derive(Eq, Show)
 pub struct KittyTransferLimits {
     allow_file: bool,
@@ -74,7 +74,7 @@ pub struct KittyTransferLimits {
     temp_dirs: Vec<str>,
 }
 
-/// Disables all non-direct Kitty graphics transfers (`t=f`, `t=t`, `t=s`).
+
 pub fn KittyTransferLimits.none() -> KittyTransferLimits {
     KittyTransferLimits {
         allow_file: false,
@@ -115,8 +115,8 @@ priv fn kt_push_temp_dir(mut dirs: Vec<str>, raw: str) {
     dirs.push(move norm)
 }
 
-/// Enables local `t=f`, `t=t`, and `t=s` transfers with `t=t` deletion restricted to `tmpdir`
-/// (when absolute, non-empty, and non-root), `"/tmp"`, and `"/private/tmp"`.
+
+
 pub fn KittyTransferLimits.local_with_tmpdir(tmpdir: Option<str>) -> KittyTransferLimits {
     let dirs: Vec<str> = Vec.new<str>()
     if tmpdir is .Some(dir) {
@@ -377,7 +377,7 @@ priv fn kt_load_shm(
     kt_finish_take(rc, token, n, req.max_bytes)
 }
 
-/// Resolves one non-direct Kitty graphics transfer (`t=f`, `t=t`, `t=s`) under `limits`.
+
 pub fn load_kitty_transfer(
     req: vt.KittyTransferRequest,
     limits: KittyTransferLimits,

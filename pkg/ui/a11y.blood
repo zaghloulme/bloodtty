@@ -1,13 +1,13 @@
-/// Accessibility, derived from the frame. Phase 1 declares roles and labels with the nodes
-/// (`View.describe` adds states and a value); phase 4 builds this frame's semantic nodes and
-/// diffs them against the last committed tree on (id, parent, role, label hash, value hash,
-/// flags, set position, parent-relative presented bounds) into an AccessKit-shaped
-/// `TreeUpdate`. Hover and press alone need no tree work. Value, focus, scroll
-/// and motion settlement can update the tree without running layout.
+
+
+
+
+
+
 namespace ui.engine
 
-/// What a node is to a screen reader. A list's rows are `ListItem`s and its pinned group
-/// header a `Heading`; spacers are not in the tree.
+
+
 @derive(Eq, Show, std.Name, Copy)
 pub enum Role {
     Group
@@ -28,7 +28,7 @@ pub enum Role {
     Embed
 }
 
-/// Wire discriminant of `Role` matching `UI_A11Y_ROLE_*` in `ui_host_abi.h`.
+
 @budget(max_heap_allocs: 0)
 pub fn Role.raw(r: ui.engine.Role) -> u8 {
     match r {
@@ -47,8 +47,8 @@ pub fn Role.raw(r: ui.engine.Role) -> u8 {
     }
 }
 
-/// C ABI semantic node matching `UiA11yNode` in `ui_host_abi.h`:
-/// 64 bytes, align 8, zero implicit padding. `label_at`/`value_at` index the sibling UTF-8 slice.
+
+
 @repr(C, nopad) @derive(Eq, Show, abi.C, Copy)
 pub struct A11yNode {
     id: u64
@@ -76,7 +76,7 @@ priv fn clamp_u32(v: u64) -> u32 {
 
 namespace ui
 
-/// Bits of `Sem.flags`, which `View.describe` sets on a node.
+
 pub const CHECKED: u8 = 1u8
 pub const EXPANDED: u8 = 2u8
 pub const SELECTED: u8 = 4u8
@@ -86,11 +86,11 @@ pub const READ_ONLY: u8 = 32u8
 
 namespace ui.engine
 
-/// One node as a screen reader sees it. `parent` is its nearest emitted ancestor (`Id.none()` at
-/// the root); its label and value are bytes of its tree's `bytes`, each with its hash for the
-/// diff; `bounds` is its emitted visible rect relative to its emitted parent's origin (or window
-/// origin when root). A list's row is `pos_in_set` (from 1) of `set_size`, the list's whole
-/// count, realized or not; every other node is 0 of 0.
+
+
+
+
+
 @derive(Copy)
 pub struct Sem {
     id: ui.Id
@@ -114,7 +114,7 @@ priv fn same_sem(a: ui.engine.Sem, b: ui.engine.Sem) -> bool {
         && a.pos_in_set == b.pos_in_set && a.set_size == b.set_size && a.bounds == b.bounds
 }
 
-/// FNV-1a over `len` bytes of `bytes` from `at`: what the diff compares labels and values by.
+
 @budget(max_heap_allocs: 0)
 priv fn text_hash(bytes: Vec<u8>, at: u32, len: u32) -> u64 {
     if len == 0u32 { return std.hash.FNV_BASIS }
@@ -126,7 +126,7 @@ priv fn text_hash(bytes: Vec<u8>, at: u32, len: u32) -> u64 {
     std.hash.FNV_BASIS
 }
 
-/// One frame's semantic nodes, their ids (which `index` finds them by) and their text.
+
 pub struct SemTree { priv nodes: Vec<ui.engine.Sem>, priv ids: Vec<ui.Id>, priv bytes: Vec<u8>, priv index: ui.engine.IdIndex }
 
 pub fn SemTree.new(cap: u64) -> ui.engine.SemTree {
@@ -162,7 +162,7 @@ pub fn SemTree.find(t: ui.engine.SemTree, id: ui.Id) -> Option<u64> {
     }
 }
 
-/// Swaps `curr` and `was` in O(1) without copying any vectors or re-indexing `was`.
+
 @budget(max_heap_allocs: 0)
 priv fn swap_trees(mut a: ui.engine.Access) {
     let old = move a.was
@@ -170,14 +170,14 @@ priv fn swap_trees(mut a: ui.engine.Access) {
     a.curr = move old
 }
 
-/// Appends `len` bytes of `from` at `at` to `t`'s text, returning `(start, copied_len)`, or
-/// `(0, 0)` when empty, out of bounds, or `t.bytes` would exceed `u32` offsets.
+
+
 priv fn put_text(mut t: ui.engine.SemTree, from: Vec<u8>, at: u32, len: u32) -> (u32, u32) {
     pack_bytes(mut t.bytes, from, at, len)
 }
 
-/// What changed since the last committed tree: nodes added or changed, ids removed, and the
-/// keyboard focus when it moved.
+
+
 pub struct TreeUpdate { nodes: Vec<ui.engine.Sem>, removed: Vec<ui.Id>, focus: Option<ui.Id> }
 
 @budget(max_heap_allocs: 0)
@@ -185,7 +185,7 @@ pub fn TreeUpdate.is_empty(u: ui.engine.TreeUpdate) -> bool {
     u.nodes.len() == 0 && u.removed.len() == 0 && u.focus is .None
 }
 
-/// How many things the update tells the adapter: nodes, removals and a focus move.
+
 @budget(max_heap_allocs: 0)
 pub fn TreeUpdate.size(u: ui.engine.TreeUpdate) -> u64 {
     u.nodes.len() + u.removed.len() + (if u.focus is .Some(_) { 1 } else { 0 })
@@ -196,7 +196,7 @@ pub fn TreeUpdate.removes(u: ui.engine.TreeUpdate, id: ui.Id) -> bool {
     for r in u.removed { if r == id { break true } } else { false }
 }
 
-/// Where pass 1 found a node under its parent: a list's row `pos` of `of`, or its pinned header.
+
 @derive(Copy)
 pub enum Seat {
     Plain
@@ -204,7 +204,7 @@ pub enum Seat {
     Header
 }
 
-/// One active overlay container collected once per frame for linear backdrop occlusion.
+
 @derive(Copy)
 pub struct OverlayBackdrop {
     at: u64
@@ -212,10 +212,10 @@ pub struct OverlayBackdrop {
     cover: ui.Rect
 }
 
-/// The window's accessibility tree: this frame's (`curr`) and the last committed one's
-/// (`was`), the update between them, the focus and VoiceOver cursor the adapter was last told,
-/// and how many frames built and diffed a tree. `seat` is empty without lists;
-/// otherwise it has one entry per declared node.
+
+
+
+
 pub struct Access {
     curr: ui.engine.SemTree
     was: ui.engine.SemTree
@@ -265,7 +265,7 @@ priv fn role_of(k: ui.engine.Kind, seat: ui.engine.Seat, clickable: bool) -> Opt
     }
 }
 
-/// Pass 1: each list child's seat: row `first + k` of the list's count, or the header pinned last.
+
 priv fn seat_all(decl: ui.engine.Decl, mut a: ui.engine.Access) {
     let n = decl.len()
     a.seat.clear()
@@ -299,8 +299,8 @@ priv fn a11y_clips_children(decl: ui.engine.Decl, i: u64) -> bool {
         || decl.kind[i] is ui.engine.Kind.List { at: _ }
 }
 
-/// Collects active overlay backdrops once per frame into `out` so occlusion runs in O(N * O)
-/// instead of rescanning all `decl.len()` nodes per sibling.
+
+
 priv fn collect_overlays(decl: ui.engine.Decl, shown: ui.engine.Shown, mut out: Vec<ui.engine.OverlayBackdrop>) {
     out.clear()
     let n = if decl.len() < shown.presented.len() { decl.len() } else { shown.presented.len() }
@@ -310,9 +310,9 @@ priv fn collect_overlays(decl: ui.engine.Decl, shown: ui.engine.Shown, mut out: 
     }
 }
 
-/// Whether an active modal backdrop strictly in front of and outside node `i` fully covers `area`
-/// (clipped to any enclosing scroll/list viewport). Never occludes an overlay's own subtree
-/// `[k..end[k])` or an ancestor container enclosing `k`.
+
+
+
 @budget(max_heap_allocs: 0)
 priv fn a11y_covered_by_backdrop(
     decl: ui.engine.Decl,
@@ -350,8 +350,8 @@ fn a11y_viewport_open(shown: ui.engine.Shown, i: u64, area: ui.Rect) -> bool {
     vp.w > 0.0 && vp.h > 0.0
 }
 
-/// Exact `f64` axis-aligned clip edges `(x0, y0, x1, y1)` for inner-clip accumulation so
-/// precombining nested clips avoids `f32` width round-trip drift on right/bottom edges.
+
+
 @derive(Copy)
 priv struct A11yClipEdges {
     x0: f64 = 0.0
@@ -417,11 +417,11 @@ priv fn a11y_node_rect(decl: ui.engine.Decl, shown: ui.engine.Shown, i: u64) -> 
     ui.Rect.new(raw.x + l, raw.y + t, ui.nonneg_f32(raw.w - l - r), ui.nonneg_f32(raw.h - t - b))
 }
 
-/// Visible bounds of node `i` under explicit `clip_children` containers up to the nearest
-/// enclosing `Scroll` or `List` (offscreen rows in a live scroll/list stay navigable in A11y).
-/// Outside any `Scroll`/`List`, `shown.clip[i]` already holds the ancestor clip chain in O(1);
-/// inside a `Scroll`/`List`, only subtrees under an inner `clip_children` walk up, intersecting
-/// via exact `f64` edges to stay bit-identical to `A11yClipStack`.
+
+
+
+
+
 @budget(max_heap_allocs: 0)
 priv fn a11y_local_area(decl: ui.engine.Decl, shown: ui.engine.Shown, i: u64, in_scroll: bool, in_inner_clip: bool) -> ui.Rect {
     if i >= shown.presented.len() { return ui.engine.empty_clip() }
@@ -463,8 +463,8 @@ priv struct A11yClipFrame {
     has_clip: bool = false
 }
 
-/// Fixed-depth active inner-clip stack inside the nearest enclosing `Scroll`/`List`.
-/// Falls back to `a11y_local_area` within `[i, overflow_until)` when nesting exceeds 32 frames.
+
+
 priv struct A11yClipStack {
     frames: [A11yClipFrame; 32] = [A11yClipFrame {}; 32]
     sp: u64 = 0u64
@@ -522,9 +522,9 @@ priv struct A11yOriginFrame {
     priv y: f32 = 0.0
 }
 
-/// Fixed-depth stack of emitted semantic ancestor origins (matching `A11Y_MAX_PARENT_DEPTH = 128`
-/// in `a11y_mac.m`), so children anchor against their nearest emitted ancestor's visible origin
-/// in O(1) and fall back to a zero-alloc parent walk within `[i, overflow_until)` past depth 128.
+
+
+
 priv struct A11yOriginStack {
     priv frames: [A11yOriginFrame; 128] = [A11yOriginFrame {}; 128]
     priv sp: u64 = 0u64
@@ -539,9 +539,9 @@ priv fn A11yOriginStack.pop_to(mut s: A11yOriginStack, i: u64) {
     }
 }
 
-/// Zero-alloc fallback used when semantic nesting exceeds `A11Y_ORIGIN_CAP` (depth 128).
-/// Walks `decl.parent` from `p` up to the active top frame of `origins`, returning the nearest
-/// emitted ancestor's id and emitted visible origin (or the window origin if none was emitted).
+
+
+
 @budget(max_heap_allocs: 0)
 priv fn a11y_emitted_ancestor_overflow(
     decl: ui.engine.Decl,
@@ -596,8 +596,8 @@ priv fn a11y_emitted_ancestor_overflow(
     }
 }
 
-/// Visible bounds of node `i` using the active top frame of `clips` (borrowed by `view`).
-/// Exact `f64` edges avoid `f32` width round-trip drift and match `a11y_local_area` on overflow.
+
+
 @budget(max_heap_allocs: 0)
 priv fn a11y_node_area(
     decl: ui.engine.Decl,
@@ -621,8 +621,8 @@ priv fn a11y_node_area(
     }
 }
 
-/// Hash of which declared nodes are visible this frame, so a paint-only frame
-/// that fades/clips/covers a control rebuilds the tree without repainting layout.
+
+
 @budget(max_heap_allocs: 0)
 priv fn visibility_signature(
     decl: ui.engine.Decl,
@@ -681,8 +681,8 @@ priv fn visibility_signature(
     h
 }
 
-/// Preserve the voice cursor only across virtualization. A deleted button
-/// and a row whose list disappeared are no longer valid native elements.
+
+
 fn offscreen_row(decl: Decl, shown: ui.engine.Shown, curr: SemTree, old: Sem) -> bool {
     if !(old.role is .ListItem) || old.pos_in_set == 0 { return false }
     let .Some(i) = decl.find(old.parent) else { return false }
@@ -699,9 +699,9 @@ fn offscreen_row(decl: Decl, shown: ui.engine.Shown, curr: SemTree, old: Sem) ->
     } else { false }
 }
 
-/// Pass 2: this frame's nodes in declaration order, then the VoiceOver row when it is no longer
-/// declared: it stays as it was last committed, so scrolling never pulls the cursor away.
-/// Returns the same FNV-1a visibility signature as `visibility_signature`.
+
+
+
 priv fn build(decl: ui.engine.Decl, shown: ui.engine.Shown, voice: ui.Id, mut a: ui.engine.Access) -> u64 {
     clear_tree(mut a.curr)
     let any_ov = a.overlays.len() > 0
@@ -784,8 +784,8 @@ priv fn build(decl: ui.engine.Decl, shown: ui.engine.Shown, voice: ui.Id, mut a:
             continue
         }
         vis = (vis ^ 1u64).wrapping_mul(std.hash.FNV_PRIME)
-        // `visibility_signature` ignores `mk.decorative`, so decorative subtrees still fold
-        // into `vis` above and skip only `disabled_until` propagation and `Sem` emission.
+        
+        
         if i < deco_until { continue }
         if i < disabled_until { flags |= ui.DISABLED }
         else if (flags & ui.DISABLED) != 0 { disabled_until = decl.end[i].to_u64() }
@@ -867,11 +867,11 @@ priv fn build(decl: ui.engine.Decl, shown: ui.engine.Shown, voice: ui.Id, mut a:
     vis
 }
 
-/// The nodes of `curr` new or changed since `was`, and the ids `was` had that `curr` lost.
+
 priv fn diff(mut a: ui.engine.Access) {
-    // A run of insertions needs a surviving successor as an ordering anchor,
-    // even if that successor hasn't moved (for example, stacked children).
-    // A permutation of survivors needs the whole order, not only dirty slots.
+    
+    
+    
     let anchor = false
     let next: u64 = 0
     let matched: u64 = 0
@@ -893,8 +893,8 @@ priv fn diff(mut a: ui.engine.Access) {
         next = i + 1
         matched += 1
     }
-    // Strictly increasing `was` indices covering all `0..len` mean no `was` id was lost
-    // (including when `was` has duplicates, because `find` only returns first indices).
+    
+    
     if !broke && matched == a.was.ids.len() { return }
     for k in 0..a.was.ids.len() {
         let id = a.was.ids[k]
@@ -904,9 +904,9 @@ priv fn diff(mut a: ui.engine.Access) {
     }
 }
 
-/// Updates the sync-deferral latch and returns its prior value. While deferred, `Access.sync`
-/// returns early without latching a skipped `laid_out = true`, so callers must run
-/// `Access.begin()`, `Access.sync(..., laid_out)`, and `Backend.access` after restoring deferral.
+
+
+
 @inline(always)
 @budget(max_heap_allocs: 0)
 pub fn Access.swap_defer_sync(mut a: ui.engine.Access, deferred: bool) -> bool {
@@ -915,7 +915,7 @@ pub fn Access.swap_defer_sync(mut a: ui.engine.Access, deferred: bool) -> bool {
     prev
 }
 
-/// Empties the update at the start of every frame, so an idle frame reports nothing.
+
 @budget(max_heap_allocs: 0)
 pub fn Access.begin(mut a: ui.engine.Access) {
     a.update.nodes.clear()
@@ -923,9 +923,9 @@ pub fn Access.begin(mut a: ui.engine.Access) {
     a.update.focus = Option<ui.Id>.None
 }
 
-/// Only sparse semantic rows can change independently of a declaration.
-/// Reuse the diff's byte hash so an in-place, same-length value edit counts.
-/// There is no walk of layout/paint nodes on a hover-only frame.
+
+
+
 @budget(max_heap_allocs: 0)
 fn mark_signature(decl: Decl) -> u64 {
     let h = decl.marks.len()
@@ -952,14 +952,14 @@ fn mark_signature(decl: Decl) -> u64 {
     h
 }
 
-/// Accessibility observes the same sealed position as the rasterizer. The
-/// tree is parent-relative; a translated group moves as a unit. Motion
-/// publishes its final coordinates once, instead of speaking every sample.
+
+
+
 pub fn Access.sync(mut a: ui.engine.Access, decl: ui.engine.Decl, shown: ui.engine.Shown, eph: ui.engine.Ephemera, laid_out: bool) {
     if a.defer_sync { return }
     let marks = mark_signature(decl)
     collect_overlays(decl, shown, mut a.overlays)
-    // A sprung scroll settling is its own event: another busy track must not hide it.
+    
     let settled = shown.bounds_settled || (a.moving && !shown.moving) || (a.scrolling && !shown.scrolling)
     a.moving = shown.moving
     a.scrolling = shown.scrolling
@@ -981,7 +981,7 @@ pub fn Access.sync(mut a: ui.engine.Access, decl: ui.engine.Decl, shown: ui.engi
     }
 }
 
-/// Converts `s` to its 64-byte C ABI wire record using rebased text offsets `label_at`/`value_at`.
+
 @budget(max_heap_allocs: 0)
 pub fn Sem.to_abi(s: ui.engine.Sem, label_at: u32, value_at: u32) -> ui.engine.A11yNode {
     ui.engine.A11yNode {
@@ -1004,9 +1004,9 @@ pub fn Sem.to_abi(s: ui.engine.Sem, label_at: u32, value_at: u32) -> ui.engine.A
     }
 }
 
-/// Copies `src[at..at + len]` into `dst`, returning `(rebased_at, packed_len)`. Returns
-/// `(0, 0)` when empty, out of bounds, or `dst` would overflow `u32` offsets so a bad slice
-/// can never alias neighbouring nodes' text bytes.
+
+
+
 priv fn pack_bytes(mut dst: Vec<u8>, src: Vec<u8>, at: u32, len: u32) -> (u32, u32) {
     if len == 0u32 { return (0u32, 0u32) }
     let from = at.to_u64()
@@ -1032,9 +1032,9 @@ priv fn pack_slice(src_nodes: Vec<ui.engine.Sem>, src_bytes: Vec<u8>, mut nodes:
     }
 }
 
-/// Packs `a.update` into caller-owned C ABI buffers, rebasing `label_at`/`value_at` into `bytes`
-/// so only changed nodes' text crosses FFI. Returns the updated keyboard focus, if it moved.
-/// Makes zero heap allocations once output buffers have enough capacity.
+
+
+
 pub fn Access.pack_update(
     a: ui.engine.Access,
     mut nodes: Vec<ui.engine.A11yNode>,
@@ -1049,8 +1049,8 @@ pub fn Access.pack_update(
     a.update.focus
 }
 
-/// Packs the entire committed `a.curr` tree into caller-owned C ABI buffers (used when coalescing
-/// multiple uncommitted `step` updates before a single native `flush`).
+
+
 pub fn Access.pack_full(
     a: ui.engine.Access,
     mut nodes: Vec<ui.engine.A11yNode>,
@@ -1064,10 +1064,10 @@ pub fn Access.pack_full(
     Option<ui.Id>.Some { value: a.focus }
 }
 
-/// Coalesces `a` onto an already-staged update buffer before native flush: replaces `nodes` and
-/// `bytes` with the full committed `a.curr` tree while retaining pending `removed` ids absent from
-/// `a.curr` and appending `a.update.removed` without duplicates. Call after
-/// `begin`/`sync`: the delta must describe these same two sealed trees.
+
+
+
+
 pub fn Access.pack_coalesced(
     a: ui.engine.Access,
     mut nodes: Vec<ui.engine.A11yNode>,
@@ -1076,9 +1076,9 @@ pub fn Access.pack_coalesced(
 ) -> Option<ui.Id> {
     nodes.clear()
     bytes.clear()
-    // diff emitted exactly one id per member of was − curr. A pending id in
-    // curr is live again; one in was − curr will come from this diff, even
-    // when retrying the same update. Keep the rest in their original order.
+    
+    
+    
     let kept: u64 = 0
     let deleting = a.update.removed.len() != 0
     for i in 0..removed.len() {
@@ -1094,7 +1094,7 @@ pub fn Access.pack_coalesced(
     Option<ui.Id>.Some { value: a.focus }
 }
 
-/// The node `id` in the committed tree.
+
 @budget(max_heap_allocs: 0)
 pub fn Access.node(a: ui.engine.Access, id: ui.Id) -> Option<ui.engine.Sem> {
     let .Some(value) = a.curr.find(id) else { return Option<ui.engine.Sem>.None }
@@ -1102,7 +1102,7 @@ pub fn Access.node(a: ui.engine.Access, id: ui.Id) -> Option<ui.engine.Sem> {
     Option<ui.engine.Sem>.Some { value: a.curr.nodes[value] }
 }
 
-/// Appends `len` bytes of `bytes` from `at`, ASCII as is and any other byte as `?`.
+
 priv fn say_text(mut out: str, bytes: Vec<u8>, at: u32, len: u32) {
     let from = at.to_u64()
     let end = from + len.to_u64()
@@ -1114,8 +1114,8 @@ priv fn say_text(mut out: str, bytes: Vec<u8>, at: u32, len: u32) {
     }
 }
 
-/// What a screen reader says on reaching `id`, for tests: "Flag, button, checked" or
-/// "row, list item, 3 of 19"; empty when the tree has no such node.
+
+
 pub fn Access.speak(a: ui.engine.Access, id: ui.Id) -> str {
     let out = ""
     if a.node(id) is .Some(value) {

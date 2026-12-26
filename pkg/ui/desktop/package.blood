@@ -1,7 +1,7 @@
-/// Optional desktop integration sibling package (`namespace ui.desktop`): native file dialogs,
-/// dock badge, scheme-validated external URL opening, and bundle-guarded user notifications.
-/// Kept separate from `pkg/ui` so web, mobile, headless, and overlay callers never pull in
-/// AppKit panels, NSWorkspace, or UserNotifications.
+
+
+
+
 Package {
     name: "ui.desktop"
     src: "."

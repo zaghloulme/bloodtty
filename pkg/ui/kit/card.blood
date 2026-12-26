@@ -1,20 +1,20 @@
-/// Tone-driven themed card containers with optional title and subtitle headers.
+
 namespace ui.kit
 
 priv const CARD_RADIUS: f32 = 8.0
 priv const CARD_PAD: f32 = 16.0
 priv const CARD_GAP: f32 = 10.0
 
-/// Visual surface tone for [[card_toned]] and [[card_titled]].
+
 @derive(Eq, Show, Copy)
 pub enum CardTone {
-    /// Standard surface background with a faint hairline border.
+    
     Default
-    /// Lifted surface with a drop shadow and hairline border.
+    
     Elevated
-    /// Transparent background framed by the theme border color.
+    
     Outlined
-    /// Soft translucent tinted background with no border.
+    
     Subtle
 }
 
@@ -37,10 +37,10 @@ priv fn card_style<Msg>(mut v: ui.View<Msg>, tone: CardTone, theme: ui.tokens.Th
     }
 }
 
-/// Emits a content-hugging themed card styled by `tone` using `kit_theme(theme)`.
-///
-/// Named `card_toned` so it coexists with the existing `ui.kit.card` helper in `surface.blood`
-/// without duplicating its symbol.
+
+
+
+
 @inline
 pub fn card_toned<Msg>(
     mut v: ui.View<Msg>,
@@ -70,9 +70,9 @@ priv fn card_header<Msg>(mut v: ui.View<Msg>, title: str, subtitle: str, theme: 
     })
 }
 
-/// Emits a [[card_toned]] container with an optional `key/header` containing `title` and `subtitle`.
-///
-/// The header node is omitted when both `title` and `subtitle` are empty.
+
+
+
 @inline
 pub fn card_titled<Msg>(
     mut v: ui.View<Msg>,

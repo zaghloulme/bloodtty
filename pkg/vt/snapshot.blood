@@ -1,7 +1,7 @@
-/// Renderer-ready viewport snapshot with merged background, style, and hyperlink runs.
+
 namespace vt
 
-/// Coarse viewport dirty classification for incremental rendering.
+
 @derive(Copy, Eq, Hash, Show)
 pub enum DirtyState {
     Clean,
@@ -9,7 +9,7 @@ pub enum DirtyState {
     Full,
 }
 
-/// Visibility and viewport-relative location of the cursor in a rendered frame.
+
 @derive(Copy, Eq, Hash, Show)
 pub enum CursorSnapshot {
     Hidden,
@@ -17,7 +17,7 @@ pub enum CursorSnapshot {
     Visible { row: u64, col: u64, shape: CursorShape, blink: bool },
 }
 
-/// Contiguous half-open `[start_col, end_col)` background color span on a row.
+
 @derive(Copy, Eq, Hash, Show)
 pub struct BgSpan {
     pub start_col: u64,
@@ -25,7 +25,7 @@ pub struct BgSpan {
     pub color: Color,
 }
 
-/// Contiguous half-open `[start_col, end_col)` OSC 8 hyperlink span on a row.
+
 @derive(Eq, Show)
 pub struct LinkSpan {
     pub start_col: u64,
@@ -34,7 +34,7 @@ pub struct LinkSpan {
     pub uri: str,
 }
 
-/// Contiguous half-open `[start_col, end_col)` styled text run (`pinned` when non-ASCII/wide/grapheme).
+
 @derive(Eq, Show)
 pub struct CellRun {
     pub start_col: u64,
@@ -44,21 +44,21 @@ pub struct CellRun {
     pub pinned: bool,
 }
 
-/// Rendered representation of one visible viewport row.
+
 @derive(Eq, Show)
 pub struct RowSnapshot {
     pub key: RowKey,
     pub wrapped: bool,
     pub line_size: LineSize,
     pub dirty: bool,
-    /// Merged non-default background spans; `ATTR_REVERSE` cells with default foreground are
-    /// signaled via `CellRun.style` so renderers swap against theme foreground/background colors.
+    
+    
     pub bg_spans: Vec<BgSpan>,
     pub runs: Vec<CellRun>,
     pub links: Vec<LinkSpan>,
 }
 
-/// Scrollbar geometry of the active screen at snapshot time.
+
 @derive(Copy, Eq, Hash, Show)
 pub struct ScrollInfo {
     pub scrollback_len: u64,
@@ -66,7 +66,7 @@ pub struct ScrollInfo {
     pub viewport_rows: u64,
 }
 
-/// Reusable snapshot of the active viewport; pass back to `Terminal.snapshot_into` to skip clean rows.
+
 pub struct Snapshot {
     pub size: GridSize,
     pub generation: u64,
@@ -93,7 +93,7 @@ pub fn Snapshot.empty() -> Snapshot {
     }
 }
 
-/// Populate `out` from `t`'s active viewport, reusing unchanged `RowSnapshot`s when `key` matches.
+
 pub fn build_snapshot_into(t: Terminal, mut out: Snapshot) {
     let source_id: u64 = t.instance_id()
     let generation: u64 = t.generation
@@ -325,10 +325,10 @@ priv fn sn_fill_row_page(
     if (meta.flags & ROW_HAS_HYPERLINK) != 0u16 { sn_fill_links(p, cell_off, lim, mut row.links) }
 }
 
-/// Canonical non-aliasing style key from raw cell bits (`0` iff `Style.default()`).
-/// For `TAG_CODEPOINT`/`TAG_GRAPHEME` (bit 25 clear), `resolve_cell_style` depends only on
-/// `style_id` (bits 32..47); for `TAG_BG_PALETTE`/`TAG_BG_RGB` (bit 25 set), it ignores
-/// `style_id` and depends on tag + payload (bits 0..25).
+
+
+
+
 @inline(always)
 @overflow(wrap)
 priv fn sn_cell_sbits(raw: u64) -> u64 {
@@ -336,7 +336,7 @@ priv fn sn_cell_sbits(raw: u64) -> u64 {
     else { raw & 0x03FF_FFFFu64 }
 }
 
-/// Caller must ensure `sbits != 0u64`.
+
 @inline(always)
 @overflow(wrap)
 priv fn sn_resolve_cached(p: Page, raw: u64, c: Cell, sbits: u64, mut prev_sbits: u64, mut prev_st: Style) -> Style {

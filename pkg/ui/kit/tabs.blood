@@ -1,17 +1,17 @@
-/// Themed tab navigation strip with underline and pill variants.
+
 namespace ui.kit
 
-/// Visual presentation for the active tab in [[tabs]].
+
 @derive(Eq, Show, Copy)
 pub enum TabVariant {
     Underline
     Pill
 }
 
-/// Renders a horizontal row of selectable tabs themed by `theme`.
-///
-/// An empty `labels` slice emits nothing. Each tab is keyed by its index so
-/// duplicate labels remain distinct in hit testing and accessibility.
+
+
+
+
 pub fn tabs<Msg>(
     mut v: ui.View<Msg>,
     key: str,

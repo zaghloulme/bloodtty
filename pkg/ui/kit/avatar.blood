@@ -1,9 +1,9 @@
-/// Square initials and clipped image avatars over `ui.View`.
+
 namespace ui.kit
 
 const DEFAULT_AVATAR_PT: f32 = 28.0
 
-/// Corner contour for `avatar_initials` and `avatar_image`.
+
 @derive(Eq, Show, Copy)
 pub enum AvatarShape { Circle, Rounded }
 
@@ -18,8 +18,8 @@ fn avatar_corners(shape: AvatarShape, size: f32) -> (ui.CornerShape, f32) {
     }
 }
 
-/// Fixed `size_pt x size_pt` square showing centered `initials`. Non-positive or non-finite
-/// `size_pt` defaults to `28.0` pt.
+
+
 pub fn avatar_initials<Msg>(
     mut v: ui.View<Msg>,
     key: str,
@@ -46,8 +46,8 @@ pub fn avatar_initials<Msg>(
     })
 }
 
-/// Fixed `size_pt x size_pt` clipped container rendering `image`. Non-positive or non-finite
-/// `size_pt` defaults to `28.0` pt.
+
+
 pub fn avatar_image<Msg>(
     mut v: ui.View<Msg>,
     key: str,

@@ -1,10 +1,10 @@
-/// A memo stores a closed slice of an app declaration, never a displayed
-/// route, owner generation or command-induced disable. Host placement
-/// is validated separately for every root of a replayed region.
+
+
+
 namespace ui.engine
 
-/// Capture on a miss, before bind_messages moves messages to a display
-/// block. Each entry owns its data, independent of either Window view.
+
+
 struct MemoEntry<Msg> {
     scope: ui.Id = ui.NO_KEY
     hash: u64 = 0
@@ -32,14 +32,14 @@ struct MemoEntry<Msg> {
     remap: Vec<u32> = []
     has_extras: bool = false
     in_overlay: bool = false
-    /// Internal flag set during capture; unmarked with a default so `MemoBook.claim` struct literals stay valid.
+    
     has_indexed_kinds: bool = false
     placeable: bool = false
     layout: MemoLayout = MemoLayout {}
 }
 
-/// Starting offsets for the appended columns. In the saved declaration
-/// all origins are zero; a parent outside the slice becomes NO_NODE.
+
+
 @derive(Copy)
 struct MemoStart {
     nodes: u64 = 0
@@ -68,8 +68,8 @@ struct MemoStart {
 @derive(Copy)
 struct Recording { slot: u64, start: MemoStart }
 
-/// Allocated only when an app opts in. The active count includes each
-/// requested key once, even when its producer has to run again.
+
+
 struct MemoBook<Msg> {
     entries: Vec<MemoEntry<Msg>>
     buckets: Vec<u32> = []
@@ -79,8 +79,8 @@ struct MemoBook<Msg> {
     stack: Vec<OpenMemo> = []
     runs: Vec<MemoRun> = []
     spans: Vec<LayoutSpan> = []
-    /// Sound lower bounds (guaranteed minimum reservations / high-water lengths) on backing
-    /// capacity; `std.Vec` exposes no allocator `capacity()`.
+    
+    
     entries_cap: u64 = 0u64
     buckets_cap: u64 = 0u64
     runs_cap: u64 = 0u64
@@ -99,8 +99,8 @@ struct OpenMemo {
 
 namespace ui
 
-/// The receipt for an open memo group. The writer must close the group. A receipt closes only
-/// the matching top entry, once, even at the same depth.
+
+
 @derive(Copy)
 pub struct MemoGroup { priv serial: u64 }
 
@@ -121,8 +121,8 @@ fn memo_parent<Msg>(v: ui.View<Msg>) -> u32 {
     if v.open.len() == 0 { ui.NO_NODE } else { v.open[v.open.len() - 1] }
 }
 
-/// True when `parent` or any ancestor carries `Style.overlay`, so a cached pure canvas
-/// recorded under a non-overlay parent cannot replay after the parent turns into an overlay.
+
+
 @budget(max_heap_allocs: 0)
 fn memo_parent_overlay(d: Decl, parent: u32) -> bool {
     if parent == ui.NO_NODE || !d.has_overlay { return false }
@@ -168,17 +168,17 @@ fn memo_reindex<Msg>(mut m: MemoBook<Msg>) {
     for i in 0..m.entries.len() { memo_insert(mut m.buckets, m.entries[i].hash, i.to_u32()) }
 }
 
-/// Release the backing blocks too. A receipt issued before the reset
-/// must never close a later recording at the same depth.
+
+
 @budget(max_heap_allocs: 0)
 fn release_memos<Msg>(mut m: MemoBook<Msg>) {
     let serial = m.serial
     m = MemoBook<Msg> { entries: [], serial }
 }
 
-/// Releases unused backing capacity without disturbing active memo hits or slot order.
-/// Pass `keep_runs: true` when this book belongs to a staged draft whose `runs` have not yet
-/// been consumed by `View.place_regions`.
+
+
+
 fn MemoBook.trim<Msg>(mut m: MemoBook<Msg>, keep_runs: bool) {
     if m.stack.len() > 0u64 { return }
     m.stack = Vec.new<OpenMemo>()
@@ -230,9 +230,9 @@ fn MemoBook.trim<Msg>(mut m: MemoBook<Msg>, keep_runs: bool) {
     }
 }
 
-/// A key lives through the next draw only. There are no live slot
-/// references between draws, so a changed set can compact in place.
-/// Retain drops omitted declarations, messages and host layout buffers.
+
+
+
 @budget(max_heap_allocs: 0)
 pub fn MemoBook.advance<Msg>(mut m: MemoBook<Msg>) {
     require_memo_pair(m.stack.len() == 0)
@@ -250,7 +250,7 @@ pub fn MemoBook.advance<Msg>(mut m: MemoBook<Msg>) {
         for slot in mut m.buckets { slot = NO_SLOT }
         memo_reindex(mut m)
     }
-    // For a stable key set neither entries nor buckets need a sweep.
+    
     m.draw += 1
     m.active = 0
 }
@@ -341,8 +341,8 @@ fn MemoBook.claim_prefixed<Msg>(mut m: MemoBook<Msg>, scope: ui.Id, prefix: str,
 
 namespace ui
 
-/// Transfer the one live memo book between committed and draft writers.
-/// A staged declaration may be replaced again before the next step.
+
+
 @budget(max_heap_allocs: 0)
 pub fn View.take_memo<Msg>(mut v: View<Msg>, mut other: View<Msg>) {
     if other.memo.entries.len() == 0 { return }
@@ -351,12 +351,12 @@ pub fn View.take_memo<Msg>(mut v: View<Msg>, mut other: View<Msg>) {
     other.memo = move old
 }
 
-/// Shrink unused backing capacity in `v.memo` without discarding live memo hits.
+
 fn View.trim_memo<Msg>(mut v: View<Msg>, keep_runs: bool) {
     v.memo.trim(keep_runs)
 }
 
-/// Invalidate all declarations and release any saved messages on code swap.
+
 @budget(max_heap_allocs: 0)
 pub fn View.reset_memo<Msg>(mut v: View<Msg>) {
     ui.engine.require_memo_pair(v.memo.stack.len() == 0)
@@ -366,14 +366,14 @@ pub fn View.reset_memo<Msg>(mut v: View<Msg>) {
 @budget(max_heap_allocs: 0)
 fn View.memo_invalidate<Msg>(mut v: View<Msg>, node: u64) {
     if v.memo.recording is .Some(r) && node < r.start.nodes { v.memo.recording = .None }
-    // A trailing style may change padding after end_memo. Its declaration
-    // still replays, but its placement is no longer the saved placement.
+    
+    
     let n = v.memo.runs.len()
     while n > 0 && node < v.memo.runs[n - 1].end { n -= 1 }
     if n < v.memo.runs.len() { v.memo.runs.truncate(n) }
 }
 
-/// A style, paint, live-box, or surface call that edits an earlier node isn't a closed subtree.
+
 @budget(max_heap_allocs: 0)
 pub fn View.memo_edit<Msg>(mut v: View<Msg>, node: u64) {
     v.edit_gen = v.edit_gen.wrapping_add(1u64)
@@ -401,12 +401,12 @@ fn shifted_index(i: u32, from: u64, base: u64) -> u32 {
     (i.to_u64() - from + base).to_u32()
 }
 
-/// The same copy normalizes a new record and relocates a hit. On replay
-/// intern each distinct style once rather than hashing every row.
-/// Copies node columns from `src[a.nodes..]` into `dst`. Pass `bulk_kind: true`
-/// only when replaying a full captured entry proven at capture time to contain
-/// no `Kind.Grid` (even `cols == 0`) or `Kind.List` nodes; otherwise every kind
-/// is scanned and shifted (returning `true` if any `Grid` or `List` appeared).
+
+
+
+
+
+
 priv fn append_nodes_with(src: Decl, a: MemoStart, parent: u32, msgs: u64, styles: [u32], bulk_kind: bool, mut dst: Decl) -> bool {
     let base = dst.len()
     let bytes = dst.bytes.len()
@@ -426,7 +426,7 @@ priv fn append_nodes_with(src: Decl, a: MemoStart, parent: u32, msgs: u64, style
     append_tail(src.bytes, a.bytes, mut dst.bytes)
     let indexed = false
     if bulk_kind && src.tracks.len() == a.tracks && src.lists.len() == a.lists {
-        // Only `Grid.at` and `List.at` carry shifted indices; `Surface.slot` is an external slot id.
+        
         append_tail(src.kind, a.nodes, mut dst.kind)
         if src.has_routes { dst.has_routes = true }
     } else {
@@ -580,10 +580,10 @@ fn append_extras(src: Decl, a: MemoStart, msgs: u64, mut dst: Decl) {
     }
 }
 
-/// A field needs a live editor or request bridge, and a time-dependent or
-/// drifting canvas may read the current clock or its enclosing overlay; run
-/// their app code instead. Non-drifting `View.canvas_static` canvases are
-/// captured and replayed with their strokes and rec indices shifted.
+
+
+
+
 @budget(max_heap_allocs: 0)
 fn memo_closed<Msg>(v: ui.View<Msg>, a: MemoStart) -> bool {
     if v.fields.len() != a.fields { return false }
@@ -726,11 +726,11 @@ priv fn View.begin_memo_slot<Msg: std.Clone>(mut v: View<Msg>, parent: u32, i: u
     v.open_memo(parent)
 }
 
-/// Return None after appending last draw's identical region. On Some,
-/// declare the region normally and close it with end_memo(move group).
-/// The stamp must cover all app inputs, including action payloads. A key
-/// names one region under its parent. Only leaf regions of nested memos
-/// are cached so an outer hit can never hide a changed child stamp.
+
+
+
+
+
 pub fn View.begin_memo<Msg: std.Clone>(mut v: View<Msg>, key: str, stamp: u64) -> Option<MemoGroup> {
     let parent = ui.engine.memo_parent(v)
     v.memo.recording = .None
@@ -741,7 +741,7 @@ pub fn View.begin_memo<Msg: std.Clone>(mut v: View<Msg>, key: str, stamp: u64) -
     v.begin_memo_slot(parent, i, stamp)
 }
 
-/// Zero-copy byte-slice twin of [[View.begin_memo]], sharing the exact same key domain as identical UTF-8 strings.
+
 pub fn View.begin_memo_bytes<Msg: std.Clone>(mut v: View<Msg>, key: [u8], stamp: u64) -> Option<MemoGroup> {
     let parent = ui.engine.memo_parent(v)
     v.memo.recording = .None
@@ -752,7 +752,7 @@ pub fn View.begin_memo_bytes<Msg: std.Clone>(mut v: View<Msg>, key: [u8], stamp:
     v.begin_memo_slot(parent, i, stamp)
 }
 
-/// Zero-allocation warm-path indexed memo key (`prefix` + `ix`), stored in a domain disjoint from [[View.begin_memo]] / [[View.begin_memo_bytes]].
+
 pub fn View.begin_memo_prefixed<Msg: std.Clone>(mut v: View<Msg>, prefix: str, ix: u64, stamp: u64) -> Option<MemoGroup> {
     let parent = ui.engine.memo_parent(v)
     v.memo.recording = .None
@@ -763,10 +763,10 @@ pub fn View.begin_memo_prefixed<Msg: std.Clone>(mut v: View<Msg>, prefix: str, i
     v.begin_memo_slot(parent, i, stamp)
 }
 
-/// Declares a scoped multi-node memo region keyed by `key` without adding a wrapper node.
-/// Replays last draw's slice when `stamp` and tracked reads match; otherwise runs `body`
-/// and commits via `end_memo` on normal return, or aborts via `abort_memo` if `body`
-/// exits early with `fail`/`?`.
+
+
+
+
 @inline
 pub fn View.memo<Msg: std.Clone>(mut v: View<Msg>, key: str, stamp: u64, body: |mut ui.View<Msg>| -> ()) {
     if v.begin_memo(key, stamp) is .Some(g) {
@@ -779,8 +779,8 @@ pub fn View.memo<Msg: std.Clone>(mut v: View<Msg>, key: str, stamp: u64, body: |
     }
 }
 
-/// Byte-slice twin of [[View.memo]], sharing the exact same cache entry as identical UTF-8 strings.
-/// Commits via `end_memo` on normal return and aborts via `abort_memo` on early `fail`/`?` exit.
+
+
 @inline
 pub fn View.memo_bytes<Msg: std.Clone>(mut v: View<Msg>, key: [u8], stamp: u64, body: |mut ui.View<Msg>| -> ()) {
     if v.begin_memo_bytes(key, stamp) is .Some(g) {
@@ -793,8 +793,8 @@ pub fn View.memo_bytes<Msg: std.Clone>(mut v: View<Msg>, key: [u8], stamp: u64, 
     }
 }
 
-/// Indexed twin of [[View.memo]] keyed by `prefix` and `ix` in a domain disjoint from string and byte keys.
-/// Commits via `end_memo` on normal return and aborts via `abort_memo` on early `fail`/`?` exit.
+
+
 @inline
 pub fn View.memo_prefixed<Msg: std.Clone>(mut v: View<Msg>, prefix: str, ix: u64, stamp: u64, body: |mut ui.View<Msg>| -> ()) {
     if v.begin_memo_prefixed(prefix, ix, stamp) is .Some(g) {
@@ -841,8 +841,8 @@ pub fn View.end_memo<Msg: std.Clone>(mut v: View<Msg>, move group: MemoGroup) {
     if opened.miss_measure_before { v.measure_miss = true }
 }
 
-/// Closes an open memo group without caching its partial declaration, restoring
-/// the memo stack, viewport-read, hover-read, and measure-read state.
+
+
 @budget(max_heap_allocs: 0)
 pub fn View.abort_memo<Msg>(mut v: View<Msg>, move group: MemoGroup) {
     let opened = pop_memo(mut v, move group)

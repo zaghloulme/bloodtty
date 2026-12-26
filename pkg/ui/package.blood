@@ -1,6 +1,6 @@
-/// `ui`: the retained UI toolkit, over the pure routing, document, handoff and render kernels; `tests`
-/// holds its tests; runnable examples live in the nested `ui.examples` package under `examples/`.
-/// `ffi` is the native host: `blood build` of any program in or depending on `ui` compiles `mac/*.m` (ARC only) on macOS or `linux/*.c` (Wayland/X11 + wgpu/Vulkan + HarfBuzz/FreeType) on Linux.
+
+
+
 Package {
     name: "ui"
     caps: []
@@ -22,9 +22,9 @@ Package {
             c_flags: ["-std=c23", "-fobjc-arc"]
             frameworks: ["AppKit", "Metal", "QuartzCore", "CoreText", "CoreGraphics", "ImageIO", "UniformTypeIdentifiers", "Carbon", "CoreVideo", "IOSurface"]
         }
-        // Optional Linux desktop libraries emitted via ELF `.deplibs` (`UI_LINUX_DEP_LIB`) only
-        // when their headers exist via `__has_include`. `optional=<lib>` allowlists `.deplibs`
-        // entries without forcing `-l<lib>` on headless builds where the headers/libs are absent.
+        
+        
+        
     } }
     batches: [
         Batch { name: "ui", include: ["pkg/ui/*.blood"], exclude: ["pkg/ui/*_tests.blood"] }

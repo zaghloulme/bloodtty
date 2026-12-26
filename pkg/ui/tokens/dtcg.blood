@@ -1,20 +1,20 @@
-/// Design Tokens Community Group (DTCG) JSON parser, tiered alias resolver, exact OKLCH -> sRGB
-/// converter with chroma-bisection gamut mapping, and deterministic `.blood` constant generator.
-///
-/// Pure, zero-FFI, and free of host capabilities (`caps: []`). All parsed and converted colors are
-/// packed as straight sRGB `0xRRGGBBAA` (matching `ThemeDraft` in `theme_table.blood`), and all
-/// dimensions are quantized into `Pt64` (1/64 logical point).
-///
-/// Tier rules (UI architecture Pillar 1):
-/// - `primitive.*`: base ramps; flagged `is_private = true` and emitted as `priv const`.
-/// - `semantic.*`: alias-only; raw literals fail with `DtcgError.SemanticLiteral`.
-/// - `component.*`: component recipes; emitted as `pub const`.
+
+
+
+
+
+
+
+
+
+
+
 namespace ui.tokens
 
-/// Maximum allowed nesting depth of DTCG token groups/tokens (root object is depth `0`).
+
 pub const MAX_DTCG_DEPTH: u64 = 32
 
-/// Maximum alias hops resolved for a single token before reporting `DtcgError.AliasCycle`.
+
 pub const MAX_ALIAS_HOPS: u64 = 128
 
 priv const DTCG_JSON_DEPTH_SLACK: u64 = 8
@@ -32,7 +32,7 @@ priv const DTCG_STATE_UNVISITED: u8 = 0
 priv const DTCG_STATE_VISITING: u8 = 1
 priv const DTCG_STATE_VISITED: u8 = 2
 
-/// Canonical DTCG token value category supported by this module.
+
 @derive(Copy, Eq, Ord, Hash, Show)
 pub enum DtcgType {
     Color
@@ -41,7 +41,7 @@ pub enum DtcgType {
     FontFamily
 }
 
-/// Top-level token tier determined by the first `.`-delimited segment of a token's path.
+
 @derive(Copy, Eq, Ord, Hash, Show)
 pub enum DtcgTier {
     Primitive
@@ -50,30 +50,30 @@ pub enum DtcgTier {
     Other
 }
 
-/// Controls whether `resolve_dtcg_with` rejects tokens outside `primitive.*`, `semantic.*`, and
-/// `component.*`.
+
+
 @derive(Copy, Eq, Show)
 pub enum TierPolicy {
     Strict
     AllowOther
 }
 
-/// Parsed (unresolved) value of a single DTCG token.
+
 @derive(Eq, Show)
 pub enum DtcgValue {
-    /// Straight sRGB `0xRRGGBBAA`.
+    
     Color(u32)
-    /// Signed fixed-point 1/64 logical point.
+    
     Dimension(Pt64)
-    /// Finite IEEE-754 `f64`.
+    
     Number(f64)
-    /// Primary font family name (first entry when authored as a DTCG string array).
+    
     FontFamily(str)
-    /// Unresolved alias reference `{target}` without the enclosing braces.
+    
     Alias { target: str }
 }
 
-/// One token entry extracted from a DTCG JSON document.
+
 @derive(Eq, Show)
 pub struct DtcgToken {
     pub path: str
@@ -81,26 +81,26 @@ pub struct DtcgToken {
     pub value: DtcgValue
 }
 
-/// Parsed DTCG JSON document prior to alias resolution and tier enforcement.
+
 @derive(Eq, Show)
 pub struct DtcgDoc {
     pub tokens: Vec<DtcgToken>
 }
 
-/// Concrete (alias-resolved) value of a DTCG token.
+
 @derive(Eq, Show)
 pub enum ResolvedValue {
-    /// Straight sRGB `0xRRGGBBAA`.
+    
     Color(u32)
-    /// Signed fixed-point 1/64 logical point.
+    
     Dimension(Pt64)
-    /// Finite IEEE-754 `f64`.
+    
     Number(f64)
-    /// Primary font family name.
+    
     FontFamily(str)
 }
 
-/// One resolved token with its tier classification and visibility flag.
+
 @derive(Eq, Show)
 pub struct ResolvedToken {
     pub path: str
@@ -109,27 +109,27 @@ pub struct ResolvedToken {
     pub value: ResolvedValue
 }
 
-/// Resolved, lexicographically sorted token table with O(1) lookup by canonical path.
+
 pub struct ResolvedTokens {
     priv tokens: Vec<ResolvedToken>
     priv index: Map<str, u64>
 }
 
-/// Binding from a resolved color token path to a `TokColor` slot in `ThemeDraft`.
+
 @derive(Eq, Show)
 pub struct DtcgColorBinding {
     pub path: str
     pub tok: TokColor
 }
 
-/// Binding from a resolved dimension token path to a `TokDim` slot in `ThemeDraft`.
+
 @derive(Eq, Show)
 pub struct DtcgDimBinding {
     pub path: str
     pub tok: TokDim
 }
 
-/// Closed failure set returned by DTCG parsing, resolution, color conversion, and codegen.
+
 @derive(Eq, Show)
 pub enum DtcgError {
     InvalidJson { offset: u64, detail: str }
@@ -169,9 +169,9 @@ priv struct DtcgColorObjSeen {
     priv has_hex: bool
 }
 
-// --- Public accessors ---
 
-/// Classifies `path` by its leading `.`-delimited segment (`primitive`, `semantic`, `component`).
+
+
 pub fn DtcgTier.from_path(path: str) -> DtcgTier {
     if path == "primitive" || path.starts_with("primitive.") { DtcgTier.Primitive }
     else if path == "semantic" || path.starts_with("semantic.") { DtcgTier.Semantic }
@@ -179,13 +179,13 @@ pub fn DtcgTier.from_path(path: str) -> DtcgTier {
     else { DtcgTier.Other }
 }
 
-/// Whether `tier` is private (`primitive.*` only).
+
 @inline
 pub fn DtcgTier.is_private(tier: DtcgTier) -> bool {
     tier is DtcgTier.Primitive
 }
 
-/// Returns the `DtcgType` of a resolved concrete value.
+
 @inline
 pub fn ResolvedValue.kind(v: ResolvedValue) -> DtcgType {
     match v {
@@ -196,44 +196,44 @@ pub fn ResolvedValue.kind(v: ResolvedValue) -> DtcgType {
     }
 }
 
-/// Number of tokens in `doc`.
+
 @inline
 pub fn DtcgDoc.len(doc: DtcgDoc) -> u64 {
     doc.tokens.len()
 }
 
-/// Whether `doc` contains no tokens.
+
 @inline
 pub fn DtcgDoc.is_empty(doc: DtcgDoc) -> bool {
     doc.tokens.len() == 0
 }
 
-/// Number of resolved tokens in `r`.
+
 @inline
 pub fn ResolvedTokens.len(r: ResolvedTokens) -> u64 {
     r.tokens.len()
 }
 
-/// Whether `r` contains no resolved tokens.
+
 @inline
 pub fn ResolvedTokens.is_empty(r: ResolvedTokens) -> bool {
     r.tokens.len() == 0
 }
 
-/// Borrows the resolved tokens slice (sorted lexicographically by canonical path).
+
 @inline
 pub fn ResolvedTokens.tokens(r: ResolvedTokens) -> [ResolvedToken] {
     r.tokens
 }
 
-/// Borrows the resolved token at `path`, or `.None` if absent.
+
 @inline
 pub fn ResolvedTokens.get_view(r: ResolvedTokens, path: str) -> Option<view ResolvedToken> {
     let .Some(ix) = r.index.lookup_str(path) else { return .None }
     r.tokens.get_view(ix)
 }
 
-/// Looks up a resolved color token as straight sRGB `0xRRGGBBAA`, or `.None` if absent or another type.
+
 pub fn ResolvedTokens.color(r: ResolvedTokens, path: str) -> Option<u32> {
     let .Some(ix) = r.index.lookup_str(path) else { return .None }
     match r.tokens[ix].value {
@@ -242,7 +242,7 @@ pub fn ResolvedTokens.color(r: ResolvedTokens, path: str) -> Option<u32> {
     }
 }
 
-/// Looks up a resolved dimension token as `Pt64`, or `.None` if absent or another type.
+
 pub fn ResolvedTokens.dim(r: ResolvedTokens, path: str) -> Option<Pt64> {
     let .Some(ix) = r.index.lookup_str(path) else { return .None }
     match r.tokens[ix].value {
@@ -251,7 +251,7 @@ pub fn ResolvedTokens.dim(r: ResolvedTokens, path: str) -> Option<Pt64> {
     }
 }
 
-/// Looks up a resolved finite `f64` number token, or `.None` if absent or another type.
+
 pub fn ResolvedTokens.number(r: ResolvedTokens, path: str) -> Option<f64> {
     let .Some(ix) = r.index.lookup_str(path) else { return .None }
     match r.tokens[ix].value {
@@ -260,7 +260,7 @@ pub fn ResolvedTokens.number(r: ResolvedTokens, path: str) -> Option<f64> {
     }
 }
 
-/// Borrows a resolved font-family string without cloning, or `.None` if absent or another type.
+
 pub fn ResolvedTokens.font_family(r: ResolvedTokens, path: str) -> Option<view str> {
     let .Some(tok) = r.get_view(path) else { return .None }
     match tok.value {
@@ -269,8 +269,8 @@ pub fn ResolvedTokens.font_family(r: ResolvedTokens, path: str) -> Option<view s
     }
 }
 
-/// Applies bound colors (straight sRGB `0xRRGGBBAA`) and dimensions (`Pt64`) from `r` into `draft`.
-/// Validates every binding before writing so `draft` stays unchanged on failure.
+
+
 pub fn ResolvedTokens.apply_to_draft(
     r: ResolvedTokens,
     mut draft: ThemeDraft,
@@ -325,42 +325,42 @@ priv fn dtcg_apply_to_draft(
     }
 }
 
-// --- Public entrypoints ---
 
-/// Converts an OKLCH color (`l` in `0..=1`, `c >= 0`, `h_deg` in degrees, `alpha` in `0..=1`)
-/// to packed straight sRGB `0xRRGGBBAA` using Björn Ottosson's OKLab matrix, chroma-bisection
-/// gamut mapping at fixed `L` and `H`, and the IEC 61966-2-1 linear -> sRGB transfer curve
-/// rounded half-up to `0..=255`.
+
+
+
+
+
 pub fn oklch_to_srgba8(l: f64, c: f64, h_deg: f64, alpha: f64) -> Result<u32, DtcgError> {
     try { dtcg_oklch_to_srgba8(l, c, h_deg, alpha)? }
 }
 
-/// Parses a DTCG JSON document, enforcing group/token nesting depth (`MAX_DTCG_DEPTH = 32`),
-/// `$type` inheritance from enclosing groups, and exact `{a.b.c}` alias syntax.
+
+
 pub fn parse_dtcg(json_text: str) -> Result<DtcgDoc, DtcgError> {
     try { dtcg_parse_doc(json_text)? }
 }
 
-/// Resolves aliases and enforces strict tier rules (`primitive.*`, `semantic.*`, `component.*`;
-/// `semantic.*` must be aliases; `primitive.*` is flagged `is_private = true`).
+
+
 pub fn resolve_dtcg(doc: DtcgDoc) -> Result<ResolvedTokens, DtcgError> {
     try { dtcg_resolve(doc, TierPolicy.Strict)? }
 }
 
-/// Resolves aliases using `policy` (`TierPolicy.Strict` rejects unknown top-level tiers;
-/// `TierPolicy.AllowOther` classifies them as `DtcgTier.Other`).
+
+
 pub fn resolve_dtcg_with(doc: DtcgDoc, policy: TierPolicy) -> Result<ResolvedTokens, DtcgError> {
     try { dtcg_resolve(doc, policy)? }
 }
 
-/// Emits deterministic Blood source declaring `priv const` for `primitive.*` and `pub const` for
-/// all other tiers, sorted lexicographically by canonical path and sanitized to `UPPER_SNAKE_CASE`.
-/// Rejects invalid namespaces and generated identifier collisions.
+
+
+
 pub fn emit_tokens_blood(resolved: ResolvedTokens, ns: str) -> Result<str, DtcgError> {
     try { dtcg_emit_blood(resolved, ns)? }
 }
 
-// --- OKLCH -> straight sRGB 0xRRGGBBAA ---
+
 
 @inline
 priv fn dtcg_oklab_to_linear_srgb(l: f64, a: f64, b: f64) -> DtcgLinearRgb {
@@ -457,7 +457,7 @@ priv fn dtcg_oklch_for_token(path: str, l: f64, c: f64, h_deg: f64, alpha: f64) 
     }
 }
 
-// --- Parsing helpers ---
+
 
 priv fn dtcg_join_path(prefix: str, seg: str) -> str {
     if prefix.len() == 0 {
@@ -587,7 +587,7 @@ priv fn dtcg_parse_oklch_css(s: str, path: str) -> u32 fails { DtcgError } {
         .None => 1.0
     }
 
-    // Split lhs into exactly 3 ASCII-whitespace-separated slices (L, C, H).
+    
     let lb: [u8] = lhs
     let ln: u64 = lb.len()
     let starts: [u64; 3] = [0u64; 3]
@@ -1010,7 +1010,7 @@ priv fn dtcg_parse_doc(json_text: str) -> DtcgDoc fails { DtcgError } {
     DtcgDoc { tokens: move tokens }
 }
 
-// --- Resolution & tier validation ---
+
 
 priv fn dtcg_own_str(s: str) -> str {
     let out: str = ""
@@ -1213,7 +1213,7 @@ priv fn dtcg_resolve(doc: DtcgDoc, policy: TierPolicy) -> ResolvedTokens fails {
     ResolvedTokens { tokens: move out_tokens, index: move out_index }
 }
 
-// --- Deterministic Blood codegen ---
+
 
 priv fn dtcg_is_ident_start(b: u8) -> bool {
     b == '_' || (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z')

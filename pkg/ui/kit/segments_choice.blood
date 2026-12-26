@@ -1,9 +1,9 @@
 namespace ui.kit
 
-/// Renders a segmented control backed by a [[ui.Choice]] enum instead of raw
-/// labels and indices. Matches `segments` geometry and styling without
-/// allocating a temporary label list; each variant's `label` must be unique
-/// (guaranteed for derived impls).
+
+
+
+
 pub fn segments_of<C: ui.Choice, Msg>(
     mut v: ui.View<Msg>,
     key: str,

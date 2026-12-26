@@ -1,5 +1,5 @@
-/// Decimal wheels keyed by place. Travel is continuous even when several
-/// turns are requested between display ticks. x and v are measured in faces.
+
+
 namespace ui.kit
 
 priv const NUMERALS: [str; 10] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
@@ -15,13 +15,13 @@ pub struct Wheel {
     brake: Option<Brake> = .None
 }
 
-/// `wheels[0]` is the units place, independent of how many columns are on
-/// screen. The value is also available as one accessibility string.
+
+
 pub struct Odometer {
     wheels: Vec<Wheel>
     target: u64
     label: str
-    /// Stagger base in seconds used for newly revealed digit delays in `Odometer.set`.
+    
     duration: f32
     spring: ui.motion.Spring
 }
@@ -44,7 +44,7 @@ pub fn Odometer.new(value: u64, columns: u64, duration: f32) -> Odometer
         wheels.push(Wheel { phase: ui.motion.rest((q % 10).to_f32()), reveal: ui.motion.rest(shown) })
         q /= 10
     }
-    // A u64 formats to at most 20 ASCII digits, which fits inline in the 23-byte SSO string.
+    
     let label: str = ""
     label.push_u64(value)
     Odometer {
@@ -53,7 +53,7 @@ pub fn Odometer.new(value: u64, columns: u64, duration: f32) -> Odometer
     }
 }
 
-/// Same wheels as `Odometer.new`, but advancing uses `spring` exactly.
+
 pub fn Odometer.with_spring(value: u64, columns: u64, spring: ui.motion.Spring) -> Odometer
     requires columns > 0 && columns <= 20 && spring.duration >= 0.01 && spring.duration <= 10.0 {
     let o = Odometer.new(value, columns, spring.duration)
@@ -72,8 +72,8 @@ fn direct(from: i32, face: i32, trend: i32) -> i32 {
 @budget(max_heap_allocs: 0)
 fn brake(m: ui.motion.Value, span: f32) -> Brake {
     let d = m.to - m.x
-    // A Hermite stop is monotone if v₀·duration ≤ 3·distance. Never
-    // invent a velocity or change the painted pose on a retarget.
+    
+    
     let limit = if m.v * d > 0.0 { 3.0 * d / m.v } else { span }
     Brake { from: m.x, speed: m.v, elapsed: 0.0, span: if span < limit { span } else { limit } }
 }
@@ -89,8 +89,8 @@ fn Wheel.roll(mut w: Wheel, digit: i32, direction: i32, omega: f32) {
     let lag = w.phase.to - w.phase.x
     let v = w.phase.v
     let remaining = target.to_f32() - w.phase.x
-    // A producer burst never builds an ever-growing queue of revolutions.
-    // On reversal brake toward the closer face instead of racing through it.
+    
+    
     let sign: i32 = if ahead < 0 { -1 } else { 1 }
     if v * moved < 0.0 && v * remaining > 0.0 && remaining.abs() > 5.0 {
         target -= 10 * sign
@@ -105,8 +105,8 @@ fn Wheel.roll(mut w: Wheel, digit: i32, direction: i32, omega: f32) {
     } else { .None }
 }
 
-/// Retarget without dropping either position or velocity. A carry starts
-/// all existing columns on the same tick. Only new places cascade in.
+
+
 @budget(max_heap_allocs: 0)
 pub fn Odometer.set(mut o: Odometer, value: u64, reduced: bool) -> bool {
     if places(value) > o.wheels.len() { return false }
@@ -142,9 +142,9 @@ pub fn Odometer.set(mut o: Odometer, value: u64, reduced: bool) -> bool {
     true
 }
 
-/// A final sample is special: a continuously updating producer has stopped.
-/// Drop unseen full laps and brake into the nearest forward copy in `span`
-/// seconds. Leave quiet, already-arrived wheels alone.
+
+
+
 @budget(max_heap_allocs: 0)
 pub fn Odometer.finish(mut o: Odometer, span: f32) {
     if !(span > 0.0 && std.f32.is_finite(span)) { let _ = o.set(o.target, true); return }
@@ -183,7 +183,7 @@ fn Wheel.tick(mut w: Wheel, spring: ui.motion.Spring, dt: f32) -> bool {
     } else if ui.motion.moving(w.phase) {
         let _ = ui.motion.advance(mut w.phase, spring, left, 0.0005)
     }
-    // Keep fractional precision for long-running counters.
+    
     if w.phase.x.abs() > 512.0 {
         let turns = (w.phase.x / 10.0).round() * 10.0
         w.phase.x -= turns
@@ -207,8 +207,8 @@ pub fn Odometer.advance(mut o: Odometer, dt: f32) -> bool {
     active
 }
 
-/// Retarget to `value` and advance by `dt` seconds. Returns whether any wheel
-/// is still moving; with `reduced` set, wheels snap immediately.
+
+
 @budget(max_heap_allocs: 0)
 pub fn Odometer.update(mut o: Odometer, value: u64, dt: f32, reduced: bool) -> bool {
     let _ = o.set(value, reduced)
@@ -218,7 +218,7 @@ pub fn Odometer.update(mut o: Odometer, value: u64, dt: f32, reduced: bool) -> b
 @derive(Copy)
 pub struct Faces { first: u64, second: u64, fraction: f32, reveal: f32 }
 
-/// The two adjacent glyphs that cover the window. Works to the left of zero.
+
 @budget(max_heap_allocs: 0)
 pub fn Wheel.faces(w: Wheel) -> Faces {
     let x = w.phase.x.floor()
@@ -235,8 +235,8 @@ pub struct NumberType {
     overlay: bool = false
 }
 
-/// Builds default display metrics for `size` in points using `theme`'s primary text ink.
-/// Negative or non-finite `size` clamps to `0.0`.
+
+
 pub fn NumberType.from_theme(theme: ui.tokens.Theme, size: f32) -> NumberType {
     let sz = ui.nonneg_f32(size)
     NumberType {
@@ -261,8 +261,8 @@ fn face<Msg>(mut v: ui.View<Msg>, key: str, digit: u64, offset: f32, f: NumberTy
     }
 }
 
-/// A fixed, right-aligned counter. Accessibility sees the semantic value
-/// once, never a list of changing glyphs. Keep neighboring punctuation out.
+
+
 pub fn rolling_number<Msg>(mut v: ui.View<Msg>, key: str, o: Odometer, f: NumberType) {
     v.col(key, ui.Box { w: .Fixed(f.column * o.wheels.len().to_f32()), h: .Fixed(f.height) }, |mut v| {
         v.describe(0, o.label)

@@ -1,7 +1,7 @@
-/// Compact status badges and keyboard shortcut chips over `ui.View`.
+
 namespace ui.kit
 
-/// Semantic tone for a badge chip.
+
 @derive(Eq, Show, Copy)
 pub enum BadgeTone { Neutral, Accent, Ok, Warn, Danger, Link }
 
@@ -27,7 +27,7 @@ priv fn badge_colors(theme: ui.tokens.Theme, tone: BadgeTone) -> (ui.Color, ui.C
     }
 }
 
-/// Emits a themed inline badge chip wrapping `label`.
+
 pub fn badge<Msg>(mut v: ui.View<Msg>, key: str, label: str, tone: BadgeTone, theme: ui.tokens.Theme) {
     let (bg, fg) = badge_colors(theme, tone)
     let st = v.style(ui.Style {
@@ -45,7 +45,7 @@ pub fn badge<Msg>(mut v: ui.View<Msg>, key: str, label: str, tone: BadgeTone, th
     })
 }
 
-/// Emits a compact monospace keyboard shortcut chip with a subtle sunken surface and hairline border.
+
 pub fn kbd<Msg>(mut v: ui.View<Msg>, key: str, keys: str, theme: ui.tokens.Theme) {
     let t = kit_theme(theme)
     let st = v.style(ui.Style {

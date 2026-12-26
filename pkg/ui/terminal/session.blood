@@ -1,11 +1,11 @@
-/// Pure functional-core terminal pane controller (`namespace ui.terminal`).
-/// Zero I/O, zero `unsafe`, and zero `WindowHost` calls: callers drive `feed`, `handle_input`, and
-/// `tick` and drain the emitted `PaneAction` list.
+
+
+
 namespace ui.terminal
 
 priv const se_BLINK_PERIOD_NS: u64 = 530_000_000u64
 priv const se_BLINK_IDLE_STOP_NS: u64 = 60_000_000_000u64
-/// Maximum duration a DEC 2026 synchronized-output hold defers snapshot publication (1 s).
+
 pub const SYNC_HOLD_MAX_NS: u64 = 1_000_000_000u64
 priv const se_RESIZE_DEBOUNCE_NS: u64 = 50_000_000u64
 priv const se_FIND_DEBOUNCE_NS: u64 = 50_000_000u64
@@ -19,16 +19,16 @@ priv const se_COMPRESS_BATCH_PAGES: u64 = 2u64
 priv const se_FIND_PREFILL_MAX_BYTES: u64 = 200u64
 priv const se_PUBLISHED_HTML_MAX_BYTES: u64 = 65_536u64
 
-/// Idle time before `PaneState.tick` begins incrementally compressing cold scrollback pages (3 s).
+
 pub const IDLE_COMPRESS_NS: u64 = 3_000_000_000u64
-/// Edge zone height (in logical points) that triggers auto-scroll during a local drag selection.
+
 pub const EDGE_SCROLL_MARGIN_PT: f32 = 30.0
-/// Minimum interval between consecutive drag-selection edge auto-scroll steps (50 ms).
+
 pub const EDGE_SCROLL_INTERVAL_NS: u64 = 50_000_000u64
-/// Maximum number of lines scrolled per drag-selection edge auto-scroll step.
+
 pub const EDGE_SCROLL_MAX_LINES: u64 = 3u64
 
-/// Active find-bar overlay state.
+
 @derive(Eq, Show)
 pub struct FindBar {
     query: str,
@@ -37,7 +37,7 @@ pub struct FindBar {
     case_sensitive: bool,
 }
 
-/// Active safe-paste confirmation dialog state.
+
 @derive(Eq, Show)
 pub struct SafePastePrompt {
     text: str,
@@ -47,7 +47,7 @@ pub struct SafePastePrompt {
     presented: bool = false,
 }
 
-/// At most one modal or transient overlay can be open at a time.
+
 @derive(Eq, Show)
 pub enum Overlay {
     None,
@@ -55,8 +55,8 @@ pub enum Overlay {
     SafePaste(SafePastePrompt),
 }
 
-/// Active pointer drag state. Illegal combinations (e.g. a forwarded drag without a held button)
-/// are unrepresentable.
+
+
 @derive(Copy, Eq, Hash, Show)
 pub enum DragState {
     None,
@@ -73,8 +73,8 @@ pub enum DragState {
     },
 }
 
-/// Mouse release deferred while the modal `SafePaste` confirmation dialog is open, replayed
-/// when the dialog closes so the PTY observes a balanced press/release pair.
+
+
 @derive(Copy, Eq)
 priv struct PendingMouseRelease {
     button: vt.MouseButton,
@@ -85,7 +85,7 @@ priv struct PendingMouseRelease {
     y_pt: f32,
 }
 
-/// Clickable link currently hovered in the visible viewport.
+
 @derive(Eq, Show)
 pub struct HoverLink {
     row: u64,
@@ -94,14 +94,14 @@ pub struct HoverLink {
     target: LinkTarget,
 }
 
-/// Active IME preedit composition state.
+
 @derive(Eq, Show)
 pub enum ImeState {
     Inactive,
     Preedit { text: str, cursor: u64 },
 }
 
-/// Outbound side effect requested by `PaneState`.
+
 pub enum PaneAction {
     SendBytes(std.bytes.Bytes),
     ResizePty { size: vt.GridSize, pixels: Option<vt.PixelSize> },
@@ -116,11 +116,11 @@ pub enum PaneAction {
     TmuxControl(vt.TmuxCcEvent),
 }
 
-/// Maximum encoded base64 length accepted for iTerm2 OSC 1337 `Copy=` payloads (~768 KiB decoded).
+
 priv const se_MAX_ITERM2_COPY_B64_BYTES: u64 = 1_048_576u64
 priv const se_MAX_CLIPBOARD_B64_BYTES: u64 = 1_048_576u64
 
-/// Complete state of one terminal pane.
+
 pub struct PaneState {
     term: vt.Terminal,
     snap: vt.Snapshot,
@@ -258,27 +258,27 @@ priv fn se_clone_palette(p: vt.Palette) -> vt.Palette {
     }
 }
 
-/// Default `Option`/`Alt` handling for `platform`: `None` on macOS (preserving Option-composed
-/// characters) and `Both` on Linux/Windows (emitting `ESC`-prefixed Alt chords).
+
+
 pub fn default_option_as_alt(platform: HostPlatform) -> vt.OptionAsAlt {
     match platform {
         .MacOs => vt.OptionAsAlt.None,
     }
 }
 
-/// Creates a new `PaneState` sized `(rows, cols)` (clamped to at least `1x1`) using `theme_kind`
-/// and `HostPlatform.current()` defaults.
+
+
 pub fn PaneState.new(rows: u64, cols: u64, theme_kind: ThemeKind) -> PaneState {
     PaneState.with_platform(rows, cols, theme_kind, HostPlatform.current())
 }
 
-/// Creates a new `PaneState` configured for an explicit `platform` (governing `option_as_alt`).
+
 pub fn PaneState.with_platform(rows: u64, cols: u64, theme_kind: ThemeKind, platform: HostPlatform) -> PaneState {
     PaneState.with_scrollback(rows, cols, theme_kind, se_DEFAULT_SCROLLBACK_LINES, platform)
 }
 
-/// Creates a new `PaneState` with `scrollback_lines` passed to `vt.Scrollback.Lines` (an
-/// approximate line-count budget; `0` selects `vt.Scrollback.Disabled`) and `platform`.
+
+
 pub fn PaneState.with_scrollback(
     rows: u64,
     cols: u64,
@@ -401,14 +401,14 @@ priv fn se_clone_theme(t: Theme) -> Theme {
     }
 }
 
-/// Replaces the pane's theme palette with the built-in dark or light preset and notifies the
-/// emulator of the updated color scheme.
+
+
 pub fn PaneState.set_theme(mut state: PaneState, kind: ThemeKind) {
     state.set_custom_theme(move Theme.for_kind(kind), kind)
 }
 
-/// Replaces the pane's theme with a custom `Theme` palette and its dark/light `kind` classification,
-/// updating the emulator palette and color scheme.
+
+
 pub fn PaneState.set_custom_theme(mut state: PaneState, move theme: Theme, kind: ThemeKind) {
     let pal: vt.Palette = se_theme_to_palette(theme)
     state.theme = theme
@@ -437,23 +437,23 @@ pub fn PaneState.set_custom_theme(mut state: PaneState, move theme: Theme, kind:
     }
 }
 
-/// Active theme variant configured on `state`.
+
 pub fn PaneState.theme_kind(state: PaneState) -> ThemeKind {
     state.theme_kind
 }
 
-/// Published terminal window title (held frozen during DEC 2026 synchronized output).
+
 pub fn PaneState.published_title(state: PaneState) -> str {
     state.snap_title.clone()
 }
 
-/// Published terminal working directory payload (raw OSC 7 URI or OSC 9;9 path, empty when unreported).
+
 pub fn PaneState.published_cwd(state: PaneState) -> str {
     state.snap_cwd.clone()
 }
 
-/// Restores terminal `title` and `cwd` metadata directly (e.g. after reattaching a detached tab)
-/// without feeding escape sequences or emitting `TitleChanged`/`CwdChanged` actions.
+
+
 pub fn PaneState.restore_metadata(mut state: PaneState, title: str, cwd: str) {
     state.term.sink.title_str = title.clone()
     state.term.sink.cwd_str = cwd.clone()
@@ -466,7 +466,7 @@ pub fn PaneState.restore_metadata(mut state: PaneState, title: str, cwd: str) {
     }
 }
 
-/// Updates measured cell metrics and marks the pane dirty.
+
 pub fn PaneState.set_metrics(mut state: PaneState, metrics: CellMetrics, font_size_pt: f32) {
     state.metrics = metrics
     if std.f32.is_finite(font_size_pt) && font_size_pt > 0.0 {
@@ -485,14 +485,14 @@ pub fn PaneState.set_metrics(mut state: PaneState, metrics: CellMetrics, font_si
     state.dirty = true
 }
 
-/// Overrides how `Option`/`Alt` modifiers are encoded for printable keys.
+
 pub fn PaneState.set_option_as_alt(mut state: PaneState, mode: vt.OptionAsAlt) {
     state.option_as_alt = mode
 }
 
-/// Enables or disables password-input mode. While enabled, floating IME preedit compositions are
-/// cleared and ignored so composition overlays never appear over password prompts (committed text
-/// still flows normally).
+
+
+
 pub fn PaneState.set_password_input(mut state: PaneState, enabled: bool) {
     state.password_input = enabled
     if enabled && !(state.ime is ImeState.Inactive) {
@@ -501,30 +501,30 @@ pub fn PaneState.set_password_input(mut state: PaneState, enabled: bool) {
     }
 }
 
-/// True when password-input IME preedit suppression is active.
+
 pub fn PaneState.is_password_input(state: PaneState) -> bool {
     state.password_input
 }
 
-/// Current primary-screen scrollback residency and compression statistics.
+
 pub fn PaneState.scrollback_stats(state: PaneState) -> vt.ScrollbackStats {
     state.term.scrollback_stats()
 }
 
-/// Incrementally compresses up to `max_pages` oldest eligible cold scrollback pages immediately.
+
 pub fn PaneState.compress_now(mut state: PaneState, max_pages: u64) -> vt.CompressReport {
     let report: vt.CompressReport = state.term.compress_cold_scrollback(max_pages)
     state.compress_pending = report.has_more
     report
 }
 
-/// Number of cold scrollback pages compressed during the most recent `PaneState.tick` call.
+
 pub fn PaneState.last_tick_compressed_pages(state: PaneState) -> u64 {
     state.last_tick_compressed
 }
 
-/// Clears scrollback history on the emulator, marks freed pages eligible for idle pruning, and
-/// schedules a snapshot refresh.
+
+
 pub fn PaneState.clear_scrollback(mut state: PaneState) {
     if state.has_pending_snapshot() {
         state.flush_snapshot()
@@ -563,7 +563,7 @@ priv fn se_rebuild_snap_unmerged_ri(
 ) {
     out_ri.clear()
     out_wide_pua.clear()
-    // Zero extra scans when no custom glyph has ever been registered on this terminal.
+    
     let check_pua: bool = term.glyph_revision() != 0u64
     let rows: u64 = snap.rows.len()
     let cols: u64 = snap.size.cols
@@ -597,8 +597,8 @@ priv fn se_rebuild_snap_unmerged_ri(
                         out_wide_pua.push(se_pack_ri_key(r, c))
                     }
                 } else if has_pua_lead && tag == vt.TAG_GRAPHEME && cell.width_bits() == vt.WIDE_PRIMARY {
-                    // Combining marks on a width-2 custom PUA promote the cell to `TAG_GRAPHEME`
-                    // while preserving `WIDE_PRIMARY`; record it so layout keeps its stored 2-col span.
+                    
+                    
                     out_wide_pua.push(se_pack_ri_key(r, c))
                 }
                 c += 1u64
@@ -690,8 +690,8 @@ priv fn se_sync_published_selection_text(mut state: PaneState) {
     }
 }
 
-/// Snapshots pre-hold anchor identity and HTML once right before entering a DEC 2026 sync hold
-/// (so `PointerMove` never extracts HTML eagerly and Shift-click can extend offscreen anchors).
+
+
 priv fn se_snapshot_pre_hold_selection(mut state: PaneState) {
     let .Some(sel) = state.selection else {
         state.published_selection_html = .None
@@ -715,11 +715,11 @@ priv fn se_snapshot_pre_hold_selection(mut state: PaneState) {
     }
 }
 
-/// Conservative scan for whether feeding `data` from `pstate` (with `private_prefix` from
-/// `parser.csi`) could enable DEC mode 2026 (`CSI ? ... 2026 ... h`). Uses SIMD `find_byte` to
-/// skip ground/SGR text and only inspects an in-flight CSI up to its own final byte when its
-/// leading private marker is `?`, preventing split SGR sequences (such as `ESC[38;2;...m`) from
-/// forcing false-positive snapshot flushes on every chunk containing `'h'`.
+
+
+
+
+
 priv fn se_may_enable_sync_output(pstate: vt.ParserState, private_prefix: u8, data: [u8]) -> bool {
     let n: u64 = data.len()
     if n == 0u64 {
@@ -732,8 +732,8 @@ priv fn se_may_enable_sync_output(pstate: vt.ParserState, private_prefix: u8, da
         _ => false,
     }
     if in_priv_csi {
-        // Already inside `CSI ? ...` whose earlier bytes may already contain `2026`; only inspect
-        // up to this sequence's own final/cancel byte, then fall through to SIMD `?` scanning.
+        
+        
         while i < n {
             let b: u8 = data[i]
             i += 1u64
@@ -745,7 +745,7 @@ priv fn se_may_enable_sync_output(pstate: vt.ParserState, private_prefix: u8, da
             }
         }
     }
-    // Stage 0: outside `?` CSI params; 1..4: matching `2026` after `?`; 5: saw `2026`, awaiting `h`.
+    
     while i < n {
         if stage == 0u8 {
             let q: u64 = std.bytes.find_byte(data, i, n, 0x3Fu8)
@@ -774,15 +774,15 @@ priv fn se_may_enable_sync_output(pstate: vt.ParserState, private_prefix: u8, da
         } else if b == 0x36u8 {
             stage = if stage == 4u8 { 5u8 } else { 1u8 }
         } else if b < 0x20u8 || b == 0x7fu8 {
-            // VT500 C0 controls and DEL are ignored without leaving CSI param state.
+            
         } else {
             stage = 1u8
         }
     }
     false
 }
-/// Returns the candidate selection string for `OpenFind` pre-fill, skipping huge or non-wrapped
-/// multi-row selections without extracting them.
+
+
 priv fn se_prefill_selected_text(state: PaneState) -> str {
     let .Some(sel) = state.selection else { return "" }
     if !state.selection_from_hold {
@@ -822,12 +822,12 @@ priv fn se_prefill_selected_text(state: PaneState) -> str {
     se_current_selected_text(state)
 }
 
-/// Returns sanitized HTML (`<pre>` + inline-styled `<span>` runs, HTML-escaped, no hyperlinks)
-/// for the active non-empty selection resolved against `snap_palette`. While DEC 2026 synchronized
-/// output holds the snapshot, returns the cached pre-hold HTML (never reading live unpublished
-/// cells) or `.None` when the selection was created during the hold. Call `flush_snapshot` after
-/// `feed_deferred` / `feed_local_deferred` before calling this; while `snap_dirty` is true it
-/// returns `.None` rather than mixing stale selection bounds with live cells.
+
+
+
+
+
+
 pub fn PaneState.selected_html(state: PaneState) -> Option<str> {
     let .Some(sel) = state.selection else { return .None }
     if state.sync_hold_since_ns is .Some(_) {
@@ -872,8 +872,8 @@ priv fn se_is_prefillable_find_query(text: str) -> bool {
         && !se_text_has_byte(text, 13u8)
 }
 
-/// Strips trailing `\r` and `\n` bytes. Used when pasting without bracketed paste mode so a
-/// copied single line such as `"echo hi\n"` becomes `"echo hi"` instead of executing immediately.
+
+
 priv fn se_strip_trailing_newlines(text: str) -> str {
     let end: u64 = text.len()
     while end > 0u64 {
@@ -946,8 +946,8 @@ priv fn se_resolve_held_row(term: vt.Terminal, snap_evicted: u64, abs_row: u64, 
         }
         return se_find_row_by_id(term, abs_row, want_id)
     }
-    // Without scrollback (e.g. alternate screen), scroll-up shifts rows in place via
-    // `copy_row_within`, keeping slot `RowId`s while incrementing `evicted_rows`.
+    
+    
     if cur_evicted < snap_evicted || abs_row < delta {
         return .None
     }
@@ -1080,8 +1080,8 @@ priv fn se_refresh_media(mut state: PaneState) {
     }
 }
 
-/// Refreshes the published snapshot immediately unless DEC 2026 synchronized output is holding
-/// the frame, in which case `snap_dirty` is set so the refresh waits until sync ends or times out.
+
+
 priv fn se_request_snapshot(mut state: PaneState) {
     if state.sync_hold_since_ns is .Some(_) {
         state.snap_dirty = true
@@ -1110,7 +1110,7 @@ priv fn se_drain_vt_events(mut state: PaneState, mut actions: Vec<PaneAction>) {
                 }
             }
             .PaletteChanged { target, color } => {
-                // Track live foreground in wire order so `OSC 19;?` before `OSC 10` sees the earlier color.
+                
                 if target is vt.ColorTarget.Foreground {
                     state.live_fg_color = match color {
                         .Some(rgb) => Srgb { r: rgb.r, g: rgb.g, b: rgb.b },
@@ -1293,7 +1293,7 @@ priv fn se_handle_osc_ext(mut state: PaneState, move ext: vt.OscExtEvent, mut ac
         .Iterm2(ic) => {
             match move ic {
                 .CurrentDir(dir) => {
-                    // `pkg/vt` already updated `sink.cwd_str` in wire order relative to OSC 7 / 9;9.
+                    
                     state.snap_dirty = true
                     actions.push(PaneAction.CwdChanged(dir))
                 }
@@ -1529,7 +1529,7 @@ priv fn se_link_target_safe(target: LinkTarget) -> bool {
     }
 }
 
-/// Zero-allocation UTF-8 scalar decoder returning `(scalar, byte_len)` for `s[at..lim]`.
+
 priv fn se_decode_scalar(s: str, at: u64, lim: u64) -> (u32, u64) {
     let d: std.text.Decoded = std.text.decode_char_bounded(s, at, lim)
     let cp: u32 = d.c
@@ -1555,9 +1555,9 @@ fn se_has_unmerged_ri(list: [u64], row_idx: u64, col: u64) -> bool {
     false
 }
 
-/// Returns the exclusive end byte offset of the next cell-level cluster in a pinned `CellRun`.
-/// Preserves separate adjacent regional indicators when grapheme clustering is off or when `vt`
-/// stored them in distinct `TAG_CODEPOINT` cells (`unmerged_ri`).
+
+
+
 fn se_next_pinned_cluster(
     text: str,
     at: u64,
@@ -1593,9 +1593,9 @@ fn se_next_pinned_cluster(
     if next <= at { single_end } else { next }
 }
 
-/// Appends one `vt.RowSnapshot`'s text strictly from `row.runs` into `out_text`, recording for
-/// each emitted UTF-8 byte its half-open cell column span `[col_start, col_end)` and preserving
-/// trailing spaces up to `cols` when `row.wrapped` is true.
+
+
+
 pub fn snap_row_text_and_cols(
     row: vt.RowSnapshot,
     row_idx: u64,
@@ -1673,7 +1673,7 @@ priv fn se_detect_link_at_cell(state: PaneState, row: u64, col: u64) -> Option<H
     if row >= state.snap.rows.len() {
         return .None
     }
-    // 1. Explicit OSC 8 hyperlinks on the published snapshot row take priority.
+    
     let rs: vt.RowSnapshot = state.snap.rows[row]
     let li: u64 = 0u64
     while li < rs.links.len() {
@@ -1692,8 +1692,8 @@ priv fn se_detect_link_at_cell(state: PaneState, row: u64, col: u64) -> Option<H
         li += 1u64
     }
 
-    // 2. Scan the soft-wrap-joined visible logical line strictly from `state.snap` (never live
-    //    `state.term`), so DEC 2026 sync-output holds stay consistent.
+    
+    
     let row_count: u64 = state.snap.rows.len()
     let cols: u64 = state.snap.size.cols
     let first_row: u64 = row
@@ -1959,14 +1959,14 @@ priv fn se_has_pending_mode_invalidation(state: PaneState) -> bool {
 }
 
 priv fn se_mode_term_byte(b: u8) -> bool {
-    // DEC mode resets: `l` (CSI ? ... l), RIS `c` (ESC c), and defensive mode/scroll finals
-    // `p` (soft reset CSI ! p) and `r` (DECSTBM / mode resets).
+    
+    
     b == 0x6Cu8 || b == 0x63u8 || b == 0x70u8 || b == 0x72u8
 }
 
 priv fn se_mode_scan_bound(data: [u8], from: u64, n: u64, in_ground: bool) -> (u64, bool) {
-    // In Ground only 0x1B can leave Ground (pkg/vt/feed.blood has no 8-bit C1 CSI path), so one
-    // SIMD find_byte skips ordinary text without matching raw l/c/p/r bytes in output.
+    
+    
     let start: u64 = if in_ground {
         let esc: u64 = std.bytes.find_byte(data, from, n, 0x1Bu8)
         if esc >= n {
@@ -2093,8 +2093,8 @@ priv fn se_reconcile_drag(mut state: PaneState) {
                 }
                 return
             }
-            // Pre-move anchor: fast-path same row index, otherwise binary search `0..anchor.abs_row`
-            // because scrollback eviction shifts `abs_row` downward while `RowId` increases.
+            
+            
             if se_find_row_by_id(state.term, anchor.abs_row, anchor_row_id) is .Some(new_abs) {
                 if new_abs != anchor.abs_row {
                     state.drag = DragState.LocalSelecting {
@@ -2120,14 +2120,14 @@ priv fn se_apply_resize(mut state: PaneState, next: vt.GridSize, mut actions: Ve
     if !grid_changed && !px_report_changed && pixels == state.term.pixel_size() {
         return
     }
-    // `set_metrics` keeps `term.pixel_size` up to date eagerly for Kitty placement sizing;
-    // rewind it briefly when only the reported pixel size changed so `resize_with_pixels` emits CSI 48.
+    
+    
     if !grid_changed && px_report_changed && pixels == state.term.pixel_size() {
         state.term.pixel_size = state.reported_pixel_size
     }
     state.term.resize_with_pixels(next, pixels)
     state.reported_pixel_size = pixels
-    // `Terminal.resize_with_pixels` queues the CSI 48 in-band resize reply when mode 2048 is set.
+    
     se_drain_vt_events(mut state, mut actions)
     if grid_changed {
         state.selection_from_hold = false
@@ -2377,10 +2377,10 @@ priv fn se_feed_local_impl(
     se_finish_feed(mut state, had_data, defer_snapshot, now_ns, sb_before, evicted_before, free_before, mut actions)
 }
 
-/// Feeds incoming PTY or WebSocket bytes into the emulator, drains emulator replies/notifications,
-/// and refreshes the snapshot when visible state changed unless DEC 2026 synchronized output is
-/// holding the frame (capped at 1 second). No-op queries such as DSR/DA1/OSC 11 keep `dirty` clear.
-/// Open find-bar matches are marked dirty and coalesced into `tick` / `find_next`.
+
+
+
+
 pub fn PaneState.feed(
     mut state: PaneState,
     data: [u8],
@@ -2390,8 +2390,8 @@ pub fn PaneState.feed(
     se_feed_impl(mut state, data, now_ns, false, mut actions)
 }
 
-/// Like `PaneState.feed`, but defers rebuilding `snap` until `flush_snapshot` (or `tick`) when not
-/// inside a DEC 2026 hold. Emulator replies (`SendBytes`) still drain immediately into `actions`.
+
+
 pub fn PaneState.feed_deferred(
     mut state: PaneState,
     data: [u8],
@@ -2401,8 +2401,8 @@ pub fn PaneState.feed_deferred(
     se_feed_impl(mut state, data, now_ns, true, mut actions)
 }
 
-/// Like `PaneState.feed`, for trusted local PTY streams: resolves non-direct Kitty graphics
-/// transfers (`t=f`, `t=t`, `t=s`) in-order via `limits` before resuming subsequent bytes.
+
+
 pub fn PaneState.feed_local(
     mut state: PaneState,
     data: [u8],
@@ -2413,7 +2413,7 @@ pub fn PaneState.feed_local(
     se_feed_local_impl(mut state, data, now_ns, limits, false, mut actions)
 }
 
-/// Like `PaneState.feed_local`, but defers rebuilding `snap` until `flush_snapshot` (or `tick`).
+
 pub fn PaneState.feed_local_deferred(
     mut state: PaneState,
     data: [u8],
@@ -2424,14 +2424,14 @@ pub fn PaneState.feed_local_deferred(
     se_feed_local_impl(mut state, data, now_ns, limits, true, mut actions)
 }
 
-/// True when a deferred snapshot or post-hold find flush is ready to publish immediately.
+
 pub fn PaneState.has_pending_snapshot(state: PaneState) -> bool {
     (state.snap_dirty || state.deferred_find_flush)
         && (state.sync_hold_since_ns is .None)
         && !state.term.modes().sync_output
 }
 
-/// Publishes any deferred snapshot and post-hold find refresh when DEC 2026 is not holding output.
+
 pub fn PaneState.flush_snapshot(mut state: PaneState) {
     if (state.sync_hold_since_ns is .Some(_)) || state.term.modes().sync_output {
         return
@@ -2479,8 +2479,8 @@ priv fn se_handle_resize(mut state: PaneState, width_pt: f32, height_pt: f32, no
     state.pending_resize_at_ns = .Some(now_ns)
 }
 
-/// Replaces `overlay` with a fresh `SafePaste` prompt for `text`, clearing pointer
-/// hover/IME/local drag state, and marking the pane dirty.
+
+
 priv fn se_open_safepaste(
     mut state: PaneState,
     text: str,
@@ -2506,9 +2506,9 @@ priv fn se_open_safepaste(
     state.dirty = true
 }
 
-/// Replays any mouse release or DEC 1004 focus change deferred while `SafePaste` was open once
-/// the dialog has closed, emitting the mouse release before the focus change and before
-/// follow-up paste bytes.
+
+
+
 priv fn se_flush_safepaste_deferred(
     mut state: PaneState,
     mut actions: Vec<PaneAction>,
@@ -2562,10 +2562,10 @@ priv fn se_record_safepaste_mouse_release(
     state.dirty = true
 }
 
-/// Exhaustively handles every `PaneInput` while the modal `SafePaste` confirmation dialog is open.
-/// Only fresh `Enter` (when presented), `Escape`, replacement `Paste`, `CloseOverlay`, `Resize`,
-/// local `Focus`, IME `Commit`/empty `Preedit` cleanup, and local drag cleanup on `PointerUp`
-/// are admitted.
+
+
+
+
 priv fn se_handle_safepaste_input(
     mut state: PaneState,
     input: PaneInput,
@@ -2575,8 +2575,8 @@ priv fn se_handle_safepaste_input(
     match input {
         .Key(ev) => {
             se_note_activity(mut state, now_ns)
-            // Only fresh presses confirm or cancel: native desktop shells set UI_MOD_REPEAT on auto-repeated
-            // EV_KEY/EV_TEXT events, and translate_host_event maps them to KeyAction.Repeat.
+            
+            
             if (ev.action is vt.KeyAction.Press) && !ev.mods.ctrl && !ev.mods.alt && !ev.mods.super_key {
                 if ev.key is vt.Key.Enter {
                     let presented: bool = match state.overlay {
@@ -2673,10 +2673,10 @@ priv fn se_handle_safepaste_input(
     }
 }
 
-/// Processes one translated `PaneInput`, mutating pane state and appending outbound `PaneAction`s.
-/// Automatically publishes any pending deferred snapshot first so hit-testing, selection, copy,
-/// and find see the live terminal state (still paused while DEC 2026 holds output).
-/// `SafePaste` is intercepted up front by `se_handle_safepaste_input`.
+
+
+
+
 pub fn PaneState.handle_input(
     mut state: PaneState,
     input: PaneInput,
@@ -2698,7 +2698,7 @@ pub fn PaneState.handle_input(
         .Key(ev) => {
             se_note_activity(mut state, now_ns)
             let kitty: vt.KittyFlags = state.term.kitty_flags()
-            // Drop unbound Super/Cmd chords unless the Kitty keyboard protocol is active.
+            
             if ev.mods.super_key && kitty.is_empty() {
                 return
             }
@@ -3128,11 +3128,11 @@ pub fn PaneState.handle_input(
                 state.set_find_query(std.text.concat(cur, text))
                 return
             }
-            // When bracketed paste is off, strip trailing `\r`/`\n` before safety inspection so a
-            // copied single line like `"echo hi\n"` becomes `"echo hi"` without immediately executing
-            // or popping a confirmation dialog. Internal newlines, C0/C1 control bytes, and
-            // embedded `ESC[201~` still open `SafePaste`, and `confirm_paste` strips trailing
-            // `\r`/`\n` again when `!bracketed_paste`.
+            
+            
+            
+            
+            
             let bracketed: bool = state.term.modes().bracketed_paste
             let candidate: str = if bracketed { text.clone() } else { se_strip_trailing_newlines(text) }
             match vt.check_paste(candidate) {
@@ -3221,8 +3221,8 @@ pub fn PaneState.handle_input(
     }
 }
 
-/// Marks an active `SafePaste` overlay as presented so a subsequent `Enter` can confirm it.
-/// Call right after submitting a frame containing the current pane state.
+
+
 pub fn PaneState.mark_presented(mut state: PaneState) {
     let needs_mark: bool = match state.overlay {
         .SafePaste(prompt) => !prompt.presented,
@@ -3248,7 +3248,7 @@ pub fn PaneState.mark_presented(mut state: PaneState) {
     }
 }
 
-/// Approves the active `SafePaste` overlay, sending encoded bytes to the transport.
+
 pub fn PaneState.confirm_paste(mut state: PaneState, mut actions: Vec<PaneAction>) {
     let prev: Overlay = std.mem.replace(mut state.overlay, Overlay.None)
     match move prev {
@@ -3269,9 +3269,9 @@ pub fn PaneState.confirm_paste(mut state: PaneState, mut actions: Vec<PaneAction
     }
 }
 
-/// Dismisses any active overlay without sending bytes immediately. Any deferred `SafePaste`
-/// focus/mouse reconciliation is emitted by the next `handle_input` or `tick`; closing via
-/// `confirm_paste`, `Escape`, or `CloseOverlay` flushes immediately.
+
+
+
 pub fn PaneState.cancel_overlay(mut state: PaneState) {
     state.find_dirty = false
     state.deferred_find_flush = false
@@ -3282,10 +3282,10 @@ pub fn PaneState.cancel_overlay(mut state: PaneState) {
     }
 }
 
-/// Replaces the active find query (opening the find bar if closed) and scrolls to the first match.
-/// While DEC 2026 synchronized output is holding the snapshot, the search and scroll are deferred
-/// until the snapshot publishes so live unpublished text is neither matched nor scrolled to.
-/// A no-op while `Overlay.SafePaste(_)` is open: leaves the find query and `dirty` unchanged.
+
+
+
+
 pub fn PaneState.set_find_query(mut state: PaneState, query: str) {
     if state.overlay is Overlay.SafePaste(_) {
         return
@@ -3323,8 +3323,8 @@ pub fn PaneState.set_find_query(mut state: PaneState, query: str) {
     }
 }
 
-/// Toggles case sensitivity on the active find bar and refreshes its match list (deferred while
-/// DEC 2026 synchronized output is holding the snapshot).
+
+
 pub fn PaneState.toggle_find_case(mut state: PaneState) {
     let prev: Overlay = std.mem.replace(mut state.overlay, Overlay.None)
     match move prev {
@@ -3366,7 +3366,7 @@ pub fn PaneState.toggle_find_case(mut state: PaneState) {
     }
 }
 
-/// Advances (`dir >= 0`) or rewinds (`dir < 0`) the active find match with wrap-around.
+
 pub fn PaneState.find_next(mut state: PaneState, dir: i64) {
     if state.find_dirty && (state.sync_hold_since_ns is .None) {
         se_refresh_find_if_open(mut state)
@@ -3501,14 +3501,14 @@ priv fn se_blink_active(state: PaneState, now_ns: u64) -> bool {
     idle_elapsed < se_BLINK_IDLE_STOP_NS
 }
 
-/// Advances timers: 530 ms cursor blink (stopping solid after 60 s idle), 1 s DEC 2026
-/// synchronized-output safety release, 50 ms coalesced find-bar refresh, debounced resize,
-/// drag-selection edge auto-scroll, and incremental idle scrollback compression.
+
+
+
 pub fn PaneState.tick(mut state: PaneState, now_ns: u64, mut actions: Vec<PaneAction>) {
     state.last_tick_compressed = 0u64
     se_flush_safepaste_deferred(mut state, mut actions, true)
 
-    // 1. Cursor blink.
+    
     let want_on: bool = if !se_blink_active(state, now_ns) {
         true
     } else {
@@ -3523,7 +3523,7 @@ pub fn PaneState.tick(mut state: PaneState, now_ns: u64, mut actions: Vec<PaneAc
         state.dirty = true
     }
 
-    // 2. DEC 2026 sync_output safety release after 1 s (or deferred dirty flush once released).
+    
     if state.sync_hold_since_ns is .Some(since) {
         if now_ns >= since && (now_ns - since) >= SYNC_HOLD_MAX_NS {
             se_refresh_snapshot(mut state)
@@ -3539,9 +3539,9 @@ pub fn PaneState.tick(mut state: PaneState, now_ns: u64, mut actions: Vec<PaneAc
         state.flush_snapshot()
     }
 
-    // 2b. Kitty animation frame advancement (only for visible animations, and paused while a
-    // DEC 2026 safety-timeout snapshot is awaiting its first GPU media sync so a due frame cannot
-    // re-dirty `snap_dirty` before the host uploads the published frame).
+    
+    
+    
     if state.media.draws.len() > 0u64 {
         if !((state.sync_hold_since_ns is .Some(_)) && state.media.needs_sync && se_media_sync_allowed(state)) {
             let (anim_changed, _) = state.kitty_anim.step_visible(mut state.term, state.media.draws.view_of(), now_ns)
@@ -3553,7 +3553,7 @@ pub fn PaneState.tick(mut state: PaneState, now_ns: u64, mut actions: Vec<PaneAc
         state.kitty_anim.clear()
     }
 
-    // 3. Coalesced find-bar re-search.
+    
     if state.find_dirty {
         if !(state.overlay is Overlay.Find(_)) {
             state.find_dirty = false
@@ -3566,7 +3566,7 @@ pub fn PaneState.tick(mut state: PaneState, now_ns: u64, mut actions: Vec<PaneAc
         }
     }
 
-    // 4. Debounced resize.
+    
     if state.pending_resize is .Some(next) {
         if state.pending_resize_at_ns is .Some(at) {
             if now_ns >= at && (now_ns - at) >= se_RESIZE_DEBOUNCE_NS {
@@ -3577,10 +3577,10 @@ pub fn PaneState.tick(mut state: PaneState, now_ns: u64, mut actions: Vec<PaneAc
         }
     }
 
-    // 5. Edge auto-scroll during local drag selection.
+    
     se_step_edge_scroll(mut state, now_ns)
 
-    // 6. Incremental idle scrollback compression (2 pages per 20 ms after 3 s idle).
+    
     if state.compress_pending && now_ns >= state.last_activity_ns && (now_ns - state.last_activity_ns) >= IDLE_COMPRESS_NS {
         let can_run: bool = match state.last_compress_ns {
             .None => true,
@@ -3602,9 +3602,9 @@ pub fn PaneState.tick(mut state: PaneState, now_ns: u64, mut actions: Vec<PaneAc
     }
 }
 
-/// Allows GPU media sync when DEC 2026 is inactive, or while the live Kitty and glyph stores still
-/// match the published `MediaSnapshot` (e.g. after a DEC 2026 1 s safety-timeout publish even if
-/// plain text later arrived and set `snap_dirty`), so syncing never tears against held media state.
+
+
+
 priv fn se_media_sync_allowed(state: PaneState) -> bool {
     if (state.sync_hold_since_ns is .None) && !state.snap_dirty {
         return true
@@ -3613,8 +3613,8 @@ priv fn se_media_sync_allowed(state: PaneState) -> bool {
         && state.term.glyph_revision() == state.media.glyph_rev
 }
 
-/// Returns `true` when `state` has unresolved Kitty or custom-glyph GPU texture changes ready to sync
-/// (paused while DEC 2026 synchronized output holds an unpublished snapshot).
+
+
 pub fn PaneState.has_pending_media_sync(state: PaneState) -> bool {
     state.media.needs_sync && se_media_sync_allowed(state)
 }
@@ -3630,17 +3630,17 @@ priv fn se_min_opt_u64(a: Option<u64>, b: u64) -> Option<u64> {
     }
 }
 
-/// Returns the earliest monotonic deadline (in nanoseconds) at which [[PaneState.tick]] has work
-/// to perform, or `None` when no timer is active. Covers cursor blink (and its 60 s solid-on stop),
-/// DEC 2026 sync-hold safety release, deferred snapshot/find flushes, visible Kitty animations,
-/// debounced find-bar refresh (ignored while sync-held), debounced resize, drag-selection edge
-/// auto-scroll, and incremental idle scrollback compression. Reports an immediate deadline for
-/// unflushed `SafePaste` mouse/focus reconciliation once the dialog has closed. Pure: performs
-/// no I/O or `WindowHost` calls.
+
+
+
+
+
+
+
 pub fn PaneState.next_tick_deadline_ns(state: PaneState, now_ns: u64) -> Option<u64> {
     let best: Option<u64> = .None
 
-    // 1. Cursor blink (and returning to solid-on after blur, disable, or idle stop).
+    
     if !se_blink_active(state, now_ns) {
         if !state.cursor_blink_on {
             best = se_min_opt_u64(best, now_ns)
@@ -3659,21 +3659,21 @@ pub fn PaneState.next_tick_deadline_ns(state: PaneState, now_ns: u64) -> Option<
         }
     }
 
-    // 2. DEC 2026 sync-hold safety release or pending deferred snapshot/find flush.
+    
     if state.sync_hold_since_ns is .Some(since) {
         best = se_min_opt_u64(best, se_sat_add_u64(since, SYNC_HOLD_MAX_NS))
     } else if state.has_pending_snapshot() {
         best = se_min_opt_u64(best, now_ns)
     }
 
-    // 2a. Unflushed SafePaste mouse/focus reconciliation once the dialog has closed.
+    
     if !(state.overlay is Overlay.SafePaste(_))
         && (state.safepaste_focus_pending || (state.safepaste_mouse_release is .Some(_)))
     {
         best = se_min_opt_u64(best, now_ns)
     }
 
-    // 2b. Visible Kitty animations (paused while a held snapshot awaits its first GPU media sync).
+    
     if state.media.draws.len() > 0u64 {
         if !((state.sync_hold_since_ns is .Some(_)) && state.media.needs_sync && se_media_sync_allowed(state)) {
             if state.kitty_anim.next_deadline_ns() is .Some(anim_dl) {
@@ -3684,7 +3684,7 @@ pub fn PaneState.next_tick_deadline_ns(state: PaneState, now_ns: u64) -> Option<
         best = se_min_opt_u64(best, now_ns)
     }
 
-    // 3. Coalesced find-bar re-search (skipped while sync-held; stale flag cleared immediately).
+    
     if state.find_dirty {
         if !(state.overlay is Overlay.Find(_)) {
             best = se_min_opt_u64(best, now_ns)
@@ -3693,12 +3693,12 @@ pub fn PaneState.next_tick_deadline_ns(state: PaneState, now_ns: u64) -> Option<
         }
     }
 
-    // 4. Debounced resize.
+    
     if (state.pending_resize is .Some(_)) && (state.pending_resize_at_ns is .Some(at)) {
         best = se_min_opt_u64(best, se_sat_add_u64(at, se_RESIZE_DEBOUNCE_NS))
     }
 
-    // 5. Drag-selection edge auto-scroll.
+    
     if (state.sync_hold_since_ns is .None) && !state.term.is_alt_screen() && !(state.overlay is Overlay.SafePaste(_)) {
         if state.drag is DragState.LocalSelecting { screen, moved: true, drag_moved_ptr: true, .. } {
             if state.term.modes().screen == screen {
@@ -3723,7 +3723,7 @@ pub fn PaneState.next_tick_deadline_ns(state: PaneState, now_ns: u64) -> Option<
         }
     }
 
-    // 6. Incremental idle scrollback compression.
+    
     if state.compress_pending {
         let idle_at: u64 = se_sat_add_u64(state.last_activity_ns, IDLE_COMPRESS_NS)
         let cadence_at: u64 = match state.last_compress_ns {
@@ -3735,13 +3735,13 @@ pub fn PaneState.next_tick_deadline_ns(state: PaneState, now_ns: u64) -> Option<
 
     best
 }
-/// Returns the earliest scheduled Kitty animation deadline in nanoseconds, if any.
+
 pub fn PaneState.next_animation_deadline_ns(state: PaneState) -> Option<u64> {
     state.kitty_anim.next_deadline_ns()
 }
 
-/// Purely plans `Release`, `Replace`, and `Upload` GPU texture ops for the published snapshot.
-/// Deferred (no-op) while DEC 2026 synchronized output holds an unpublished snapshot.
+
+
 pub fn PaneState.plan_media_sync(mut state: PaneState, mut ops: Vec<MediaGpuOp>) {
     if !se_media_sync_allowed(state) {
         return
@@ -3759,7 +3759,7 @@ pub fn PaneState.plan_media_sync(mut state: PaneState, mut ops: Vec<MediaGpuOp>)
     }
 }
 
-/// Purely records host upload/replace results returned after executing `plan_media_sync` ops.
+
 pub fn PaneState.commit_media_sync(mut state: PaneState, results: [MediaUploadResult]) {
     ui.terminal.commit_media_sync(mut state.media_cache, results)
     state.media.needs_sync = state.media_cache.has_deferred_pending()
@@ -3769,14 +3769,14 @@ pub fn PaneState.commit_media_sync(mut state: PaneState, results: [MediaUploadRe
     }
 }
 
-/// Purely plans `Release` ops for every cached GPU texture held by `state`.
+
 pub fn PaneState.plan_release_media(mut state: PaneState, mut ops: Vec<MediaGpuOp>) {
     plan_release_all(mut state.media_cache, mut ops)
     state.media.needs_sync = state.media.draws.len() > 0u64 || state.media.glyph_entries.len() > 0u64
 }
 
-/// Synchronizes cached Kitty graphics and custom-glyph textures against `sh`.
-/// Deferred while DEC 2026 synchronized output holds the snapshot so held frames never tear.
+
+
 pub fn PaneState.sync_gpu_media(mut state: PaneState, mut sh: ui.Window) needs { ui.WindowHost } {
     if !state.has_pending_media_sync() {
         return
@@ -3792,8 +3792,8 @@ pub fn PaneState.sync_gpu_media(mut state: PaneState, mut sh: ui.Window) needs {
     state.dirty = true
 }
 
-/// Releases every GPU texture owned by `state` from `sh` and resets cached failures/PNGs/fallbacks
-/// (call before closing or switching windows).
+
+
 pub fn PaneState.release_gpu_media(mut state: PaneState, mut sh: ui.Window) needs { ui.WindowHost } {
     let ops: Vec<MediaGpuOp> = Vec.new<MediaGpuOp>()
     state.plan_release_media(mut ops)

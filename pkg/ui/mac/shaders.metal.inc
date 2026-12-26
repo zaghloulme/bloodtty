@@ -1,19 +1,19 @@
-// Owned Metal shaders for ui (libs/ui/mac/shaders.metal.inc):
-// - Instanced 80-byte QuadInst: continuous squircle corners, crisp 1px borders,
-//   Wallace analytical Gaussian box shadows (polynomial erf), rounded clip, Jimenez dither.
-// - Instanced 32-byte GlyphInst: CoreText R8 4-subpixel-bin atlas with linear-premultiplied blend,
-//   a run in motion moved between pixels by its fractional origin, and BGRA8
-//   icon/symbol/emoji atlas (icon_fs, sRGB-premultiplied decoded in-shader) sharing glyph_vs.
-// - Instanced 64-byte StrokeInst: quadratic Bézier and circle-arc distance fields, an arc-length
-//   window with a feathered tail, dashes, and round caps, so a canvas line is one instance.
-// - Glass quads (kind 2 a surface, 3 a pill): a smooth outward normal, a top-down wash, a Fresnel edge
-//   glow and an inner specular rim lit from above and at the corners.
-// - Instanced 64-byte ImageInst: an uploaded RGBA8 texture or an external texture slot stretched over
-//   a rect, clipped and tinted.
-// - Frosted backdrop: a 9-tap separable Gaussian ping-pong at half-point resolution, laid inside the
-//   rounded rect of each QUAD_FROST overlay quad, bent toward its centre at the rim and lit along it.
-// QuadInst, GlyphInst, StrokeInst, ImageInst, FrameUniforms and FrostUniforms, with their layout asserts,
-// are ui_types.metal.inc, derived from libs/ui/gpu_abi.blood with the same layouts as ui_types.h.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 #ifndef UI_TYPES_METAL
 #include "ui_types.metal.inc"
 #endif
@@ -25,10 +25,10 @@ struct QuadVOut {
     uint   iid       [[flat]];
 };
 
-// Dual-source output for quad_fs: index(0) is premultiplied color, index(1).a is the
-// destination attenuation factor (out = color + dst * (1 - mask.a)). Regular quads set
-// mask.a = color.a (standard premul source-over); QUAD_VIBRANCY sets mask.a = fill_cov
-// so it punches a true anti-aliased alpha hole even over opaque background quads.
+
+
+
+
 struct QuadFOut {
     float4 color [[color(0), index(0)]];
     float4 mask  [[color(0), index(1)]];
@@ -43,9 +43,9 @@ static inline float2 to_ndc_pt(float2 pt, float2 viewport_pt) {
     return float2((pt.x / vp.x) * 2.0f - 1.0f, 1.0f - (pt.y / vp.y) * 2.0f);
 }
 
-// Derive logical point coordinates directly from the rasterized fragment position instead of
-// barycentrically interpolated vertex attributes, so every primitive sharing a pixel center
-// computes the exact same bit-for-bit `pt` for clipping and sharp rectangle coverage (b1839).
+
+
+
 static inline float2 frag_pt(float4 pos, float2 viewport_pt, float2 target_px, float scale) {
     float s = max(scale, 1e-4f);
     float2 vp = max(viewport_pt, float2(1.0f));
@@ -53,9 +53,9 @@ static inline float2 frag_pt(float4 pos, float2 viewport_pt, float2 target_px, f
     return select((pos.xy * vp) / px, pos.xy / s, px == vp * s);
 }
 
-// Slots in the clip table the host uploads (UI_CLIP_CAP in ui_clips.h / MAX_CLIPS in the hosts).
-// A clip index at or past this bound is treated as unclipped here, but the hosts drop it first.
-// Half-open [x0, x1) x [y0, y1) prevents double-blending or 1px gaps at fractional-scale edges.
+
+
+
 static inline bool clip_reject(float4 c, float2 pt) {
     if (!any(c != 0.0f)) return false;
     return !(c.z > 0.0f) || !(c.w > 0.0f) ||
@@ -63,10 +63,10 @@ static inline bool clip_reject(float4 c, float2 pt) {
            pt.y < c.y || pt.y >= c.y + c.w;
 }
 
-// Exact 4-corner CSG intersection clip coverage in [0, 1].
-// All-zero rect is unclipped (1.0); max(radii) <= 0.01 keeps the exact AABB fast path (0 or 1).
-// Inherited radii are never shrunk to the sub-rect, avoiding bleed on short lines/nested clips
-// and eliminating midline discontinuities when r_i > min(w, h) * 0.5.
+
+
+
+
 static inline float clip_coverage(ClipRect cr, float2 pt, float aa) {
     float4 c = cr.rect;
     if (!any(c != 0.0f)) return 1.0f;
@@ -94,11 +94,11 @@ struct GlyphVOut {
     float4 pos       [[position]];
     float2 uv;
     float2 pt;
-    // The pixel's place in the glyph's bitmap, in texels from its top left.
+    
     float2 cell;
     half4  color     [[flat]];
     uint   clip_ix   [[flat]];
-    // How far right of and below the pixel grid the glyph sits, 0..1 pixels: zero for text at rest.
+    
     float2 frac      [[flat]];
     float2 size      [[flat]];
 };
@@ -117,7 +117,7 @@ struct ImageVOut {
     uint   iid      [[flat]];
 };
 
-// Abramowitz & Stegun 7.1.26 polynomial erf (max error < 1.5e-7) for Wallace analytical box shadows.
+
 static inline float poly_erf(float x) {
     float s = sign(x);
     float a = abs(x);
@@ -126,14 +126,14 @@ static inline float poly_erf(float x) {
     return s * y;
 }
 
-// Analytical Gaussian-convolved rounded box shadow. Straight edges stay flush with the box
-// (half-plane erf at signed distance d); rounded corners add a 3-point tangential Gauss-Hermite
-// curvature correction for the corner arc, smoothed into the straight-edge segments.
+
+
+
 static inline float shadow_rounded_box(float2 p, float2 half_size, float r, float sigma, bool sharp) {
     float s = max(sigma * 0.5f, 0.5f);
     float inv_s = 1.0f / (1.41421356f * s);
     float2 qa = abs(p);
-    // Sharp rectangle: exact separable Wallace convolution across the entire quad.
+    
     if (sharp) {
         float gx = 0.5f * (poly_erf((half_size.x - qa.x) * inv_s) + poly_erf((half_size.x + qa.x) * inv_s));
         float gy = 0.5f * (poly_erf((half_size.y - qa.y) * inv_s) + poly_erf((half_size.y + qa.y) * inv_s));
@@ -157,8 +157,8 @@ static inline float shadow_rounded_box(float2 p, float2 half_size, float r, floa
     return clamp(mix(base, arc, corner_w), 0.0f, 1.0f);
 }
 
-// Continuous Apple-style squircle SDF: gentle p=2.7 superellipse for cards/panes, blending
-// smoothly to a true circular arc (p=2.0) by rad >= 0.95 * min_half so pills/switches stay round.
+
+
 static inline float sdf_rrect(float2 p, float2 half_size, float r, bool squircle) {
     float min_half = min(half_size.x, half_size.y);
     float rad = min(r, min_half);
@@ -176,14 +176,14 @@ static inline float sdf_rrect(float2 p, float2 half_size, float r, bool squircle
     return outer + min(max(q.x, q.y), 0.0f) - rad;
 }
 
-// Selects the quadrant corner radius for p from (TL, TR, BR, BL) = (x, y, z, w).
+
 static inline float quad_corner_radius(float2 p, half4 radii) {
     half2 pair = (p.x > 0.0f) ? radii.yz : radii.xw;
     return max(float((p.y > 0.0f) ? pair.y : pair.x), 0.0f);
 }
 
-// Smoothly interpolates corner radii across the Gaussian blur scale so asymmetric shadows
-// remain C1-continuous across sp.x == 0 and sp.y == 0 (exact r when all four corners match).
+
+
 static inline float shadow_corner_radius(float2 sp, half4 radii, float sigma) {
     float s = max(sigma * 0.5f, 0.5f);
     float tx = smoothstep(-s, s, sp.x);
@@ -193,14 +193,14 @@ static inline float shadow_corner_radius(float2 sp, half4 radii, float sigma) {
     return mix(top_r, bot_r, ty);
 }
 
-// Jimenez interleaved gradient noise against 8-bit banding on color ramps.
+
 static inline float ign_dither(float2 pixel_pos) {
     float n = fract(52.9829189f * fract(dot(pixel_pos, float2(0.06711056f, 0.00583715f))));
     return (n - 0.5f) / 255.0f;
 }
 
-// Scale linear-space IGN dither by the local inverse sRGB OETF derivative (dL/dE) so noise
-// stays within +-0.5 sRGB LSB across the ramp instead of amplifying by 12.92x near black.
+
+
 static inline float3 ign_dither_srgb(float2 pixel_pos, float4 premul) {
     float d = ign_dither(pixel_pos);
     float3 unpre = premul.rgb / max(premul.a, 1e-6f);
@@ -218,7 +218,7 @@ vertex QuadVOut quad_vs(
     device const QuadInst &q = quads[iid];
     float blur = float(q.shadow.x);
     float dy   = float(q.shadow.y);
-    // Only a plain rect casts a shadow: a glass quad keeps its rim light in the shadow lanes.
+    
     float pad  = (q.kind == 0u && blur > 0.01f && float(q.shadow.w) > 0.001f) ? (blur * 2.4f + abs(dy) + 2.0f) : 1.5f;
 
     float x0 = q.rect.x - pad;
@@ -249,8 +249,8 @@ fragment QuadFOut quad_fs(
     device const QuadInst &q = quads[in.iid];
     float2 pt = frag_pt(in.pos, u.viewport_pt, target_px, u.scale);
     float aa = 0.5f / max(u.scale, 1.0f);
-    // Per-instance clip: bit 5 (UI_FLAG_CLIP_INDEX) selects clips[flags >> 16] (rounded);
-    // otherwise q.clip is an inline AABB where all-zero is none and zero-area hides the quad.
+    
+    
     float clip_cov = 1.0f;
     if ((q.flags & 32u) != 0u) {
         uint cslot = q.flags >> 16u;
@@ -269,23 +269,23 @@ fragment QuadFOut quad_fs(
     bool squircle = (q.flags & 1u) != 0u;
 
     float d = sdf_rrect(p, half_sz, rad, squircle);
-    // Sharp axis-aligned rectangles (panes, 1px hairlines, scrims) use direct half-open corner
-    // bounds against `pt` (avoiding `center +/- half_sz` rounding drift) so adjacent quads share
-    // an exact boundary with zero 1px gaps or double-blended seams.
+    
+    
+    
     float fill_cov = (max_rad <= 0.01f)
         ? ((pt.x >= q.rect.x && pt.x < q.rect.x + q.rect.z &&
             pt.y >= q.rect.y && pt.y < q.rect.y + q.rect.w) ? 1.0f : 0.0f)
         : clamp(0.5f - d / (2.0f * aa), 0.0f, 1.0f);
 
-    // Vibrancy hole: punch alpha (or replace with optional translucent tint) via dual-source
-    // mask = fill_cov so NSVisualEffectView shines through even over earlier opaque quads.
+    
+    
     if (q.kind == 1u) {
         float vc = fill_cov * clip_cov;
         if (vc <= 0.0005f) discard_fragment();
         return QuadFOut { float4(q.fill) * vc, float4(0.0f, 0.0f, 0.0f, vc) };
     }
 
-    // Radial Gaussian glow (kind 4): rect = center/half-extents, fill = peak premul linear sRGB, shadow.x = sigma.
+    
     if (q.kind == 4u) {
         float2 ur = p / max(half_sz, float2(1e-4f));
         float d2 = dot(ur, ur);
@@ -301,8 +301,8 @@ fragment QuadFOut quad_fs(
         return quad_over(out_col);
     }
 
-    // Glass (kind 2 a surface, kind 3 a pill). border: rim width, glow spread, glow strength;
-    // shadow: rim sheen, corner catch-light, top-down wash; second_ink: the rim's light.
+    
+    
     if (q.kind == 2u || q.kind == 3u) {
         if (fill_cov <= 0.0005f) discard_fragment();
         float inset = max(-d, 0.0f);
@@ -313,7 +313,7 @@ fragment QuadFOut quad_fs(
         float corner_boost = float(q.shadow.y);
         float wash = float(q.shadow.z);
 
-        // A C-infinity smooth two-sided outward normal inside the rounded rect (max_rad prevents midline steps on asymmetric radii).
+        
         float2 k = min(float2(max(max_rad * 1.25f, 12.0f)), max(half_sz * 0.85f, float2(2.0f)));
         float2 d_pos = max(half_sz - p, float2(0.0f));
         float2 d_neg = max(half_sz + p, float2(0.0f));
@@ -324,7 +324,7 @@ fragment QuadFOut quad_fs(
         float diag_tl = pow(clamp(dot(n, normalize(float2(-0.65f, -0.76f))), 0.0f, 1.0f), 2.1f);
         float diag_br = pow(clamp(dot(n, normalize(float2(0.65f, 0.76f))), 0.0f, 1.0f), 2.4f);
 
-        // The highlight takes the rim's hue at full brightness: white when the rim is neutral.
+        
         float3 hi_tint = float3(1.0f);
         if (float(q.second_ink.w) > 0.0005f) {
             float3 unpre = clamp(float3(q.second_ink.rgb) / max(float(q.second_ink.w), 0.0005f), float3(0.0f), float3(1.0f));
@@ -355,7 +355,7 @@ fragment QuadFOut quad_fs(
                 ? (0.30f + 0.85f * top_light)
                 : (0.45f + 0.55f * top_light + 0.25f * bot_bounce + top_sheen * (0.35f * diag_tl + 0.22f * diag_br));
             float4 bc = float4(q.second_ink) * (ring * rim_w);
-            // Optional chromatic prism dispersion packed in border.w when QUAD_FROST (bit 4) is unset.
+            
             if ((q.flags & 16u) == 0u && float(q.border.w) > 0.0005f) {
                 float prism = float(q.border.w) * ring * (0.35f + 0.65f * (diag_tl + diag_br));
                 float3 disp = float3(clamp(-n.x, 0.0f, 1.0f), clamp(abs(n.y), 0.0f, 1.0f) * 0.5f, clamp(n.x, 0.0f, 1.0f));
@@ -369,8 +369,8 @@ fragment QuadFOut quad_fs(
         return quad_over(out_col);
     }
 
-    // Rounded 2-stop linear gradient (kind 5): fill -> second_ink, shadow.x > 0.5 vertical,
-    // border.x + shadow.y optional inner rim.
+    
+    
     if (q.kind == 5u) {
         if (fill_cov <= 0.0005f) discard_fragment();
         float t = (float(q.shadow.x) > 0.5f)
@@ -392,7 +392,7 @@ fragment QuadFOut quad_fs(
         return quad_over(out_col);
     }
 
-    // 1. Wallace analytical Gaussian box shadow (drawn outside/behind box).
+    
     float4 out_col = float4(0.0f);
     float blur = float(q.shadow.x);
     float sh_alpha = float(q.shadow.w);
@@ -400,12 +400,12 @@ fragment QuadFOut quad_fs(
     if (has_shadow) {
         float2 sp = p - float2(0.0f, float(q.shadow.y));
         float sh = shadow_rounded_box(sp, half_sz, shadow_corner_radius(sp, q.radii, blur), blur, max_rad <= 0.01f) * sh_alpha;
-        // Premultiplied black shadow.
+        
         out_col = float4(0.0f, 0.0f, 0.0f, sh);
     }
 
-    // 2. Partition the shared outer SDF coverage between inner border ring and interior fill
-    //    so outer AA is never double-counted, then composite once over the shadow.
+    
+    
     float4 bc = float4(0.0f);
     float bw = float(q.border.x);
     if (bw > 0.01f && float(q.second_ink.w) > 0.001f) {
@@ -419,7 +419,7 @@ fragment QuadFOut quad_fs(
 
     out_col *= clip_cov;
     if (out_col.a <= 0.0005f) discard_fragment();
-    // A constant fill has no ramp to band; dither only where the shadow ramp is visible.
+    
     if (has_shadow && quad_col.a < 1.0f) {
         out_col.rgb = ign_dither_srgb(in.pos.xy, out_col);
     }
@@ -435,7 +435,7 @@ static inline float tri_edge_cov(float d, float2 e, float sgn, float aa, bool sh
     return (d > 0.0f || (d == 0.0f && tl)) ? 1.0f : 0.0f;
 }
 
-// One 64-byte Gouraud-shaded triangle over its padded bounding quad for analytical edge AA.
+
 vertex QuadVOut tri_vs(
     uint vid [[vertex_id]], uint iid [[instance_id]],
     device const TriInst *tris [[buffer(0)]], constant FrameUniforms &u [[buffer(1)]]
@@ -493,9 +493,9 @@ vertex GlyphVOut glyph_vs(
     constant FrameUniforms &u      [[buffer(1)]]
 ) {
     device const GlyphInst &g = glyphs[iid];
-    // Text at rest and every icon sit on whole pixels, where px0 is g.pos and frac and grow are
-    // zero. A run in motion (TextRun.shift) sits between pixels: its quad stays on the grid, a
-    // pixel wider and taller, and glyph_fs moves the coverage by frac inside it.
+    
+    
+    
     float2 px0 = floor(g.pos);
     float2 frac = g.pos - px0;
     float2 grow = ceil(frac);
@@ -539,10 +539,10 @@ static inline float txb_srgb_cov(float a, float ink_lin, float ink_srgb, float b
     return saturate((target_lin - bg_lin) / denom);
 }
 
-// Linear-light *_sRGB coverage transfer: analytically solves (1 - b) * bg_lin + b * ink_lin =
-// srgb_decode(mix(bg_srgb, ink_srgb, a)) so hardware linear blending matches CoreGraphics sRGB
-// stem weight on both light backdrops (pol == 1, bg_srgb = 0.94) and dark backdrops (pol == 2,
-// bg_srgb = 0.06), including shared mid-luminance inks (#73787F) and theme accents.
+
+
+
+
 static inline float txb_text_coverage(float cov, float luminance, uint pol) {
     float a = saturate(cov);
     float ink_lin = saturate(luminance);
@@ -561,8 +561,8 @@ fragment float4 glyph_fs(
     constant float2 &target_px    [[buffer(4)]]
 ) {
     float coverage_scale = 1.0f;
-    // Bits 0..15 select one of MAX_CLIPS (0xFFFF = none); bits 16..29 carry a 14-bit vertical
-    // edge feather in 1/64 pt; bits 30..31 carry backdrop polarity (0/3 auto, 1 light, 2 dark).
+    
+    
     uint pol = in.clip_ix >> 30;
     uint slot = in.clip_ix & 0xFFFFu;
     if (slot < 16384u) {
@@ -582,10 +582,10 @@ fragment float4 glyph_fs(
     constexpr sampler s(mag_filter::nearest, min_filter::nearest, address::clamp_to_edge);
     float cov = atlas.sample(s, in.uv).r;
     if (in.frac.x > 0.0f || in.frac.y > 0.0f) {
-        // The glyph is frac of a pixel right of and below this pixel grid, so each pixel takes its
-        // own texel and the ones to the left and above, weighted by frac: the bitmap moved by a
-        // fraction of a pixel. A texel outside the glyph's own bitmap counts as empty, whatever
-        // the atlas holds there.
+        
+        
+        
+        
         float2 texel = 1.0f / float2(atlas.get_width(), atlas.get_height());
         float2 here = step(in.cell, in.size);
         float2 back = step(float2(1.0f), in.cell);
@@ -596,7 +596,7 @@ fragment float4 glyph_fs(
         cov = mix(mix(c00, c10, in.frac.x), mix(c01, c11, in.frac.x), in.frac.y);
     }
     if (cov <= 0.002f) discard_fragment();
-    // Unpremultiply the linear run colour to judge polarity, then apply polarity-aware coverage.
+    
     float4 lin = float4(in.color);
     float alpha = max(lin.a, 1e-6f);
     float luminance = saturate(dot(lin.rgb / alpha, float3(0.2126f, 0.7152f, 0.0722f)));
@@ -605,10 +605,10 @@ fragment float4 glyph_fs(
     return lin * boosted;
 }
 
-// One icon instance from the BGRA8 icon atlas (sRGB-premultiplied, sampled unorm so bilinear
-// filtering never applies sRGB decode to c_srgb * alpha), positioned by glyph_vs: positive color.a
-// tints an alpha-mask symbol with linear-premultiplied color; negative color.a scales a full-color
-// icon's opacity by -color.a; zero draws the decoded linear-premultiplied texel at full opacity.
+
+
+
+
 fragment float4 icon_fs(
     GlyphVOut in                  [[stage_in]],
     constant FrameUniforms &u     [[buffer(1)]],
@@ -635,8 +635,8 @@ fragment float4 icon_fs(
     return float4(lin, tex.a) * (op * clip_cov);
 }
 
-// One stroke instance covers its curve's bounding box plus a point of feather; the fragment shader
-// keeps only what lies within half_width of the centre line and inside the arc window.
+
+
 vertex StrokeVOut stroke_vs(
     uint vid [[vertex_id]],
     uint iid [[instance_id]],
@@ -677,7 +677,7 @@ static inline float2 bezier_at(float2 p0, float2 p1, float2 p2, float t) {
     return m * m * p0 + 2.0f * m * t * p1 + t * t * p2;
 }
 
-// The t on a quadratic Bézier nearest p, by five Newton steps from the midpoint.
+
 static inline float bezier_t(float2 p, float2 p0, float2 p1, float2 p2) {
     float t = 0.5f;
     for (int i = 0; i < 5; i++) {
@@ -689,14 +689,14 @@ static inline float bezier_t(float2 p, float2 p0, float2 p1, float2 p2) {
     return t;
 }
 
-// Antiderivative of sqrt(u^2 + d2) for exact quadratic Bézier arc length (factor of 2 cancels).
+
 static inline float bezier_speed_int(float u, float d2, float eps) {
     float r = sqrt(u * u + d2);
     float lt = (d2 > eps) ? (d2 * sign(u) * log(max((abs(u) + r) / sqrt(d2), 1.0f))) : 0.0f;
     return 0.5f * (u * r + lt);
 }
 
-// Half-arc-length integral int_0^t |a + x*b| dx where a = p1 - p0, b = p0 - 2*p1 + p2.
+
 static inline float bezier_arc_len(float2 a, float2 b, float t) {
     float c2 = dot(a, a);
     float a2 = dot(b, b);
@@ -709,7 +709,7 @@ static inline float bezier_arc_len(float2 a, float2 b, float t) {
     return max((bezier_speed_int(u1, d2, eps) - bezier_speed_int(u0, d2, eps)) / sa, 0.0f);
 }
 
-// Safeguarded Newton inversion of normalized arc length target in (0, 1) to parameter t.
+
 static inline float bezier_t_for_s(float2 a, float2 b, float total, float target) {
     if (target <= 0.0f || target >= 1.0f || total <= 1e-6f) return target;
     float goal = target * total;
@@ -755,10 +755,10 @@ fragment float4 stroke_fs(
     float d;
     float t;
     if (is_arc) {
-        // Where p falls along the swept angle, as a fraction of the sweep. Wrapping forward into
-        // [0, 2*pi), or back into (-2*pi, 0] when the sweep runs the other way, keeps a sweep past
-        // 180 degrees whole: rounding to the nearest full turn folds anything wider than a half
-        // circle back on itself and cuts its far side off.
+        
+        
+        
+        
         float2 c = s.ctrl.xy;
         float2 v = p - c;
         d = abs(length(v) - float(s.end_w.x));
@@ -798,9 +798,9 @@ fragment float4 stroke_fs(
             }
         }
     }
-    // A round cap is a disc of the half width at each end of the visible window, so its distance
-    // folds in before the window discards anything: a sliced line and a ring alike keep a clean
-    // round end instead of a butt cut, and only the ends the window actually shows get a cap.
+    
+    
+    
     if ((s.meta.z & 1u) != 0u) {
         float2 e0;
         float2 e1;
@@ -870,7 +870,7 @@ fragment float4 stroke_fs(
     return out_col;
 }
 
-// One image instance is its rect as two triangles, its texture coordinates spread across it.
+
 vertex ImageVOut image_vs(
     uint vid [[vertex_id]],
     uint iid [[instance_id]],
@@ -893,8 +893,8 @@ vertex ImageVOut image_vs(
     return out;
 }
 
-// The texture holds sRGB texels the sampler reads back linear, straight alpha unless bit 0 of
-// `texels` says an external texture's are premultiplied already: premultiply, then tint.
+
+
 fragment float4 image_fs(
     ImageVOut in                   [[stage_in]],
     device const ImageInst *images [[buffer(0)]],
@@ -923,10 +923,10 @@ fragment float4 image_fs(
     return out_col;
 }
 
-// Frosted backdrop. vs_fullscreen covers the target with one triangle; fs_blur is one direction of a
-// 9-tap separable Gaussian whose taps are texel_step apart, so six ping-pong passes at three spacings
-// (horizontal then vertical each) on half-point (quarter-Retina) targets give a wide, smooth blur. The
-// source is linear-premultiplied, so the blur is too.
+
+
+
+
 struct FullscreenVOut {
     float4 pos [[position]];
     float2 uv;
@@ -961,8 +961,8 @@ struct FrostedVOut {
     float2 pt;
 };
 
-// Dual-source output: color(0) index(0) is the frosted color at coverage k, index(1) carries the
-// blurred alpha so the alpha channel blends to mix(dst.a, blurred.a, k) instead of saturating to opaque.
+
+
 struct FrostedFOut {
     float4 color  [[color(0), index(0)]];
     float4 source [[color(0), index(1)]];
@@ -985,9 +985,9 @@ vertex FrostedVOut vs_frosted(
     return out;
 }
 
-// The blur under the panel, bent toward its centre within a few points of the rim the way a thick
-// pane refracts, its chroma scattered a little, with a soft frost lift toward the top and a thin
-// specular rim lit from above.
+
+
+
 fragment FrostedFOut fs_frosted(
     FrostedVOut in               [[stage_in]],
     constant FrostUniforms &f    [[buffer(0)]],
@@ -1025,7 +1025,7 @@ fragment FrostedFOut fs_frosted(
     float2 bent = pt - across * (edge * 3.0f);
     constexpr sampler s(mag_filter::linear, min_filter::linear, address::clamp_to_edge);
     float4 b = blurred.sample(s, bent / max(f.viewport_pt, float2(1.0f)));
-    // Linear sRGB / ITU-R BT.709 luminance weights (matches kCGColorSpaceSRGB render target).
+    
     float lum = dot(b.rgb, float3(0.2126390f, 0.7151687f, 0.0721923f));
     float3 scattered = mix(b.rgb, float3(lum), 0.28f);
     float top_t = clamp(1.0f - (pt.y - f.rect.y) / max(f.rect.w, 1.0f), 0.0f, 1.0f);

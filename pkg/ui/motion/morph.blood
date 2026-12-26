@@ -1,5 +1,5 @@
-/// Reload is an explicit transaction. Only an accepted image invokes
-/// resume_morph. Until then the old window can keep accepting input.
+
+
 namespace ui.engine
 
 pub struct Morph {
@@ -24,8 +24,8 @@ priv fn Morph.push_sample(mut m: Morph, sample: ui.handoff.MorphSnapshot) {
     m.samples.push(sample)
 }
 
-/// Match again against the incoming declaration. An id retired during the
-/// swap must not inherit the sample that was valid during decode.
+
+
 @budget(max_heap_allocs: 0)
 fn Morph.match_rows(mut m: Morph, d: Decl) {
     m.rows.clear()
@@ -46,8 +46,8 @@ fn Morph.at(m: Morph, i: u64) -> Option<ui.handoff.MorphSnapshot> {
     .Some(m.samples[r])
 }
 
-/// Accumulated translation, including scroll. Child offsets and velocities
-/// are local, whereas a MorphSnapshot's bounds are in window coordinates.
+
+
 @budget(max_heap_allocs: 0)
 fn inherited(t: Tracks, e: Ephemera, d: Decl, row: u64, now: u64) -> [f32; 4] {
     let offset: [f32; 4] = [0.0, 0.0, 0.0, 0.0]
@@ -107,8 +107,8 @@ fn sample_owner(t: Tracks, eph: Ephemera, d: Decl, drawn: Shown, i: u64, window:
 
 namespace ui
 
-/// Reserve one sample per control or scope. Declaration ownership, rather
-/// than an id lookup in a later draft, identifies the frame being sampled.
+
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.capture_morph<Msg>(w: Scene<Msg>, mut out: Vec<ui.handoff.MorphSnapshot>) {
     out.clear()
@@ -121,9 +121,9 @@ pub fn Scene.capture_morph<Msg>(w: Scene<Msg>, mut out: Vec<ui.handoff.MorphSnap
 
 namespace ui.engine
 
-/// Forget every moving value, handoff and pending sample, keeping only the
-/// preference: the motion a freshly opened window starts with. The FLIP
-/// indexes are refilled from the declarations on every frame.
+
+
+
 @budget(max_heap_allocs: 0)
 pub fn Tracks.clear(mut t: Tracks) {
     t.items.clear()
@@ -140,17 +140,17 @@ pub fn Tracks.clear(mut t: Tracks) {
 
 namespace ui
 
-/// Drop the window's motion as if it were newly opened. A host swapping code
-/// images calls this before resume_morph, so only captured samples carry
-/// mid-flight geometry, style and velocity into the incoming image.
+
+
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.reset_motion<Msg>(mut w: Scene<Msg>) {
     w.motion.clear()
 }
 
-/// Commit the code generation, synchronously invalidating even a released
-/// pick in the still-displayed image. No old message, timer or scratch reply
-/// survives dlclose; owners, the confirmed geometry and editing seats do.
+
+
+
 @budget(max_heap_allocs: 0)
 pub fn Scene.resume_morph<Msg>(mut w: Scene<Msg>, samples: [ui.handoff.MorphSnapshot]) {
     w.motion.sweep(std.u64.MAX)
@@ -188,8 +188,8 @@ pub fn Scene.resume_morph<Msg>(mut w: Scene<Msg>, samples: [ui.handoff.MorphSnap
 
 namespace ui.engine
 
-/// Only a matched sample can seed the incoming image. The regular FLIP pass
-/// must never interpolate an unmatched incarnation using the previous id.
+
+
 @budget(max_heap_allocs: 0)
 fn Tracks.resume_row(mut t: Tracks, d: Decl, eph: Ephemera, i: u64,
     r: ui.Rect, dx: f32, dy: f32, now: u64) {
@@ -201,8 +201,8 @@ fn Tracks.resume_row(mut t: Tracks, d: Decl, eph: Ephemera, i: u64,
     let transition = style.transition
     t.toward(id, .X, s.bounds[0] - (r.x + dx), s.bounds_velocity[0] - parent[2], 0.0, now, transition)
     t.toward(id, .Y, s.bounds[1] - (r.y + dy), s.bounds_velocity[1] - parent[3], 0.0, now, transition)
-    // Fixed lengths were already sampled before placement. Intrinsic boxes
-    // retain their layout constraints and interpolate their visual extent.
+    
+    
     if !(d.w[i] is .Fixed(_)) {
         t.toward(id, .OffsetW, s.bounds[2] - r.w, s.bounds_velocity[2], 0.0, now, transition)
     }

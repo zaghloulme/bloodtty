@@ -1,35 +1,35 @@
-/// Shared UAX #9 bidirectional character classification (`needs {}`, `caps: []`).
-/// Used by `ui.tokens.layout_rich` and re-exported as `ui.bidi_class` in `pkg/ui/field_offsets.blood`.
+
+
 namespace ui.tokens
 
-// UAX #9 bidirectional classes.
-/// Strong left-to-right.
+
+
 pub const BIDI_L: u8 = 0u8
-/// Strong right-to-left (Hebrew, NKo, Thaana, RLM).
+
 pub const BIDI_R: u8 = 1u8
-/// Strong Arabic letter (Arabic, Syriac, ALM).
+
 pub const BIDI_AL: u8 = 2u8
-/// European number.
+
 pub const BIDI_EN: u8 = 3u8
-/// Arabic number.
+
 pub const BIDI_AN: u8 = 4u8
-/// European number separator (`+`, `-`).
+
 pub const BIDI_ES: u8 = 5u8
-/// European number terminator (`#`, `$`, `%`, currency).
+
 pub const BIDI_ET: u8 = 6u8
-/// Common number separator (`,`, `.`, `:`, `/`, NBSP).
+
 pub const BIDI_CS: u8 = 7u8
-/// Non-spacing mark.
+
 pub const BIDI_NSM: u8 = 8u8
-/// Whitespace.
+
 pub const BIDI_WS: u8 = 9u8
-/// Other neutral.
+
 pub const BIDI_ON: u8 = 10u8
-/// Boundary neutral.
+
 pub const BIDI_BN: u8 = 11u8
 
-/// The UAX #9 class of `cp` over Latin, Hebrew, Arabic, Syriac, Thaana, NKo, the general
-/// punctuation block, presentation forms and the supplementary RTL planes; anything else is `L`.
+
+
 @budget(max_heap_allocs: 0)
 pub fn bidi_class(cp: u32) -> u8 {
     if cp < 0x80u32 {
@@ -42,7 +42,7 @@ pub fn bidi_class(cp: u32) -> u8 {
         if cp <= 0x08u32 || (cp >= 0x0Eu32 && cp <= 0x1Bu32) || cp == 0x7Fu32 { return BIDI_BN }
         return BIDI_ON
     }
-    // Latin-1 Supplement.
+    
     if cp <= 0x00FFu32 {
         if cp == 0x00A0u32 { return BIDI_CS }
         if cp == 0x00ADu32 || cp <= 0x0084u32 || (cp >= 0x0086u32 && cp <= 0x009Fu32) { return BIDI_BN }
@@ -54,9 +54,9 @@ pub fn bidi_class(cp: u32) -> u8 {
         }
         return BIDI_ON
     }
-    // Combining Diacritical Marks.
+    
     if cp >= 0x0300u32 && cp <= 0x036Fu32 { return BIDI_NSM }
-    // Hebrew.
+    
     if cp >= 0x0590u32 && cp <= 0x05FFu32 {
         if (cp >= 0x0591u32 && cp <= 0x05BDu32) || cp == 0x05BFu32 || cp == 0x05C1u32 || cp == 0x05C2u32
             || cp == 0x05C4u32 || cp == 0x05C5u32 || cp == 0x05C7u32 {
@@ -64,7 +64,7 @@ pub fn bidi_class(cp: u32) -> u8 {
         }
         return BIDI_R
     }
-    // Arabic.
+    
     if cp >= 0x0600u32 && cp <= 0x06FFu32 {
         if cp <= 0x0605u32 || (cp >= 0x0660u32 && cp <= 0x0669u32) || cp == 0x066Bu32 || cp == 0x066Cu32 || cp == 0x06DDu32 {
             return BIDI_AN
@@ -82,7 +82,7 @@ pub fn bidi_class(cp: u32) -> u8 {
         }
         return BIDI_AL
     }
-    // Syriac, Arabic Supplement, Thaana, NKo, Samaritan, Mandaic, Arabic Extended-A/B.
+    
     if cp >= 0x0700u32 && cp <= 0x08FFu32 {
         if cp == 0x0711u32 || (cp >= 0x0730u32 && cp <= 0x074Au32)
             || (cp >= 0x07A6u32 && cp <= 0x07B0u32) || (cp >= 0x07EBu32 && cp <= 0x07F3u32)
@@ -97,7 +97,7 @@ pub fn bidi_class(cp: u32) -> u8 {
         if cp <= 0x07BFu32 || cp >= 0x0860u32 { return BIDI_AL }
         return BIDI_R
     }
-    // General Punctuation, spaces, bidi marks, super/subscripts, currency.
+    
     if cp >= 0x2000u32 && cp <= 0x20CFu32 {
         if cp <= 0x200Au32 || cp == 0x2028u32 || cp == 0x205Fu32 { return BIDI_WS }
         if cp == 0x200Bu32 || cp == 0x200Cu32 || cp == 0x200Du32 || cp == 0x2060u32
@@ -116,7 +116,7 @@ pub fn bidi_class(cp: u32) -> u8 {
     if cp == 0x2212u32 { return BIDI_ES }
     if cp == 0x3000u32 { return BIDI_WS }
     if cp >= 0x20D0u32 && cp <= 0x20FFu32 { return BIDI_NSM }
-    // Hebrew and Arabic presentation forms.
+    
     if cp >= 0xFB1Du32 && cp <= 0xFDFFu32 {
         if cp == 0xFB1Eu32 { return BIDI_NSM }
         if cp == 0xFB29u32 { return BIDI_ES }
@@ -127,12 +127,12 @@ pub fn bidi_class(cp: u32) -> u8 {
     if cp >= 0xFE70u32 && cp <= 0xFEFEu32 { return BIDI_AL }
     if cp == 0xFEFFu32 { return BIDI_BN }
     if cp >= 0xFE00u32 && cp <= 0xFE0Fu32 { return BIDI_NSM }
-    // Supplementary right-to-left scripts.
+    
     if (cp >= 0x10800u32 && cp <= 0x10FFFu32) || (cp >= 0x1E800u32 && cp <= 0x1EFFFu32) {
         if cp >= 0x1EE00u32 && cp <= 0x1EEFFu32 { return BIDI_AL }
         return BIDI_R
     }
-    // Common neutral punctuation, symbols and emoji.
+    
     if (cp >= 0x2100u32 && cp <= 0x2BFFu32) || (cp >= 0x3001u32 && cp <= 0x303Fu32)
         || (cp >= 0xFE10u32 && cp <= 0xFE6Fu32) || (cp >= 0xFF01u32 && cp <= 0xFF0Fu32)
         || (cp >= 0xFF1Au32 && cp <= 0xFF20u32) || (cp >= 0xFF3Bu32 && cp <= 0xFF40u32)

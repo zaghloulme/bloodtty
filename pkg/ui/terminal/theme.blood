@@ -1,6 +1,6 @@
 namespace ui.terminal
 
-/// One 8-bit sRGB colour channel triple.
+
 @derive(Copy, Eq, Hash, Show)
 pub struct Srgb {
     r: u8,
@@ -8,8 +8,8 @@ pub struct Srgb {
     b: u8,
 }
 
-/// Complete terminal palette for one appearance. Every colour a terminal cell can paint comes
-/// from here or from the xterm 256-colour cube that Theme.resolve_indexed owns.
+
+
 @derive(Eq, Show)
 pub struct Theme {
     fg: Srgb,
@@ -24,15 +24,15 @@ pub struct Theme {
     ansi: [Srgb; 16],
 }
 
-/// Which of the two terminal appearances to use.
+
 @derive(Copy, Eq, Hash, Show)
 pub enum ThemeKind {
     Dark,
     Light,
 }
 
-/// Refined modern dark terminal palette: near-black cool ground, bright quiet text, and crisp
-/// Ghostty-inspired ANSI accents with enough separation for both truecolour and indexed use.
+
+
 pub fn Theme.dark() -> Theme {
     Theme {
         fg: Srgb { r: 224u8, g: 228u8, b: 235u8 },
@@ -65,8 +65,8 @@ pub fn Theme.dark() -> Theme {
     }
 }
 
-/// Light terminal palette with the same role structure: dark ink on a soft paper ground and
-/// saturated ANSI accents that stay legible on white.
+
+
 pub fn Theme.light() -> Theme {
     Theme {
         fg: Srgb { r: 31u8, g: 35u8, b: 40u8 },
@@ -99,7 +99,7 @@ pub fn Theme.light() -> Theme {
     }
 }
 
-/// The theme matching a ThemeKind.
+
 pub fn Theme.for_kind(kind: ThemeKind) -> Theme {
     match kind {
         ThemeKind.Dark => Theme.dark(),
@@ -107,8 +107,8 @@ pub fn Theme.for_kind(kind: ThemeKind) -> Theme {
     }
 }
 
-/// The single source of truth for xterm 256-colour index 0..255 to sRGB. Indices 0..15 come
-/// from the theme's ANSI table, 16..231 from the 6x6x6 cube, and 232..255 from the 24 greys.
+
+
 pub fn Theme.resolve_indexed(t: Theme, idx: u8) -> Srgb {
     if idx < 16u8 {
         t.ansi[idx.to_u64()]
@@ -128,12 +128,12 @@ priv fn th_cube(step: u32) -> u8 {
     if step == 0u32 { 0u8 } else { (55u32 + 40u32 * step).to_u8() }
 }
 
-/// Convert an sRGB colour and alpha to a UI colour.
+
 pub fn srgb_to_ui(c: Srgb, a: f32) -> ui.Color {
     ui.Color.srgb(c.r, c.g, c.b, a)
 }
 
-/// Scale a colour toward black for SGR dim/faint text (about 65 percent brightness).
+
 pub fn srgb_dim(c: Srgb) -> Srgb {
     Srgb {
         r: th_dim_channel(c.r),
@@ -147,8 +147,8 @@ priv fn th_dim_channel(c: u8) -> u8 {
     (scaled / 100u32).to_u8()
 }
 
-/// Blend `fg` toward `bg` for SGR dim/faint text (62 percent foreground, 38 percent background)
-/// so dim text stays softer on both dark and light grounds.
+
+
 pub fn srgb_dim_toward(fg: Srgb, bg: Srgb) -> Srgb {
     Srgb {
         r: th_dim_blend(fg.r, bg.r),
@@ -162,7 +162,7 @@ priv fn th_dim_blend(fg: u8, bg: u8) -> u8 {
     (num / 100u32).to_u8()
 }
 
-/// WCAG 2 relative luminance of a colour using the shared sRGB-to-linear lookup table.
+
 priv fn th_luminance(c: Srgb) -> f32 {
     0.2126 * ui.srgb_u8_to_linear(c.r)
         + 0.7152 * ui.srgb_u8_to_linear(c.g)
@@ -175,13 +175,13 @@ priv fn th_contrast_from_lum(la: f32, lb: f32) -> f32 {
     (hi + 0.05) / (lo + 0.05)
 }
 
-/// WCAG contrast ratio between two opaque colours, always at least 1.0.
+
 pub fn srgb_contrast_ratio(a: Srgb, b: Srgb) -> f32 {
     th_contrast_from_lum(th_luminance(a), th_luminance(b))
 }
 
-/// Nudge foreground fg toward white or black (whichever reaches farther against bg) until
-/// it meets min_ratio. A ratio at or below 1.0 leaves fg untouched.
+
+
 pub fn ensure_min_contrast(fg: Srgb, bg: Srgb, min_ratio: f32) -> Srgb {
     if !(min_ratio > 1.0) {
         return fg

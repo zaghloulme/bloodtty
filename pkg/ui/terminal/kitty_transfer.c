@@ -1,13 +1,13 @@
-/* POSIX transfer helper for local Kitty graphics `t=f`, `t=t`, and `t=s` loads (`pkg/ui/terminal`).
- *
- * Exposes an opaque, mutex-guarded table of 16 bounded result slots keyed by monotonic
- * nonzero tokens so Blood never handles raw pointers or faces double-free races.
- * `mmap(2)` is used for `t=s` on macOS because Darwin XNU rejects `read()`/`pread()` on
- * `shm_open(3)` descriptors and prevents resizing after `ftruncate`; non-Apple POSIX uses a
- * bounded `pread(2)` loop (avoiding `SIGBUS` on concurrent peer truncation). Regular files
- * (`t=f`) and temp files (`t=t`) use `pread(2)` in 64 KiB chunks after
- * `O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC | O_NOCTTY` + `S_ISREG` checks.
- */
+
+
+
+
+
+
+
+
+
+
 #if defined(__APPLE__) && !defined(_DARWIN_C_SOURCE)
 #define _DARWIN_C_SOURCE
 #endif
@@ -25,7 +25,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-/* Status codes aligned with `vt.KittyTransferError` (plus `0` for OK). */
+ 
 enum {
     BLOOD_KT_OK = 0,
     BLOOD_KT_UNSUPPORTED = 1,
@@ -42,7 +42,7 @@ enum {
 #define BLOOD_KT_READ_CHUNK 65536u
 #define BLOOD_KT_TEMP_MARKER "tty-graphics-protocol"
 
-/* Short-read/EOF policy for `kt_pread_to_slot`. */
+ 
 enum {
     BLOOD_KT_EOF_TRUNCATE_OK = 0,
     BLOOD_KT_EOF_INVALID_OFFSET = 1,
@@ -335,9 +335,9 @@ static bool kt_joined_contains_marker(
     return false;
 }
 
-/* Distinct error codes (`NotFound` / `InvalidOffset` / `TooLarge` / `AccessDenied`) expose a
- * path's size and existence; callers must explicitly opt into `allow_file` (`t=f`) to use this
- * entry point. */
+
+
+
 int32_t blood_ui_terminal_kt_file_take(
     const uint8_t *path_ptr,
     uint64_t path_len,
@@ -437,7 +437,7 @@ int32_t blood_ui_terminal_kt_temp_take(
     memcpy(seg, dir_ptr, (size_t)dir_len);
     seg[dir_len] = '\0';
 
-    /* Follow symlinks on the allowlisted root itself (e.g. `/tmp` -> `/private/tmp` on macOS). */
+     
     int cur;
     do {
         cur = open(seg, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOCTTY);
@@ -498,8 +498,8 @@ int32_t blood_ui_terminal_kt_temp_take(
         return BLOOD_KT_ACCESS_DENIED;
     }
 
-    /* Unlink only after confirming a regular file opened `O_NOFOLLOW` under `dir`, even if the
-     * subsequent offset, size, or read check fails (avoids leaking temp files). */
+    
+
     (void)unlinkat(cur, seg, 0);
     (void)close(cur);
 
@@ -554,7 +554,7 @@ int32_t blood_ui_terminal_kt_shm_take(
     memcpy(name, name_ptr, (size_t)name_len);
     name[name_len] = '\0';
 
-    /* macOS XNU rejects `O_CLOEXEC` in `shm_open` with `EINVAL`; apply `FD_CLOEXEC` via `fcntl`. */
+     
     int open_flags = O_RDONLY;
     int fd;
     do {
@@ -588,8 +588,8 @@ int32_t blood_ui_terminal_kt_shm_take(
         return BLOOD_KT_TOO_LARGE;
     }
 
-    /* Per Kitty graphics protocol, unlink only after every validation above passed so rejected
-     * requests leave the peer's shared-memory object intact; `fd` stays valid. */
+    
+
     (void)shm_unlink(name);
 
     if (want == 0u) {
@@ -599,9 +599,9 @@ int32_t blood_ui_terminal_kt_shm_take(
         return BLOOD_KT_OK;
     }
 
-    /* macOS XNU rejects `pread` on `shm_open` descriptors with `ESPIPE`, sets `S_IFMT == 0`, and
-     * rejects any second `ftruncate` with `EINVAL`, so a peer cannot truncate an already-sized
-     * POSIX shm object to trigger `SIGBUS`; mapping the object is safe here. */
+    
+
+
     void *map = mmap(NULL, (size_t)fsize, PROT_READ, MAP_SHARED, fd, 0);
     if (map == MAP_FAILED) {
         (void)close(fd);

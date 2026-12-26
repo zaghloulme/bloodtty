@@ -1,4 +1,4 @@
-/// Theme-aware horizontal range slider and pure value-mapping helpers over `ui.View`.
+
 namespace ui.kit
 
 priv const SLIDER_DEFAULT_WIDTH: f32 = 180.0
@@ -9,7 +9,7 @@ priv const SLIDER_DISABLED_OPACITY: f32 = 0.45
 priv const SLIDER_DEFAULT_STEP_FRAC: f64 = 0.01
 priv const SLIDER_PAGE_STEPS: i64 = 10
 
-/// Range, stepping, width, and enabled configuration for [[slider]] and its pure helpers.
+
 @derive(Eq, Show, Copy)
 pub struct SliderSpec {
     pub min: f32 = 0.0
@@ -51,11 +51,11 @@ priv fn slider_width(width: f32) -> f32 {
     }
 }
 
-/// Clamps `value` into the finite range of `spec`.
-///
-/// `NaN` and `-inf` map to the lower bound; `+inf` maps to the upper bound.
-/// Degenerate ranges (`min >= max`) collapse to `min`; non-finite bounds collapse to
-/// the finite bound or `0.0`.
+
+
+
+
+
 @budget(max_heap_allocs: 0)
 pub fn slider_clamp(value: f32, spec: SliderSpec) -> f32 {
     let (lo, hi) = slider_bounds(spec)
@@ -67,9 +67,9 @@ pub fn slider_clamp(value: f32, spec: SliderSpec) -> f32 {
     slider_norm_zero(value)
 }
 
-/// Clamps `value` into `spec` and snaps it to the nearest multiple of `spec.step` from `spec.min`.
-///
-/// When `spec.step <= 0` or is non-finite, returns `slider_clamp(value, spec)` unchanged.
+
+
+
 @budget(max_heap_allocs: 0)
 pub fn slider_snap(value: f32, spec: SliderSpec) -> f32 {
     let clamped = slider_clamp(value, spec)
@@ -84,9 +84,9 @@ pub fn slider_snap(value: f32, spec: SliderSpec) -> f32 {
     slider_clamp(snapped.to_f32(), spec)
 }
 
-/// Maps `value` into `[0.0, 1.0]` across `spec`'s range.
-///
-/// Returns `0.0` when `min >= max`, on `NaN`, or when bounds are non-finite.
+
+
+
 @budget(max_heap_allocs: 0)
 pub fn slider_ratio(value: f32, spec: SliderSpec) -> f32 {
     let (lo, hi) = slider_bounds(spec)
@@ -97,7 +97,7 @@ pub fn slider_ratio(value: f32, spec: SliderSpec) -> f32 {
     ui.clamp01(ratio)
 }
 
-/// Maps a normalized `ratio` in `[0.0, 1.0]` back into `spec`'s range, clamping and snapping.
+
 @budget(max_heap_allocs: 0)
 pub fn slider_from_ratio(ratio: f32, spec: SliderSpec) -> f32 {
     let (lo, hi) = slider_bounds(spec)
@@ -107,8 +107,8 @@ pub fn slider_from_ratio(ratio: f32, spec: SliderSpec) -> f32 {
     slider_snap(raw, spec)
 }
 
-/// Advances `value` by `delta` steps (using `spec.step`, or 1% of the span when `spec.step <= 0`
-/// or non-finite), then snaps and clamps to `spec`.
+
+
 @budget(max_heap_allocs: 0)
 pub fn slider_step_by(value: f32, delta: i64, spec: SliderSpec) -> f32 {
     let (lo, hi) = slider_bounds(spec)
@@ -136,15 +136,15 @@ pub fn slider_step_by(value: f32, delta: i64, spec: SliderSpec) -> f32 {
     slider_snap(bounded.to_f32(), spec)
 }
 
-/// Renders a themed horizontal slider with a track, active fill, and circular thumb.
-///
-/// The caller owns `value`. Non-positive or non-finite `spec.width` defaults to `180.0` pt.
-/// When enabled, pointer press and drag continuously jump/scrub along the track (via `View.on_drag`,
-/// clamping outside the track bounds), and keyboard/accessibility activation of `key/action` steps
-/// forward by one increment. While enabled and `key/action` holds focus, `Left`/`Down` and
-/// `Right`/`Up` step by one increment, `PageDown`/`PageUp` step by ten, and `Home`/`End` jump
-/// to the bounds. When `spec.disabled` is true, renders at reduced opacity with `ui.DISABLED` and
-/// binds no message routes.
+
+
+
+
+
+
+
+
+
 pub fn slider<Msg: std.Clone>(
     mut v: ui.View<Msg>,
     key: str,

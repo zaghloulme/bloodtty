@@ -1,23 +1,23 @@
 namespace ui
 
-/// Typed discrete choice for segmented controls, radios, tabs, and selects.
-///
-/// Derive on any non-empty, non-linear, fieldless enum with `@derive(Copy, ui.Choice)`.
-/// Variant indices follow declaration order starting at `0`, and `label` returns each
-/// variant's exact declared name (or `""` when out of range).
+
+
+
+
+
 @deriver(ui.derive_choice)
 pub trait Choice {
-    /// Total number of variants (always `>= 1` for derived impls).
+    
     fn count() -> u64
-    /// Zero-based index of `v` in `0..Self.count()`.
+    
     fn index(v: Self) -> u64
-    /// Variant for `index`, or `.None` if out of range.
+    
     fn from_index(index: u64) -> Option<Self>
-    /// Display label for `index` (variant name by default, or `""` if out of range).
+    
     fn label(index: u64) -> str
 }
 
-/// Emits the `ui.Choice` impl for a non-empty, non-linear, fieldless enum.
+
 @budget(max_steps: 500000)
 pub fn derive_choice(s: std.meta.Schema) -> std.meta.DerivePlan {
     let info = std.meta.def_info(s, s.target)

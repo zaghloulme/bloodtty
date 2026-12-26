@@ -11,10 +11,14 @@ sparkle-keys/
 node_modules/
 .astro/
 
-site/node_modules/
+site/node_modules
 site/public/brand/
 site/public/screenshots/
 site/public/media/
 site/public/press/
 site/public/install.sh
 site/public/uninstall.sh
+
+site/public/*.gpg
+site/public/*.asc
+site/public/RPM-GPG-KEY-bloodtty

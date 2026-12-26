@@ -1,30 +1,30 @@
-/// Pure Kitty graphics placement resolver, GPU texture sync planner, PNG decode cache, and
-/// animation deadline tracker (`namespace ui.terminal`).
-///
-/// All planning and snapshot helpers are pure (zero `unsafe`, zero FFI, zero `ui.WindowHost`).
-/// Only `execute_media_ops` interacts with `ui.Window` / `ui.WindowHost` to upload, replace, or
-/// release textures on the host window.
+
+
+
+
+
+
 namespace ui.terminal
 
-/// Default maximum concurrent Kitty graphics GPU textures tracked in one pane's `MediaCache`.
+
 pub const KM_MAX_KITTY_SLOTS: u64 = 176u64
 
-/// Default maximum concurrent custom-glyph GPU textures tracked in one pane's `MediaCache`.
+
 pub const KM_MAX_GLYPH_SLOTS: u64 = 48u64
 
-/// Default maximum aggregate resident RGBA8 bytes tracked across all slots in `MediaCache` (128 MiB).
+
 pub const KM_MAX_RESIDENT_BYTES: u64 = 128u64 * 1024u64 * 1024u64
 
-/// Default maximum aggregate staged upload/replace RGBA8 bytes emitted in one `plan_media_sync` (64 MiB).
+
 pub const KM_MAX_PENDING_BYTES: u64 = 64u64 * 1024u64 * 1024u64
 
-/// Maximum total decoded RGBA8 bytes retained in the in-memory PNG frame cache (16 MiB).
+
 pub const KM_MAX_PNG_CACHE_BYTES: u64 = 16u64 * 1024u64 * 1024u64
 
-/// Maximum pixel count (`width * height`) accepted for a single decoded Kitty frame or glyph.
+
 pub const KM_MAX_IMAGE_PIXELS: u64 = 16u64 * 1024u64 * 1024u64
 
-/// Unicode scalar used for Kitty virtual placement placeholders (`U+10EEEE`).
+
 pub const KITTY_PLACEHOLDER_CP: u32 = 0x10EEEEu32
 
 priv const km_NS_PER_MS: u64 = 1_000_000u64
@@ -51,14 +51,14 @@ priv struct KmIdxEntry {
     idx: u64,
 }
 
-/// Kind of texture slot managed by `MediaCache`.
+
 @derive(Copy, Eq, Hash, Show)
 pub enum MediaTexKind {
     Kitty,
     Glyph,
 }
 
-/// Content-addressed key identifying one uploaded Kitty crop or rasterized custom glyph.
+
 @derive(Copy, Eq, Hash, Show)
 pub struct MediaTexKey {
     kind: MediaTexKind,
@@ -71,21 +71,21 @@ pub struct MediaTexKey {
     rev: u64,
 }
 
-/// Host GPU texture mutation planned by `plan_media_sync` or `plan_release_all`.
+
 pub enum MediaGpuOp {
     Upload { slot_key: MediaTexKey, width: u32, height: u32, rgba: Vec<u8> },
     Replace { slot_key: MediaTexKey, image_id: ui.ImageId, width: u32, height: u32, rgba: Vec<u8> },
     Release { image_id: ui.ImageId },
 }
 
-/// Host-assigned texture handle returned by `execute_media_ops` for one `Upload` or `Replace`.
+
 @derive(Copy, Eq, Show)
 pub struct MediaUploadResult {
     slot_key: MediaTexKey,
     image_id: ui.ImageId,
 }
 
-/// One visible, viewport-clipped Kitty graphics draw sorted by `(z_index, key_a, key_b, seq)`.
+
 @derive(Eq, Show)
 pub struct ResolvedKittyDraw {
     key_a: u32,
@@ -99,7 +99,7 @@ pub struct ResolvedKittyDraw {
     tex_key: MediaTexKey,
 }
 
-/// One custom glyph texture requested by the renderer for the current frame.
+
 @derive(Eq, Show)
 pub struct WantGlyphTex {
     cp: u32,
@@ -112,7 +112,7 @@ pub struct WantGlyphTex {
     tex_key: MediaTexKey,
 }
 
-/// Immutable-to-renderer snapshot of visible Kitty placements, placeholder runs, and glyph defs.
+
 pub struct MediaSnapshot {
     kitty_rev: u64,
     glyph_rev: u64,
@@ -146,9 +146,9 @@ priv struct KmFallbackGlyph {
     last_used: u64,
 }
 
-/// Pure LRU cache of uploaded Kitty/glyph GPU texture handles, decoded PNG full frames,
-/// failed upload keys (suppressed until revision changes), and memoized overflow glyph spans.
-/// Allocates zero heap memory when created via `MediaCache.new()` or `MediaCache.with_budget(...)`.
+
+
+
 pub struct MediaCache {
     priv slots: Vec<KmSlot>,
     priv png_frames: Vec<KmPngEntry>,
@@ -193,7 +193,7 @@ priv struct KmAnimEntry {
     deadline_ns: u64,
 }
 
-/// Per-pane Kitty animation frame deadline tracker (zero heap allocations when empty).
+
 pub struct KittyAnimTracker {
     priv entries: Vec<KmAnimEntry>,
     priv next_ns: Option<u64>,
@@ -230,7 +230,7 @@ priv struct KmClipped {
     ch_px: u32,
 }
 
-/// Construct an empty `MediaSnapshot` with zero heap allocations.
+
 pub fn MediaSnapshot.empty() -> MediaSnapshot {
     MediaSnapshot {
         kitty_rev: 0u64,
@@ -243,7 +243,7 @@ pub fn MediaSnapshot.empty() -> MediaSnapshot {
     }
 }
 
-/// Return the index of custom glyph `cp` in `snap.glyph_entries` (sorted by `cp`), or `.None`.
+
 pub fn MediaSnapshot.find_glyph(snap: MediaSnapshot, cp: u32) -> Option<u64> {
     let lo: u64 = 0u64
     let hi: u64 = snap.glyph_entries.len()
@@ -261,7 +261,7 @@ pub fn MediaSnapshot.find_glyph(snap: MediaSnapshot, cp: u32) -> Option<u64> {
     .None
 }
 
-/// Return `true` when viewport cell `(row, col)` falls inside any `U+10EEEE` virtual run (O(log V)).
+
 pub fn MediaSnapshot.has_virtual_placeholder(snap: MediaSnapshot, row: u64, col: u64) -> bool {
     let spans: [KmVirtSpan] = snap.virtual_spans.view_of()
     let lo: u64 = 0u64
@@ -282,8 +282,8 @@ pub fn MediaSnapshot.has_virtual_placeholder(snap: MediaSnapshot, row: u64, col:
     cand.row == row && col < cand.col_end
 }
 
-/// Copy all registered custom-glyph definitions from `term` into `out.glyph_entries` and update
-/// `out.glyph_rev`. Zero heap allocations when the terminal has no registered custom glyphs.
+
+
 pub fn MediaSnapshot.clone_glyph_entries(term: vt.Terminal, mut out: MediaSnapshot) {
     let rev: u64 = term.glyph_revision()
     if out.glyph_rev == rev {
@@ -301,13 +301,13 @@ pub fn MediaSnapshot.clone_glyph_entries(term: vt.Terminal, mut out: MediaSnapsh
     out.needs_sync = true
 }
 
-/// Create an empty `MediaCache` with default per-pane slot and byte budgets (zero heap allocations).
+
 pub fn MediaCache.new() -> MediaCache {
     MediaCache.with_budget(KM_MAX_KITTY_SLOTS, KM_MAX_GLYPH_SLOTS, KM_MAX_RESIDENT_BYTES, KM_MAX_PENDING_BYTES)
 }
 
-/// Create an empty `MediaCache` with explicit per-pane slot and aggregate RGBA8 byte budgets.
-/// Multi-pane hosts sharing one `ui.Window` (`MAX_IMAGES = 256`) can divide the window budget here.
+
+
 pub fn MediaCache.with_budget(
     max_kitty_slots: u64,
     max_glyph_slots: u64,
@@ -347,34 +347,34 @@ pub fn MediaCache.with_budget(
     }
 }
 
-/// Return the number of currently tracked GPU texture slots (Kitty plus glyph).
+
 pub fn MediaCache.len(cache: MediaCache) -> u64 {
     cache.slots.len()
 }
 
-/// Return the total resident RGBA8 byte footprint of currently cached GPU texture slots.
+
 pub fn MediaCache.resident_bytes(cache: MediaCache) -> u64 {
     km_total_resident_bytes(cache.slots.view_of())
 }
 
-/// Return `true` when the last `plan_media_sync` or `commit_media_sync` deferred additional work.
+
 pub fn MediaCache.has_deferred_pending(cache: MediaCache) -> bool {
     cache.deferred_pending
 }
 
-/// Return `true` when the last `plan_media_sync` deferred remaining glyphs after making monotonic
-/// local progress (recording new raster failures or inserting fallback spans) independent of uploads.
+
+
 pub fn MediaCache.has_progress_deferred(cache: MediaCache) -> bool {
     cache.deferred_from_progress
 }
 
-/// Monotonic revision incremented whenever `fallback_glyphs` entries are inserted, pruned, or cleared.
+
 pub fn MediaCache.fallback_revision(cache: MediaCache) -> u64 {
     cache.fallback_rev
 }
 
-/// Return `true` when custom-glyph rasterization already returned `.None` for this glyph geometry
-/// (independent of foreground RGB) since the glyph entry's current generation.
+
+
 pub fn MediaCache.is_glyph_raster_failed(cache: MediaCache, key: MediaTexKey) -> bool {
     if cache.failed_decode.len() == 0u64 {
         return false
@@ -382,7 +382,7 @@ pub fn MediaCache.is_glyph_raster_failed(cache: MediaCache, key: MediaTexKey) ->
     km_contains_key(cache.failed_decode.view_of(), km_glyph_raster_key(key))
 }
 
-/// Return the index of a memoized overflow custom-glyph span list for `key`, if cached.
+
 pub fn MediaCache.find_fallback_glyph(cache: MediaCache, key: MediaTexKey) -> Option<u64> {
     let i: u64 = 0u64
     let n: u64 = cache.fallback_glyphs.len()
@@ -395,12 +395,12 @@ pub fn MediaCache.find_fallback_glyph(cache: MediaCache, key: MediaTexKey) -> Op
     .None
 }
 
-/// Return the cached alpha spans at `idx` (obtained from `MediaCache.find_fallback_glyph`).
+
 pub fn MediaCache.fallback_spans_at(cache: MediaCache, idx: u64) -> [GlyphAlphaSpan] {
     cache.fallback_glyphs[idx].spans.view_of()
 }
 
-/// Look up the host `ui.ImageId` uploaded for `key`, or `.None` if not cached.
+
 pub fn MediaCache.lookup(cache: MediaCache, key: MediaTexKey) -> Option<ui.ImageId> {
     let i: u64 = 0u64
     let n: u64 = cache.slots.len()
@@ -414,7 +414,7 @@ pub fn MediaCache.lookup(cache: MediaCache, key: MediaTexKey) -> Option<ui.Image
     .None
 }
 
-/// Return `true` when every draw in `snap.draws` already has an uploaded texture in `cache`.
+
 pub fn MediaCache.has_all_kitty(cache: MediaCache, snap: MediaSnapshot) -> bool {
     let i: u64 = 0u64
     let n: u64 = snap.draws.len()
@@ -427,7 +427,7 @@ pub fn MediaCache.has_all_kitty(cache: MediaCache, snap: MediaSnapshot) -> bool 
     true
 }
 
-/// Build the texture cache key for a cropped Kitty graphics frame.
+
 pub fn kitty_tex_key(image_id: u32, frame: u32, sx: u32, sy: u32, sw: u32, sh: u32, rev: u64) -> MediaTexKey {
     MediaTexKey {
         kind: .Kitty,
@@ -455,7 +455,7 @@ priv fn km_quantize_ascent(ascent_pt: f32) -> u32 {
     }
 }
 
-/// Build the texture cache key for one rasterized custom glyph bitmap (including quantized ascent).
+
 pub fn glyph_tex_key(
     cp: u32,
     fg: Srgb,
@@ -478,7 +478,7 @@ pub fn glyph_tex_key(
     }
 }
 
-/// Convert a Kitty image frame (1 = root, >= 2 = extra frame) into straight (non-premultiplied) RGBA8.
+
 pub fn decode_kitty_frame_rgba(term: vt.Terminal, image_id: u32, frame_num: u32) -> Option<(u32, u32, Vec<u8>)> {
     if frame_num == 0u32 {
         return .None
@@ -497,7 +497,7 @@ pub fn decode_kitty_frame_rgba(term: vt.Terminal, image_id: u32, frame_num: u32)
     }
 }
 
-/// Crop `[sx..sx+sw, sy..sy+sh)` from a tightly packed `img_w * img_h * 4` RGBA8 buffer.
+
 pub fn crop_rgba_rect(rgba: [u8], img_w: u32, img_h: u32, sx: u32, sy: u32, sw: u32, sh: u32) -> Option<Vec<u8>> {
     if img_w == 0u32 || img_h == 0u32 || sw == 0u32 || sh == 0u32 {
         return .None
@@ -533,9 +533,9 @@ pub fn crop_rgba_rect(rgba: [u8], img_w: u32, img_h: u32, sx: u32, sy: u32, sw: 
     .Some(move out)
 }
 
-/// Resolve all visible Kitty graphics placements (`.Absolute`, `.Relative`, and `.Virtual` +
-/// `U+10EEEE` Unicode placeholder runs) into `out.draws`, clipped to `[0, grid_w] x [0, grid_h]`
-/// and sorted by `(z_index, key_a, key_b, seq)`. Zero heap allocs when `term` has no images/placements.
+
+
+
 pub fn resolve_kitty_snapshot(
     term: vt.Terminal,
     alt_screen: bool,
@@ -716,12 +716,12 @@ pub fn resolve_kitty_snapshot(
     }
 }
 
-/// Diff `cache` against `media.draws` and `want_glyphs`, appending `Release`, `Replace`, and `Upload`
-/// GPU operations to `ops`. Enforces `KM_MAX_KITTY_SLOTS` and `KM_MAX_GLYPH_SLOTS` with LRU eviction,
-/// reuses an existing `ui.ImageId` via `Replace` for same `(kind=.Kitty, id, sx, sy, sw, sh)` when
-/// only `frame` or `rev` changed (so Metal reuses its GPU ring texture), and immediately releases
-/// textures whose `id` is no longer present in `term.sink.kitty` or whose `rev` is stale.
-/// Also caches decoded PNG full frames inside `cache` up to `KM_MAX_PNG_CACHE_BYTES`.
+
+
+
+
+
+
 pub fn plan_media_sync(
     mut cache: MediaCache,
     term: vt.Terminal,
@@ -733,7 +733,7 @@ pub fn plan_media_sync(
     let kitty_rev_changed: bool = cache.last_kitty_rev != cur_term_rev || cache.last_kitty_rev != media.kitty_rev
     cache.tick = cache.tick.wrapping_add(1u64)
     if cache.tick == 0u64 {
-        // Rebase on wrap so `last_used < cache.tick` stays exact.
+        
         let ri: u64 = 0u64
         while ri < cache.slots.len() {
             cache.slots[ri].last_used = 0u64
@@ -791,7 +791,7 @@ pub fn plan_media_sync(
     let now_tick: u64 = cache.tick
     let released_any_slot: bool = false
 
-    // 1. Prune Kitty slots whose image ID was deleted, and glyph slots whose entry or generation changed.
+    
     let si: u64 = cache.slots.len()
     while si > 0u64 {
         si -= 1u64
@@ -809,7 +809,7 @@ pub fn plan_media_sync(
         }
     }
 
-    // Prune PNG cache entries whose image ID was deleted.
+    
     let pni: u64 = cache.png_frames.len()
     while pni > 0u64 {
         pni -= 1u64
@@ -820,8 +820,8 @@ pub fn plan_media_sync(
         }
     }
 
-    // 2. Touch every exact cache hit required by this frame and fingerprint the requested key lists
-    // so monotone scan cursors reset only when the requested snapshot (or headroom) actually changes.
+    
+    
     let kitty_sig: u64 = 14695981039346656037u64
     let di: u64 = 0u64
     let n_draws: u64 = media.draws.len()
@@ -846,7 +846,7 @@ pub fn plan_media_sync(
         gi += 1u64
     }
 
-    // 3. When the Kitty store mutated, release stale untouched slots that no draw can reuse via Replace.
+    
     if kitty_rev_changed {
         let ci: u64 = cache.slots.len()
         while ci > 0u64 {
@@ -866,7 +866,7 @@ pub fn plan_media_sync(
         }
     }
 
-    // 3b. Prune stale decode/raster failures and retryable upload failures (avoid retrying on unrelated anim ticks).
+    
     let kitty_headroom_freed: bool = released_any_slot || cur_kitty_count < cache.last_kitty_count
     let pruned_kitty_upload: bool = false
     let pruned_glyph_upload: bool = false
@@ -891,8 +891,8 @@ pub fn plan_media_sync(
         km_prune_failed_kind(mut cache.failed_keys, .Glyph)
     }
 
-    // Track pinned (and same-rect Replace-eligible Kitty) resident bytes so unpinning one kind
-    // reopens shared resident-byte headroom for the other without tripping on same-size animations.
+    
+    
     let (res_kitty_bytes, res_glyph_bytes): (u64, u64) = km_reserved_bytes(
         cache.slots.view_of(),
         media.draws.view_of(),
@@ -903,7 +903,7 @@ pub fn plan_media_sync(
     cache.last_reserved_kitty_bytes = res_kitty_bytes
     cache.last_reserved_glyph_bytes = res_glyph_bytes
 
-    // Reset each monotone continuation cursor only when its own key list or available headroom changed.
+    
     let kitty_want_changed: bool = kitty_sig != cache.last_kitty_sig || n_draws != cache.last_draws_len
     if kitty_want_changed
         || kitty_headroom_freed
@@ -942,7 +942,7 @@ pub fn plan_media_sync(
     let old_glyph_cursor: u64 = cache.glyph_cursor
     let old_glyph_fb_cursor: u64 = cache.glyph_fb_cursor
 
-    // 4. Plan Replace / Upload for missing Kitty draws (deduplicated, slot-, byte-, and decode-budgeted).
+    
     let planned_keys: Vec<MediaTexKey> = Vec.new<MediaTexKey>()
     let planned_kitty_ops: u64 = 0u64
     let cur_kitty_slots: u64 = km_count_slots(cache.slots.view_of(), .Kitty)
@@ -1099,8 +1099,8 @@ pub fn plan_media_sync(
         .None => n_draws,
     }
 
-    // 5. Release any remaining stale untouched Kitty slots (e.g. a Replace candidate that failed to decode)
-    // and stale cached PNG frames whose frame or content revision changed.
+    
+    
     let released_in_step5: bool = false
     if kitty_rev_changed {
         let ri: u64 = cache.slots.len()
@@ -1141,9 +1141,9 @@ pub fn plan_media_sync(
         }
     }
     if released_in_step5 {
-        // A stale same-rect Replace candidate failed to decode and was released; reopen cursors
-        // and retryable upload failures so skipped glyphs (now) and Kitty draws (next sync) can
-        // claim the freed slot and resident bytes.
+        
+        
+        
         km_prune_failed_kind(mut cache.failed_keys, .Kitty)
         km_prune_failed_kind(mut cache.failed_keys, .Glyph)
         cache.glyph_cursor = 0u64
@@ -1157,15 +1157,15 @@ pub fn plan_media_sync(
         }
     }
 
-    // 6. Plan Upload for missing custom glyphs (deduplicated, slot- and byte-budgeted).
-    // Glyphs that cannot obtain a GPU slot (including prior upload failures) are memoized as alpha
-    // spans in `cache.fallback_glyphs`; raster failures are cached color-independently in `failed_decode`.
+    
+    
+    
     let planned_glyph_ops: u64 = 0u64
     let fb_checked: u64 = 0u64
     let raster_count: u64 = 0u64
 
-    // 6a. Memoize fallback spans for previously attempted glyphs (`glyph_fb_cursor..glyph_cursor`)
-    // whose host upload was rejected in a prior commit.
+    
+    
     let fgi: u64 = old_glyph_fb_cursor
     while fgi < old_glyph_cursor && fgi < n_glyphs {
         let key: MediaTexKey = want_glyphs[fgi].tex_key
@@ -1216,7 +1216,7 @@ pub fn plan_media_sync(
     }
     cache.glyph_fb_cursor = if fgi > n_glyphs { n_glyphs } else { fgi }
 
-    // 6b. Scan remaining glyphs starting from `old_glyph_cursor`.
+    
     let first_deferred_glyph: Option<u64> = .None
     gi = old_glyph_cursor
     while gi < n_glyphs {
@@ -1331,7 +1331,7 @@ pub fn plan_media_sync(
                                         planned_glyph_ops += 1u64
                                         resident_bytes = resident_bytes.saturating_add(actual_bytes)
                                         pending_bytes = pending_bytes.saturating_add(actual_bytes)
-                                        // Keep any existing fallback spans until `commit_media_sync` confirms success.
+                                        
                                         ops.push(MediaGpuOp.Upload { slot_key: key, width, height, rgba: move rgba })
                                         planned_keys.push(key)
                                     } else if fb_room {
@@ -1378,8 +1378,8 @@ pub fn plan_media_sync(
         .Some(idx) => idx,
         .None => n_glyphs,
     }
-    // Guarantee strict monotonic termination on an unchanged snapshot: only continue when at least
-    // one cursor strictly advanced during this pass.
+    
+    
     let cursor_advanced: bool = cache.kitty_cursor > old_kitty_cursor
         || cache.glyph_cursor > old_glyph_cursor
         || cache.glyph_fb_cursor > old_glyph_fb_cursor
@@ -1394,9 +1394,9 @@ pub fn plan_media_sync(
     cache.last_kitty_count = cur_kitty_count
 }
 
-/// Apply upload/replace results returned by the host window into `cache`.
-/// `Release` and `Replace` removals happen eagerly inside `plan_media_sync` so repeated planning
-/// without calling `commit_media_sync` never double-releases a `ui.ImageId`.
+
+
+
 pub fn commit_media_sync(mut cache: MediaCache, results: [MediaUploadResult]) {
     let n: u64 = results.len()
     let has_failed_replace: bool = false
@@ -1414,8 +1414,8 @@ pub fn commit_media_sync(mut cache: MediaCache, results: [MediaUploadResult]) {
         }
     }
     if has_failed_replace {
-        // A failed Replace released the previous host texture in `execute_media_ops`; drop older
-        // suppressed upload failures and rewind cursors before recording this commit's rejections.
+        
+        
         cache.failed_keys.clear()
         cache.kitty_cursor = 0u64
         cache.glyph_cursor = 0u64
@@ -1463,9 +1463,9 @@ pub fn commit_media_sync(mut cache: MediaCache, results: [MediaUploadResult]) {
         i += 1u64
     }
     cache.replaced_kitty_keys.clear()
-    // If an in-flight upload failed, continue past the monotone cursor for unattempted keys that
-    // were blocked on the assumed slot/resident reservation; if a Replace actually failed, resume
-    // from cursor 0 to reclaim the released host slot; and memoize fallback spans when room remains.
+    
+    
+    
     if (any_failed && cache.retry_on_upload_fail) || has_failed_replace {
         cache.deferred_pending = true
     }
@@ -1476,7 +1476,7 @@ pub fn commit_media_sync(mut cache: MediaCache, results: [MediaUploadResult]) {
     }
 }
 
-/// Plan `Release` ops for every uploaded GPU texture in `cache` and clear it.
+
 pub fn plan_release_all(mut cache: MediaCache, mut ops: Vec<MediaGpuOp>) {
     let i: u64 = 0u64
     let n: u64 = cache.slots.len()
@@ -1512,7 +1512,7 @@ pub fn plan_release_all(mut cache: MediaCache, mut ops: Vec<MediaGpuOp>) {
     cache.fb_blocked_full = false
 }
 
-/// Execute `ops` against `sh` (the only function requiring `ui.WindowHost`).
+
 pub fn execute_media_ops(
     move ops: Vec<MediaGpuOp>,
     mut sh: ui.Window,
@@ -1527,7 +1527,7 @@ pub fn execute_media_ops(
             .Replace { slot_key, image_id, width, height, rgba } => {
                 let id: ui.ImageId = sh.replace_image(image_id, rgba.view_of(), width.to_u64(), height.to_u64())
                 if id.is_none() && !image_id.is_none() {
-                    // Host backends leave the prior texture intact on failed replace; release it so the slot never leaks.
+                    
                     sh.release_image(image_id)
                 }
                 results.push(MediaUploadResult { slot_key, image_id: id })
@@ -1539,7 +1539,7 @@ pub fn execute_media_ops(
     }
 }
 
-/// Create an empty `KittyAnimTracker` with zero heap allocations.
+
 pub fn KittyAnimTracker.new() -> KittyAnimTracker {
     KittyAnimTracker {
         entries: Vec.new<KmAnimEntry>(),
@@ -1547,12 +1547,12 @@ pub fn KittyAnimTracker.new() -> KittyAnimTracker {
     }
 }
 
-/// Return the earliest scheduled Kitty animation deadline in nanoseconds, if any.
+
 pub fn KittyAnimTracker.next_deadline_ns(tr: KittyAnimTracker) -> Option<u64> {
     tr.next_ns
 }
 
-/// Clear all tracked animation deadlines (e.g. when no Kitty image is currently visible).
+
 pub fn KittyAnimTracker.clear(mut tr: KittyAnimTracker) {
     if tr.entries.len() > 0u64 {
         tr.entries.clear()
@@ -1560,8 +1560,8 @@ pub fn KittyAnimTracker.clear(mut tr: KittyAnimTracker) {
     tr.next_ns = .None
 }
 
-/// Advance any `.Running` or `.Loading` Kitty animations whose current frame gap has elapsed.
-/// Returns `(any_frame_changed, earliest_next_deadline_ns)`. Zero work when `kitty_image_count() == 0`.
+
+
 pub fn KittyAnimTracker.step(
     mut tr: KittyAnimTracker,
     mut term: vt.Terminal,
@@ -1571,8 +1571,8 @@ pub fn KittyAnimTracker.step(
     km_anim_step(mut tr, mut term, false, empty.view_of(), now_ns)
 }
 
-/// Advance only `.Running` or `.Loading` Kitty animations whose image ID appears in `draws`.
-/// Hidden and inactive-screen animations are pruned and neither advance nor schedule wakeups.
+
+
 pub fn KittyAnimTracker.step_visible(
     mut tr: KittyAnimTracker,
     mut term: vt.Terminal,
@@ -1733,8 +1733,8 @@ priv fn km_anim_step(
         i += 1u64
     }
 
-    // Compact surviving tracker entries in one O(N) pass (preserving order) after removing deleted,
-    // hidden, stopped, or single-frame images.
+    
+    
     let read_i: u64 = 0u64
     let write_i: u64 = 0u64
     let n_ent: u64 = tr.entries.len()
@@ -2093,7 +2093,7 @@ priv fn km_anim_deadline(now_ns: u64, gap_ms: i32) -> u64 {
     }
 }
 
-/// Return the O(1) monotonic per-frame content generation stored by `pkg/vt`.
+
 @inline(always)
 priv fn km_frame_fingerprint(img: vt.KittyImage, frame_num: u32) -> u64 {
     if frame_num == 1u32 {
@@ -2325,8 +2325,8 @@ priv fn km_get_png_crop(
             if rgba.len() <= KM_MAX_PNG_CACHE_BYTES {
                 km_png_cache_insert(mut cache, key.id, key.frame, key.rev, dw, dh, move rgba)
             } else {
-                // Retain the most recently decoded oversized PNG for the remainder of this sync so
-                // multiple crops of one >16 MiB frame decode once without pinning heap across frames.
+                
+                
                 transient_png = .Some(KmPngEntry {
                     image_id: key.id,
                     frame: key.frame,
@@ -2340,7 +2340,7 @@ priv fn km_get_png_crop(
             km_opt_to_crop_res(move cropped)
         },
         .None => {
-            // Cache PNG decode failures per (image, frame, gen) so distinct crops do not re-decode.
+            
             km_record_failed_cap(mut cache.failed_decode, km_kitty_frame_key(key), km_MAX_FAILED_DECODE)
             KmCropRes.Failed
         },
@@ -2595,7 +2595,7 @@ priv fn km_find_virtual_indexed(
             return .Some(any[j].idx)
         }
     } else {
-        // Omitted placeholder/placement ID (`0`) matches symmetrically with explicit IDs.
+        
         let j: u64 = km_idx_lower_bound(zero_pid, image_id, 0u32)
         if j < zero_pid.len() && zero_pid[j].k1 == image_id {
             return .Some(zero_pid[j].idx)
@@ -2680,8 +2680,8 @@ priv fn km_index_virtual_placements(
     km_sort_idx(mut any)
 }
 
-/// Resolves all placement positions in strict O((P + R) log (P + R)) via indexed parent lookup and
-/// iterative memoized DFS (breaking cycles without recursion or quadratic fixed-point passes).
+
+
 priv fn km_resolve_positions(
     placements: [vt.KittyPlacement],
     virtual_runs: [vt.KittyVirtualRun],
@@ -2795,8 +2795,8 @@ priv fn km_emit_direct_placement(
     let p_src_y: u32 = st.placements[pl_idx].src_y
     let p_src_w: u32 = st.placements[pl_idx].src_w
     let p_src_h: u32 = st.placements[pl_idx].src_h
-    // Use pre-inferred requested dimensions so natural pixel size and aspect ratio are preserved
-    // even after `Terminal.resize_with_pixels` fills rounded-up cursor-coverage `cols`/`rows`.
+    
+    
     let p_cols: u32 = st.placements[pl_idx].req_cols
     let p_rows: u32 = st.placements[pl_idx].req_rows
     let p_x_off: u32 = st.placements[pl_idx].cell_x_off
@@ -2983,7 +2983,7 @@ priv fn km_draw_sift_down(mut draws: Vec<ResolvedKittyDraw>, start: u64, end: u6
     }
 }
 
-/// In-place O(D log D) heapsort over `draws` (total order via `(z_index, key_a, key_b, seq)`).
+
 priv fn km_sort_draws(mut draws: Vec<ResolvedKittyDraw>) {
     let n: u64 = draws.len()
     if n < 2u64 {
@@ -3056,7 +3056,7 @@ priv fn km_build_virtual_spans(runs: [vt.KittyVirtualRun], vp_rows: u64, mut out
         out.swap(0u64, end)
         km_span_sift_down(mut out, 0u64, end)
     }
-    // Coalesce overlapping or adjacent spans on the same row so binary search needs one check.
+    
     let w: u64 = 0u64
     let r: u64 = 1u64
     while r < n {
@@ -3149,7 +3149,7 @@ priv fn km_want_sift_down(want: [WantGlyphTex], mut order: Vec<u64>, start: u64,
     }
 }
 
-/// Deduplicates `out` by `tex_key` in O(W log W), preserving first-seen order.
+
 pub fn km_dedup_want_glyphs(mut out: Vec<WantGlyphTex>) {
     let n: u64 = out.len()
     if n < 2u64 {

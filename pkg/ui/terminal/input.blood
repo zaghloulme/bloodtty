@@ -1,5 +1,5 @@
-/// Pure translation from `pkg/ui`'s cross-platform `HostEvent` wire format into typed `PaneInput`
-/// values, plus monospace cell-grid geometry and multi-click tracking (`namespace ui.terminal`).
+
+
 namespace ui.terminal
 
 priv const in_CLICK_WINDOW_NS: u64 = 400_000_000u64
@@ -21,19 +21,19 @@ priv const in_DEFAULT_PAD_X: f32 = 10.0
 priv const in_DEFAULT_PAD_Y: f32 = 8.0
 priv const in_MAX_SCROLL_LINES: i64 = 1_000i64
 
-/// Host OS family governing how `HostEvent.mods` bit 1 (`MOD_PRIMARY`) and bit 8 map to `Ctrl`
-/// versus `Super`.
+
+
 @derive(Copy, Eq, Hash, Show)
 pub enum HostPlatform {
     MacOs,
 }
 
-/// Returns the compile-time target platform (`MacOs` on Darwin, `Other` on Linux/Windows/Wasm).
+
 pub fn HostPlatform.current() -> HostPlatform {
     HostPlatform.MacOs
 }
 
-/// Measured geometry of one monospace terminal cell and outer pane padding, in logical points.
+
 @derive(Copy, Eq, Show)
 pub struct CellMetrics {
     cell_w: f32,
@@ -45,7 +45,7 @@ pub struct CellMetrics {
     scale_factor: f32 = 1.0,
 }
 
-/// Default monospace cell metrics used before a native window supplies font measurements.
+
 pub fn CellMetrics.default_mono() -> CellMetrics {
     CellMetrics {
         cell_w: in_DEFAULT_CELL_W,
@@ -97,9 +97,9 @@ priv fn in_clamp_index(pos: f32, pad: f32, cell: f32, limit: u64) -> u64 {
     }
 }
 
-/// Number of terminal rows and columns that fit inside `(view_w, view_h)` logical points.
-/// Always clamps to at least `1x1`, including when any input or cell dimension is zero, negative,
-/// or non-finite.
+
+
+
 pub fn CellMetrics.grid_for(metrics: CellMetrics, view_w: f32, view_h: f32) -> vt.GridSize {
     let pad_x: f32 = in_clamp_nonneg(metrics.pad_x)
     let pad_y: f32 = in_clamp_nonneg(metrics.pad_y)
@@ -110,14 +110,14 @@ pub fn CellMetrics.grid_for(metrics: CellMetrics, view_w: f32, view_h: f32) -> v
     vt.GridSize.new(rows, cols)
 }
 
-/// Maps a point `(x_pt, y_pt)` inside the pane to a clamped 0-based `(col, row)` grid coordinate.
+
 pub fn CellMetrics.hit_cell(metrics: CellMetrics, x_pt: f32, y_pt: f32, size: vt.GridSize) -> (u64, u64) {
     let col: u64 = in_clamp_index(x_pt, metrics.pad_x, metrics.cell_w, size.cols)
     let row: u64 = in_clamp_index(y_pt, metrics.pad_y, metrics.cell_h, size.rows)
     (col, row)
 }
 
-/// Number of sequential pointer presses within the double-click window and radius.
+
 @derive(Copy, Eq, Hash, Show)
 pub enum ClickKind {
     Single,
@@ -125,8 +125,8 @@ pub enum ClickKind {
     Triple,
 }
 
-/// Pure multi-click detector over monotonic nanoseconds. Consecutive presses of the same button
-/// within 400 ms and 4 pt cycle `Single -> Double -> Triple -> Single`.
+
+
 @derive(Copy, Eq, Show)
 pub struct ClickTracker {
     has_last: bool,
@@ -137,7 +137,7 @@ pub struct ClickTracker {
     count: u8,
 }
 
-/// Returns an empty tracker with no prior press recorded.
+
 pub fn ClickTracker.new() -> ClickTracker {
     ClickTracker {
         has_last: false,
@@ -149,7 +149,7 @@ pub fn ClickTracker.new() -> ClickTracker {
     }
 }
 
-/// Records one pointer press and returns whether it is a single, double, or triple click.
+
 pub fn ClickTracker.record(
     mut tracker: ClickTracker,
     button: vt.MouseButton,
@@ -199,10 +199,10 @@ priv fn in_empty_active_key() -> InActiveKey {
     InActiveKey { host_a: 0i32, host_b: 0i32, scalar: 0u32, used: false }
 }
 
-/// Per-pane gesture state paired with `translate_host_event`: multi-click detection, fractional
-/// vertical line accumulators for precise and non-precise scroll events, tracked modifier bits
-/// from `EV_MODS`, and recently pressed non-named text keys so `EV_KEY_UP` matches the scalar
-/// emitted on press (all cleared on `EV_BLUR`).
+
+
+
+
 @derive(Eq, Show)
 pub struct InputTracker {
     clicks: ClickTracker,
@@ -215,7 +215,7 @@ pub struct InputTracker {
     priv has_pending_press: bool,
 }
 
-/// Returns a fresh `InputTracker` with no prior clicks, pending scroll fraction, or modifiers.
+
 pub fn InputTracker.new() -> InputTracker {
     InputTracker {
         clicks: ClickTracker.new(),
@@ -257,8 +257,8 @@ priv fn in_remove_active_slot(mut tracker: InputTracker, idx: u64) -> u32 {
 
 priv fn in_record_active_key(mut tracker: InputTracker, host_a: i32, host_b: i32, scalar: u32) {
     let is_keyed: bool = host_a > 0i32
-    // Drop any existing slot for the same physical/unshifted key (or matching unkeyed repeat) so
-    // the newest entry sits at the tail in arrival order without duplicating auto-repeats.
+    
+    
     let i: u64 = 0u64
     while i < 8u64 {
         let slot: InActiveKey = tracker.active_keys[i]
@@ -288,7 +288,7 @@ priv fn in_record_active_key(mut tracker: InputTracker, host_a: i32, host_b: i32
 }
 
 priv fn in_take_active_scalar(mut tracker: InputTracker, host_a: i32, host_b: i32) -> Option<u32> {
-    // 1. Exact match against a keyed press (paired EV_KEY + EV_TEXT, EV_TEXT.a, or chord EV_KEY).
+    
     let i: u64 = 0u64
     while i < 8u64 {
         let slot: InActiveKey = tracker.active_keys[i]
@@ -298,7 +298,7 @@ priv fn in_take_active_scalar(mut tracker: InputTracker, host_a: i32, host_b: i3
         }
         i += 1u64
     }
-    // 2. Hardware keycode match among keyed presses when the host reported a shifted scalar in a.
+    
     if host_b != 0i32 {
         let j: u64 = 0u64
         while j < 8u64 {
@@ -310,8 +310,8 @@ priv fn in_take_active_scalar(mut tracker: InputTracker, host_a: i32, host_b: i3
             j += 1u64
         }
     }
-    // If a suppressed EV_KEY for this key never produced EV_TEXT, clear it without consuming an
-    // unrelated unkeyed EV_TEXT entry.
+    
+    
     if tracker.has_pending_press
         && tracker.pending_press_a == host_a
         && (host_b == 0i32 || tracker.pending_press_b == 0i32 || tracker.pending_press_b == host_b)
@@ -321,7 +321,7 @@ priv fn in_take_active_scalar(mut tracker: InputTracker, host_a: i32, host_b: i3
         tracker.pending_press_b = 0i32
         return .None
     }
-    // 3. Direct case-insensitive scalar match among unkeyed EV_TEXT presses (host sent a == 0).
+    
     if host_a > 0i32 {
         let want: u32 = in_ascii_lower_u32(host_a.to_u32())
         let k: u64 = 0u64
@@ -334,8 +334,8 @@ priv fn in_take_active_scalar(mut tracker: InputTracker, host_a: i32, host_b: i3
             k += 1u64
         }
     }
-    // 4. Most recent unkeyed EV_TEXT scalar (covers hosts that emit standalone EV_TEXT with a == 0
-    //    for shifted symbols or layout characters before EV_KEY_UP).
+    
+    
     let last_unkeyed: Option<u64> = .None
     let m: u64 = 0u64
     while m < 8u64 {
@@ -352,7 +352,7 @@ priv fn in_take_active_scalar(mut tracker: InputTracker, host_a: i32, host_b: i3
     .None
 }
 
-/// Typed input event consumed by `PaneState.handle_input`.
+
 @derive(Eq, Show)
 pub enum PaneInput {
     Key(vt.KeyEvent),
@@ -372,11 +372,11 @@ pub enum PaneInput {
     JumpPrompt(i64),
 }
 
-/// Converts `HostEvent.mods` low bits for an explicit `platform`.
-/// On `MacOs`, bit 1 (`MOD_PRIMARY`) is `Super` (Cmd) and bit 8 is `Ctrl`.
-/// On `Other` (Linux/Windows), bit 1 (`MOD_PRIMARY`) is `Ctrl` and bit 8 is `Super` (Logo/Win).
-/// Higher wheel-phase bits on `EV_SCROLL` are ignored.
-/// `HostEvent.mods` carries a single Alt/Option bit, so `alt_side` defaults to `.Either`.
+
+
+
+
+
 pub fn mods_from_host_for(bits: u32, platform: HostPlatform) -> vt.KeyMods {
     let bit1: bool = (bits & in_HOST_MOD_CMD) != 0u32
     let bit8: bool = (bits & in_HOST_MOD_CTRL) != 0u32
@@ -394,7 +394,7 @@ pub fn mods_from_host_for(bits: u32, platform: HostPlatform) -> vt.KeyMods {
     }
 }
 
-/// Converts `HostEvent.mods` low bits using `HostPlatform.current()`.
+
 pub fn mods_from_host(bits: u32) -> vt.KeyMods {
     mods_from_host_for(bits, HostPlatform.current())
 }
@@ -420,9 +420,9 @@ priv fn in_is_named_key(code: i32) -> bool {
         || (code >= ui.engine.HOST_KEY_F1 && code <= ui.engine.HOST_KEY_F12)
 }
 
-/// Translates a `HostEvent.a` key code (named `HOST_KEY_*` scalar or Unicode code point) into a
-/// `vt.Key`. Ctrl-encoded C0 control values `1..=26` normalize back to lowercase ASCII letters
-/// when `mods.ctrl` is held (including `10` -> `Char('j')` so `Ctrl+J` is distinct from `Enter`).
+
+
+
 pub fn key_from_host(code: i32, mods: vt.KeyMods) -> Option<vt.Key> {
     if code <= 0i32 {
         return .None
@@ -465,7 +465,7 @@ priv fn in_is_ascii_letter(code: i32, lower: i32) -> bool {
     code == lower || code == (lower - 32i32)
 }
 
-/// Pane state flags consulted when resolving keyboard shortcuts and platform modifier bits.
+
 @derive(Copy, Eq, Hash, Show)
 pub struct InputContext {
     overlay_open: bool = false,
@@ -473,10 +473,10 @@ pub struct InputContext {
     platform: HostPlatform = HostPlatform.current(),
 }
 
-/// Recognizes pane-level keyboard shortcuts before key encoding.
-/// `MacOs`: `Cmd+F/C/V/Up/Down` (plus `Ctrl+Shift+F/V` and `Ctrl+Shift+C` with a selection).
-/// `Other` (Linux/Windows): `Ctrl+Shift+F/C/V/Up/Down`, leaving plain `Ctrl+C/V/F/D` to the PTY.
-/// `Paste("")` prompts `PaneState` to emit `PaneAction.RequestPaste`.
+
+
+
+
 pub fn shortcut_from_host(
     code: i32,
     mods: vt.KeyMods,
@@ -578,13 +578,13 @@ priv fn in_make_key_event(key: vt.Key, mods: vt.KeyMods, action: vt.KeyAction, t
     }
 }
 
-/// Translates one `ui.engine.HostEvent` into a `PaneInput`, or `None` when the event does not map
-/// to a pane input (such as ticks, menu actions, sub-line precise scroll fragments, or unmodified
-/// printable `EV_KEY` events because printable text is owned solely by `EV_TEXT` / `EV_COMMIT`).
-/// Named keys (including `Space`, which no `pkg/ui` shell duplicates as `EV_TEXT`) and chords with
-/// `Ctrl`, `Alt`, or `Super` are owned by `EV_KEY`.
-/// For `EV_PREEDIT` and `EV_COMMIT`, the caller supplies the staged UTF-8 `ime_text` fetched from
-/// `Window.ime_preedit` or `Window.ime_commit`.
+
+
+
+
+
+
+
 pub fn translate_host_event(
     ev: ui.engine.HostEvent,
     metrics: CellMetrics,
@@ -663,8 +663,8 @@ pub fn translate_host_event(
         }
         let has_chord_mod: bool = mods.ctrl || mods.alt || mods.super_key
         if !is_named && !has_chord_mod {
-            // Printable text without Ctrl/Alt/Super arrives via EV_TEXT or EV_COMMIT; remember the
-            // unshifted/hardware key so the following EV_TEXT pairs with its EV_KEY_UP.
+            
+            
             if ev.a > 0i32 {
                 tracker.pending_press_a = ev.a
                 tracker.pending_press_b = ev.b

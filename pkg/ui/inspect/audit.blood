@@ -1,9 +1,9 @@
-/// Generic pure-Blood layout auditor over encoded GPU frame buffers (`ui.engine.FrameBuffers`),
-/// optional external `IconRun` slices, pre-measured `TextRun` advances, and semantic hit-test
-/// items (`ui.AuditItem`). Zero host calls and zero heap allocations on clean frames.
+
+
+
 namespace ui
 
-/// Layout defect categories detected from emitted GPU instances and semantic control geometry.
+
 @derive(Eq, Show, Copy)
 pub enum AuditKind {
     ClipViolation
@@ -17,7 +17,7 @@ pub enum AuditKind {
     DuplicateRef
 }
 
-/// Canonical wire slug for `AuditKind`.
+
 @budget(max_heap_allocs: 0)
 pub fn AuditKind.slug(k: ui.AuditKind) -> str {
     match k {
@@ -33,7 +33,7 @@ pub fn AuditKind.slug(k: ui.AuditKind) -> str {
     }
 }
 
-/// One detected layout warning naming the offending element or draw buffer entry and its bounds.
+
 @derive(Eq)
 pub struct AuditWarning {
     kind: ui.AuditKind
@@ -43,7 +43,7 @@ pub struct AuditWarning {
     limit_rect: ui.Rect
 }
 
-/// Semantic element descriptor passed alongside GPU buffers for selection and overlap checks.
+
 pub struct AuditItem {
     ref_id: str
     parent_ref: str = ""
@@ -53,7 +53,7 @@ pub struct AuditItem {
     selected: bool = false
 }
 
-/// Viewport and tolerance parameters for `ui.audit_frame_panes`.
+
 @derive(Eq, Copy)
 pub struct AuditConfig {
     viewport: ui.Rect
@@ -63,12 +63,12 @@ pub struct AuditConfig {
     check_all_text_runs: bool = false
 }
 
-/// Sentinel owner index marking a draw or item as unowned chrome in `ui.audit_frame_panes`.
+
 pub const NO_AUDIT_PANE: i32 = -1i32
 
-/// One scrollable pane's presented bounds, offset, known scroll maximum, and feather bands
-/// bound to a single frame pose for `ui.audit_frame_panes`. Bottom-fade checks run only when
-/// `max_scroll_y` is `.Some(max)` and `scroll_y >= max`.
+
+
+
 @derive(Eq, Copy)
 pub struct AuditPane {
     id: u64 = 0u64
@@ -93,9 +93,9 @@ priv fn audit_rect4(v: simd<f32, 4>) -> ui.Rect {
     ui.Rect.new(a[0u64], a[1u64], a[2u64], a[3u64])
 }
 
-/// Resolves an inline or clip-indexed rectangle against `clips`.
-/// Returns `.None` when `indexed` and `cix >= clips.len` (matching host fail-closed drop),
-/// never returning an all-zero rect (which `is_no_clip` treats as unclipped).
+
+
+
 @budget(max_heap_allocs: 0)
 priv fn audit_resolve_clip(raw: simd<f32, 4>, indexed: bool, cix: u64, clips: [ui.engine.ClipRect]) -> Option<ui.Rect> {
     if !indexed { return .Some(audit_rect4(raw)) }
@@ -137,8 +137,8 @@ fn audit_span_in_bounds(byte_off: u32, byte_len: u32, text_len: u64) -> bool {
     text_len == 0u64 || byte_off.to_u64() + byte_len.to_u64() <= text_len
 }
 
-/// True when `q` contributes visible pixels. Shadow-only `QUAD_RECT` instances match
-/// `mac/shaders.metal.inc` and require both shadow blur and shadow alpha above threshold.
+
+
 @budget(max_heap_allocs: 0)
 priv fn audit_quad_visible(q: ui.engine.QuadInst) -> bool {
     let fill_a = std.simd.f16x4.to_array(q.fill)[3u64].to_f32()
@@ -161,7 +161,7 @@ priv fn audit_stroke_finite(st: ui.engine.StrokeInst) -> bool {
         && std.f32.is_finite(k[0u64].to_f32()) && std.f32.is_finite(k[1u64].to_f32()) && std.f32.is_finite(k[2u64].to_f32()) && std.f32.is_finite(k[3u64].to_f32())
 }
 
-/// True when `ancestor_id` is `parent_id` or a transitive ancestor within `items` (cycle-safe, 0 allocs).
+
 @budget(max_heap_allocs: 0)
 priv fn audit_is_ancestor(items: [ui.AuditItem], ancestor_id: str, start_parent: str) -> bool {
     if ancestor_id.len == 0u64 || start_parent.len == 0u64 { return false }
@@ -316,11 +316,11 @@ fn audit_item_visible(it: ui.AuditItem, idx: u64, panes: [ui.AuditPane], item_pa
     }
 }
 
-/// Audits `fb` (`quads`, `runs`, `icons`, `images`, `strokes`), `extra_icons`, `run_advances`
-/// (advance width in points per `fb.runs` entry, or empty to skip `TextOverflow`), and `items`
-/// in a single pass with explicit per-entry pane indices into `panes` (`NO_AUDIT_PANE` / `< 0`
-/// or out-of-range marks chrome/unowned). Preserves original buffer and `run_advances[ri]`
-/// indices without cloning `FrameBuffers`, and performs zero heap allocations on clean frames.
+
+
+
+
+
 pub fn audit_frame_panes(
     fb: ui.engine.FrameBuffers,
     extra_icons: [ui.engine.IconRun],

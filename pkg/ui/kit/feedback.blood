@@ -1,7 +1,7 @@
-/// Inline and floating feedback widgets: callout, toast, empty state, and tooltip.
+
 namespace ui.kit
 
-/// Semantic severity tone shared by [[callout]] and [[toast]].
+
 @derive(Eq, Show, Copy)
 pub enum FeedbackTone {
     Info
@@ -25,7 +25,7 @@ priv fn feedback_colors(theme: ui.tokens.Theme, tone: FeedbackTone) -> (ui.Color
     (ui.Color.over_srgb(surface, fg, 0.14), fg.with_alpha(0.45), fg)
 }
 
-/// Renders a compact themed callout banner with an accent bar, symbol, optional title, and message.
+
 pub fn callout<Msg>(
     mut v: ui.View<Msg>,
     key: str,
@@ -71,7 +71,7 @@ pub fn callout<Msg>(
     })
 }
 
-/// Renders a non-blocking floating toast banner on the overlay layer with an optional dismiss button.
+
 pub fn toast<Msg>(
     mut v: ui.View<Msg>,
     key: str,
@@ -119,7 +119,7 @@ pub fn toast<Msg>(
     })
 }
 
-/// Renders a centered empty-state placeholder with optional symbol, title, detail, and action button.
+
 pub fn empty_state<Msg>(
     mut v: ui.View<Msg>,
     key: str,
@@ -188,7 +188,7 @@ pub fn empty_state<Msg>(
     })
 }
 
-/// Renders a decorative, click-through overlay tooltip chip for `text`.
+
 pub fn tooltip<Msg>(mut v: ui.View<Msg>, key: str, text: str, theme: ui.tokens.Theme) {
     let t = kit_theme(theme)
     if text == "" { return }

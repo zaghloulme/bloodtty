@@ -1,35 +1,35 @@
-/// Bounded, lazily allocated single-line text measurement cache for `View.measure_bytes` and
-/// `View.measure_text`. Keeps `App.draw` free of `ui.WindowHost` while resolving uncached keys
-/// against the live host between draw passes before presentation.
+
+
+
 namespace ui.engine
 
-/// Maximum distinct `(size_pt, face, text)` entries retained in a `TextMeasureCache`.
+
 const MAX_MEASURE_ENTRIES: u64 = 1024u64
-/// Maximum total UTF-8 bytes stored across all retained `TextMeasureCache` entries.
+
 const MAX_MEASURE_BYTES: u64 = 65536u64
-/// Maximum byte length of a single string admitted into `TextMeasureCache` (longer strings
-/// bypass the cache and return the deterministic fallback width without queuing a host lookup).
+
+
 const MAX_MEASURE_SINGLE_STR: u64 = 4096u64
-/// Maximum unique cache misses queued for host resolution during a single `draw` pass.
+
 const MAX_MEASURE_PENDING: u64 = 256u64
-/// Maximum total UTF-8 bytes queued in `pending_bytes` during a single `draw` pass.
+
 const MAX_MEASURE_PENDING_BYTES: u64 = 65536u64
-/// Maximum total `draw` passes per frame (1 initial draw plus up to 3 resolve-and-redraw passes).
+
 const MAX_MEASURE_PASSES: u8 = 4u8
-/// Sentinel stored in open-addressed hash buckets for an empty slot.
+
 priv const NO_MEASURE_SLOT: u32 = std.u32.MAX
-/// Default headless fallback advance per UTF-8 scalar at 13 pt body scale (matches `HostText.headless()`).
+
 priv const DEFAULT_MEASURE_FALLBACK: f32 = 7.8
 
-/// Internal to `pkg/ui` (bare visibility only because `priv` is file-scoped in Blood).
-/// Abstraction over `WindowHost.measure_text` so `TextMeasureCache` resolution can be tested
-/// deterministically alongside the live `WindowHost` layer (matching `HostTextOps`).
+
+
+
 service MeasureTextHost {
     fn measure(handle: u64, text: [u8], size_pt: f32, face: u8) -> f32
 }
 
-/// Internal to `pkg/ui` (bare visibility because `priv` is file-scoped in Blood): live `MeasureTextHost` backed directly by `ui.WindowHost.measure_text`
-/// with an empty family slice so the host resolves the `ui.FACE_*` slot `face`.
+
+
 layer LiveMeasureTextHost: MeasureTextHost needs { ui.WindowHost } {
     fn measure(handle: u64, text: [u8], size_pt: f32, face: u8) -> f32 {
         let empty: [u8] = text[0u64..0u64]
@@ -58,9 +58,9 @@ priv struct MeasurePending {
     face: u8
 }
 
-/// Internal to `pkg/ui`: per-`Scene` cache transferred between `w.slab.v`, `w.draft`, and
-/// `View.scope` via `std.mem.replace`. All backing vectors stay empty (capacity 0) until
-/// `View.measure_*` records its first miss against a live host (`handle != 0`).
+
+
+
 struct TextMeasureCache {
     handle: u64 = 0u64
     fontset_rev: u64 = 0u64
@@ -231,9 +231,9 @@ priv fn reset_pending_buffers(mut c: TextMeasureCache) {
     clear_buckets(mut c.pending_buckets)
 }
 
-/// Discards any unresolved pending measurement keys, bumping `drop_rev` (and `seq`) only when
-/// at least one queued entry is dropped without resolving so memos captured with `measure_miss`
-/// re-run on the next draw instead of staying stranded on fallback width.
+
+
+
 @inline(always)
 @budget(max_heap_allocs: 0)
 fn TextMeasureCache.clear_pending(mut c: TextMeasureCache) {
@@ -261,8 +261,8 @@ fn TextMeasureCache.host_differs(c: TextMeasureCache, text: HostText) -> bool {
         || c.fallback_adv.to_bits() != ui.nonneg_f32(text.fallback_adv).to_bits()
 }
 
-/// Synchronizes `c` with `text`. Clears cached and pending entries and bumps `font_epoch`
-/// whenever `handle`, `fontset_rev`, or normalized `fallback_adv` changes.
+
+
 @budget(max_heap_allocs: 0)
 fn TextMeasureCache.sync_host(mut c: TextMeasureCache, text: HostText) {
     let adv = ui.nonneg_f32(text.fallback_adv)
@@ -280,7 +280,7 @@ fn TextMeasureCache.sync_host(mut c: TextMeasureCache, text: HostText) {
     bump_seq(mut c)
 }
 
-/// Advances the per-frame eviction stamp before a fresh (non-retry) draw pass.
+
 @budget(max_heap_allocs: 0)
 fn TextMeasureCache.advance_frame(mut c: TextMeasureCache) {
     if c.entries.len() == 0u64 && c.pending.len() == 0u64 { return }
@@ -295,8 +295,8 @@ fn TextMeasureCache.advance_frame(mut c: TextMeasureCache) {
     }
 }
 
-/// Copies only scalar metadata into an empty placeholder `View` in `take_draft` so an unwinding
-/// `draw` cannot regress `handle`, `font_epoch`, or `fill_rev`.
+
+
 @budget(max_heap_allocs: 0)
 fn TextMeasureCache.copy_meta_from(mut dst: TextMeasureCache, src: TextMeasureCache) {
     dst.handle = src.handle
@@ -309,9 +309,9 @@ fn TextMeasureCache.copy_meta_from(mut dst: TextMeasureCache, src: TextMeasureCa
     dst.frame_id = src.frame_id
 }
 
-/// Looks up `(size_pt, face, text)` in `c`. On a warm hit, returns `(width, false)` with zero
-/// heap allocations. On a live-host miss within bounds, queues the key (deduplicated) and returns
-/// `(fallback, true)`. Assumes `text.len() > 0`, `size_pt > 0.0`, and `sc > 0.0`.
+
+
+
 fn TextMeasureCache.lookup_or_queue(
     mut c: TextMeasureCache,
     text: [u8],
@@ -375,9 +375,9 @@ priv fn insert_resolved(
     true
 }
 
-/// Resolves every queued pending key against `MeasureTextHost`, stores non-finite or non-positive
-/// host replies as the deterministic fallback width (so they never miss again), clears the pending
-/// queue, increments `fill_rev` when at least one entry was inserted, and returns that count.
+
+
+
 fn TextMeasureCache.resolve_pending(mut c: TextMeasureCache) -> u64 needs { MeasureTextHost } {
     let pn = c.pending.len()
     if pn == 0u64 { return 0u64 }
@@ -444,8 +444,8 @@ fn TextMeasureCache.resolve_pending(mut c: TextMeasureCache) -> u64 needs { Meas
 
 namespace ui
 
-/// Internal to `pkg/ui`: synchronizes the active `TextMeasureCache` with `HostText.headless()`
-/// before a non-host `Scene.step` / `step_with` / `step_outline_with`.
+
+
 @budget(max_heap_allocs: 0)
 fn prepare_headless_measure<Msg>(mut w: ui.Scene<Msg>) {
     let text = ui.engine.HostText.headless()
@@ -462,10 +462,10 @@ fn prepare_headless_measure<Msg>(mut w: ui.Scene<Msg>) {
     }
 }
 
-/// Internal to `pkg/ui`: synchronizes the active `TextMeasureCache` with `text`, resolves any
-/// misses queued during an earlier staged or speculative `dispatch` draw (even when the prior
-/// committed view had `reads_measure == false`), and upgrades `w.pending` to `Rebuild` when the
-/// active view's cached measurements are stale.
+
+
+
+
 fn prepare_host_measure<Msg>(mut w: ui.Scene<Msg>, text: ui.engine.HostText) needs { ui.engine.MeasureTextHost } {
     if w.staged {
         w.draft.take_measure(mut w.slab.v)
@@ -484,16 +484,16 @@ fn prepare_host_measure<Msg>(mut w: ui.Scene<Msg>, text: ui.engine.HostText) nee
     }
 }
 
-/// Internal to `pkg/ui`: `prepare_host_measure` wired to `LiveMeasureTextHost`.
+
 fn prepare_host_measure_window<Msg>(mut w: ui.Scene<Msg>, text: ui.engine.HostText) needs { ui.WindowHost } {
     provide { ui.engine.LiveMeasureTextHost } { prepare_host_measure(mut w, text) }
 }
 
-/// Internal to `pkg/ui`: after one `draw` pass into `v`, resolves any queued misses and prepares
-/// `v` for a same-frame retry pass when `pass + 1 < MAX_MEASURE_PASSES` and progress was made.
-/// When `preserve_edit` is true (a `.Consumed` field-edit refresh draw), keeps the accepted probe
-/// edit and its rollback journal intact instead of rolling back `simple_fields`.
-/// Returns `true` when the caller must invoke `draw` again before committing.
+
+
+
+
+
 fn finish_or_retry_measure_draw_mode<Msg>(mut v: ui.View<Msg>, pass: u8, preserve_edit: bool) -> bool needs { ui.engine.MeasureTextHost } {
     if !v.has_pending_measure() { return false }
     if pass + 1u8 >= ui.engine.MAX_MEASURE_PASSES {
@@ -510,19 +510,19 @@ fn finish_or_retry_measure_draw_mode<Msg>(mut v: ui.View<Msg>, pass: u8, preserv
     true
 }
 
-/// Internal to `pkg/ui`: `finish_or_retry_measure_draw_mode` with `preserve_edit = false`.
+
 fn finish_or_retry_measure_draw<Msg>(mut v: ui.View<Msg>, pass: u8) -> bool needs { ui.engine.MeasureTextHost } {
     finish_or_retry_measure_draw_mode(mut v, pass, false)
 }
 
-/// Internal to `pkg/ui`: `finish_or_retry_measure_draw` wired to `LiveMeasureTextHost`.
+
 fn finish_or_retry_measure_window<Msg>(mut v: ui.View<Msg>, pass: u8) -> bool needs { ui.WindowHost } {
     provide { ui.engine.LiveMeasureTextHost } { finish_or_retry_measure_draw(mut v, pass) }
 }
 
-/// Internal to `pkg/ui`: true when the active committed view read cached text measurements and
-/// `text` differs from the host metadata it was drawn against (used to bail out of live resize
-/// `poll_live` so the main loop can rebuild with the new fontset).
+
+
+
 @budget(max_heap_allocs: 0)
 fn Scene.measure_host_changed<Msg>(w: ui.Scene<Msg>, text: ui.engine.HostText) -> bool {
     if !w.slab.v.reads_measure { return false }

@@ -1,8 +1,8 @@
-/// Deterministic in-memory `Host` test double (`Host.Memory`) and inspection
-/// service (`MemoryDesktopCtrl`).
-///
-/// Each `provide { ui.desktop.Host.Memory }` block constructs fresh isolated state.
-/// All calls run the same validation rules as `Host.Live` and do not record invalid inputs.
+
+
+
+
+
 namespace ui.desktop
 
 priv struct MemoryDesktopState {
@@ -45,45 +45,45 @@ priv fn empty_memory_state() -> MemoryDesktopState {
     }
 }
 
-/// Control and inspection handle paired with `Host.Memory`.
+
 pub service MemoryDesktopCtrl {
-    /// Queues the next reply returned by `open_files` (FIFO). Unqueued calls return `.None`.
+    
     fn push_open_reply(reply: Option<Vec<str>>)
-    /// Queues the next reply returned by `save_file` (FIFO). Unqueued calls return `.None`.
+    
     fn push_save_reply(reply: Option<str>)
-    /// Queues a clicked notification identifier (FIFO, capped at `MAX_NOTIFICATION_CLICKS`, dropping oldest).
+    
     fn push_notification_click(identifier: str)
-    /// Sets the file paths returned by `clipboard_read_files` without modifying the PNG slot.
+    
     fn set_clipboard_files(paths: Vec<str>)
-    /// Sets the PNG bytes returned by `clipboard_read_png` without modifying the file-list slot.
+    
     fn set_clipboard_png(png: Option<Vec<u8>>)
-    /// Configures a one-shot error returned by the next valid `Host` call.
+    
     fn set_next_error(err: Option<Error>)
-    /// Returns all valid `open_files` requests recorded in this scope.
+    
     fn open_calls() -> Vec<OpenFileOptions>
-    /// Returns all valid `save_file` requests recorded in this scope.
+    
     fn save_calls() -> Vec<SaveFileOptions>
-    /// Returns the most recently set dock badge label (`.None` when cleared).
+    
     fn current_badge() -> Option<str>
-    /// Returns every valid dock badge update recorded in this scope.
+    
     fn badge_history() -> Vec<Option<str>>
-    /// Returns every valid URL passed to `open_url` in this scope.
+    
     fn opened_urls() -> Vec<str>
-    /// Returns every valid path passed to `reveal_file` in this scope.
+    
     fn revealed_files() -> Vec<str>
-    /// Returns every valid notification currently recorded in this scope.
+    
     fn notifications() -> Vec<Notification>
-    /// Returns every valid identifier passed to `dismiss_notification` in this scope.
+    
     fn dismissed_notifications() -> Vec<str>
-    /// Returns every valid `clipboard_write_files` payload recorded in this scope.
+    
     fn clipboard_files_history() -> Vec<Vec<str>>
-    /// Returns every valid `clipboard_write_png` payload recorded in this scope.
+    
     fn clipboard_png_history() -> Vec<Vec<u8>>
-    /// Clears all queued replies, errors, clipboard slots, and recorded calls.
+    
     fn reset()
 }
 
-/// Pure, deterministic `Host` layer for cross-platform unit tests.
+
 pub layer Host.Memory: Host, MemoryDesktopCtrl {
     let state: std.sync.Shared<std.sync.Mutex<MemoryDesktopState>> =
         std.sync.Shared.new_mutex<MemoryDesktopState>(empty_memory_state())
@@ -353,7 +353,7 @@ pub layer Host.Memory: Host, MemoryDesktopCtrl {
                 return
             }
             let copy: Vec<str> = std.slice.to_vec(paths)
-            // Match NSPasteboard.clearContents by clearing the image slot on file write.
+            
             st.clipboard_files = copy.clone()
             st.clipboard_png = .None
             st.clipboard_files_history.push(move copy)
@@ -385,7 +385,7 @@ pub layer Host.Memory: Host, MemoryDesktopCtrl {
             }
             let copy: Vec<u8> = Vec.with_capacity_u8(png.len())
             copy.push_bytes(png)
-            // Match NSPasteboard.clearContents by clearing the file-list slot on PNG write.
+            
             st.clipboard_png = .Some(copy.clone())
             st.clipboard_files = []
             st.clipboard_png_history.push(move copy)

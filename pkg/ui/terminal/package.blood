@@ -1,7 +1,7 @@
-/// Terminal pane widget library on `pkg/ui`: ANSI/256 palette, pixel-snapped vector
-/// cell art (box drawing, block elements, Braille, Powerline, underlines), smart link detection
-/// across soft wraps, pure pane state machine, retained row renderer, and PTY/WebSocket transport
-/// helpers (`namespace ui.terminal`). See `apps/bterm/` for the standalone terminal app.
+
+
+
+
 Package {
     name: "ui.terminal"
     src: "."
@@ -15,7 +15,7 @@ Package {
         Dep { name: "pty", source: .Blood, allow_ffi: true }
         Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] }
     ]
-    // POSIX file/temp-file/shared-memory helper for local Kitty `t=f`/`t=t`/`t=s` transfers; other FFI layers come from `pkg/ui` and `pkg/pty`.
+    
     ffi: Ffi {
         symbols: ["blood_ui_terminal_kt_*"]
         macos: Link {

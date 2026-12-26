@@ -1,10 +1,10 @@
-/// Ergonomic `Window` presentation and standard desktop event loop helpers.
-/// Existing `poll_window`, `poll_inputs`, `step_host`, `flush`, and `flush_offscreen` APIs stay intact.
+
+
 namespace ui
 
-/// Submits `sh`'s encoded frame for `w`, forwarding `w.slab.v.decl.bytes` and automatically
-/// setting `ui.PRESENT_SYNC_TX` whenever any `View.surface` slot appeared, disappeared, or moved
-/// by more than `ui.engine.SURFACE_DELTA_EPS` (`0.001` pt). Stays async when surfaces are unchanged.
+
+
+
 priv fn present_with_anim<Msg>(
     mut sh: ui.Window,
     mut w: ui.Scene<Msg>,
@@ -27,9 +27,9 @@ pub fn Window.present<Msg>(
     present_with_anim(mut sh, mut w, kind, active, active)
 }
 
-/// Submits `sh`'s encoded frame for `w` offscreen (`ui.PRESENT_OFFSCREEN`) without acquiring a
-/// swapchain drawable or setting `ui.PRESENT_SYNC_TX`, forwarding `w.slab.v.decl.bytes` to
-/// `Window.flush_offscreen` and leaving any pending onscreen submission intact.
+
+
+
 pub fn Window.present_offscreen<Msg>(
     mut sh: ui.Window,
     mut w: ui.Scene<Msg>,
@@ -49,9 +49,9 @@ priv enum RunStage {
     RouteEvent
 }
 
-/// Drives the standard desktop event loop (`poll_inputs` -> `step_host` -> `present`) as a
-/// sans-I/O state machine so `Window.run_with` and `ui.run` each keep a single `draw` and `on`
-/// call site when spliced inline.
+
+
+
 struct RunDriver {
     ev: buf<HostEvent>
     route: RouteDriver = RouteDriver.idle()
@@ -171,8 +171,8 @@ fn RunDriver.after_draw<Msg: std.Clone>(move d: RunDriver, mut sh: ui.Window, mu
     provide { LiveMeasureTextHost } { RunDriver.after_draw_measured(move d, mut sh, mut w, wait_ms) }
 }
 
-/// Internal to `pkg/ui`: unwinds the active frame step or routed event when an inline `draw`
-/// or `on` fails inside `Window.run_with` or `ui.run`.
+
+
 fn RunDriver.abort<Msg>(mut d: RunDriver, mut w: ui.Scene<Msg>) {
     match d.stage {
         .Done => ()
@@ -188,10 +188,10 @@ fn RunDriver.abort<Msg>(mut d: RunDriver, mut w: ui.Scene<Msg>) {
 
 namespace ui
 
-/// Runs the standard event loop (`poll_inputs_with` -> `step_host_with` -> `present`) using
-/// `draw` and `on` until the window closes, receives `EV_QUIT`, or `on` emits `Effect.Quit`.
-/// Handles `EV_RESIZE` (including synchronous live-resize via `poll_window`), IME, and clipboard
-/// sync automatically.
+
+
+
+
 @inline
 pub fn Window.run_with<S, Msg: std.Clone + std.Storable>(
     mut sh: ui.Window,
@@ -225,9 +225,9 @@ pub fn Window.run_with<S, Msg: std.Clone + std.Storable>(
     done = true
 }
 
-/// Runs the standard event loop (`poll_inputs` -> `step_host` -> `present`) until the window
-/// closes, receives `EV_QUIT`, or `App.on` emits `Effect.Quit`. Handles `EV_RESIZE` (including
-/// synchronous live-resize via `poll_window`), IME, and clipboard sync automatically.
+
+
+
 pub fn Window.run_app<A: ui.App<Msg>, Msg: std.Clone>(
     mut sh: ui.Window,
     mut w: ui.Scene<Msg>,
@@ -255,11 +255,11 @@ pub fn Window.run_app<A: ui.App<Msg>, Msg: std.Clone>(
     }
 }
 
-/// Opens a dark `SurfaceMode.Standard` window titled `title` (`w` by `h` logical points), runs
-/// `draw` and `on` via `RunDriver` (16 ms poll wait, default scene capacity 64), closes the
-/// window on exit, and returns `0` (`2` if the window could not be opened). Pass `state` inline
-/// (`Counter {}`) or via `move`. For custom themes, surface modes, initial capacity, or reading
-/// `state` after exit, open a `Window` and `Scene` and call `Window.run_with`.
+
+
+
+
+
 @inline
 pub fn run<S, Msg: std.Clone + std.Storable>(
     title: str,

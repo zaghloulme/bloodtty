@@ -1,16 +1,16 @@
-/// Centered modal dialog overlay with scrim dismissal and Escape handling.
+
 namespace ui.kit
 
 priv const DIALOG_WIDTH: f32 = 420.0
 priv const DIALOG_RADIUS: f32 = 8.0
 
-/// Renders a modal overlay dialog themed by `theme` when `open` is true.
-///
-/// Window-wide isolation of enclosing or unscoped `View.key` shortcuts requires the scrim to
-/// cover the full viewport; sub-viewport overlays still isolate covered non-enclosing scopes and
-/// covered focus-owned `View.on_key` bindings.
-///
-/// When `open` is false this returns immediately without declaring any nodes.
+
+
+
+
+
+
+
 pub fn dialog<Msg: std.Clone>(
     mut v: ui.View<Msg>,
     key: str,

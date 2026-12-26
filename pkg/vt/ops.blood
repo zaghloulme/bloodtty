@@ -1,6 +1,6 @@
-/// Core VT500/xterm screen operations: cell printing (including wide & combining),
-/// C0 controls, ESC/CSI/SGR/OSC dispatch, erase/insert/delete, scroll regions,
-/// cursor save/restore, modes, replies, reset, and resize.
+
+
+
 namespace vt
 
 priv const MAX_REP_COUNT: u64 = 65536u64
@@ -11,7 +11,7 @@ priv fn clamp_u8(v: u64) -> u8 {
     if v > 255u64 { 255u8 } else { v.to_u8() }
 }
 
-/// Row-index mapping returned by `screen_resize` so saved cursors shift with scrollback.
+
 @derive(Copy, Eq)
 pub struct ResizeMap {
     pub old_sb: u64,
@@ -74,7 +74,7 @@ priv fn op_clamp_cursor_dw(mut s: Screen) {
     }
 }
 
-/// Shift a `SavedCursor` row and `pending_wrap` through the same mapping as the live cursor.
+
 priv fn remap_saved_cursor(mut sc: SavedCursor, new_rows_in: u64, new_cols_in: u64, rmap: ResizeMap) {
     let new_rows: u64 = clamp_dim(new_rows_in, MIN_DIM, MAX_ROWS)
     let new_cols: u64 = clamp_dim(new_cols_in, MIN_DIM, MAX_COLS)
@@ -112,8 +112,8 @@ priv fn clear_row_flag(mut s: Screen, loc: RowLoc, flag: u16) {
     }
 }
 
-/// Clear a trailing `WIDE_HEAD` wrap spacer on the row immediately preceding live `row`
-/// when column 0 of `row` ceases to hold a matching `WIDE_PRIMARY` continuation.
+
+
 priv fn clear_abs_wide_head(mut s: Screen, prev_abs: u64) {
     if prev_abs >= s.pages.total_rows || s.cols == 0u64 { return }
     let ploc: RowLoc = s.pages.locate(prev_abs)
@@ -155,7 +155,7 @@ priv fn clear_abs_wide_head(mut s: Screen, prev_abs: u64) {
     s.generation = wrap_add_u64(s.generation, 1u64)
 }
 
-/// Clear `ROW_WRAP` on absolute row `abs_r`, bumping `gen` and marking its visible bit dirty.
+
 priv fn clear_abs_wrap(mut s: Screen, abs_r: u64) {
     if abs_r >= s.pages.total_rows { return }
     let loc: RowLoc = s.pages.locate(abs_r)
@@ -181,20 +181,20 @@ priv fn clear_abs_wrap(mut s: Screen, abs_r: u64) {
     s.generation = wrap_add_u64(s.generation, 1u64)
 }
 
-/// Clear a trailing `WIDE_HEAD` wrap spacer directly on live row `row`.
+
 priv fn clear_row_wide_head(mut s: Screen, row: u64) {
     if row >= s.rows { return }
     clear_abs_wide_head(mut s, s.live_abs_row(row))
 }
 
-/// Clear a trailing `WIDE_HEAD` wrap spacer on the row immediately preceding live `row`.
+
 priv fn clear_prev_wide_head(mut s: Screen, row: u64) {
     let abs_r: u64 = s.live_abs_row(row)
     if abs_r == 0u64 { return }
     clear_abs_wide_head(mut s, abs_r - 1u64)
 }
 
-/// Recompute `RowMeta.used_cols` by scanning backward from `upper` (clamped to `s.cols`).
+
 priv fn recompute_used_cols(mut s: Screen, loc: RowLoc, upper: u64) {
     let pid: u64 = loc.page_id.to_u64()
     let rip: u64 = loc.row_in_page.to_u64()
@@ -213,7 +213,7 @@ priv fn recompute_used_cols(mut s: Screen, loc: RowLoc, upper: u64) {
     }
 }
 
-/// Mark the current cursor row wrapped (dirtying it if the flag flips) and linefeed.
+
 priv fn wrap_cursor_row(mut s: Screen) {
     if s.pages.deferred_scroll > 0u64 { s.flush_sb0_ring() }
     let can_advance: bool = s.cursor.row == s.scroll_bottom || s.cursor.row + 1u64 < s.rows
@@ -242,7 +242,7 @@ priv fn wrap_cursor_row(mut s: Screen) {
     }
 }
 
-/// Clear wide-character partner and hyperlink metadata before overwriting `col` on `loc`.
+
 priv fn clear_cell_overlap(mut s: Screen, loc: RowLoc, col: u64) {
     let pid: u64 = loc.page_id.to_u64()
     let off: u64 = loc.cell_off + col
@@ -272,7 +272,7 @@ priv fn clear_cell_overlap(mut s: Screen, loc: RowLoc, col: u64) {
     }
 }
 
-/// Clear wide partners / hyperlink bindings for a contiguous range `[start_col..end_col)`.
+
 priv fn clear_range_overlaps(mut s: Screen, loc: RowLoc, start_col: u64, end_col: u64) {
     if start_col >= end_col { return }
     let pid: u64 = loc.page_id.to_u64()
@@ -346,18 +346,18 @@ priv fn erase_row_range_raw(mut s: Screen, row: u64, start_col: u64, end_col: u6
     s.generation += 1u64
 }
 
-/// Erase cells in `[start_col..end_col)` on live row `row` using `cached_erase_raw`, preserving `ROW_SIZE_MASK`.
+
 priv fn screen_erase_row_range(mut s: Screen, row: u64, start_col: u64, end_col: u64) {
     erase_row_range_raw(mut s, row, start_col, end_col, true, true)
 }
 
-/// Erase cells in `[start_col..end_col)` on live row `row`, clearing `ROW_SIZE_MASK` on full-row erases.
+
 priv fn screen_erase_row_reset_size(mut s: Screen, row: u64, start_col: u64, end_col: u64) {
     erase_row_range_raw(mut s, row, start_col, end_col, true, false)
 }
 
-/// Shift prompt marks up by `n` rows on a non-scrollback full-screen copy-scroll,
-/// evicting `abs_row < n` and refreshing each survivor's `RowId` to match its destination slot.
+
+
 priv fn op_shift_marks_up(mut s: Screen, n: u64) {
     let mc: u64 = s.marks.len()
     let targets: Vec<Option<MarkTarget>> = Vec.new<Option<MarkTarget>>()
@@ -385,8 +385,8 @@ priv fn op_shift_marks_up(mut s: Screen, n: u64) {
     s.marks.remap(target_slice)
 }
 
-/// Shift prompt marks at or below `from_abs` down by `n` rows in place after a top-anchored
-/// partial-region scroll pushes top rows into scrollback and preserves pinned rows.
+
+
 priv fn op_shift_pinned_marks_down(mut s: Screen, from_abs: u64, n: u64) {
     mk_shift_suffix_down(mut s.marks, from_abs, n, s.pages)
 }
@@ -398,9 +398,9 @@ priv fn op_on_scroll_evict(mut s: Screen, evicted: u64) {
     if s.selection is .Some(sel) { s.selection = selection_evict_before(sel, evicted) }
 }
 
-/// Scroll `[top..=bottom]` upward by `count` lines, filling vacated bottom lines with BCE.
-/// Pushes top rows into scrollback when `allow_scrollback` is true, `top == 0`, and the screen
-/// retains scrollback (linefeed and `SU`, not `DL`), keeping `bottom + 1..s.rows` pinned.
+
+
+
 priv fn screen_scroll_up_ext(
     mut s: Screen,
     top: u64,
@@ -508,13 +508,13 @@ priv fn screen_scroll_up_ext(
         let bu: u16 = if fill_raw != 0u64 { s.cols.to_u16() } else { 0u16 }
         let (pid_u32, new_rip, new_off, prev_flags): (u32, u32, u64, u16) = s.pages.sb0_defer_scroll_up_one(top, region_len, fill_raw, bf, bu)
         s.cached_row = .Some(RowLoc { page_id: pid_u32, row_in_page: new_rip, cell_off: new_off })
-        // While deferred_scroll > 0, scroll deferral works in-place over [top..=bottom] for
-        // region_len >= 2, keeping cursor.row == bottom and flushing before cursor moves,
-        // EL, non-SGR CSI, OSC, feed_one_byte, and any wrap/scroll-region change. Because
-        // deferral also requires !keep_bottom_wide_head and flushes below whenever prev_flags
-        // has ROW_HAS_WIDE or ROW_WRAP, row (bottom - 1) cannot keep a WIDE_HEAD spacer or
-        // ROW_WRAP flag while deferred; when flushed below, clear_row_wide_head and
-        // clear_abs_wrap clear them directly.
+        
+        
+        
+        
+        
+        
+        
         if (prev_flags & (ROW_HAS_WIDE | ROW_WRAP)) != 0u16 {
             s.flush_sb0_ring()
             if (prev_flags & ROW_HAS_WIDE) != 0u16 {
@@ -553,7 +553,7 @@ priv fn screen_scroll_up_ext(
     let erase_start: u64 = bottom + 1u64 - n
     let (did_fast, prev_flags): (bool, u16) = op_try_scroll_same_page(mut s, sb, top, bottom, n, fill_raw, true)
     if !did_fast {
-        // Release doomed rows `[top..top+n)` first so cross-page copies can reclaim their pool slots.
+        
         let doomed_end: u64 = top + n
         let d: u64 = top
         while d < doomed_end {
@@ -655,7 +655,7 @@ priv fn op_try_scroll_same_page(mut s: Screen, sb: u64, top: u64, bottom: u64, n
     (true, prev_flags)
 }
 
-/// Scroll `[top..=bottom]` downward by `count` lines, filling vacated top lines with BCE.
+
 priv fn screen_scroll_down(mut s: Screen, top: u64, bottom: u64, count: u64) {
     if count == 0u64 || top > bottom || bottom >= s.rows { return }
     if s.pages.deferred_scroll > 0u64 { s.flush_sb0_ring() }
@@ -669,7 +669,7 @@ priv fn screen_scroll_down(mut s: Screen, top: u64, bottom: u64, count: u64) {
     }
     let (did_fast, _prev_flags): (bool, u16) = op_try_scroll_same_page(mut s, sb, top, bottom, n, s.cached_erase_raw, false)
     if !did_fast {
-        // Release doomed rows `[bottom+1-n..=bottom]` first so cross-page copies can reclaim pool slots.
+        
         let doomed_start: u64 = bottom + 1u64 - n
         let d: u64 = doomed_start
         while d <= bottom {
@@ -707,8 +707,8 @@ priv fn blank_cell_and_unbind(mut s: Screen, loc: RowLoc, col: u64) {
     if fill != 0u64 { set_row_flag(mut s, loc, ROW_STYLED) }
 }
 
-/// Blank any wide-character pair straddling the boundaries of `[start_col..end_col)` on `loc`
-/// without unbinding hyperlinks strictly inside the range (used on source rows before copying).
+
+
 priv fn op_clear_edge_wide_overlaps(mut s: Screen, loc: RowLoc, start_col: u64, end_col: u64) -> bool {
     if start_col >= end_col { return false }
     let pid: u64 = loc.page_id.to_u64()
@@ -894,8 +894,8 @@ priv fn op_copy_row_cols_dw(mut s: Screen, dst_row: u64, src_row: u64, left: u64
     recompute_used_cols(mut s, dloc, hi)
 }
 
-/// Copy columns `[left..end_col)` from live `src_row` to live `dst_row` (re-interning styles,
-/// graphemes, and hyperlinks when crossing page boundaries).
+
+
 priv fn op_copy_row_cols(mut s: Screen, dst_row: u64, src_row: u64, left: u64, end_col: u64) {
     if dst_row == src_row || left >= end_col || dst_row >= s.rows || src_row >= s.rows { return }
     let dloc: RowLoc = s.pages.locate(s.live_abs_row(dst_row))
@@ -966,7 +966,7 @@ priv fn op_erase_rect_row(mut s: Screen, row: u64, left: u64, end_col: u64) {
     }
 }
 
-/// Scroll rectangular region `[top..=bottom] x [left..=right]` upward by `count` lines (no scrollback).
+
 priv fn op_scroll_up_rect(mut s: Screen, top: u64, bottom: u64, left: u64, right: u64, count: u64) {
     if count == 0u64 || top > bottom || bottom >= s.rows || left > right || right >= s.cols { return }
     if s.pages.deferred_scroll > 0u64 { s.flush_sb0_ring() }
@@ -1001,7 +1001,7 @@ priv fn op_scroll_up_rect(mut s: Screen, top: u64, bottom: u64, left: u64, right
     }
 }
 
-/// Scroll rectangular region `[top..=bottom] x [left..=right]` downward by `count` lines.
+
 priv fn op_scroll_down_rect(mut s: Screen, top: u64, bottom: u64, left: u64, right: u64, count: u64) {
     if count == 0u64 || top > bottom || bottom >= s.rows || left > right || right >= s.cols { return }
     if s.pages.deferred_scroll > 0u64 { s.flush_sb0_ring() }
@@ -1139,7 +1139,7 @@ priv fn screen_linefeed(mut s: Screen) {
     screen_linefeed_ext(mut s, false)
 }
 
-/// Advance the cursor down one row (respecting vertical and `DECLRMM` margins) without CR.
+
 priv fn screen_index(mut s: Screen, modes: Modes) {
     op_linefeed(mut s, modes, false)
 }
@@ -1178,7 +1178,7 @@ priv fn screen_reverse_index(mut s: Screen, modes: Modes) {
     }
 }
 
-/// Shift cells right within `[col..end_col)` on live `row` by `count`, filling vacated slots with BCE.
+
 priv fn op_insert_chars_range(mut s: Screen, row: u64, col: u64, end_col: u64, count: u64, check_prev_wide: bool) {
     if row >= s.rows || col >= end_col || end_col > s.cols { return }
     let avail: u64 = end_col - col
@@ -1192,12 +1192,12 @@ priv fn op_insert_chars_range(mut s: Screen, row: u64, col: u64, end_col: u64, c
         if check_prev_wide && col <= 1u64 && Cell.from_raw(std.buf.get<u64>(s.pages.pages[pid].cells, loc.cell_off)).width_bits() == WIDE_PRIMARY {
             clear_prev_wide_head(mut s, row)
         }
-        // Splitting a wide pair at `col`: blank both primary at `col - 1` and tail at `col` before moving.
+        
         if col > 0u64 && Cell.from_raw(std.buf.get<u64>(s.pages.pages[pid].cells, loc.cell_off + col)).width_bits() == WIDE_TAIL {
             blank_cell_and_unbind(mut s, loc, col - 1u64)
             blank_cell_and_unbind(mut s, loc, col)
         }
-        // Wide pair straddling the right margin boundary `end_col - 1 .. end_col`.
+        
         if end_col < s.cols && Cell.from_raw(std.buf.get<u64>(s.pages.pages[pid].cells, loc.cell_off + end_col)).width_bits() == WIDE_TAIL {
             blank_cell_and_unbind(mut s, loc, end_col - 1u64)
             blank_cell_and_unbind(mut s, loc, end_col)
@@ -1216,7 +1216,7 @@ priv fn op_insert_chars_range(mut s: Screen, row: u64, col: u64, end_col: u64, c
             s.pages.pages[pid].links.copy_range(loc.cell_off + col + n, loc.cell_off + col, move_n)
         }
     }
-    // If a wide character was truncated off the right boundary, blank its lone primary (and unbind its link).
+    
     let end_wb: u64 = Cell.from_raw(std.buf.get<u64>(s.pages.pages[pid].cells, loc.cell_off + end_col - 1u64)).width_bits()
     if end_wb == WIDE_PRIMARY || end_wb == WIDE_HEAD {
         blank_cell_and_unbind(mut s, loc, end_col - 1u64)
@@ -1243,7 +1243,7 @@ priv fn op_insert_chars_range(mut s: Screen, row: u64, col: u64, end_col: u64, c
     s.mark_dirty(row)
 }
 
-/// Shift cells left within `[col..end_col)` on live `row` by `count`, filling vacated slots with BCE.
+
 priv fn op_delete_chars_range(mut s: Screen, row: u64, col: u64, end_col: u64, count: u64) {
     if row >= s.rows || col >= end_col || end_col > s.cols { return }
     let avail: u64 = end_col - col
@@ -1267,7 +1267,7 @@ priv fn op_delete_chars_range(mut s: Screen, row: u64, col: u64, end_col: u64, c
         if col + n < end_col && Cell.from_raw(std.buf.get<u64>(s.pages.pages[pid].cells, loc.cell_off + col + n)).width_bits() == WIDE_TAIL {
             blank_cell_and_unbind(mut s, loc, col + n)
         }
-        // Never shift a trailing WideHead wrap spacer into the interior of the row.
+        
         if end_col == s.cols && Cell.from_raw(std.buf.get<u64>(s.pages.pages[pid].cells, loc.cell_off + s.cols - 1u64)).width_bits() == WIDE_HEAD {
             blank_cell_and_unbind(mut s, loc, s.cols - 1u64)
         }
@@ -1297,7 +1297,7 @@ priv fn op_delete_chars_range(mut s: Screen, row: u64, col: u64, end_col: u64, c
     s.mark_dirty(row)
 }
 
-/// Shift cells right at cursor by `count` (used by `ICH` and `IRM` insert mode).
+
 priv fn screen_insert_chars(mut s: Screen, modes: Modes, count: u64) {
     screen_insert_chars_ext(mut s, modes, count, true)
 }
@@ -1312,7 +1312,7 @@ priv fn screen_insert_chars_ext(mut s: Screen, modes: Modes, count: u64, check_p
     op_insert_chars_range(mut s, s.cursor.row, col, right + 1u64, count, check_prev_wide)
 }
 
-/// Shift cells left at cursor by `count` (used by `DCH`).
+
 priv fn screen_delete_chars(mut s: Screen, modes: Modes, count: u64) {
     s.cursor.pending_wrap = false
     let left: u64 = s.effective_left(modes)
@@ -1337,9 +1337,9 @@ priv fn op_is_conjunct_linker(c: u32) -> bool {
         || c == 0x11A47u32 || c == 0x11A99u32 || c == 0x11F42u32
 }
 
-/// Scan backward past zero-width extenders in a pooled cluster to detect a preceding
-/// `InCB=Linker` so UAX #29 GB9c conjuncts such as `क + U+094D + U+0300 + ष` or
-/// `क + U+094D + U+093C + ष` reach `std.text.cluster_bounded`.
+
+
+
 priv fn op_has_preceding_conjunct_linker(sc: [u32]) -> bool {
     let i: u64 = sc.len()
     while i > 0u64 {
@@ -1406,7 +1406,7 @@ priv fn op_slice_has_widener(prev: [u32]) -> bool {
     false
 }
 
-/// Fast subset of `Extended_Pictographic` (`cls == 16`) scalars with `width == 2` in `std/unicode`.
+
 @inline(always)
 priv fn op_is_ext_pict_w2_fast(cp: u32) -> bool {
     (cp >= 0x1F442u32 && cp <= 0x1F4FCu32)
@@ -1425,9 +1425,9 @@ priv fn op_is_ext_pict_w2_fast(cp: u32) -> bool {
         || cp == 0x2728u32
 }
 
-/// Fast subset of valid nonzero-width, non-control scalars (`cls` not in `1..=3`, excluding
-/// `U+E0000+` Control tags) that a Fitzpatrick modifier (`U+1F3FB..=U+1F3FF`, GB9 `Extend`)
-/// always joins in `std/unicode`.
+
+
+
 @inline(always)
 priv fn op_is_fitz_prev_fast(cp: u32) -> bool {
     (cp >= 0x1F000u32 && cp <= 0xDFFFFu32)
@@ -1435,9 +1435,9 @@ priv fn op_is_fitz_prev_fast(cp: u32) -> bool {
         || (cp >= 0x2600u32 && cp <= 0x27BFu32)
 }
 
-/// Return true when `cp` joins even a plain ASCII base `'a'` under UAX #29 (`SpacingMark`,
-/// `Extend`, or `ZWJ`), so nonzero-width `SpacingMark` vowel signs (e.g. `U+093E`) cannot slip
-/// through the `ZWJ` or GB9c conjunct-linker checks when `scalar_width(cp) > 0`.
+
+
+
 priv fn op_is_spacing_mark(cp: u32) -> bool {
     if cp < 0x0300u32 { return false }
     if cp >= 0x1F000u32 && cp <= 0x1FAFFu32 { return cp >= 0x1F3FBu32 && cp <= 0x1F3FFu32 }
@@ -1448,11 +1448,11 @@ priv fn op_is_spacing_mark(cp: u32) -> bool {
     std.text.next_grapheme_bytes(raw[0u64..n], 0u64) == n
 }
 
-/// Fast pre-filter for nonzero-width scalars that may join the preceding cell under `?2027h`.
-/// `SpacingMark` scalars (e.g. Devanagari `U+093E`, `scalar_width == 1`) are intentionally not
-/// listed here because `ui.tokens.WidthMethod.Unicode` scores `क + U+093E` as width 1, whereas
-/// libghostty-vt advances 2 columns (`काX` ends at `col == 3`); leaving them separate preserves
-/// cursor-column parity with Ghostty without collapsing `का` into 1 cell.
+
+
+
+
+
 priv fn op_is_join_candidate(prev_last: u32, cp: u32) -> bool {
     if prev_last == 0x200Du32 && !op_is_spacing_mark(cp) { return true }
     if cp >= 0x1F3FBu32 && cp <= 0x1F3FFu32 { return true }
@@ -1569,9 +1569,9 @@ priv fn op_measure_join_pair(base_cp: u32, cp: u32, method: ui.tokens.WidthMetho
     .Some(op_width_from_utf8(raw[0u64..n], method))
 }
 
-/// Probe whether `cp` joins the pooled grapheme at `idx`.
-/// Returns `.None` to reject, `.Some(0)` if joined at `MAX_GRAPHEME_SCALARS` cap (no promotion),
-/// or `.Some(width)` for the measured cluster width (or `1` when `need_width` is false).
+
+
+
 priv fn op_probe_grapheme_join(
     pool: GraphemePool,
     idx: u32,
@@ -1600,9 +1600,9 @@ priv fn op_attach_combining_slow(mut s: Screen, modes: Modes, cp: u32) {
     let _ = op_attach_to_prev(mut s, modes, cp, false)
 }
 
-/// Fast path for attaching a Combining Diacritical Mark (`U+0300..=U+036F`) onto a preceding
-/// narrow cell when `DECLRMM` (`modes.left_right_margin`) is disabled.
-/// Caller guarantees `cp >= 0x0300u32 && cp <= 0x036Fu32` and `!modes.left_right_margin`.
+
+
+
 @inline(always)
 priv fn op_attach_combining_mark(mut s: Screen, modes: Modes, cp: u32) {
     if s.cursor.pending_wrap || s.cursor.col == 0u64 || (modes.width_method() is .UnicodeWide) {
@@ -1650,12 +1650,12 @@ priv fn op_attach_combining_mark(mut s: Screen, modes: Modes, cp: u32) {
     s.mark_dirty_loc(s.cursor.row, loc, ROW_HAS_GRAPHEME, tc + 1u64)
 }
 
-/// Attach a combining or cluster-joining scalar `cp` to the cell immediately preceding the cursor,
-/// promoting narrow cells to wide when `modes.grapheme_cluster` (`WidthMethod.Unicode`) widens the
-/// resulting cluster (e.g. VS16, ZWJ emoji sequences, regional-indicator flag pairs).
+
+
+
 priv fn op_attach_to_prev(mut s: Screen, modes: Modes, cp: u32, require_join: bool) -> bool {
     if s.pages.deferred_scroll > 0u64 { s.flush_sb0_ring() }
-    // Ignore C0/DEL/C1 control scalars; never glue them onto the previous cell.
+    
     if cp < 0x20u32 || (cp >= 0x7Fu32 && cp <= 0x9Fu32) { return false }
     let left: u64 = s.effective_left(modes)
     let right: u64 = s.effective_right(modes)
@@ -1773,8 +1773,8 @@ priv fn op_attach_to_prev(mut s: Screen, modes: Modes, cp: u32, require_join: bo
             s.cursor.pending_wrap = false
         }
     } else if can_wrap_promote {
-        // Right-edge promotion under DECAWM moves the widened cluster to the next row
-        // (leaving a `WideHead` spacer when full-width), matching libghostty-vt.
+        
+        
         let old_ep: u64 = s.pages.pages[pid].epoch
         let old_style: Style = if sid != 0u16 { s.pages.pages[pid].styles.get(sid) } else { Style.default() }
         let saved_link: Option<Hyperlink> = if has_link {
@@ -1898,14 +1898,14 @@ priv fn op_attach_to_prev(mut s: Screen, modes: Modes, cp: u32, require_join: bo
     true
 }
 
-/// Write a single valid Unicode scalar `cp_in` at the cursor position.
+
 @inline(always)
 priv fn screen_put_scalar(mut s: Screen, modes: Modes, cp_in: u32) {
     screen_put_scalar_width(mut s, modes, cp_in, 0u64)
 }
 
-/// Write a single valid Unicode scalar `cp_in` at the cursor position with an optional
-/// explicit cell width (`0` uses the default Unicode scalar width).
+
+
 priv fn screen_put_scalar_width(mut s: Screen, modes: Modes, cp_in: u32, width_override: u64) {
     if s.pages.deferred_scroll > 0u64 { s.flush_sb0_ring() }
     let cp: u32 = if s.active_is_dec_graphics() && cp_in >= 0x5Fu32 && cp_in <= 0x7Eu32 {
@@ -1952,8 +1952,8 @@ priv fn screen_put_scalar_width(mut s: Screen, modes: Modes, cp_in: u32, width_o
     if eff_l > eff_r { eff_l = eff_r }
     let region_w: u64 = eff_r - eff_l + 1u64
     if w >= 2u64 && region_w < 2u64 {
-        // 2-column glyphs cannot fit in a 1-column grid/region: replace with a blank cell
-        // (no WideTail, no hyperlink binding) and arm pending_wrap, matching libghostty-vt.
+        
+        
         let col: u64 = s.cursor.col
         let loc: RowLoc = s.cursor_row_loc()
         clear_cell_overlap(mut s, loc, col)
@@ -1966,7 +1966,7 @@ priv fn screen_put_scalar_width(mut s: Screen, modes: Modes, cp_in: u32, width_o
         return
     }
     let eff_w: u64 = if w >= 2u64 { 2u64 } else { 1u64 }
-    // Wide char at right edge: place a `WideHead` spacer (full-width only) and wrap, or ignore when DECAWM is off.
+    
     if eff_w == 2u64 && s.cursor.col + 1u64 > eff_r {
         if modes.autowrap {
             let prev_loc: RowLoc = s.cursor_row_loc()
@@ -2129,10 +2129,10 @@ priv fn push_reply_str(mut sink: TermSink, text: str) {
     sink.push_event(.Reply(move b))
 }
 
-/// Decode a semicolon-form extended color tail after `38`/`48`/`58` (`kind == 5` with `a = idx`,
-/// or `kind == 2` with `a = r, b = g, c = b`), where `rem` counts remaining parameters starting at
-/// `kind`. Returns total parameters consumed including the leading `38`/`48`/`58` (`3` or `5`), or
-/// `0` when `kind` is unsupported or truncated. Shared by `parse_sgr_ext_color` and `try_fast_csi`.
+
+
+
+
 @inline(always)
 priv fn decode_sgr_ext_semi(kind: u64, rem: u64, a: u64, b: u64, c: u64, mut target: PackedColor) -> u64 {
     if kind == 5u64 && rem >= 2u64 {
@@ -2146,7 +2146,7 @@ priv fn decode_sgr_ext_semi(kind: u64, rem: u64, a: u64, b: u64, c: u64, mut tar
     0u64
 }
 
-/// Assign a decoded extended SGR color (`38` fg, `48` bg, `58` underline) onto `st`.
+
 @inline(always)
 priv fn set_sgr_ext_color(mut st: Style, code: u64, col: PackedColor) {
     if code == 38u64 { st.fg = col }
@@ -2154,8 +2154,8 @@ priv fn set_sgr_ext_color(mut st: Style, code: u64, col: PackedColor) {
     else if code == 58u64 { st.underline_color = col }
 }
 
-/// Apply one extended color specification (`38` fg, `48` bg, `58` underline) starting at
-/// `csi` index `i` (where `csi.params[i]` is `38`/`48`/`58`). Returns the next index.
+
+
 priv fn parse_sgr_ext_color(csi: CsiParams, n: u64, i: u64, mut target: PackedColor) -> u64 {
     if i + 1u64 >= n { return i + 1u64 }
     let kind_is_sub: bool = csi.is_sub(i + 1u64)
@@ -2172,8 +2172,8 @@ priv fn parse_sgr_ext_color(csi: CsiParams, n: u64, i: u64, mut target: PackedCo
         return i + 1u64
     }
     if kind == 5u64 {
-        // Colon form: `38:5:idx` (only consume `i + 2` when it is a colon subparameter so a
-        // truncated `38:5;1m` leaves the following `;1` attribute intact).
+        
+        
         if i + 2u64 < n && csi.is_sub(i + 2u64) {
             let _ = decode_sgr_ext_semi(5u64, 2u64, csi.param(i + 2u64, 0u64), 0u64, 0u64, mut target)
             return i + 3u64
@@ -2181,7 +2181,7 @@ priv fn parse_sgr_ext_color(csi: CsiParams, n: u64, i: u64, mut target: PackedCo
         return i + 2u64
     }
     if kind == 2u64 {
-        // Colon form: `38:2:colorspace:r:g:b` (or shorthand `38:2:r:g:b` when only 3 follow).
+        
         let sub_end: u64 = i + 2u64
         while sub_end < n && csi.is_sub(sub_end) {
             sub_end += 1u64
@@ -2197,7 +2197,7 @@ priv fn parse_sgr_ext_color(csi: CsiParams, n: u64, i: u64, mut target: PackedCo
     i + 1u64
 }
 
-/// Apply a single basic SGR code `code` to `st`. Used by both `apply_sgr` and `feed` fast path.
+
 @inline(always)
 @overflow(wrap)
 priv fn apply_sgr_basic(mut st: Style, code: u64) {
@@ -2239,8 +2239,8 @@ priv fn screen_apply_sgr(mut s: Screen, csi: CsiParams) {
         s.invalidate_style_cache()
         return
     }
-    // Ignore a single trailing empty `;` parameter (e.g. `1;m` -> `1m`, `1;;m` -> `1;0m`),
-    // matching `libghostty-vt` 1.1.0.
+    
+    
     if n >= 2u64 && !csi.overflow && !csi.has_value(n - 1u64) && !csi.is_sub(n - 1u64) {
         n -= 1u64
     }
@@ -2313,7 +2313,7 @@ priv fn screen_dispatch_esc(mut s: Screen, mut modes: Modes, csi: CsiParams, mut
     if csi.inter_len == 0u8 {
         match final_b {
             '6' => {
-                // DECBI: back index (move left, or shift scroll region right when at left margin).
+                
                 s.cursor.pending_wrap = false
                 let left: u64 = s.effective_left(modes)
                 let right: u64 = s.effective_right(modes)
@@ -2332,7 +2332,7 @@ priv fn screen_dispatch_esc(mut s: Screen, mut modes: Modes, csi: CsiParams, mut
             '7' => { s.saved = .Some(save_cursor_into(s, modes)) },
             '8' => { restore_cursor_from(mut s, mut modes, s.saved) },
             '9' => {
-                // DECFI: forward index (move right, or shift scroll region left when at right margin).
+                
                 s.cursor.pending_wrap = false
                 let left: u64 = s.effective_left(modes)
                 let right: u64 = s.effective_right(modes)
@@ -2372,9 +2372,9 @@ priv fn screen_dispatch_esc(mut s: Screen, mut modes: Modes, csi: CsiParams, mut
         } else if inter == ')' {
             s.g1 = if final_b == '0' { .DecSpecial } else { .Ascii }
         } else if inter == '#' && final_b == '8' {
-            // DECALN: clear SGR attributes/underline/underline_color (keeping fg/bg and active
-            // hyperlink, matching `libghostty-vt` 1.1.0), reset margins and cursor, and fill the
-            // viewport with unlinked `'E'` cells in the resulting style.
+            
+            
+            
             s.scroll_top = 0u64
             s.scroll_bottom = s.rows - 1u64
             s.scroll_left = 0u64
@@ -2577,10 +2577,10 @@ priv fn screen_set_cursor(mut s: Screen, modes: Modes, row_1: u64, col_1: u64) {
     s.cursor.pending_wrap = false
 }
 
-/// Repeat `s.last_cp` up to `raw_n` times, charging actual `DECLRMM` rectangle copy-scroll cells
-/// (`(scroll_bottom - scroll_top + 1) * cols`) and top-anchored partial-region pinned-row copy
-/// cells (`(rows - 1 - scroll_bottom) * cols`, when scrollback is active without `DECLRMM`)
-/// against `MAX_REP_SCROLL_CELLS` and stopping before any scroll that would exceed the budget.
+
+
+
+
 priv fn op_rep(mut s: Screen, modes: Modes, raw_n: u64, width_override: u64) {
     if s.last_cp == 0u32 || s.rows == 0u64 || s.cols == 0u64 || raw_n == 0u64 {
         return
@@ -2834,7 +2834,7 @@ priv fn screen_dispatch_csi(mut s: Screen, mut modes: Modes, csi: CsiParams, mut
             screen_soft_reset(mut s, mut modes)
             sink.action = .ResetInactiveMargins { include_vertical: true }
         } else if inter == 0x27u8 && (final_b == '}' || final_b == '~') {
-            // DECIC (`CSI Pn ' }`) and DECDC (`CSI Pn ' ~`).
+            
             let left: u64 = s.effective_left(modes)
             let right: u64 = s.effective_right(modes)
             if s.cursor.row >= s.scroll_top
@@ -3195,7 +3195,7 @@ priv fn find_byte(bs: [u8], start: u64, needle: u8) -> u64 {
     bs.len()
 }
 
-/// Extract `id=<value>` from an OSC 8 colon-separated parameter slice.
+
 priv fn parse_osc8_id(params: [u8]) -> str {
     let n: u64 = params.len()
     let i: u64 = 0u64
@@ -3658,8 +3658,8 @@ priv fn op_dispatch_osc_ext(mut sink: TermSink, mut palette: Palette, cmd: u64, 
     }
 }
 
-/// Resize `s` to `(new_rows, new_cols)` preserving recent rows (crop/pad; full
-/// soft-wrap reflow is scheduled for M2).
+
+
 pub fn screen_resize(mut s: Screen, new_rows_in: u64, new_cols_in: u64, modes: Modes) -> ResizeMap {
     if s.pages.deferred_scroll > 0u64 { s.flush_sb0_ring() }
     let new_rows: u64 = clamp_dim(new_rows_in, MIN_DIM, MAX_ROWS)
@@ -3808,7 +3808,7 @@ pub fn screen_resize(mut s: Screen, new_rows_in: u64, new_cols_in: u64, modes: M
         }
         i += 1u64
     }
-    // If height shrunk, the final retained row may end with a WideHead whose continuation was dropped.
+    
     if dst_count > 0u64 {
         let last_loc: RowLoc = fresh.locate(dst_count - 1u64)
         let lpid: u64 = last_loc.page_id.to_u64()
@@ -3905,7 +3905,7 @@ pub fn screen_resize(mut s: Screen, new_rows_in: u64, new_cols_in: u64, modes: M
     rmap
 }
 
-/// Erase every row of `s` using its current BCE background color (matching `libghostty-vt` 1.1.0).
+
 priv fn clear_screen_bce(mut s: Screen) {
     let saved_erase: u64 = s.cached_erase_raw
     s.cached_erase_raw = s.style.erase_cell_raw()
@@ -3918,7 +3918,7 @@ priv fn clear_screen_bce(mut s: Screen) {
     s.cached_erase_raw = saved_erase
 }
 
-/// Apply a pending `ScreenAction` (alt-screen swap or `RIS` hard reset) on `Terminal`.
+
 priv fn term_apply_action(mut t: Terminal) {
     let act: ScreenAction = t.sink.action
     t.sink.action = .None
@@ -3950,7 +3950,7 @@ priv fn term_apply_action(mut t: Terminal) {
             }
             t.alt.invalidate_row_cache()
             if clear_alt {
-                // Clear with the alternate screen's own prior BCE color before inheriting `primary.style`.
+                
                 clear_screen_bce(mut t.alt)
                 t.sink.kitty.clear_screen(true)
                 t.alt.marks.clear()
@@ -3968,7 +3968,7 @@ priv fn term_apply_action(mut t: Terminal) {
             t.primary.active_link = .None
             t.primary.invalidate_style_cache()
             t.alt.active_link = .None
-            // Scroll margins are shared across primary and alternate screens in `libghostty-vt` 1.1.0.
+            
             t.alt.scroll_top = t.primary.scroll_top
             t.alt.scroll_bottom = t.primary.scroll_bottom
             t.alt.scroll_left = t.primary.scroll_left
@@ -4037,8 +4037,8 @@ priv fn term_apply_action(mut t: Terminal) {
     }
 }
 
-/// Apply the pending `ScreenAction` and drain any trailing DEC private modes from a
-/// compound `CSI ? ... h/l` sequence against the newly active screen.
+
+
 priv fn term_flush_action(mut t: Terminal) {
     term_apply_action(mut t)
     while t.sink.pending_dec_len > 0u8 {

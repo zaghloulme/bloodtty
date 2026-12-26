@@ -1,7 +1,7 @@
-// Native macOS accessibility cache (pkg/ui/mac/a11y_mac.m):
-// Bridges incremental ui.engine.Access / TreeUpdate diffs (UiA11yNode) to persistent
-// NSAccessibilityElement objects without touching mut App state during VoiceOver queries.
-// Works headless when ns_view_or_null == NULL (zero display wakes or AppKit windows).
+
+
+
+
 #if !__has_feature(objc_arc)
 #error "pkg/ui/mac requires -fobjc-arc"
 #endif
@@ -52,7 +52,7 @@ static NSString *utf8_slice(const uint8_t *bytes, uint64_t total, uint32_t at, u
                                            length:(NSUInteger)span
                                          encoding:NSUTF8StringEncoding];
     if (!s) {
-        // Invalid UTF-8 bytes fall back to lossy ASCII '?' replacement rather than returning nil.
+        
         NSMutableString *safe = [NSMutableString stringWithCapacity:(NSUInteger)span];
         for (uint64_t i = 0; i < span; i++) {
             uint8_t b = bytes[start + i];
@@ -140,13 +140,13 @@ static NSString *utf8_slice(const uint8_t *bytes, uint64_t total, uint32_t at, u
     return NSAccessibilityRoleDescription(self.accessibilityRole, self.accessibilitySubrole);
 }
 
-// Avoid duplicate VoiceOver speech: buttons speak via accessibilityTitle, static text
-// (label/heading) speaks via accessibilityValue when valueText is empty, and matching
-// labelText/valueText pairs are exposed only once.
+
+
+
 - (NSString *)accessibilityLabel {
     if (self.labelText.length == 0) return nil;
     if (self.roleRaw == UI_A11Y_ROLE_BUTTON) return nil;
-    // A switch speaks its label through accessibilityTitle and its state through the @0/@1 value.
+    
     if (self.roleRaw == UI_A11Y_ROLE_SWITCH) return nil;
     if ((self.roleRaw == UI_A11Y_ROLE_LABEL || self.roleRaw == UI_A11Y_ROLE_HEADING) &&
         self.valueText.length == 0) {
@@ -165,7 +165,7 @@ static NSString *utf8_slice(const uint8_t *bytes, uint64_t total, uint32_t at, u
 }
 
 - (id)accessibilityValue {
-    // A check box value is always an explicit NSNumber: 0 = off, 1 = on, 2 = mixed.
+    
     if (self.roleRaw == UI_A11Y_ROLE_SWITCH) {
         if ((self.flagsRaw & UI_A11Y_FLAG_CHECKED) != 0u) return @1;
         if ([self.valueText isEqualToString:@"mixed"]) return @2;
@@ -184,7 +184,7 @@ static NSString *utf8_slice(const uint8_t *bytes, uint64_t total, uint32_t at, u
     return nil;
 }
 
-// The OS may retain a removed object across a later reuse of the same id.
+
 - (void)invalidateElement {
     self.store = nil;
     self.flagsRaw = UI_A11Y_FLAG_DISABLED;
@@ -217,7 +217,7 @@ static NSString *utf8_slice(const uint8_t *bytes, uint64_t total, uint32_t at, u
     if (self.roleRaw != UI_A11Y_ROLE_TEXT_FIELD || !self.isAccessibilityFocused ||
         ![view conformsToProtocol:@protocol(NSTextInputClient)]) return NSMakeRange(NSNotFound, 0);
     NSRange r = [(id<NSTextInputClient>)view selectedRange];
-    // The host value excludes a marked, provisional replacement.
+    
     if (r.location > self.valueText.length) return NSMakeRange(NSNotFound, 0);
     return NSMakeRange(r.location, MIN(r.length, self.valueText.length - r.location));
 }
@@ -350,10 +350,10 @@ static uint64_t next_update_seq(UiA11yStore *st) {
     }
 }
 
-// Blood normally sends a forest in declaration order. A parent on the active path
-// must precede its child, which proves acyclicity without a second walk. The order
-// array retains every element while we replace child lists. A partial update may
-// legitimately put a parent later (or omit it); rebuild from scratch in that case.
+
+
+
+
 - (BOOL)linkPreorder {
     UiA11yElement *path[A11Y_MAX_PARENT_DEPTH];
     NSUInteger depth = 0;
@@ -382,9 +382,9 @@ static uint64_t next_update_seq(UiA11yStore *st) {
         [el.childList removeAllObjects];
         el.visitState = 0u;
     }
-    // O(N) 3-color parent-chain cycle detection (0 = unvisited, 1 = active path, 2 = acyclic).
-    // Clears parentId on the broken edge so accessibilityParent and screenFrameForElement: never loop,
-    // while leaving unresolved (not-yet-inserted) parentIds intact for future incremental updates.
+    
+    
+    
     NSMutableArray<UiA11yElement *> *path = [NSMutableArray array];
     for (UiA11yElement *start in self.order) {
         UiA11yElement *cur = start;
@@ -402,7 +402,7 @@ static uint64_t next_update_seq(UiA11yStore *st) {
             visited.visitState = 2u;
         }
     }
-    // Link children in strict declaration order (never hash-sorted by nodeId).
+    
     for (UiA11yElement *el in self.order) {
         UiA11yElement *p = (el.parentId != 0uLL) ? self.byId[@(el.parentId)] : nil;
         if (p && p != el) {
@@ -416,7 +416,7 @@ static uint64_t next_update_seq(UiA11yStore *st) {
 @end
 
 struct UiMacA11y {
-    // Retained UiA11yStore via CFBridgingRetain so no ARC strong pointers sit inside calloc memory.
+    
     void         *store_ref;
     atomic_bool   cursor_override;
     bool          cursor_scale_dirty;
@@ -466,8 +466,8 @@ static int cmp_cursor_rect(const void *pa, const void *pb) {
     return 0;
 }
 
-// Recomputes the canonical quantized set of visible enabled text-field cursor rects in view
-// coordinates. Returns true when the set changed relative to the last stored snapshot.
+
+
 static bool store_cursor_rects(UiMacA11y *a, UiA11yStore *st, NSView *view, bool apply_to_view) {
     NSUInteger max_n = st.textFields.count;
     UiCursorRect stack_buf[16];
@@ -822,8 +822,8 @@ bool ui_mac_a11y_announce(UiMacA11y *a, const uint8_t *text, uint64_t text_len, 
     return posted;
 }
 
-// Cursor rects follow the same committed bounds as accessibility hit testing.
-// No global NSCursor changes, even during a modal tracking loop.
+
+
 void ui_mac_a11y_reset_cursor_rects(UiMacA11y *a) {
     UiA11yStore *st = store_of(a);
     NSView *view = st.hostView;

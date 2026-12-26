@@ -1,13 +1,13 @@
-/// Full-screen and scrollback HTML serializer (`caps: []`, zero FFI, zero `unsafe`).
-///
-/// Emits compact `<div class="vt-screen">` / `<div class="vt-line">` markup with
-/// monospace whitespace-preserving styles, default palette colors (including `DECSCNM`
-/// reverse video), merged inline style spans, numeric HTML entities for non-ASCII
-/// scalars, sanitized OSC 8 hyperlinks, optional `:root` palette CSS variables, and
-/// transparent decoding of compressed cold scrollback pages.
+
+
+
+
+
+
+
 namespace vt
 
-/// Options controlling full-screen and scrollback HTML serialization.
+
 @derive(Copy, Eq, Hash, Show)
 pub struct HtmlFormatOptions {
     pub max_scrollback: u64,
@@ -18,7 +18,7 @@ pub struct HtmlFormatOptions {
     pub reverse_video: bool,
 }
 
-/// Default HTML options with inline styles, outer screen wrapper, and trailing-space trimming.
+
 pub fn HtmlFormatOptions.default(max_scrollback: u64) -> HtmlFormatOptions {
     HtmlFormatOptions {
         max_scrollback,
@@ -51,14 +51,14 @@ priv fn fh_starts_with_ascii_ci(data: [u8], prefix: str) -> bool {
     true
 }
 
-/// Return `true` when `uri` uses an allowlisted scheme for an HTML `href` attribute.
-///
-/// Matches `libghostty-vt`'s `htmlHrefAllowed`: requires an exact leading `http://`,
-/// `https://`, `mailto:`, or `file://` prefix (ASCII case-insensitive), with no
-/// leading whitespace or control bytes. Relative URLs, protocol-relative URLs
-/// (`//...`), and all other schemes are refused and emitted as `<a href="#">`.
-/// Bytes in `0x00..=0x20` and `0x7F..=0xFF` inside allowed URIs are percent-encoded
-/// before HTML-escaping when written into `href="..."`.
+
+
+
+
+
+
+
+
 priv fn fh_is_safe_uri(uri: str) -> bool {
     let data: [u8] = uri[0u64..uri.len()]
     fh_starts_with_ascii_ci(data, "http://")
@@ -72,9 +72,9 @@ priv fn fh_is_html_special(b: u8) -> bool {
     b == 38u8 || b == 60u8 || b == 62u8 || b == 34u8 || b == 39u8
 }
 
-/// Append one Unicode scalar for HTML output, escaping ASCII specials and encoding
-/// every scalar `>= 0x80` as a decimal numeric entity (Ghostty #9426). Invalid
-/// scalars (surrogates or `> U+10FFFF`) map to `&#65533;`.
+
+
+
 priv fn fh_push_html_scalar(mut out: std.bytes.Bytes, cp: u32) {
     if cp == 38u32 {
         out.push_str("&amp;")
@@ -528,7 +528,7 @@ priv fn fh_emit_row_page(
     out.push_str("</div>")
 }
 
-/// Serialize `s` (up to `options.max_scrollback` scrollback rows plus the live viewport) as HTML.
+
 pub fn format_screen_html(s: Screen, palette: Palette, options: HtmlFormatOptions) -> str {
     let opts: HtmlFormatOptions = options
     let sb: u64 = s.scrollback_len()
@@ -585,12 +585,12 @@ pub fn format_screen_html(s: Screen, palette: Palette, options: HtmlFormatOption
     out.into_str() ?? ""
 }
 
-/// Serialize up to `max_scrollback` scrollback rows plus the active viewport of `t` as HTML.
+
 pub fn format_terminal_html(t: Terminal, max_scrollback: u64) -> str {
     format_terminal_html_with(t, HtmlFormatOptions.default(max_scrollback))
 }
 
-/// Serialize the active screen of `t` and optional scrollback as HTML using `options`.
+
 pub fn format_terminal_html_with(t: Terminal, options: HtmlFormatOptions) -> str {
     let eff: HtmlFormatOptions = HtmlFormatOptions {
         reverse_video: options.reverse_video != t.modes.reverse_video,
@@ -602,12 +602,12 @@ pub fn format_terminal_html_with(t: Terminal, options: HtmlFormatOptions) -> str
     }
 }
 
-/// Serialize up to `max_scrollback` scrollback rows plus the active viewport as HTML.
+
 pub fn Terminal.format_html(t: Terminal, max_scrollback: u64) -> str {
     format_terminal_html(t, max_scrollback)
 }
 
-/// Serialize the active screen and optional scrollback as HTML using `options`.
+
 pub fn Terminal.format_html_with(t: Terminal, options: HtmlFormatOptions) -> str {
     format_terminal_html_with(t, options)
 }

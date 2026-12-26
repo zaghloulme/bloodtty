@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+
 import json
 import zlib
 from pathlib import Path

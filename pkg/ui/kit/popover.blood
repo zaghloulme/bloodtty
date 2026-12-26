@@ -1,4 +1,4 @@
-/// Positioned overlay popover surface with optional backdrop scrim and Escape dismissal.
+
 namespace ui.kit
 
 priv const POPOVER_MARGIN: f32 = 8.0
@@ -10,7 +10,7 @@ priv const POPOVER_BORDER_ALPHA: f32 = 0.35
 priv const POPOVER_SCRIM_DARK_ALPHA: f32 = 0.22
 priv const POPOVER_SCRIM_LIGHT_ALPHA: f32 = 0.12
 
-/// Cross-axis alignment of a [[popover]] (and [[menu_with]]) panel along its chosen side.
+
 @derive(Copy, Eq, Hash, Show)
 pub enum PopoverAlign {
     Start
@@ -22,7 +22,7 @@ impl std.Default for ui.kit.PopoverAlign {
     fn default() -> ui.kit.PopoverAlign { ui.kit.PopoverAlign.Start }
 }
 
-/// Edge preference for overlay placement in [[popover]], [[tooltip_with]], and [[menu_with]].
+
 @derive(Copy, Eq, Hash, Show)
 pub enum PopoverSide {
     Top
@@ -35,10 +35,10 @@ impl std.Default for ui.kit.PopoverSide {
     fn default() -> ui.kit.PopoverSide { ui.kit.PopoverSide.Bottom }
 }
 
-/// Presentation and dismissal configuration for [[popover]].
-///
-/// Non-positive or non-finite `width` hugs content; non-positive or non-finite `max_height`
-/// leaves height unconstrained. Negative or non-finite `radius` and `pad` clamp to `0.0`.
+
+
+
+
 @derive(Copy, Eq, Show)
 pub struct PopoverConfig {
     pub width: f32 = 280.0
@@ -51,53 +51,53 @@ pub struct PopoverConfig {
     pub dismiss_on_escape: bool = true
 }
 
-/// Controlled open/closed state for a [[popover]].
+
 @derive(Copy, Eq, Hash, Show, std.Default)
 pub struct PopoverState {
     pub open: bool = false
 }
 
-/// Creates a closed [[PopoverState]].
+
 pub fn popover_state() -> PopoverState {
     PopoverState.new()
 }
 
-/// Creates a closed [[PopoverState]].
+
 pub fn PopoverState.new() -> PopoverState {
     PopoverState { open: false }
 }
 
-/// Sets whether `s` is open.
+
 pub fn PopoverState.set_open(mut s: PopoverState, open: bool) {
     s.open = open
 }
 
-/// Opens `s`.
+
 pub fn popover_open(mut s: PopoverState) {
     s.set_open(true)
 }
 
-/// Closes `s`.
+
 pub fn popover_close(mut s: PopoverState) {
     s.close()
 }
 
-/// Flips `s` between open and closed.
+
 pub fn popover_toggle(mut s: PopoverState) {
     s.toggle()
 }
 
-/// Flips `s` between open and closed.
+
 pub fn PopoverState.toggle(mut s: PopoverState) {
     s.open = !s.open
 }
 
-/// Closes `s`.
+
 pub fn PopoverState.close(mut s: PopoverState) {
     s.open = false
 }
 
-/// Returns whether `(top, bottom, left, right)` flex spacers should be inserted for `(side, align)`.
+
 priv fn popover_spacers(side: PopoverSide, align: PopoverAlign) -> (bool, bool, bool, bool) {
     let lead = align is .Center | .End
     let trail = align is .Start | .Center
@@ -109,12 +109,12 @@ priv fn popover_spacers(side: PopoverSide, align: PopoverAlign) -> (bool, bool, 
     }
 }
 
-/// Renders a themed overlay popover panel when `open` is true.
-///
-/// Returns immediately without declaring any nodes when `open` is false. All colors derive from
-/// `kit_theme(theme)` and `Color.with_alpha(...)`. When `config.dismiss_on_outside` is true, a full-bleed
-/// decorative backdrop button emits `on_close.clone()` and blocks background hits; when false,
-/// hits outside the panel pass through.
+
+
+
+
+
+
 @inline
 pub fn popover<Msg: std.Clone>(
     mut v: ui.View<Msg>,

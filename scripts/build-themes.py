@@ -1,12 +1,4 @@
-#!/usr/bin/env python3
-"""Generate core/themes_bundled.blood from the Ghostty theme collection.
 
-Usage: scripts/build-themes.py path/to/ghostty-themes-directory
-
-The input directory is the `ghostty/` directory from Ghostty's release theme
-archive (see `iterm2_themes` in ghostty's build.zig.zon). The themes are MIT
-licensed; see THIRD_PARTY_NOTICES.md and licenses/ghostty-themes/LICENSE.
-"""
 
 import os
 import re
@@ -16,7 +8,7 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "core", "themes_bundled.bloo
 THEMES_COUNT = 308
 PACKED_LEN = 148
 
-# Curated from the Ghostty themes release 20261214-150734-5783bad.
+
 FAMILY_RE = re.compile(
     r"\b(catppuccin|dracula|gruvbox|tokyonight|tokyo night|rose pine|everforest|"
     r"kanagawa|ayu|nightfox|dayfox|dawnfox|flexoki|oxocarbon|solarized|github|"

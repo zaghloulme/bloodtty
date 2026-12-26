@@ -213,7 +213,7 @@ bloodtty +explain-config --keybind new_split`} />
       if (empty) empty.classList.toggle('is-visible', shown === 0);
     }
     input.addEventListener('input', apply);
-    // Open and highlight an action from the URL hash
+    
     function fromHash() {
       var m = /^#action-(.+)$/.exec(location.hash || '');
       if (!m) return;

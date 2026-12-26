@@ -10,17 +10,17 @@ type Entry = { t: string; u: string; k: string; d: string };
 export const GET: APIRoute = () => {
   const entries: Entry[] = [];
 
-  // Marketing pages
+  
   for (const page of MARKETING_PAGES) {
     entries.push({ t: page.title, u: page.href, k: 'Page', d: page.description });
   }
 
-  // Documentation guides
+  
   for (const doc of DOCS_FLAT) {
     entries.push({ t: doc.title, u: doc.href, k: 'Doc', d: doc.description });
   }
 
-  // Config options
+  
   for (const opt of optionsData as any[]) {
     entries.push({
       t: opt.key,
@@ -30,7 +30,7 @@ export const GET: APIRoute = () => {
     });
   }
 
-  // Actions
+  
   for (const action of actionsData as any[]) {
     entries.push({
       t: action.key,
@@ -40,7 +40,7 @@ export const GET: APIRoute = () => {
     });
   }
 
-  // Themes
+  
   for (const theme of themesData as any[]) {
     entries.push({
       t: theme.name,

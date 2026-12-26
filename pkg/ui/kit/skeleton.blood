@@ -1,4 +1,4 @@
-/// Decorative loading placeholders and collapsible accordion over `ui.View`.
+
 namespace ui.kit
 
 const DEFAULT_SKELETON_LINE_PT: f32 = 12.0
@@ -7,7 +7,7 @@ fn skeleton_fill(theme: ui.tokens.Theme) -> ui.Color {
     kit_theme(theme).border.with_alpha(0.65)
 }
 
-/// Decorative placeholder box omitted from accessibility hit testing.
+
 pub fn skeleton<Msg>(
     mut v: ui.View<Msg>,
     key: str,
@@ -24,8 +24,8 @@ pub fn skeleton<Msg>(
     })
 }
 
-/// `count` stacked decorative skeleton bars keyed via `col_ix`. When `count == 0`, does nothing.
-/// Non-positive or non-finite `line_h` defaults to `12.0` pt.
+
+
 pub fn skeleton_lines<Msg>(
     mut v: ui.View<Msg>,
     key: str,
@@ -48,9 +48,9 @@ pub fn skeleton_lines<Msg>(
     })
 }
 
-/// Collapsible section whose header button at `key/header/action` dispatches `on_toggle`.
-/// Renders `body` inside a padded column at `key/body` only while `expanded` is true.
-/// Sets `ui.EXPANDED` when open (`pkg/ui` exposes no separate expandable flag).
+
+
+
 pub fn accordion<Msg>(
     mut v: ui.View<Msg>,
     key: str,

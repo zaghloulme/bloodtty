@@ -1,12 +1,12 @@
-/// Pure-Blood TrueType simple-`glyf` outline rasterizer for custom terminal glyphs (`ESC _ 25a1`).
-///
-/// Decodes `vt.GlyphEntry` quadratic Bezier contours (including implicit midpoints and all-off-curve
-/// contours), maps Y-up `upm` coordinates into the requested logical glyph box and `vt.LineSize`
-/// slice, and rasterizes into straight (non-premultiplied) RGBA8 using 4x4 supersampled non-zero
-/// winding scanline coverage. Also provides horizontal RLE span extraction for fallback paths.
+
+
+
+
+
+
 namespace ui.terminal
 
-/// Maximum device-pixel width or height produced by `glyph_raster_dims` and `rasterize_custom_glyph`.
+
 pub const GLYPH_RASTER_MAX_DIM_PX: u32 = 512u32
 
 priv const gr_MAX_SEGMENTS: u64 = 16_384u64
@@ -19,16 +19,16 @@ priv const gr_INIT_CROSSINGS_CAP: u64 = 32u64
 priv const gr_INIT_SPANS_CAP: u64 = 64u64
 priv const gr_MAX_RASTER_WORK: u64 = 4_000_000u64
 
-/// Rasterized custom glyph bitmap stored as straight (non-premultiplied) RGBA8 pixels,
-/// row-major top-to-bottom (`rgba.len() == width * height * 4`).
+
+
 pub struct RasterizedGlyph {
     width: u32,
     height: u32,
     rgba: Vec<u8>,
 }
 
-/// One horizontal run of identically quantized glyph coverage in logical points relative to the
-/// glyph box origin (`x_pt`, `y_pt` top-left).
+
+
 @derive(Copy, Eq, Show)
 pub struct GlyphAlphaSpan {
     x_pt: f32,
@@ -134,8 +134,8 @@ priv fn gr_dim_px(pt: f32, scale: f32) -> u32 {
     }
 }
 
-/// Compute clamped device-pixel dimensions `(w, h)` in `1..=GLYPH_RASTER_MAX_DIM_PX` for a glyph box.
-/// Returns `(0, 0)` when `box_w_pt`, `box_h_pt`, or `scale_factor` is non-positive or non-finite.
+
+
 pub fn glyph_raster_dims(box_w_pt: f32, box_h_pt: f32, scale_factor: f32) -> (u32, u32) {
     if !gr_pos_finite(box_w_pt) || !gr_pos_finite(box_h_pt) || !gr_pos_finite(scale_factor) {
         return (0u32, 0u32)
@@ -282,7 +282,7 @@ priv fn gr_build_transform(
         .End => pad_l + (inner_w - sc.rw) - sc.rx0 * sc.sx,
     }
     let oy_virt: f32 = match entry.align_y {
-        // `virt_ascent_pt / virt_h_pt` simplifies to `ascent_pt / box_h_pt` and avoids overflow.
+        
         .Baseline => pad_t + gr_clamp01(ascent_pt / box_h_pt) * inner_h,
         .Start => pad_t + bb.max_y * sc.sy,
         .Center => pad_t + (inner_h + (bb.min_y + bb.max_y) * sc.sy) * 0.5,
@@ -341,7 +341,7 @@ priv fn gr_flatten_quad(a: GrPt, c: GrPt, b: GrPt, mut edges: Vec<GrEdge>, mut s
     if state.seg_count >= gr_MAX_SEGMENTS {
         return
     }
-    // Depth-bounded DFS on a binary subdivision tree holds at most `gr_QUAD_MAX_DEPTH + 1` (9) nodes.
+    
     let stack: [GrQuad; 16] = [gr_zero_quad(); 16]
     stack[0u64] = GrQuad { x0: a.x, y0: a.y, cx: c.x, cy: c.y, x1: b.x, y1: b.y, depth: 0u8 }
     let top: u64 = 1u64
@@ -469,7 +469,7 @@ priv fn gr_sift_down(mut xs: Vec<f32>, mut dirs: Vec<i32>, start: u64, end: u64)
     }
 }
 
-/// In-place O(n log n) heapsort over `(xs, dirs)` so reversed zigzag outlines cannot stall.
+
 priv fn gr_sort_crossings(mut xs: Vec<f32>, mut dirs: Vec<i32>) {
     let n: u64 = xs.len()
     if n < 2u64 {
@@ -512,7 +512,7 @@ priv fn gr_fill_subrow_span(
     let cl: f32 = if x_lo < 0.0 { 0.0 } else { x_lo }
     let cr: f32 = if x_hi > w_f { w_f } else { x_hi }
     let max_k: u64 = w_u64 * gr_SUBPIXELS.to_u64()
-    // Subpixel `k` center is `(k + 0.5) * 0.25`; half-open `[cl, cr)` holds iff `4*cl - 0.5 <= k < 4*cr - 0.5`.
+    
     let k_start: u64 = gr_subpixel_ceil(cl * 4.0 - 0.5, max_k)
     let k_end: u64 = gr_subpixel_ceil(cr * 4.0 - 0.5, max_k)
     if k_start >= k_end {
@@ -549,9 +549,9 @@ priv fn gr_fill_subrow_span(
     }
 }
 
-/// Rasterize a TrueType simple-glyph `vt.GlyphEntry` into straight (non-premultiplied) RGBA8
-/// `(fg.r, fg.g, fg.b, alpha_u8)` using 4x4 supersampled non-zero winding scanline rasterization.
-/// Returns `.None` when dimensions are invalid, the outline has no segments, or no pixel has alpha > 0.
+
+
+
 pub fn rasterize_custom_glyph(
     entry: vt.GlyphEntry,
     fg: Srgb,
@@ -694,9 +694,9 @@ priv fn gr_quantize_alpha(alpha: u8) -> u32 {
     if q < 1u32 { 1u32 } else if q > 15u32 { 15u32 } else { q }
 }
 
-/// Collapse `rg`'s alpha channel into horizontal RLE rectangles in logical points (merging adjacent
-/// pixels with identical quantized coverage `(alpha + 8) / 17` when `alpha > 0`), capped at `max_spans`.
-/// Used as a pure fallback when GPU image slots are exhausted or before `sync_gpu_media` runs.
+
+
+
 pub fn rasterized_glyph_spans(
     rg: RasterizedGlyph,
     box_w_pt: f32,

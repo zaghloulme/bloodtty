@@ -153,7 +153,7 @@ const toc = [
         input.focus();
       });
     }
-    // "/" focuses search unless typing in an input
+    
     document.addEventListener('keydown', function (e) {
       if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
         var tag = (document.activeElement && document.activeElement.tagName) || '';
@@ -169,7 +169,7 @@ const toc = [
       var r = el.getBoundingClientRect();
       return r.top < window.innerHeight && r.bottom > 0;
     }
-    // Jump chips scroll to group (and clear filter if needed)
+    
     document.querySelectorAll('[data-ref-jump]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         if (input.value) { input.value = ''; apply(); }
@@ -177,7 +177,7 @@ const toc = [
         if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     });
-    // Deep link support
+    
     function fromHash() {
       var m = /^#option-(.+)$/.exec(location.hash || '');
       if (!m) return;

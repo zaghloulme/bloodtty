@@ -1,11 +1,11 @@
-/// Pure multi-tab workspace persistence and LRU idle detach manager (`namespace ui.terminal`).
-/// Zero I/O and zero `unsafe`: tracks live `PaneState` tabs and serialized `DetachedTab` snapshots,
-/// forwards `tick` calls for idle scrollback compression and active-tab timers, detaches
-/// least-recently-focused background tabs beyond `max_warm_background` once idle past
-/// `detach_after_ns`, and debounces dirty-tab persistence notifications.
+
+
+
+
+
 namespace ui.terminal
 
-/// Pane display and input configuration preserved across detach/reattach snapshots.
+
 @derive(Eq, Show)
 pub struct PaneProfile {
     pub platform: HostPlatform,
@@ -25,8 +25,8 @@ pub struct PaneProfile {
     pub copy_on_select: bool = false,
 }
 
-/// Default `PaneProfile` matching `PaneState.with_platform` for `HostPlatform.current()`,
-/// with `color_emoji_icons` disabled until a host with `CAP_ICONS` enables it.
+
+
 pub fn PaneProfile.default() -> PaneProfile {
     let platform: HostPlatform = HostPlatform.current()
     PaneProfile {
@@ -48,16 +48,16 @@ pub fn PaneProfile.default() -> PaneProfile {
     }
 }
 
-/// Outbound `PaneAction` emitted by a live tab during `WorkspaceManager.tick`, tagged with its tab ID.
+
 pub struct TabAction {
     pub tab_id: str,
     pub action: PaneAction,
 }
 
-/// Serialized snapshot of a detached terminal tab (zero live VT grid allocation).
-/// Detached local-PTY tabs cannot receive streaming bytes while detached; detachment and
-/// `export_snapshot` are intended for persisted or resumable sessions such as OpenCode
-/// `/api/pty` streams tracked by `cursor`.
+
+
+
+
 @derive(Eq, Show)
 pub struct DetachedTab {
     pub vt_snapshot: str,
@@ -72,13 +72,13 @@ pub struct DetachedTab {
     pub theme: Option<Theme> = .None,
 }
 
-/// Lifecycle state of one managed workspace tab.
+
 pub enum WorkspaceTabState {
     Live(PaneState),
     Detached(DetachedTab),
 }
 
-/// Policy controlling warm background tab residency, idle detachment, and snapshot persistence.
+
 @derive(Copy, Eq, Show)
 pub struct WorkspaceConfig {
     pub max_warm_background: u64 = 4u64,
@@ -87,8 +87,8 @@ pub struct WorkspaceConfig {
     pub persist_debounce_ns: u64 = 1_000_000_000u64,
 }
 
-/// Summary returned by one `WorkspaceManager.tick` call (deltas for this tick, plus current
-/// count of dirty tabs ready for `collect_persist_ready`).
+
+
 @derive(Copy, Eq, Show)
 pub struct WorkspaceTickReport {
     pub detached_count: u64,
@@ -105,7 +105,7 @@ priv struct WsEntry {
     cursor: Option<u64>,
 }
 
-/// Manages a collection of terminal tabs across live and detached states.
+
 pub struct WorkspaceManager {
     priv entries: Vec<WsEntry>,
     priv active_id: Option<str>,
@@ -167,8 +167,8 @@ priv fn ws_capture_profile(pane: PaneState) -> PaneProfile {
     }
 }
 
-/// Encodes non-default terminal input/protocol modes and active Kitty keyboard flags so
-/// reattaching a detached tab restores mode state without losing mode bits.
+
+
 priv fn ws_push_osc_rgb(mut out: str, cmd: str, c: Srgb) {
     let b: std.bytes.Bytes = std.bytes.Bytes.with_capacity(16u64)
     b.push_byte(0x1Bu8)
@@ -271,7 +271,7 @@ priv fn ws_reattach_tab(tab: DetachedTab, now_ns: u64) -> PaneState {
         scratch.clear()
         pane.feed(tab.mode_restore_vt, now_ns, mut scratch)
     }
-    // Discard synthetic replay replies (e.g. CSI 48 emitted by `?2048h`) drained into `scratch`.
+    
     pane.restore_metadata(tab.title, tab.cwd)
     pane.last_activity_ns = now_ns
     pane
@@ -310,12 +310,12 @@ priv fn ws_entry_is_live(entry: WsEntry) -> bool {
     entry.state is WorkspaceTabState.Live(_)
 }
 
-/// Creates a `WorkspaceManager` with default `WorkspaceConfig`.
+
 pub fn WorkspaceManager.new() -> WorkspaceManager {
     WorkspaceManager.with_config(WorkspaceConfig {})
 }
 
-/// Creates a `WorkspaceManager` with an explicit `config`.
+
 pub fn WorkspaceManager.with_config(config: WorkspaceConfig) -> WorkspaceManager {
     WorkspaceManager {
         entries: Vec.new<WsEntry>(),
@@ -326,8 +326,8 @@ pub fn WorkspaceManager.with_config(config: WorkspaceConfig) -> WorkspaceManager
     }
 }
 
-/// Appends any queued GPU texture `Release` ops from closed or detached panes into `out`.
-/// Hosts sharing a `ui.Window` across tabs should execute these via `execute_media_ops`.
+
+
 pub fn WorkspaceManager.drain_media_releases(mut m: WorkspaceManager, mut out: Vec<MediaGpuOp>) {
     if m.pending_media_releases.len() == 0u64 {
         return
@@ -338,12 +338,12 @@ pub fn WorkspaceManager.drain_media_releases(mut m: WorkspaceManager, mut out: V
     }
 }
 
-/// Returns the active `WorkspaceConfig`.
+
 pub fn WorkspaceManager.config(m: WorkspaceManager) -> WorkspaceConfig {
     m.config
 }
 
-/// Returns the index of `id` in insertion order, or `.None` if absent.
+
 pub fn WorkspaceManager.index_of(m: WorkspaceManager, id: str) -> Option<u64> {
     let n: u64 = m.entries.len()
     let i: u64 = 0u64
@@ -356,8 +356,8 @@ pub fn WorkspaceManager.index_of(m: WorkspaceManager, id: str) -> Option<u64> {
     .None
 }
 
-/// Registers a new live tab under `id`. Returns `false` (dropping `pane`) if `id` already exists.
-/// Becomes the active tab automatically when no tab is currently active.
+
+
 pub fn WorkspaceManager.open(mut m: WorkspaceManager, id: str, move pane: PaneState, now_ns: u64) -> bool {
     if m.index_of(id) is .Some(_) {
         return false
@@ -378,8 +378,8 @@ pub fn WorkspaceManager.open(mut m: WorkspaceManager, id: str, move pane: PaneSt
     true
 }
 
-/// Registers a previously persisted `DetachedTab` under `id` without allocating a live `PaneState`
-/// until `focus` is called. Returns `false` if `id` already exists.
+
+
 pub fn WorkspaceManager.restore_detached(mut m: WorkspaceManager, id: str, move tab: DetachedTab) -> bool {
     if m.index_of(id) is .Some(_) {
         return false
@@ -399,9 +399,9 @@ pub fn WorkspaceManager.restore_detached(mut m: WorkspaceManager, id: str, move 
     true
 }
 
-/// Focuses tab `id`, transparently reattaching it into a live `PaneState` (replaying its VT
-/// snapshot and restoring size, theme, title, and cwd) when currently detached. Returns `false`
-/// if `id` is unknown.
+
+
+
 pub fn WorkspaceManager.focus(mut m: WorkspaceManager, id: str, now_ns: u64) -> bool {
     let .Some(idx) = m.index_of(id) else { return false }
     if m.active_id is .Some(prev_id) {
@@ -433,8 +433,8 @@ pub fn WorkspaceManager.focus(mut m: WorkspaceManager, id: str, now_ns: u64) -> 
     true
 }
 
-/// Removes tab `id`, preserving the order of remaining tabs. Clears `active_id` if the active tab
-/// was closed (without implicitly reattaching another detached tab). Returns `false` if absent.
+
+
 pub fn WorkspaceManager.close(mut m: WorkspaceManager, id: str) -> bool {
     let .Some(idx) = m.index_of(id) else {
         return false
@@ -453,8 +453,8 @@ pub fn WorkspaceManager.close(mut m: WorkspaceManager, id: str) -> bool {
     true
 }
 
-/// Marks tab `id` dirty for debounced persistence, coalescing from the first mark since the last
-/// `collect_persist_ready` call.
+
+
 pub fn WorkspaceManager.mark_dirty_for_persist(mut m: WorkspaceManager, id: str, now_ns: u64) {
     let .Some(idx) = m.index_of(id) else { return }
     if m.entries[idx].dirty_since_ns is .None {
@@ -462,10 +462,10 @@ pub fn WorkspaceManager.mark_dirty_for_persist(mut m: WorkspaceManager, id: str,
     }
 }
 
-/// Exports a persistable `DetachedTab` snapshot for `id` (formatting via `vt.format_terminal_vt`
-/// capped to `config.max_persist_rows` plus non-default terminal modes and `PaneProfile` when
-/// live, or cloning when detached). Intended for persisted/resumable sessions (such as OpenCode
-/// `/api/pty` with `cursor`); detached local-PTY tabs cannot receive streaming bytes.
+
+
+
+
 pub fn WorkspaceManager.export_snapshot(m: WorkspaceManager, id: str, now_ns: u64) -> Option<DetachedTab> {
     let .Some(idx) = m.index_of(id) else { return .None }
     let cursor: Option<u64> = m.entries[idx].cursor
@@ -475,8 +475,8 @@ pub fn WorkspaceManager.export_snapshot(m: WorkspaceManager, id: str, now_ns: u6
     }
 }
 
-/// Appends every tab ID whose `dirty_since_ns` is at least `config.persist_debounce_ns` old into
-/// `out_ids` and clears its dirty flag.
+
+
 pub fn WorkspaceManager.collect_persist_ready(mut m: WorkspaceManager, now_ns: u64, mut out_ids: Vec<str>) {
     let n: u64 = m.entries.len()
     let i: u64 = 0u64
@@ -491,11 +491,11 @@ pub fn WorkspaceManager.collect_persist_ready(mut m: WorkspaceManager, now_ns: u
     }
 }
 
-/// Ticks all live tabs (forwarding every active and background tab's outbound actions into
-/// `out_actions` tagged with its `tab_id`, plus idle scrollback compression), detaches
-/// least-recently-focused detachable background tabs beyond `config.max_warm_background` once
-/// idle for `config.detach_after_ns` (never detaching the active tab or any tab on the alternate
-/// screen, which would discard primary scrollback), and reports the tick counts.
+
+
+
+
+
 pub fn WorkspaceManager.tick(
     mut m: WorkspaceManager,
     now_ns: u64,
@@ -601,24 +601,24 @@ pub fn WorkspaceManager.tick(
     }
 }
 
-/// Stores or clears the remote `/api/pty` resume cursor associated with tab `id`.
+
 pub fn WorkspaceManager.set_cursor(mut m: WorkspaceManager, id: str, cursor: Option<u64>) {
     let .Some(idx) = m.index_of(id) else { return }
     m.entries[idx].cursor = cursor
 }
 
-/// Returns the stored remote `/api/pty` resume cursor for tab `id`, if any.
+
 pub fn WorkspaceManager.cursor(m: WorkspaceManager, id: str) -> Option<u64> {
     let .Some(idx) = m.index_of(id) else { return .None }
     m.entries[idx].cursor
 }
 
-/// Total number of managed tabs (live plus detached).
+
 pub fn WorkspaceManager.tab_count(m: WorkspaceManager) -> u64 {
     m.entries.len()
 }
 
-/// Number of currently live tabs holding an allocated `PaneState`.
+
 pub fn WorkspaceManager.live_count(m: WorkspaceManager) -> u64 {
     let count: u64 = 0u64
     let n: u64 = m.entries.len()
@@ -632,7 +632,7 @@ pub fn WorkspaceManager.live_count(m: WorkspaceManager) -> u64 {
     count
 }
 
-/// Number of currently detached tabs stored as VT snapshots.
+
 pub fn WorkspaceManager.detached_count(m: WorkspaceManager) -> u64 {
     let count: u64 = 0u64
     let n: u64 = m.entries.len()
@@ -646,7 +646,7 @@ pub fn WorkspaceManager.detached_count(m: WorkspaceManager) -> u64 {
     count
 }
 
-/// ID of the currently active tab, if any.
+
 pub fn WorkspaceManager.active_id(m: WorkspaceManager) -> Option<str> {
     match m.active_id {
         .Some(id) => .Some(id.clone()),
@@ -654,7 +654,7 @@ pub fn WorkspaceManager.active_id(m: WorkspaceManager) -> Option<str> {
     }
 }
 
-/// True when tab `id` exists and is currently live.
+
 pub fn WorkspaceManager.is_live(m: WorkspaceManager, id: str) -> bool {
     match m.index_of(id) {
         .Some(idx) => ws_entry_is_live(m.entries[idx]),
@@ -662,7 +662,7 @@ pub fn WorkspaceManager.is_live(m: WorkspaceManager, id: str) -> bool {
     }
 }
 
-/// Runs `f` with a read-only view of tab `id`'s `PaneState` when live.
+
 pub fn WorkspaceManager.with_pane<R>(m: WorkspaceManager, id: str, f: |PaneState| -> R from {}) -> Option<R> {
     let .Some(idx) = m.index_of(id) else { return .None }
     match m.entries[idx].state {
@@ -671,7 +671,7 @@ pub fn WorkspaceManager.with_pane<R>(m: WorkspaceManager, id: str, f: |PaneState
     }
 }
 
-/// Runs `f` with mutable access to tab `id`'s `PaneState` when live.
+
 pub fn WorkspaceManager.with_pane_mut<R>(mut m: WorkspaceManager, id: str, f: |mut PaneState| -> R from {}) -> Option<R> {
     let .Some(idx) = m.index_of(id) else { return .None }
     if !ws_entry_is_live(m.entries[idx]) {
@@ -694,7 +694,7 @@ pub fn WorkspaceManager.with_pane_mut<R>(mut m: WorkspaceManager, id: str, f: |m
     }
 }
 
-/// Runs `f` with mutable access to the active tab's `PaneState` when one is active and live.
+
 pub fn WorkspaceManager.with_active_pane_mut<R>(mut m: WorkspaceManager, f: |mut PaneState| -> R from {}) -> Option<R> {
     let .Some(id) = m.active_id() else { return .None }
     m.with_pane_mut(id, f)

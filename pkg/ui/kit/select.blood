@@ -1,11 +1,11 @@
-/// Themed dropdown select and standalone action menu controls over `ui.View`.
+
 namespace ui.kit
 
 priv const SELECT_RADIUS: f32 = 6.0
 
-/// Themed dropdown select. Trigger lives at `key/trigger/action`; when `open`, each option
-/// lives at `key/menu/<index>/item` inside a non-blocking overlay column. Out-of-bounds
-/// `selected` falls back to `placeholder`.
+
+
+
 pub fn select<Msg>(
     mut v: ui.View<Msg>,
     key: str,
@@ -39,7 +39,7 @@ pub fn select<Msg>(
                 color: .Some(fg)
                 focus_for: action_id
             })
-            // Branch around `button_box` so heap-backed strings (>23 bytes) stay borrowed.
+            
             if selected is .Some(ix) && ix < options.len() {
                 v.button_box("action", options[ix], .Fill, .Fill, action_st, move on_toggle)
             } else {
@@ -68,8 +68,8 @@ pub fn select<Msg>(
     })
 }
 
-/// Standalone non-blocking overlay action menu. Items live at `key/<index>/item` and carry
-/// `ui.SELECTABLE`. An empty `labels` slice is a no-op.
+
+
 pub fn menu<Msg>(mut v: ui.View<Msg>, key: str, labels: [str], theme: ui.tokens.Theme, pick: |u64| -> Msg) {
     option_menu(mut v, key, labels, .None, theme, pick)
 }

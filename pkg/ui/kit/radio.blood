@@ -1,4 +1,4 @@
-/// Theme-aware radio option row and single-selection radio group.
+
 namespace ui.kit
 
 priv const RADIO_SIZE: f32 = 16.0
@@ -7,7 +7,7 @@ priv const RADIO_ROW_H: f32 = 28.0
 priv const RADIO_GAP: f32 = 8.0
 priv const RADIO_GROUP_GAP: f32 = 4.0
 
-/// Single radio option sharing one accessible hit target across its indicator ring and label.
+
 pub fn radio_row<Msg>(mut v: ui.View<Msg>, key: str, label: str, selected: bool, move msg: Msg, theme: ui.tokens.Theme) {
     let t = kit_theme(theme)
     let ring = t.subtle.with_alpha(0.80)
@@ -44,9 +44,9 @@ pub fn radio_row<Msg>(mut v: ui.View<Msg>, key: str, label: str, selected: bool,
     })
 }
 
-/// Vertical radio group themed by `theme`. Empty `labels` is a no-op; indexed row keys
-/// prevent collisions when options share label text. `pick` runs inline per item during draw
-/// with no heap allocation.
+
+
+
 pub fn radio_group<Msg>(mut v: ui.View<Msg>, key: str, labels: [str], selected: u64, theme: ui.tokens.Theme, pick: |u64| -> Msg) {
     if labels.len() == 0 { return }
     v.col(key, ui.Box { gap: RADIO_GROUP_GAP, h: .Hug }, |mut v| {

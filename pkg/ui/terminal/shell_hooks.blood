@@ -1,8 +1,8 @@
-/// Opt-in, idempotent shell integration scripts emitting `OSC 133` prompt/command marks and
-/// `OSC 7` / `OSC 9;9` current-working-directory updates (`namespace ui.terminal`).
+
+
 namespace ui.terminal
 
-/// Target interactive shell for `shell_integration_script`.
+
 @derive(Copy, Eq, Hash, Show)
 pub enum ShellKind {
     Zsh,
@@ -401,7 +401,7 @@ priv fn sh_elvish_script() -> str {
 "##
 }
 
-/// Returns the opt-in, double-source-safe integration script for `shell`.
+
 pub fn shell_integration_script(shell: ShellKind) -> str {
     match shell {
         .Zsh => sh_zsh_script(),

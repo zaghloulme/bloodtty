@@ -1,68 +1,68 @@
-/// Immutable, bounded Structure-of-Arrays (SoA) runtime theme tables (`ThemeTable`), token
-/// identifiers, packed multi-axis theme keys (`ThemeKey`), surface remapping (`SurfaceRow`),
-/// fixed-point 1/64 pt dimensions (`Pt64`), and validated theme registration (`ThemeBank`).
-///
-/// Pure, zero-FFI, and free of any dependency on `pkg/ui`. Colors are authored in `ThemeDraft`
-/// as straight sRGB `0xRRGGBBAA`, validated in `f64` WCAG 2.1 relative luminance at install
-/// time (reusing `spec.blood`), and baked into linear premultiplied RGBA8 `0xRRGGBBAA` so
-/// Build resolves tokens in O(1) with zero heap allocations and Paint never sees a token.
-///
-/// Motion slots from the UI architecture plan are intentionally omitted here to avoid a
-/// `ui_tokens -> ui` dependency cycle or duplicating `motion.Token` / `ui.motion.Token`
-/// until shared motion vocabulary is unified downward.
+
+
+
+
+
+
+
+
+
+
+
+
 namespace ui.tokens
 
-/// Total color slots per `ThemeTable` (`0..255` kit roles, `256..511` app extensions).
+
 pub const THEME_COLOR_CAP: u64 = 512
 
-/// First color slot available to app extension namespaces (`TokNs`).
+
 pub const KIT_COLOR_LIMIT: u16 = 256
 
-/// Total dimension slots per `ThemeTable` (`0..63` kit dims, `64..127` app extensions).
+
 pub const THEME_DIM_CAP: u64 = 128
 
-/// First dimension slot available to app extension namespaces (`TokNs`).
+
 pub const KIT_DIM_LIMIT: u16 = 64
 
-/// Total font-face slots per `ThemeTable` (`Ui..=Serif` plus `App(0)..=App(10)`).
+
 pub const THEME_FACE_CAP: u64 = 16
 
-/// Number of `FontSlot.App` slots (`0..11`, occupying table indices `5..16`).
+
 pub const FONT_APP_SLOTS: u8 = 11
 
-/// Number of `Surface` variants and `SurfaceRow` entries per `ThemeTable`.
+
 pub const THEME_SURFACE_COUNT: u64 = 9
 
-/// Default maximum number of installed themes in `ThemeBank.new()`.
+
 pub const DEFAULT_BANK_CAP: u16 = 64
 
-/// Fixed-point units per logical point for `Pt64` (1/64 pt, matching `ui.engine.Fenwick`).
+
 pub const PT64_SCALE: i64 = 64
 
-/// Bit mask covering the 28 defined axis bits (`0..=27`) of `ThemeKey`.
+
 pub const THEME_KEY_MASK: u64 = 0x0fff_ffffu64
 
-/// Common `scheme` axis values (`ThemeKey` bits `8..=11`).
+
 pub const SCHEME_DARK: u8 = 0
 pub const SCHEME_LIGHT: u8 = 1
 
-/// Common `contrast` axis values (`ThemeKey` bits `12..=15`).
+
 pub const CONTRAST_STANDARD: u8 = 0
 pub const CONTRAST_HIGH: u8 = 1
 pub const CONTRAST_FORCED: u8 = 2
 
-/// Common `density` axis values (`ThemeKey` bits `16..=19`).
+
 pub const DENSITY_DEFAULT: u8 = 0
 pub const DENSITY_COMPACT: u8 = 1
 pub const DENSITY_COMFORTABLE: u8 = 2
 
-/// Common `motion` axis values (`ThemeKey` bits `20..=23`).
+
 pub const MOTION_FULL: u8 = 0
 pub const MOTION_REDUCED: u8 = 1
 pub const MOTION_INSTANT: u8 = 2
 
-/// Common `platform` axis values (`ThemeKey` bits `24..=27`).
-/// `PLATFORM_ANY` acts as a cross-platform fallback in `ThemeBank.resolve_key`.
+
+
 pub const PLATFORM_ANY: u8 = 0
 pub const PLATFORM_MACOS: u8 = 1
 pub const PLATFORM_WINDOWS: u8 = 2
@@ -71,7 +71,7 @@ pub const PLATFORM_IOS: u8 = 4
 pub const PLATFORM_WEB: u8 = 5
 pub const PLATFORM_TERMINAL: u8 = 6
 
-/// Standard WCAG 2.1 contrast thresholds.
+
 pub const CONTRAST_FLOOR_AAA: f64 = 7.0
 pub const CONTRAST_FLOOR_AA: f64 = 4.5
 pub const CONTRAST_FLOOR_AA_LARGE: f64 = 3.0
@@ -97,44 +97,44 @@ priv const SCORE_PLATFORM_ANY: u32 = 4
 priv const SCORE_MOTION: u32 = 2
 priv const SCORE_DENSITY: u32 = 1
 
-/// Dense index of a theme installed in a `ThemeBank`.
+
 @derive(Copy, Eq, Ord, Hash, Show)
 pub struct ThemeId {
     pub ix: u16
 }
 
-/// Color token index (`0..255` kit roles, `256..511` app extensions).
+
 @derive(Copy, Eq, Ord, Hash, Show)
 pub struct TokColor {
     pub ix: u16
 }
 
-/// Dimension token index (`0..63` kit dimensions, `64..127` app extensions).
+
 @derive(Copy, Eq, Ord, Hash, Show)
 pub struct TokDim {
     pub ix: u16
 }
 
-/// Signed fixed-point coordinate/dimension in units of 1/64 logical point.
+
 @derive(Copy, Eq, Ord, Hash, Show)
 pub struct Pt64 {
     pub raw: i64
 }
 
-/// Registered font-face identifier stored in `ThemeTable.faces`.
+
 @derive(Copy, Eq, Ord, Hash, Show)
 pub struct FaceId {
     pub ix: u16
 }
 
-/// Canonical kit surface-tone color tokens (aligned with `Tone.slot()`).
+
 pub const TOK_SURFACE_SUNKEN: TokColor = TokColor { ix: 0 }
 pub const TOK_SURFACE_BASE: TokColor = TokColor { ix: 1 }
 pub const TOK_SURFACE_RAISED: TokColor = TokColor { ix: 2 }
 pub const TOK_SURFACE_OVERLAY: TokColor = TokColor { ix: 3 }
 pub const TOK_SURFACE_SELECTED: TokColor = TokColor { ix: 4 }
 
-/// Canonical kit ink color tokens (aligned with `5 + Ink.row()`).
+
 pub const TOK_INK_TEXT: TokColor = TokColor { ix: 5 }
 pub const TOK_INK_QUIET: TokColor = TokColor { ix: 6 }
 pub const TOK_INK_FAINT: TokColor = TokColor { ix: 7 }
@@ -144,12 +144,12 @@ pub const TOK_INK_OK: TokColor = TokColor { ix: 10 }
 pub const TOK_INK_WARN: TokColor = TokColor { ix: 11 }
 pub const TOK_INK_DANGER: TokColor = TokColor { ix: 12 }
 
-/// Canonical kit chrome color tokens.
+
 pub const TOK_BORDER: TokColor = TokColor { ix: 13 }
 pub const TOK_FOCUS: TokColor = TokColor { ix: 14 }
 pub const TOK_HOVER: TokColor = TokColor { ix: 15 }
 
-/// Canonical kit dimension tokens matching `SPACE_*`, `RADIUS_*`, and `BORDER_*` in `spec.blood`.
+
 pub const TOK_DIM_SPACE_XS: TokDim = TokDim { ix: 0 }
 pub const TOK_DIM_SPACE_SM: TokDim = TokDim { ix: 1 }
 pub const TOK_DIM_SPACE_MD: TokDim = TokDim { ix: 2 }
@@ -164,7 +164,7 @@ pub const TOK_DIM_RADIUS_XL: TokDim = TokDim { ix: 10 }
 pub const TOK_DIM_BORDER_HAIRLINE: TokDim = TokDim { ix: 11 }
 pub const TOK_DIM_BORDER_FOCUS: TokDim = TokDim { ix: 12 }
 
-/// Logical UI surface layer that may remap the five core role tokens via `SurfaceRow`.
+
 @derive(Copy, Eq, Ord, Hash, Show)
 pub enum Surface {
     Canvas
@@ -178,7 +178,7 @@ pub enum Surface {
     Toast
 }
 
-/// All nine `Surface` variants ordered by `Surface.index()`.
+
 pub const ALL_SURFACES: [Surface; 9] = [
     Surface.Canvas,
     Surface.Rail,
@@ -191,8 +191,8 @@ pub const ALL_SURFACES: [Surface; 9] = [
     Surface.Toast,
 ]
 
-/// Semantic font slot resolved through `ThemeTable.faces`.
-/// `App(n)` covers indices `5..16` for `n < FONT_APP_SLOTS` (`0..=10`).
+
+
 @derive(Copy, Eq, Ord, Hash, Show)
 pub enum FontSlot {
     Ui
@@ -203,7 +203,7 @@ pub enum FontSlot {
     App(u8)
 }
 
-/// Surface backdrop treatment recorded on each `SurfaceRow`.
+
 @derive(Copy, Eq, Ord, Hash, Show)
 pub enum Material {
     Opaque
@@ -211,8 +211,8 @@ pub enum Material {
     Translucent { alpha: u8 }
 }
 
-/// Unpacked axis fields of a `ThemeKey`.
-/// `brand` spans `0..=255`; the remaining five axes are 4-bit fields (`0..=15`).
+
+
 @derive(Copy, Eq, Hash, Show)
 pub struct ThemeAxes {
     pub brand: u8 = 0
@@ -223,16 +223,16 @@ pub struct ThemeAxes {
     pub platform: u8 = 0
 }
 
-/// Packed 64-bit theme selection key.
-/// Bit layout: `brand` `0..=7`, `scheme` `8..=11`, `contrast` `12..=15`, `density` `16..=19`,
-/// `motion` `20..=23`, `platform` `24..=27`; bits `28..=63` are reserved and must be zero.
+
+
+
 @derive(Copy, Eq, Ord, Hash, Show)
 pub struct ThemeKey {
     pub bits: u64
 }
 
-/// Per-surface remap for the five surface-scoped role tokens (`TOK_SURFACE_BASE`,
-/// `TOK_INK_TEXT`, `TOK_BORDER`, `TOK_HOVER`, `TOK_SURFACE_SELECTED`).
+
+
 @derive(Copy, Eq, Hash, Show)
 pub struct SurfaceRow {
     pub fill: TokColor
@@ -252,8 +252,8 @@ priv const IDENTITY_SURFACE: SurfaceRow = SurfaceRow {
     material: Material.Opaque,
 }
 
-/// Claimed contiguous slice of app extension token indices passed to `ThemeBank.install`
-/// or `ThemeBank.replace` for disjointness and bounds validation.
+
+
 @derive(Eq, Show)
 pub struct TokNs {
     pub name: str
@@ -263,8 +263,8 @@ pub struct TokNs {
     pub dim_len: u16
 }
 
-/// One WCAG 2.1 contrast-floor assertion evaluated at install time after applying `surface`'s
-/// `SurfaceRow` remap. `min_ratio` must be finite and within `1.0..=21.0`.
+
+
 @derive(Copy, Eq, Show)
 pub struct ContrastCheck {
     pub fg: TokColor
@@ -273,9 +273,9 @@ pub struct ContrastCheck {
     pub min_ratio: f64
 }
 
-/// Monotonic memo-invalidation stamp identifying the active bank epoch, effective `ThemeId`,
-/// per-table revision (bumped by `replace`), and `Surface` (so reparenting invalidates even
-/// when the theme is unchanged).
+
+
+
 @derive(Copy, Eq, Hash, Show)
 pub struct ThemeStamp {
     pub epoch: u64
@@ -284,7 +284,7 @@ pub struct ThemeStamp {
     pub surface: Surface
 }
 
-/// Closed failure set for `ThemeDraft.bake`, `ThemeBank.install`, `replace`, and `select`.
+
 @derive(Copy, Eq, Show)
 pub enum ThemeError {
     TokCollision
@@ -299,9 +299,9 @@ pub enum ThemeError {
     RevisionOverflow
 }
 
-/// Mutable unbaked theme definition holding straight sRGB `0xRRGGBBAA` colors before
-/// install-time validation and baking into an immutable `ThemeTable`.
-/// Non-`Copy` (~2.7 KB); borrow or `move` rather than copying by value.
+
+
+
 pub struct ThemeDraft {
     priv key: ThemeKey
     priv face_mask: u16
@@ -311,9 +311,9 @@ pub struct ThemeDraft {
     priv surfaces: [SurfaceRow; 9]
 }
 
-/// Immutable baked SoA runtime theme table (~2.7 KB, non-`Copy`).
-/// `colors` stores linear premultiplied RGBA8 (`0xRRGGBBAA`), baked at install time.
-/// Every lookup is bounded, O(1), and performs zero heap allocations.
+
+
+
 pub struct ThemeTable {
     priv key: ThemeKey
     priv rev: u32
@@ -324,8 +324,8 @@ pub struct ThemeTable {
     priv surfaces: [SurfaceRow; 9]
 }
 
-/// Registry of validated, immutable `ThemeTable`s with a separate dense `keys` column so
-/// `resolve_key` scans only 8 bytes per installed theme without touching table payloads.
+
+
 pub struct ThemeBank {
     priv max_themes: u16
     priv epoch: u64
@@ -334,77 +334,77 @@ pub struct ThemeBank {
     priv tables: Vec<ThemeTable>
 }
 
-// --- TokColor / TokDim / Pt64 helpers ---
 
-/// Whether `t` lies in the reserved kit role range (`0..256`).
+
+
 @inline
 pub fn TokColor.is_kit(t: TokColor) -> bool {
     t.ix < KIT_COLOR_LIMIT
 }
 
-/// Whether `t` lies in the app extension range (`256..512`).
+
 @inline
 pub fn TokColor.is_app(t: TokColor) -> bool {
     t.ix >= KIT_COLOR_LIMIT && t.ix.to_u64() < THEME_COLOR_CAP
 }
 
-/// Whether `t` addresses a valid slot in `ThemeTable.colors` (`0..512`).
+
 @inline
 pub fn TokColor.is_valid(t: TokColor) -> bool {
     t.ix.to_u64() < THEME_COLOR_CAP
 }
 
-/// Maps a legacy `Tone` to its canonical kit `TokColor` (`Tone.Inherit` -> `TOK_SURFACE_BASE`).
+
 @inline
 pub fn TokColor.from_tone(tone: Tone) -> TokColor {
     TokColor { ix: tone.slot().to_u16() }
 }
 
-/// Maps a legacy `Ink` to its canonical kit `TokColor` (`Ink.Title` -> `TOK_INK_TEXT`).
+
 @inline
 pub fn TokColor.from_ink(ink: Ink) -> TokColor {
     TokColor { ix: KIT_INK_BASE + ink.row().to_u16() }
 }
 
-/// Whether `d` lies in the reserved kit dimension range (`0..64`).
+
 @inline
 pub fn TokDim.is_kit(d: TokDim) -> bool {
     d.ix < KIT_DIM_LIMIT
 }
 
-/// Whether `d` lies in the app extension dimension range (`64..128`).
+
 @inline
 pub fn TokDim.is_app(d: TokDim) -> bool {
     d.ix >= KIT_DIM_LIMIT && d.ix.to_u64() < THEME_DIM_CAP
 }
 
-/// Whether `d` addresses a valid slot in `ThemeTable.dims` (`0..128`).
+
 @inline
 pub fn TokDim.is_valid(d: TokDim) -> bool {
     d.ix.to_u64() < THEME_DIM_CAP
 }
 
-/// Zero points (`0` raw units).
+
 @inline
 pub fn Pt64.zero() -> Pt64 {
     Pt64 { raw: 0 }
 }
 
-/// Wraps a raw signed 1/64 pt count.
+
 @inline
 pub fn Pt64.from_raw(raw: i64) -> Pt64 {
     Pt64 { raw }
 }
 
-/// Converts a whole number of logical points to exact 1/64 pt units.
+
 @inline
 pub fn Pt64.from_pt(pt: i32) -> Pt64 {
     Pt64 { raw: pt.to_i64() * PT64_SCALE }
 }
 
-/// Quantizes `pt` to the nearest 1/64 pt unit (half away from zero).
-/// `NaN` maps to `0`; non-finite or oversized values saturate to the exact `i64` representable
-/// bounds matching `ui.engine.units`.
+
+
+
 pub fn Pt64.from_f32(pt: f32) -> Pt64 {
     if !(pt == pt) { return Pt64 { raw: 0 } }
     let scaled: f64 = pt.to_f64() * 64.0
@@ -414,8 +414,8 @@ pub fn Pt64.from_f32(pt: f32) -> Pt64 {
     else { Pt64 { raw: rounded.to_i64() } }
 }
 
-/// Quantizes a finite `pt` to the nearest 1/64 pt unit, returning `.None` for `NaN`, `±Inf`,
-/// or values outside the exact `i64` saturation range.
+
+
 pub fn Pt64.from_f32_checked(pt: f32) -> Option<Pt64> {
     if !std.f32.is_finite(pt) { return .None }
     let scaled: f64 = pt.to_f64() * 64.0
@@ -424,26 +424,26 @@ pub fn Pt64.from_f32_checked(pt: f32) -> Option<Pt64> {
     .Some(Pt64 { raw: rounded.to_i64() })
 }
 
-/// Converts back to `f32` logical points.
+
 @inline
 pub fn Pt64.to_f32(p: Pt64) -> f32 {
     p.raw.to_f32() / 64.0
 }
 
-/// Converts back to `f64` logical points.
+
 @inline
 pub fn Pt64.to_f64(p: Pt64) -> f64 {
     p.raw.to_f64() / 64.0
 }
 
-/// Narrows `p.raw` to `i32` for `ThemeTable.dims` storage, failing closed on overflow.
+
 @inline
 pub fn Pt64.to_i32_checked(p: Pt64) -> Option<i32> {
     if p.raw < std.i32.MIN.to_i64() || p.raw > std.i32.MAX.to_i64() { return .None }
     .Some(p.raw.to_i32())
 }
 
-/// Narrows `p.raw` to `i32`, saturating at `std.i32.MIN` / `std.i32.MAX`.
+
 @inline
 pub fn Pt64.to_i32_sat(p: Pt64) -> i32 {
     if p.raw < std.i32.MIN.to_i64() { std.i32.MIN }
@@ -451,9 +451,9 @@ pub fn Pt64.to_i32_sat(p: Pt64) -> i32 {
     else { p.raw.to_i32() }
 }
 
-// --- Surface & FontSlot ---
 
-/// Dense table row index (`0..=8`) for `s`.
+
+
 @inline
 pub fn Surface.index(s: Surface) -> u64 {
     match s {
@@ -469,13 +469,13 @@ pub fn Surface.index(s: Surface) -> u64 {
     }
 }
 
-/// Converts a raw byte index (`0..=8`) back to its `Surface`, or `.None` if out of range.
+
 pub fn Surface.from_index(ix: u8) -> Option<Surface> {
     if ix.to_u64() >= THEME_SURFACE_COUNT { return .None }
     .Some(ALL_SURFACES[ix.to_u64()])
 }
 
-/// Dense slot index (`0..16`) for `slot`, or `.None` for `App(n)` with `n >= FONT_APP_SLOTS`.
+
 @inline
 pub fn FontSlot.index(slot: FontSlot) -> Option<u64> {
     match slot {
@@ -490,9 +490,9 @@ pub fn FontSlot.index(slot: FontSlot) -> Option<u64> {
     }
 }
 
-// --- ThemeKey ---
 
-/// Packs `axes` into a `ThemeKey`, failing closed (`.None`) if any 4-bit axis exceeds `15`.
+
+
 pub fn ThemeKey.pack(axes: ThemeAxes) -> Option<ThemeKey> {
     if axes.scheme > NIBBLE_MAX
         || axes.contrast > NIBBLE_MAX
@@ -511,27 +511,27 @@ pub fn ThemeKey.pack(axes: ThemeAxes) -> Option<ThemeKey> {
     .Some(ThemeKey { bits })
 }
 
-/// Wraps raw `bits` into a `ThemeKey`, failing closed if any reserved bit (`28..=63`) is set.
+
 @inline
 pub fn ThemeKey.from_bits(bits: u64) -> Option<ThemeKey> {
     if (bits & THEME_KEY_MASK) != bits { return .None }
     .Some(ThemeKey { bits })
 }
 
-/// Wraps raw `bits` into a `ThemeKey`, clearing reserved bits `28..=63`.
+
 @inline
 pub fn ThemeKey.from_bits_masked(bits: u64) -> ThemeKey {
     ThemeKey { bits: bits & THEME_KEY_MASK }
 }
 
-/// Default all-zero key (`brand: 0, scheme: Dark, contrast: Standard, density: Default,
-/// motion: Full, platform: Any`).
+
+
 @inline
 pub fn ThemeKey.zero() -> ThemeKey {
     ThemeKey { bits: 0 }
 }
 
-/// Key carrying only the dark/light `scheme` axis of `theme`.
+
 @inline
 pub fn ThemeKey.from_theme(theme: Theme) -> ThemeKey {
     let scheme: u64 = match theme {
@@ -541,14 +541,14 @@ pub fn ThemeKey.from_theme(theme: Theme) -> ThemeKey {
     ThemeKey { bits: scheme << 8 }
 }
 
-/// Key carrying only the dark/light `scheme` axis of `spec`.
+
 @inline
 pub fn ThemeKey.from_spec(spec: ThemeSpec) -> ThemeKey {
     let scheme: u64 = if spec.is_dark { SCHEME_DARK.to_u64() } else { SCHEME_LIGHT.to_u64() }
     ThemeKey { bits: scheme << 8 }
 }
 
-/// Whether any reserved bit (`28..=63`) of `k` is non-zero.
+
 @inline
 pub fn ThemeKey.has_reserved_bits(k: ThemeKey) -> bool {
     (k.bits & THEME_KEY_MASK) != k.bits
@@ -572,7 +572,7 @@ pub fn ThemeKey.motion(k: ThemeKey) -> u8 { ((k.bits >> 20) & NIBBLE_MASK).to_u8
 @inline
 pub fn ThemeKey.platform(k: ThemeKey) -> u8 { ((k.bits >> 24) & NIBBLE_MASK).to_u8() }
 
-/// Unpacks all six axes of `k`, masking each field to its defined width.
+
 pub fn ThemeKey.unpack(k: ThemeKey) -> ThemeAxes {
     ThemeAxes {
         brand: k.brand(),
@@ -584,9 +584,9 @@ pub fn ThemeKey.unpack(k: ThemeKey) -> ThemeAxes {
     }
 }
 
-/// Strict lexicographic similarity score for `ThemeBank.resolve_key`:
-/// `scheme (64) > brand (32) > contrast (16) > platform (exact 8, PLATFORM_ANY 4) > motion (2) > density (1)`.
-/// Maximum score is `123` on an exact match.
+
+
+
 pub fn ThemeKey.match_score(installed: ThemeKey, query: ThemeKey) -> u32 {
     let score: u32 = 0
     if installed.scheme() == query.scheme() { score += SCORE_SCHEME }
@@ -603,16 +603,16 @@ pub fn ThemeKey.match_score(installed: ThemeKey, query: ThemeKey) -> u32 {
     score
 }
 
-// --- SurfaceRow & TokNs & ContrastCheck & ThemeStamp ---
 
-/// Identity remap mapping each of the five surface-scoped roles to itself on `Material.Opaque`.
+
+
 @inline
 pub fn SurfaceRow.identity() -> SurfaceRow {
     IDENTITY_SURFACE
 }
 
-/// Remaps the five surface-scoped role tokens through `row`; all other tokens (including app
-/// extensions) pass through unchanged.
+
+
 @inline
 pub fn SurfaceRow.remap(row: SurfaceRow, tok: TokColor) -> TokColor {
     if tok.ix == TOK_SURFACE_BASE.ix { row.fill }
@@ -623,7 +623,7 @@ pub fn SurfaceRow.remap(row: SurfaceRow, tok: TokColor) -> TokColor {
     else { tok }
 }
 
-/// Resolves an offset within `ns`'s color claim, returning `.None` if out of range.
+
 pub fn TokNs.color(ns: TokNs, offset: u16) -> Option<TokColor> {
     if offset >= ns.color_len { return .None }
     let ix: u64 = ns.color_base.to_u64() + offset.to_u64()
@@ -631,7 +631,7 @@ pub fn TokNs.color(ns: TokNs, offset: u16) -> Option<TokColor> {
     .Some(TokColor { ix: ix.to_u16() })
 }
 
-/// Resolves an offset within `ns`'s dimension claim, returning `.None` if out of range.
+
 pub fn TokNs.dim(ns: TokNs, offset: u16) -> Option<TokDim> {
     if offset >= ns.dim_len { return .None }
     let ix: u64 = ns.dim_base.to_u64() + offset.to_u64()
@@ -639,26 +639,26 @@ pub fn TokNs.dim(ns: TokNs, offset: u16) -> Option<TokDim> {
     .Some(TokDim { ix: ix.to_u16() })
 }
 
-/// Builds a `ContrastCheck` requiring WCAG 2.1 AA normal-text contrast (`>= 4.5:1`).
+
 @inline
 pub fn ContrastCheck.aa(fg: TokColor, bg: TokColor, surface: Surface) -> ContrastCheck {
     ContrastCheck { fg, bg, surface, min_ratio: CONTRAST_FLOOR_AA }
 }
 
-/// Builds a `ContrastCheck` requiring WCAG 2.1 AA large-text/UI contrast (`>= 3.0:1`).
+
 @inline
 pub fn ContrastCheck.aa_large(fg: TokColor, bg: TokColor, surface: Surface) -> ContrastCheck {
     ContrastCheck { fg, bg, surface, min_ratio: CONTRAST_FLOOR_AA_LARGE }
 }
 
-/// Builds a `ContrastCheck` requiring WCAG 2.1 AAA normal-text contrast (`>= 7.0:1`).
+
 @inline
 pub fn ContrastCheck.aaa(fg: TokColor, bg: TokColor, surface: Surface) -> ContrastCheck {
     ContrastCheck { fg, bg, surface, min_ratio: CONTRAST_FLOOR_AAA }
 }
 
-/// Standard eight-ink contrast checks on `Surface.Canvas`, matching `theme_tests.LEAST`
-/// (`Text 7.0`, `Quiet/Link 4.5`, `Ok/Warn/Danger 4.3`, `Accent 3.5`, `Faint 3.0`).
+
+
 pub fn kit_contrast_checks() -> [ContrastCheck; 8] {
     [
         ContrastCheck { fg: TOK_INK_TEXT, bg: TOK_SURFACE_BASE, surface: Surface.Canvas, min_ratio: 7.0 },
@@ -672,8 +672,8 @@ pub fn kit_contrast_checks() -> [ContrastCheck; 8] {
     ]
 }
 
-/// Returns a `(TOK_INK_TEXT, TOK_SURFACE_BASE)` contrast check for every `Surface` so any
-/// per-surface `SurfaceRow` remap that drops below `min_ratio` is rejected at install time.
+
+
 pub fn surface_ink_checks(min_ratio: f64) -> [ContrastCheck; 9] {
     [
         ContrastCheck { fg: TOK_INK_TEXT, bg: TOK_SURFACE_BASE, surface: Surface.Canvas, min_ratio },
@@ -688,13 +688,13 @@ pub fn surface_ink_checks(min_ratio: f64) -> [ContrastCheck; 9] {
     ]
 }
 
-/// Returns `s` with its `surface` updated for a nested scope without querying `ThemeBank`.
+
 @inline
 pub fn ThemeStamp.with_surface(s: ThemeStamp, surface: Surface) -> ThemeStamp {
     ThemeStamp { surface, ..s }
 }
 
-// --- Color baking & WCAG contrast helpers ---
+
 
 priv fn unit_f64_to_u8(x: f64) -> u32 {
     if !(x > 0.0) { 0u32 }
@@ -706,10 +706,10 @@ priv fn pack_srgb_rgba(rgb: u32, alpha: u8) -> u32 {
     ((rgb & RGB_MASK) << 8) | alpha.to_u32()
 }
 
-/// Converts a packed `0xRRGGBB` sRGB color and linear coverage `alpha` (`0..=255`) into
-/// packed linear premultiplied RGBA8 (`0xRRGGBBAA`). RGB channels are linearized before
-/// multiplying by `alpha / 255.0`; `alpha` itself stays linear coverage (not gamma-decoded).
-/// Bits above bit 23 of `rgb` are ignored.
+
+
+
+
 pub fn pack_linear_premul(rgb: u32, alpha: u8) -> u32 {
     let a: u32 = alpha.to_u32()
     if a == 0u32 { return 0u32 }
@@ -720,7 +720,7 @@ pub fn pack_linear_premul(rgb: u32, alpha: u8) -> u32 {
     (r << 24) | (g << 16) | (b << 8) | a
 }
 
-/// Converts a packed straight sRGB `0xRRGGBBAA` word into linear premultiplied `0xRRGGBBAA`.
+
 @inline
 pub fn pack_linear_premul_rgba8(srgb_rgba: u32) -> u32 {
     pack_linear_premul(srgb_rgba >> 8, (srgb_rgba & 255u32).to_u8())
@@ -730,10 +730,10 @@ priv fn luminance_contrast(la: f64, lb: f64) -> f64 {
     if la >= lb { (la + 0.05) / (lb + 0.05) } else { (lb + 0.05) / (la + 0.05) }
 }
 
-/// Exact worst-case WCAG 2.1 contrast ratio in `f64` for straight sRGB `0xRRGGBBAA` `fg` over
-/// `bg`. When both are opaque, delegates directly to `contrast_ratio_f64`. When `fg` is
-/// translucent over opaque `bg`, composites `fg` over `bg` in linear luminance. When `bg` is
-/// translucent, returns the exact minimum contrast across all opaque backdrops in `[0.0, 1.0]`.
+
+
+
+
 priv fn contrast_ratio_rgba_f64(fg_rgba: u32, bg_rgba: u32) -> f64 {
     let fg_rgb: u32 = fg_rgba >> 8
     let bg_rgb: u32 = bg_rgba >> 8
@@ -760,10 +760,10 @@ priv fn contrast_ratio_rgba_f64(fg_rgba: u32, bg_rgba: u32) -> f64 {
     if c0 < c1 { c0 } else { c1 }
 }
 
-// --- ThemeDraft ---
 
-/// Creates a blank `ThemeDraft` with all colors/dims zeroed, identity `SurfaceRow`s, and no
-/// font slots populated (call `set_face(FontSlot.Ui, ...)` before `install` or `bake`).
+
+
+
 pub fn ThemeDraft.new(key: ThemeKey) -> ThemeDraft {
     ThemeDraft {
         key,
@@ -775,8 +775,8 @@ pub fn ThemeDraft.new(key: ThemeKey) -> ThemeDraft {
     }
 }
 
-/// Seeds a `ThemeDraft` from an existing `ThemeSpec` and the design scale constants in
-/// `spec.blood`. Populates the five kit font slots (`Ui..=Serif`) with `FaceId { ix: 0 }`.
+
+
 pub fn ThemeDraft.from_spec(key: ThemeKey, spec: ThemeSpec) -> ThemeDraft {
     let colors: [u32; 512] = [0u32; 512]
     for i in 0..5 {
@@ -814,35 +814,35 @@ pub fn ThemeDraft.from_spec(key: ThemeKey, spec: ThemeSpec) -> ThemeDraft {
     }
 }
 
-/// Replaces the `ThemeKey` on `d`.
+
 pub fn ThemeDraft.set_key(mut d: ThemeDraft, key: ThemeKey) {
     d.key = key
 }
 
-/// Writes a straight sRGB `0xRRGGBBAA` color. Returns `false` if `tok` is out of range.
+
 pub fn ThemeDraft.set_color_rgba(mut d: ThemeDraft, tok: TokColor, srgb_rgba: u32) -> bool {
     if !tok.is_valid() { return false }
     d.srgb_colors[tok.ix.to_u64()] = srgb_rgba
     true
 }
 
-/// Writes an opaque `0xRRGGBB` sRGB color (bits above bit 23 ignored). Returns `false` if
-/// `tok` is out of range.
+
+
 pub fn ThemeDraft.set_color_rgb(mut d: ThemeDraft, tok: TokColor, rgb: u32) -> bool {
     if !tok.is_valid() { return false }
     d.srgb_colors[tok.ix.to_u64()] = pack_srgb_rgba(rgb, 255u8)
     true
 }
 
-/// Writes a `0xRRGGBB` sRGB color with linear coverage `alpha` (`0..=255`). Returns `false`
-/// if `tok` is out of range.
+
+
 pub fn ThemeDraft.set_color_rgb_alpha(mut d: ThemeDraft, tok: TokColor, rgb: u32, alpha: u8) -> bool {
     if !tok.is_valid() { return false }
     d.srgb_colors[tok.ix.to_u64()] = pack_srgb_rgba(rgb, alpha)
     true
 }
 
-/// Writes a `Pt64` dimension. Returns `false` if `tok` is out of range or `q` overflows `i32`.
+
 pub fn ThemeDraft.set_dim(mut d: ThemeDraft, tok: TokDim, q: Pt64) -> bool {
     if !tok.is_valid() { return false }
     let .Some(narrow) = q.to_i32_checked() else { return false }
@@ -850,14 +850,14 @@ pub fn ThemeDraft.set_dim(mut d: ThemeDraft, tok: TokDim, q: Pt64) -> bool {
     true
 }
 
-/// Quantizes and writes a finite logical-point dimension. Returns `false` if `tok` is out of
-/// range, `pt` is non-finite, or the 1/64 pt value overflows `i32`.
+
+
 pub fn ThemeDraft.set_dim_pt(mut d: ThemeDraft, tok: TokDim, pt: f32) -> bool {
     let .Some(q) = Pt64.from_f32_checked(pt) else { return false }
     d.set_dim(tok, q)
 }
 
-/// Assigns `face` to `slot`. Returns `false` if `slot` is `App(n)` with `n >= FONT_APP_SLOTS`.
+
 pub fn ThemeDraft.set_face(mut d: ThemeDraft, slot: FontSlot, face: FaceId) -> bool {
     let .Some(ix) = slot.index() else { return false }
     d.faces[ix] = face
@@ -865,17 +865,17 @@ pub fn ThemeDraft.set_face(mut d: ThemeDraft, slot: FontSlot, face: FaceId) -> b
     true
 }
 
-/// Sets the `SurfaceRow` for `surface`. Row token indices are validated on `bake`/`install`.
+
 pub fn ThemeDraft.set_surface(mut d: ThemeDraft, surface: Surface, row: SurfaceRow) {
     d.surfaces[surface.index()] = row
 }
 
-/// Validates and bakes `d` into an immutable `ThemeTable` with `rev == 1`.
+
 pub fn ThemeDraft.bake(d: ThemeDraft, ns: [TokNs], checks: [ContrastCheck]) -> ThemeTable fails { ThemeError } {
     validate_and_bake(d, 1u32, ns, checks)?
 }
 
-// --- Validation & baking ---
+
 
 priv fn ranges_overlap(a_base: u16, a_len: u16, b_base: u16, b_len: u16) -> bool {
     if a_len == 0u16 || b_len == 0u16 { return false }
@@ -964,28 +964,28 @@ priv fn validate_and_bake(d: ThemeDraft, rev: u32, ns: [TokNs], checks: [Contras
     }
 }
 
-// --- ThemeTable read-only lookups (O(1), bounded, zero heap allocs) ---
 
-/// Returns the `ThemeKey` identifying this table's axes.
+
+
 @inline
 pub fn ThemeTable.key(t: ThemeTable) -> ThemeKey {
     t.key
 }
 
-/// Returns this table's monotonic revision (`1` on first install, incremented on `replace`).
+
 @inline
 pub fn ThemeTable.rev(t: ThemeTable) -> u32 {
     t.rev
 }
 
-/// Returns the `SurfaceRow` for `surface`.
+
 @inline
 pub fn ThemeTable.surface(t: ThemeTable, surface: Surface) -> SurfaceRow {
     t.surfaces[surface.index()]
 }
 
-/// Resolves `tok` on `surface` (applying `SurfaceRow.remap`), returning the baked linear
-/// premultiplied RGBA8 `0xRRGGBBAA` word, or `.None` if out of range.
+
+
 @inline
 pub fn ThemeTable.color(t: ThemeTable, tok: TokColor, surface: Surface) -> Option<u32> {
     let mapped = t.surfaces[surface.index()].remap(tok)
@@ -994,8 +994,8 @@ pub fn ThemeTable.color(t: ThemeTable, tok: TokColor, surface: Surface) -> Optio
     .Some(t.colors[ix])
 }
 
-/// Reads `tok` directly without surface remapping, returning linear premultiplied RGBA8
-/// `0xRRGGBBAA`, or `.None` if out of range.
+
+
 @inline
 pub fn ThemeTable.raw_color(t: ThemeTable, tok: TokColor) -> Option<u32> {
     let ix = tok.ix.to_u64()
@@ -1003,7 +1003,7 @@ pub fn ThemeTable.raw_color(t: ThemeTable, tok: TokColor) -> Option<u32> {
     .Some(t.colors[ix])
 }
 
-/// Reads `tok` as a `Pt64` (1/64 pt), or `.None` if out of range.
+
 @inline
 pub fn ThemeTable.dim(t: ThemeTable, tok: TokDim) -> Option<Pt64> {
     let ix = tok.ix.to_u64()
@@ -1011,7 +1011,7 @@ pub fn ThemeTable.dim(t: ThemeTable, tok: TokDim) -> Option<Pt64> {
     .Some(Pt64 { raw: t.dims[ix].to_i64() })
 }
 
-/// Resolves `slot` to its registered `FaceId`, or `.None` if `slot` is out of range or unset.
+
 @inline
 pub fn ThemeTable.face(t: ThemeTable, slot: FontSlot) -> Option<FaceId> {
     let .Some(ix) = slot.index() else { return .None }
@@ -1019,15 +1019,15 @@ pub fn ThemeTable.face(t: ThemeTable, slot: FontSlot) -> Option<FaceId> {
     .Some(t.faces[ix])
 }
 
-// --- ThemeBank ---
 
-/// Creates an empty `ThemeBank` with capacity `DEFAULT_BANK_CAP` (`64`). Allocates nothing
-/// until the first theme is installed.
+
+
+
 pub fn ThemeBank.new() -> ThemeBank {
     ThemeBank.with_capacity(DEFAULT_BANK_CAP)
 }
 
-/// Creates an empty `ThemeBank` accepting at most `max_themes` installed tables.
+
 pub fn ThemeBank.with_capacity(max_themes: u16) -> ThemeBank {
     ThemeBank {
         max_themes,
@@ -1038,40 +1038,40 @@ pub fn ThemeBank.with_capacity(max_themes: u16) -> ThemeBank {
     }
 }
 
-/// Number of installed themes.
+
 @inline
 pub fn ThemeBank.len(b: ThemeBank) -> u64 {
     b.tables.len()
 }
 
-/// Whether no themes are installed.
+
 @inline
 pub fn ThemeBank.is_empty(b: ThemeBank) -> bool {
     b.tables.len() == 0
 }
 
-/// Maximum number of themes this bank will hold.
+
 @inline
 pub fn ThemeBank.capacity(b: ThemeBank) -> u16 {
     b.max_themes
 }
 
-/// Monotonic active-theme epoch, starting at `0` and incremented on every active swap or
-/// in-place replacement of the active theme.
+
+
 @inline
 pub fn ThemeBank.epoch(b: ThemeBank) -> u64 {
     b.epoch
 }
 
-/// Currently selected `ThemeId`, if any.
+
 @inline
 pub fn ThemeBank.active(b: ThemeBank) -> Option<ThemeId> {
     b.active
 }
 
-/// Validates and bakes `draft`, appending it to `b` and returning its `ThemeId`.
-/// Cold path (may allocate). Leaves `b` unchanged on any failure; does not alter `active` or
-/// `epoch`.
+
+
+
 pub fn ThemeBank.install(mut b: ThemeBank, draft: ThemeDraft, ns: [TokNs], checks: [ContrastCheck]) -> ThemeId fails { ThemeError } {
     let count = b.tables.len()
     if count >= b.max_themes.to_u64() { fail .BankFull }
@@ -1082,9 +1082,9 @@ pub fn ThemeBank.install(mut b: ThemeBank, draft: ThemeDraft, ns: [TokNs], check
     ThemeId { ix: count.to_u16() }
 }
 
-/// Validates and bakes `draft` in place of the existing theme at `id`, incrementing that
-/// table's `rev`. Also bumps `b.epoch` when `id` is currently active. Returns the updated
-/// `ThemeStamp` for `Surface.Canvas`. Leaves `b` unchanged on failure.
+
+
+
 pub fn ThemeBank.replace(mut b: ThemeBank, id: ThemeId, draft: ThemeDraft, ns: [TokNs], checks: [ContrastCheck]) -> ThemeStamp fails { ThemeError } {
     let idx = id.ix.to_u64()
     if idx >= b.tables.len() { fail .MissingTheme }
@@ -1100,8 +1100,8 @@ pub fn ThemeBank.replace(mut b: ThemeBank, id: ThemeId, draft: ThemeDraft, ns: [
     ThemeStamp { epoch: b.epoch, table_rev: next_rev, theme: id, surface: Surface.Canvas }
 }
 
-/// Selects `id` as the active theme and returns its `ThemeStamp` on `Surface.Canvas`.
-/// Selecting the already-active theme is a no-op and preserves `epoch`.
+
+
 pub fn ThemeBank.select(mut b: ThemeBank, id: ThemeId) -> ThemeStamp fails { ThemeError } {
     let idx = id.ix.to_u64()
     if idx >= b.tables.len() { fail .MissingTheme }
@@ -1115,8 +1115,8 @@ pub fn ThemeBank.select(mut b: ThemeBank, id: ThemeId) -> ThemeStamp fails { The
     ThemeStamp { epoch: b.epoch, table_rev: rev, theme: id, surface: Surface.Canvas }
 }
 
-/// Returns the `ThemeStamp` for a specific installed theme and `surface`, or `.None` if `id`
-/// is out of range.
+
+
 @inline
 pub fn ThemeBank.stamp_for(b: ThemeBank, id: ThemeId, surface: Surface) -> Option<ThemeStamp> {
     let idx = id.ix.to_u64()
@@ -1124,28 +1124,28 @@ pub fn ThemeBank.stamp_for(b: ThemeBank, id: ThemeId, surface: Surface) -> Optio
     .Some(ThemeStamp { epoch: b.epoch, table_rev: b.tables[idx].rev, theme: id, surface })
 }
 
-/// Returns the `ThemeStamp` for the active theme on `surface`, or `.None` if none is selected.
+
 @inline
 pub fn ThemeBank.active_stamp(b: ThemeBank, surface: Surface) -> Option<ThemeStamp> {
     let .Some(id) = b.active else { return .None }
     b.stamp_for(id, surface)
 }
 
-/// Borrows the immutable `ThemeTable` at `id`, or `.None` if out of range.
+
 @inline
 pub fn ThemeBank.table(b: ThemeBank, id: ThemeId) -> Option<view ThemeTable> {
     b.tables.get_view(id.ix.to_u64())
 }
 
-/// Borrows the currently active `ThemeTable`, or `.None` if none is selected.
+
 @inline
 pub fn ThemeBank.active_table(b: ThemeBank) -> Option<view ThemeTable> {
     let .Some(id) = b.active else { return .None }
     b.tables.get_view(id.ix.to_u64())
 }
 
-/// Finds the first installed theme whose `ThemeKey` equals `query` exactly.
-/// Returns `.None` if `query` has reserved bits set or no theme matches.
+
+
 pub fn ThemeBank.resolve_exact(b: ThemeBank, query: ThemeKey) -> Option<ThemeId> {
     if query.has_reserved_bits() { return .None }
     let n = b.keys.len()
@@ -1155,9 +1155,9 @@ pub fn ThemeBank.resolve_exact(b: ThemeBank, query: ThemeKey) -> Option<ThemeId>
     .None
 }
 
-/// Finds the best-matching installed theme for `query` using `ThemeKey.match_score`, breaking
-/// ties by lowest `ThemeId.ix`. Scans only the packed 8-byte `keys` column with zero heap
-/// allocations. Returns `.None` if the bank is empty or `query` has reserved bits set.
+
+
+
 pub fn ThemeBank.resolve_key(b: ThemeBank, query: ThemeKey) -> Option<ThemeId> {
     let n = b.keys.len()
     if n == 0 || query.has_reserved_bits() { return .None }
@@ -1173,8 +1173,8 @@ pub fn ThemeBank.resolve_key(b: ThemeBank, query: ThemeKey) -> Option<ThemeId> {
     .Some(ThemeId { ix: best_ix.to_u16() })
 }
 
-/// Direct O(1) color lookup on `id` and `surface`, returning `.None` if either `id` or the
-/// remapped token is out of range.
+
+
 @inline
 pub fn ThemeBank.color(b: ThemeBank, id: ThemeId, tok: TokColor, surface: Surface) -> Option<u32> {
     let idx = id.ix.to_u64()
@@ -1182,7 +1182,7 @@ pub fn ThemeBank.color(b: ThemeBank, id: ThemeId, tok: TokColor, surface: Surfac
     b.tables[idx].color(tok, surface)
 }
 
-/// Direct O(1) dimension lookup on `id`, returning `.None` if `id` or `tok` is out of range.
+
 @inline
 pub fn ThemeBank.dim(b: ThemeBank, id: ThemeId, tok: TokDim) -> Option<Pt64> {
     let idx = id.ix.to_u64()
@@ -1190,8 +1190,8 @@ pub fn ThemeBank.dim(b: ThemeBank, id: ThemeId, tok: TokDim) -> Option<Pt64> {
     b.tables[idx].dim(tok)
 }
 
-/// Direct O(1) font-face lookup on `id`, returning `.None` if `id` or `slot` is out of range
-/// or unset.
+
+
 @inline
 pub fn ThemeBank.face(b: ThemeBank, id: ThemeId, slot: FontSlot) -> Option<FaceId> {
     let idx = id.ix.to_u64()

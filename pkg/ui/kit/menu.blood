@@ -1,8 +1,8 @@
-/// Structured overlay menu entries, pure keyboard-navigation state machine, and themed renderer.
-///
-/// Complements the lightweight flat-label `ui.kit.menu` helper in `select.blood` without duplicating
-/// its symbol: [[menu_with]] supports disabled and destructive actions, shortcut labels, separators,
-/// section headers, keyboard highlight state, and optional backdrop/Escape dismissal.
+
+
+
+
+
 namespace ui.kit
 
 priv const MENU_ROW_H: f32 = 28.0
@@ -14,7 +14,7 @@ priv const MENU_SHORTCUT_RIGHT_PAD: f32 = 64.0
 priv const MENU_MAX_SCAN_U32: u64 = 4294967295u64
 priv const MENU_FONT_PT: f32 = 13.0
 
-/// One entry in a structured menu rendered by [[menu_with]].
+
 @derive(Eq, Show)
 pub enum MenuEntry {
     Action {
@@ -28,7 +28,7 @@ pub enum MenuEntry {
     SectionHeader { label: str }
 }
 
-/// Returns `true` when `entry` is an enabled [[MenuEntry.Action]].
+
 pub fn MenuEntry.is_selectable(entry: MenuEntry) -> bool {
     match entry {
         MenuEntry.Action { id: _, label: _, shortcut: _, disabled, destructive: _ } => !disabled
@@ -36,7 +36,7 @@ pub fn MenuEntry.is_selectable(entry: MenuEntry) -> bool {
     }
 }
 
-/// Presentation and dismissal configuration for [[menu_with]].
+
 @derive(Copy, Eq, Show)
 pub struct MenuConfig {
     pub width: f32 = 220.0
@@ -48,21 +48,21 @@ pub struct MenuConfig {
     pub dismiss_on_escape: bool = true
 }
 
-/// Pure headless keyboard-navigation state for [[menu_with]].
-///
-/// Kept `Copy` and compact (`<= 64` B) so callers can embed it directly in a `Copy` view model.
+
+
+
 @derive(Copy, Eq, Hash, Show, std.Default)
 pub struct MenuState {
     pub open: bool = false
     pub highlighted: Option<u32> = .None
 }
 
-/// Returns a closed [[MenuState]] with no highlighted entry.
+
 pub fn MenuState.new() -> MenuState {
     MenuState { open: false, highlighted: .None }
 }
 
-/// Sets whether the menu is open, preserving any existing highlight when opening (call `clamp` or `move_first` if needed) and clearing it when closing.
+
 pub fn MenuState.set_open(mut s: MenuState, open: bool) {
     s.open = open
     if !open {
@@ -70,13 +70,13 @@ pub fn MenuState.set_open(mut s: MenuState, open: bool) {
     }
 }
 
-/// Closes the menu and clears `highlighted`.
+
 pub fn MenuState.close(mut s: MenuState) {
     s.open = false
     s.highlighted = .None
 }
 
-/// Resets the menu to closed with no highlighted entry.
+
 pub fn MenuState.reset(mut s: MenuState) {
     s.close()
 }
@@ -86,7 +86,7 @@ priv fn menu_scan_len(entries: [MenuEntry]) -> u64 {
     if n > MENU_MAX_SCAN_U32 { MENU_MAX_SCAN_U32 } else { n }
 }
 
-/// Clears `highlighted` if it is out of bounds or no longer points to a selectable entry.
+
 pub fn MenuState.clamp(mut s: MenuState, entries: [MenuEntry]) {
     let n = menu_scan_len(entries)
     if s.highlighted is .Some(ix) {
@@ -97,8 +97,8 @@ pub fn MenuState.clamp(mut s: MenuState, entries: [MenuEntry]) {
     }
 }
 
-/// Highlights the first selectable entry in `entries`. Returns `false` and clears `highlighted`
-/// when `entries` is empty or has no enabled action.
+
+
 pub fn MenuState.move_first(mut s: MenuState, entries: [MenuEntry]) -> bool {
     let n = menu_scan_len(entries)
     for i in 0..n {
@@ -111,8 +111,8 @@ pub fn MenuState.move_first(mut s: MenuState, entries: [MenuEntry]) -> bool {
     false
 }
 
-/// Highlights the last selectable entry in `entries`. Returns `false` and clears `highlighted`
-/// when `entries` is empty or has no enabled action.
+
+
 pub fn MenuState.move_last(mut s: MenuState, entries: [MenuEntry]) -> bool {
     let n = menu_scan_len(entries)
     for step in 0..n {
@@ -126,10 +126,10 @@ pub fn MenuState.move_last(mut s: MenuState, entries: [MenuEntry]) -> bool {
     false
 }
 
-/// Advances highlight to the next selectable entry, wrapping around from the end.
-///
-/// Terminates in at most `entries.len()` steps; returns `false` and clears `highlighted` when no
-/// entry is selectable.
+
+
+
+
 pub fn MenuState.move_next(mut s: MenuState, entries: [MenuEntry]) -> bool {
     let n = menu_scan_len(entries)
     if n == 0u64 {
@@ -154,10 +154,10 @@ pub fn MenuState.move_next(mut s: MenuState, entries: [MenuEntry]) -> bool {
     false
 }
 
-/// Moves highlight to the previous selectable entry, wrapping around from the start.
-///
-/// Terminates in at most `entries.len()` steps; returns `false` and clears `highlighted` when no
-/// entry is selectable.
+
+
+
+
 pub fn MenuState.move_prev(mut s: MenuState, entries: [MenuEntry]) -> bool {
     let n = menu_scan_len(entries)
     if n == 0u64 {
@@ -182,8 +182,8 @@ pub fn MenuState.move_prev(mut s: MenuState, entries: [MenuEntry]) -> bool {
     false
 }
 
-/// Returns the highlighted entry index only when the menu is `open` and `highlighted` currently
-/// points to an in-bounds, selectable (enabled) action.
+
+
 pub fn MenuState.select_highlighted(s: MenuState, entries: [MenuEntry]) -> Option<u32> {
     if !s.open { return .None }
     let .Some(ix) = s.highlighted else { return .None }
@@ -216,11 +216,11 @@ priv fn entry_matches_query(entry: MenuEntry, query: str) -> bool {
     }
 }
 
-/// Highlights the first selectable entry whose label starts with `query` (ASCII case-insensitive).
-///
-/// Single-byte queries advance starting after the current highlight so repeated presses cycle
-/// through matching entries; multi-byte queries start at the current highlight so refining a prefix
-/// stays put. Leaves `highlighted` unchanged and returns `false` on empty `query` or no match.
+
+
+
+
+
 pub fn MenuState.typeahead(mut s: MenuState, entries: [MenuEntry], query: str) -> bool {
     let n = menu_scan_len(entries)
     if n == 0u64 || query == "" { return false }
@@ -244,12 +244,12 @@ pub fn MenuState.typeahead(mut s: MenuState, entries: [MenuEntry], query: str) -
     false
 }
 
-/// Renders a structured overlay menu using [[popover]] for placement, shadow, border, Escape key,
-/// and optional outside-click scrim dismissal.
-///
-/// Returns immediately with 0 nodes when `!state.open` or `entries` is empty. Enabled rows live at
-/// `key/frame/middle/panel/<index>/box/item` and call `on_select(index)` on activation; disabled rows
-/// emit no button route and are marked `ui.DISABLED`.
+
+
+
+
+
+
 pub fn menu_with<Msg: std.Clone>(
     mut v: ui.View<Msg>,
     key: str,

@@ -751,23 +751,17 @@ priv fn bt_theme_search_dirs() -> Vec<BtThemeSearchDir> needs { std.sys.Env } {
     let home: Option<str> = std.sys.Env.var_non_empty("HOME")
     if xdg is .Some(x) {
         bt_theme_push_unique(mut user_dirs, cio_join_rel(x, "bloodtty/themes", '/'))
-        bt_theme_push_unique(mut user_dirs, cio_join_rel(x, "ghostty/themes", '/'))
     }
     if home is .Some(h) {
         bt_theme_push_unique(mut user_dirs, cio_join_rel(h, ".config/bloodtty/themes", '/'))
-        bt_theme_push_unique(mut user_dirs, cio_join_rel(h, ".config/ghostty/themes", '/'))
-        bt_theme_push_unique(mut user_dirs, cio_join_rel(h, "Library/Application Support/com.mitchellh.ghostty/themes", '/'))
         bt_theme_push_unique(mut user_dirs, cio_join_rel(h, "Library/Application Support/com.anomaly.bloodtty/themes", '/'))
     }
     if xdg is .Some(x) {
         bt_theme_push_dir(mut dirs, cio_join_rel(x, "bloodtty/themes", '/'), user_dirs, true, true)
-        bt_theme_push_dir(mut dirs, cio_join_rel(x, "ghostty/themes", '/'), user_dirs, true, true)
     } else if home is .Some(h) {
         bt_theme_push_dir(mut dirs, cio_join_rel(h, ".config/bloodtty/themes", '/'), user_dirs, true, true)
-        bt_theme_push_dir(mut dirs, cio_join_rel(h, ".config/ghostty/themes", '/'), user_dirs, true, true)
     }
     if home is .Some(h2) {
-        bt_theme_push_dir(mut dirs, cio_join_rel(h2, "Library/Application Support/com.mitchellh.ghostty/themes", '/'), user_dirs, true, true)
         bt_theme_push_dir(mut dirs, cio_join_rel(h2, "Library/Application Support/com.anomaly.bloodtty/themes", '/'), user_dirs, true, true)
     }
     if std.sys.Env.var_non_empty("BLOODTTY_RESOURCES_DIR") is .Some(bres) {
@@ -776,13 +770,8 @@ priv fn bt_theme_search_dirs() -> Vec<BtThemeSearchDir> needs { std.sys.Env } {
     if std.sys.Env.var_non_empty("GHOSTTY_RESOURCES_DIR") is .Some(gres) {
         bt_theme_push_dir(mut dirs, cio_join_rel(gres, "themes", '/'), user_dirs, true, true)
     }
-    bt_theme_push_dir(mut dirs, "/Applications/Ghostty.app/Contents/Resources/ghostty/themes", user_dirs, true, false)
     if home is .Some(h3) {
-        bt_theme_push_dir(mut dirs, cio_join_rel(h3, "Applications/Ghostty.app/Contents/Resources/ghostty/themes", '/'), user_dirs, true, false)
     }
-    bt_theme_push_dir(mut dirs, "/opt/homebrew/share/ghostty/themes", user_dirs, true, false)
-    bt_theme_push_dir(mut dirs, "/usr/local/share/ghostty/themes", user_dirs, true, false)
-    bt_theme_push_dir(mut dirs, "/usr/share/ghostty/themes", user_dirs, true, false)
     dirs
 }
 

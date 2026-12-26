@@ -1,5 +1,5 @@
-/// Theme-aware checkbox control with unchecked, checked, and indeterminate states.
-/// The caller owns the state; the indicator box is decorative paint over one hit target.
+
+
 namespace ui.kit
 
 priv const CHECKBOX_SIZE: f32 = 16.0
@@ -9,8 +9,8 @@ priv const CHECKBOX_GAP: f32 = 8.0
 @derive(Eq, Show, Copy)
 pub enum CheckState { Unchecked, Checked, Indeterminate }
 
-/// Themed checkbox supporting unchecked, checked, and indeterminate states.
-/// The 16x16 indicator is decorative; the button owns the label, hit target, and a11y state.
+
+
 pub fn checkbox<Msg>(mut v: ui.View<Msg>, key: str, label: str, state: CheckState, move msg: Msg, theme: ui.tokens.Theme) {
     let t = kit_theme(theme)
     let box_on = t.accent

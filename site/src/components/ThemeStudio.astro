@@ -198,7 +198,7 @@ function swatches(t: Theme) {
       var pick = e.target.closest('[data-theme-pick]');
       if (!pick) return;
       var inGallery = !root.contains(pick);
-      // When a gallery card is clicked, resync the list filter so the selected item is visible.
+      
       if (inGallery) {
         filterKind = 'all';
         filterQuery = '';
@@ -255,7 +255,7 @@ function swatches(t: Theme) {
       });
     });
 
-    // Deep link support: #theme-<slug>
+    
     function fromHash() {
       var m = /^#theme-([a-z0-9-]+)$/.exec(location.hash || '');
       if (m && bySlug[m[1]]) {

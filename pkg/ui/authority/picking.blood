@@ -1,6 +1,6 @@
 namespace ui.authority
 
-/// A rectangle a caller may only use when it has a finite origin and a positive extent.
+
 @budget(max_heap_allocs: 0)
 fn rect_ok(r: Region) -> bool {
     std.f32.is_finite(r.x) && std.f32.is_finite(r.y) && std.f32.is_finite(r.w) && std.f32.is_finite(r.h) && r.w > 0.0 && r.h > 0.0
@@ -11,9 +11,9 @@ fn corner_radius(v: f32) -> f32 {
     if std.f32.is_finite(v) && v > 0.01 && v < 1.0e9 { v } else { 0.0 }
 }
 
-/// Exact half-open AABB containment intersected with each active corner-local circle.
-/// Mirrors `clip_coverage` in Metal/WGSL/HLSL: radii are never shrunk to `(cw, ch)` so
-/// inherited arcs stay tight on small children and have zero midline discontinuity.
+
+
+
 @budget(max_heap_allocs: 0)
 fn rect_holds(r: Region, x: f32, y: f32) -> bool {
     if !(x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) { return false }
@@ -53,8 +53,8 @@ fn rect_holds(r: Region, x: f32, y: f32) -> bool {
     true
 }
 
-/// Front to back starting strictly below `before`. Returns the hit and its row index so callers
-/// can walk enclosing regions (e.g. scroll-chaining); a blocker in any lane stops the search.
+
+
 @budget(max_heap_allocs: 0)
 pub fn pick_region_below(stamp: Stamp, rows: [Region], lane: Lane, x: f32, y: f32, before: u64) -> Option<(Pick, u64)> {
     if !std.f32.is_finite(x) || !std.f32.is_finite(y) { return .None }
@@ -71,15 +71,15 @@ pub fn pick_region_below(stamp: Stamp, rows: [Region], lane: Lane, x: f32, y: f3
     .None
 }
 
-/// Front to back. A blocker in any lane stops the search; other lanes are skipped.
+
 @budget(max_heap_allocs: 0)
 pub fn pick_region(stamp: Stamp, rows: [Region], lane: Lane, x: f32, y: f32) -> Option<Pick> {
     let .Some((p, _)) = pick_region_below(stamp, rows, lane, x, y, rows.len()) else { return .None }
     .Some(p)
 }
 
-/// Direct lookup names the front-most displayed control carrying the key. Like `pick`, it skips
-/// rows without a finite, positive rect, so degenerate rects are never activated.
+
+
 @budget(max_heap_allocs: 0)
 pub fn find_control(stamp: Stamp, rows: [Region], key: u64) -> Option<Pick> {
     let i: u64 = rows.len()
@@ -96,7 +96,7 @@ pub fn find_control(stamp: Stamp, rows: [Region], key: u64) -> Option<Pick> {
     .None
 }
 
-/// A pick addresses one frame only: its stamp and its whole target must match.
+
 @budget(max_heap_allocs: 0)
 pub fn find_field(stamp: Stamp, fields: [FieldRoute], p: Pick) -> Option<FieldRoute> {
     if p.stamp != stamp { return .None }
@@ -108,7 +108,7 @@ pub fn find_field(stamp: Stamp, fields: [FieldRoute], p: Pick) -> Option<FieldRo
     .None
 }
 
-/// Live authority decides, never the projection: window, whole target and enablement.
+
 @budget(max_heap_allocs: 0)
 pub fn check_right(p: Pick, live: Option<Right>) -> Option<Target> {
     if p.stamp.window != p.target.window { return .None }

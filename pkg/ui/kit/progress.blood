@@ -1,4 +1,4 @@
-/// Theme-aware progress bar, threshold-colored meter, and GPU-driven spinner.
+
 namespace ui.kit
 
 priv const PROGRESS_DEFAULT_H: f32 = 6.0
@@ -50,8 +50,8 @@ priv fn progress_bar_fill<Msg>(mut v: ui.View<Msg>, key: str, value: f32, width:
     })
 }
 
-/// Themed determinate progress bar. `value` is clamped to `[0, 1]` (`NaN` maps to `0`).
-/// Positive finite `width` uses a fixed width; `width <= 0` fills the parent via a 2-column grid.
+
+
 pub fn progress_bar<Msg>(mut v: ui.View<Msg>, key: str, value: f32, width: f32, theme: ui.tokens.Theme) {
     let t = kit_theme(theme)
     let track = t.subtle.with_alpha(0.30)
@@ -59,7 +59,7 @@ pub fn progress_bar<Msg>(mut v: ui.View<Msg>, key: str, value: f32, width: f32, 
     progress_bar_fill(mut v, key, value, width, track, fill)
 }
 
-/// Threshold-colored progress meter selecting ok, warn, or danger status colors.
+
 pub fn meter<Msg>(mut v: ui.View<Msg>, key: str, value: f32, warn_at: f32, danger_at: f32, width: f32, theme: ui.tokens.Theme) {
     let clamped = ui.clamp01(value)
     let sev = if std.f32.is_finite(danger_at) && clamped >= danger_at {
@@ -89,8 +89,8 @@ priv fn paint_spinner_arc(color: ui.Color, mut c: ui.canvas.Ctx) {
     c.arc(center, radius, 0.0, ui.motion.TAU * 0.75, st)
 }
 
-/// Decorative spinning arc animated on GPU `Paint` frames with no `draw` calls.
-/// Non-positive or non-finite `size_pt` defaults to `16.0`.
+
+
 pub fn spinner<Msg>(mut v: ui.View<Msg>, key: str, size_pt: f32, color: ui.Color) {
     let size = if std.f32.is_finite(size_pt) && size_pt > 0.0 {
         size_pt

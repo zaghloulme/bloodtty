@@ -1,8 +1,8 @@
-/// Native `Host` layer (`Host.Live`) backed by the narrow C ABI in `desktop_abi.h`.
-///
-/// On macOS, calls dispatch into `mac/desktop_mac.m` (AppKit panels, dock tile, NSWorkspace,
-/// UNUserNotificationCenter, NSPasteboard). On Linux and Windows, `desktop_stub.c` returns
-/// `Unsupported`. On WebAssembly targets, calls short-circuit to `Unsupported` without linking.
+
+
+
+
+
 namespace ui.desktop
 
 priv const DESKTOP_OK: i32 = 0i32
@@ -20,7 +20,7 @@ priv const OPEN_FLAG_MULTI: u32 = 4u32
 
 priv const MAX_RESULT_BYTES: u64 = 16777216u64
 
-/// Low-level C ABI backing `Host.Live`.
+
 pub extern service DesktopSys {
     @target(os = "macos")
     fn open_files(
@@ -168,8 +168,8 @@ priv fn copy_result_bytes(token: u64, n: u64, max_len: u64, label: str) -> Vec<u
     raw.into_vec()
 }
 
-/// Decodes a NUL-separated UTF-8 path list returned by the desktop host (`open_files`,
-/// `clipboard_read_files`). Rejects empty segments (leading, trailing, or consecutive NUL bytes).
+
+
 pub fn decode_nul_paths(bytes: [u8]) -> Vec<str> fails { Error } {
     let out: Vec<str> = []
     if bytes.is_empty() {
@@ -193,8 +193,8 @@ pub fn decode_nul_paths(bytes: [u8]) -> Vec<str> fails { Error } {
     }
 }
 
-/// Decodes a single non-empty UTF-8 string returned by the desktop host (`save_file`,
-/// `poll_notification_click`). Rejects empty slices, embedded NUL bytes, and invalid UTF-8.
+
+
 pub fn decode_single_utf8(bytes: [u8], label: str) -> str fails { Error } {
     if bytes.is_empty() {
         fail .Failed { message: "$label returned empty value" }
@@ -209,9 +209,9 @@ pub fn decode_single_utf8(bytes: [u8], label: str) -> str fails { Error } {
     }
 }
 
-/// Live platform provider for `Host`. Requires `DesktopSys`.
-/// Each op guards directly with `std.os.target() is .Wasm` rather than a helper so `Emit`'s
-/// intraprocedural `prune_target_blocks` strips `@target`-gated `DesktopSys` calls on wasm32.
+
+
+
 pub layer Host.Live: Host needs { DesktopSys } {
     fn open_files(opts: OpenFileOptions) -> Option<Vec<str>> fails { Error } {
         validate_open_options(opts)?

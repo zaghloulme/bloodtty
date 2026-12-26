@@ -1,7 +1,7 @@
-/// Serialization of terminal screen and scrollback state into VT escape sequences or plain text.
+
 namespace vt
 
-/// Default maximum number of scrollback rows included when persisting terminal history.
+
 pub const DEFAULT_PERSIST_ROWS: u64 = 2000u64
 
 @inline(always)
@@ -298,8 +298,8 @@ priv fn fm_emit_osc8_close(mut out: std.bytes.Bytes) {
     out.push_str("\x1b]8;;\x1b\\")
 }
 
-/// Strip C0 (`< 0x20`), DEL (`0x7F`), and UTF-8 C1 (`U+0080..=U+009F`) controls before embedding
-/// an OSC 8 parameter or URI into a replay stream.
+
+
 priv fn fm_push_osc_safe(mut out: std.bytes.Bytes, s: str) {
     let data: [u8] = s[0u64..s.len()]
     let n: u64 = data.len()
@@ -453,13 +453,13 @@ priv fn fm_emit_cell_content(p: Page, c: Cell, at_right_edge: bool, mut gc_mode:
         let wb: u64 = c.width_bits()
         let sc: [u32] = p.graphemes.get(c.grapheme_index())
         if sc.len() > 0u64 {
-            // Keep the leading scalar separate from the preceding cell before joining the rest.
+            
             fm_set_gc_mode(mut gc_mode, false, mut out)
             let _ = out.push_scalar(sc[0u64])
             if sc.len() > 1u64 {
-                // Enable ?2027h for wide graphemes and for narrow clusters containing a nonzero-width
-                // trailing scalar (e.g. Indic conjunct `क्र`) so replay does not split them into extra cells,
-                // while keeping narrow VS16/combining-only clusters under ?2027l so they do not widen.
+                
+                
+                
                 let want_gc: bool = (wb == WIDE_PRIMARY) || fm_grapheme_has_nonzero_tail(sc)
                 let hold_narrow: bool = (wb == WIDE_NARROW) && want_gc && at_right_edge
                 fm_set_gc_mode(mut gc_mode, want_gc, mut out)
@@ -605,10 +605,10 @@ priv fn fm_clamped_saved_col(s: Screen, modes: Modes, sv: SavedCursor) -> u64 {
     }
 }
 
-/// Move cursor to `(row_in, col_in)` and arm `pending_wrap` when requested.
-/// Uses temporary `DECLRMM` when `pending_wrap` outlived its right margin (`col != eff_right`),
-/// and temporarily probes with a space when `allow_probe` is true and `(row, col)` holds a
-/// `WideHead` spacer or a `WidePrimary` cell straddling `col`.
+
+
+
+
 priv fn fm_position_cursor(
     s: Screen,
     modes: Modes,
@@ -918,11 +918,11 @@ priv fn fm_emit_vt_row_page(
         }
         if prev_wrapped && !emitted_any {
             if pin_interior && col == 0u64 {
-                // Flush the pending autowrap/scroll under the default style before DECSLRM clears pending_wrap.
+                
                 out.push_byte(32u8)
             } else if !(target.bg() is .Default) {
-                // The first wrapped glyph triggers autowrap/scroll under this cell's background,
-                // filling any newly scrolled bottom row with its BCE color.
+                
+                
                 row_bg_tainted = true
             }
         }
@@ -949,7 +949,7 @@ priv fn fm_emit_vt_row_page(
         }
         if pin_interior {
             if col == 0u64 {
-                // DECSLRM requires left < right, so pin at col 1 and shift left into col 0 via DCH 1.
+                
                 out.push_str("\x1b[?69h\x1b[1;2s")
                 fm_push_cup(mut out, screen_row, 1u64)
                 fm_emit_cell_content(p, c, true, mut gc_mode, mut out)
@@ -1026,9 +1026,9 @@ priv fn fm_emit_vt_row_sized(
         let sz: LineSize = rm.line_size()
         row_cols = line_size_effective_cols(screen_cols, sz)
         if row_prev_w && prev_ends_wh {
-            // Previous row ended on a WIDE_HEAD spacer (no pending_wrap). Step down to pre-size
-            // the target row, then step back to the spacer column so the leading wide glyph wraps
-            // cleanly onto the already-sized row (keeping both WIDE_HEAD and pending_wrap intact).
+            
+            
+            
             out.push_str("\r\n")
             out.push_str(line_size_esc_prefix(sz))
             let starts_wide: bool = row_cols >= 2u64
@@ -1060,7 +1060,7 @@ priv fn fm_vt_screen_into(s: Screen, max_scrollback_rows: u64, modes: Modes, mut
     let rows_n: u64 = if total > start { total - start } else { 0u64 }
     let est: u64 = rows_n * (s.cols + 16u64)
     out.reserve(if est > 4_194_304u64 { 4_194_304u64 } else { est })
-    // A fresh terminal begins with DEC mode 2027 (grapheme clustering) enabled.
+    
     let cache: PageReadCache = cm_cache_new()
     let gc_mode: bool = true
     let prev_wrapped: bool = false
@@ -1090,7 +1090,7 @@ priv fn fm_vt_screen_into(s: Screen, max_scrollback_rows: u64, modes: Modes, mut
                     out.push_byte(13u8)
                     out.push_byte(10u8)
                 } else {
-                    // Trigger autowrap so row `r` keeps ROW_WRAP, then clear the continuation row.
+                    
                     out.push_str(" \r\x1b[2K")
                 }
                 prev_wrapped = false
@@ -1222,7 +1222,7 @@ priv fn fm_vt_screen_into(s: Screen, max_scrollback_rows: u64, modes: Modes, mut
     fm_set_gc_mode(mut gc_mode, modes.grapheme_cluster, mut out)
 }
 
-/// Serialize up to `max_scrollback_rows` of scrollback plus the active viewport as replayable VT bytes.
+
 pub fn format_terminal_vt(t: Terminal, max_scrollback_rows: u64) -> str {
     let out: std.bytes.Bytes = std.bytes.Bytes.new()
     match t.modes.screen {
@@ -1232,7 +1232,7 @@ pub fn format_terminal_vt(t: Terminal, max_scrollback_rows: u64) -> str {
     out.into_str() ?? ""
 }
 
-/// Serialize up to `max_scrollback_rows` of scrollback plus the active viewport as plain UTF-8 text.
+
 pub fn format_terminal_plain(t: Terminal, max_scrollback_rows: u64) -> str {
     let out: std.bytes.Bytes = std.bytes.Bytes.new()
     match t.modes.screen {

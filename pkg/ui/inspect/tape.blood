@@ -1,15 +1,15 @@
-/// The headless host: `OutlineText` measures with fixed advances, `FakeShell` counts what each
-/// frame presented, and a `Tape` replays inputs one frame each, recording every frame's kind,
-/// the heap allocations it made and the size of its a11y update.
+
+
+
 namespace ui
 
-/// Deterministic text metrics: at body size every UTF-8 scalar is `advance` wide, a line is
-/// `line` tall with its baseline `ascent` below its top and cap height `cap`; a `Font` scales all four.
+
+
 @derive(Copy)
 pub struct OutlineText { advance: f32 = 7.0, line: f32 = 16.0, ascent: f32 = 12.0, cap: f32 = 9.0 }
 
-/// Greedy word wrap counted in scalars: `fit` scalars fill a line; a word longer than a line
-/// breaks inside itself.
+
+
 @derive(Copy)
 pub struct Breaker { fit: u64, cur: u64 = 0, lines: u64 = 1, widest: u64 = 0 }
 
@@ -21,9 +21,9 @@ priv fn clamp_span(n: u64, at: u32, len: u32) -> (u64, u64) {
     (from, from + take)
 }
 
-/// Places a run of `spaces` literal spaces before a trailing word of `tail` scalars (or 0 at
-/// line end), matching `host_break_spaces`: wraps on the last fitting space and consumes only
-/// the single break space.
+
+
+
 priv fn take_spaces(mut b: ui.Breaker, spaces: u64, tail: u64) {
     if spaces == 0u64 { return }
     if b.cur + spaces + tail <= b.fit {
@@ -106,27 +106,27 @@ impl ui.engine.TextSystem for ui.OutlineText {
     }
 }
 
-/// A shell with no window: it keeps counts of what it was handed, and allocates nothing.
+
 @derive(Copy)
 pub struct FakeShell {
     presented: u64 = 0
     quads: u64 = 0
     runs: u64 = 0
     hits: u64 = 0
-    /// The canvas strokes of the last frame, painted at build and live.
+    
     strokes: u64 = 0
-    /// How many times the window asked to enter or leave full screen.
+    
     fullscreens: u64 = 0
-    /// Frames that handed the a11y adapter an update, and the nodes and removals they carried.
+    
     a11y_updates: u64 = 0
     a11y_nodes: u64 = 0
     a11y_removed: u64 = 0
-    /// Most recent pointer cursor recorded via `FakeShell.set_cursor`, and distinct-change count.
+    
     cursor: ui.PointerCursor = ui.PointerCursor.Default
     cursor_changes: u64 = 0
 }
 
-/// Records a pointer cursor shape, incrementing `cursor_changes` only when it differs.
+
 @budget(max_heap_allocs: 0)
 pub fn FakeShell.set_cursor(mut sh: ui.FakeShell, cursor: ui.PointerCursor) {
     if sh.cursor == cursor { return }
@@ -142,7 +142,7 @@ impl ui.engine.Backend for ui.FakeShell {
         sh.hits = out.hits.len()
         sh.strokes = decl.strokes.len() + shown.live.len()
     }
-    /// The counts above are the frame's own projection, so the step builds it.
+    
     fn projects_paint() -> bool { true }
     fn fullscreen(mut sh: ui.FakeShell) { sh.fullscreens = sh.fullscreens + 1 }
     fn access(mut sh: ui.FakeShell, a: ui.engine.Access) {
@@ -152,15 +152,15 @@ impl ui.engine.Backend for ui.FakeShell {
     }
 }
 
-/// Inputs replayed one per frame; `Input.Tick` with nothing due makes an idle frame.
+
 pub struct Tape { steps: Vec<ui.Input> }
 
-/// What a tape run saw: each frame's kind, the allocations its input and step made, and the
-/// size of its a11y update (`TreeUpdate.size`).
+
+
 pub struct TapeRun { kinds: Vec<ui.engine.FrameKind>, allocs: Vec<u64>, a11y: Vec<u64> }
 
-/// Steps the window once for each input using `draw` and `on`, after routing that input.
-/// Both result buffers are filled before the first frame, so recording costs no allocation.
+
+
 @inline
 pub fn Tape.run_with<A, Msg: std.Clone + std.Storable, S: ui.engine.Backend, T: ui.engine.TextSystem>(
     t: ui.Tape,
@@ -224,8 +224,8 @@ pub fn Tape.run_with<A, Msg: std.Clone + std.Storable, S: ui.engine.Backend, T: 
     run
 }
 
-/// Steps the window once for each input, after routing that input. Both result buffers are
-/// filled before the first frame, so recording costs no allocation.
+
+
 pub fn Tape.run<A: ui.App<Msg>, Msg: std.Clone, S: ui.engine.Backend, T: ui.engine.TextSystem>(t: ui.Tape, mut w: ui.Scene<Msg>, mut app: A, mut shell: S, text: T) -> ui.TapeRun {
     let n = t.steps.len()
     let run = ui.TapeRun { kinds: Vec.filled(n, ui.engine.FrameKind.Idle), allocs: Vec.filled(n, 0), a11y: Vec.filled(n, 0) }
@@ -240,7 +240,7 @@ pub fn Tape.run<A: ui.App<Msg>, Msg: std.Clone, S: ui.engine.Backend, T: ui.engi
     run
 }
 
-/// The kinds, one word each and space-separated: `rebuild:open paint relayout`.
+
 pub fn TapeRun.kinds_text(r: ui.TapeRun) -> str {
     let out = ""
     for i in 0..r.kinds.len() {
@@ -250,8 +250,8 @@ pub fn TapeRun.kinds_text(r: ui.TapeRun) -> str {
     out
 }
 
-/// Each frame's a11y update size, space-separated: `12 0 0 1` is a first tree, two paint
-/// frames that told the adapter nothing, and a focus move.
+
+
 pub fn TapeRun.a11y_text(r: ui.TapeRun) -> str {
     let out = ""
     for i in 0..r.a11y.len() {
@@ -261,7 +261,7 @@ pub fn TapeRun.a11y_text(r: ui.TapeRun) -> str {
     out
 }
 
-/// The heap allocations made from frame `from` on.
+
 pub fn TapeRun.allocs_from(r: ui.TapeRun, from: u64) -> u64 {
     let total: u64 = 0
     for i in from..r.allocs.len() { total = total + r.allocs[i] }
