@@ -6200,7 +6200,14 @@ priv fn bt_run_app_inner(
         app.last_update_check_ns = now0
     }
     app.last_theme_poll_ns = now0
-    app.system_dark = bt_system_dark_query()
+    app.system_dark = if app.is_headless {
+        match bt_system_dark_env() {
+            .Some(dark) => dark,
+            .None => true,
+        }
+    } else {
+        bt_system_dark_query()
+    }
     if app.is_demo {
         if parsed.screenshot is .Some(shot_path) {
             return bt_run_headless_demo(mut app, parsed, shot_path, mux, now0)
