@@ -4548,7 +4548,7 @@ priv fn bt_drain_win_msgs(
     win_id: u64,
     mux: view BtMux,
     now_ns: u64,
-) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, BtMacSys, BtUpdateSys } {
+) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Clock, BtMacSys, BtUpdateSys } {
     loop {
         let msgs: Vec<BtMsg> = match bt_find_win_idx(app.wins.view_of(), win_id) {
             .Some(wi) => {
@@ -4724,7 +4724,7 @@ priv fn bt_handle_overlay_event(
     ime_text: str,
     mux: view BtMux,
     now_ns: u64,
-) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, BtMacSys, BtUpdateSys } {
+) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Clock, BtMacSys, BtUpdateSys } {
     let .Some(wi) = bt_find_win_idx(app.wins.view_of(), win_id) else { return }
     if ev.kind == ui.engine.EV_MOVE || ev.kind == ui.engine.EV_DOWN || ev.kind == ui.engine.EV_UP {
         let px: f32 = ev.a.to_f32() / 16.0
@@ -5006,7 +5006,7 @@ priv fn bt_handle_host_event(
     ime_text: str,
     mux: view BtMux,
     now_ns: u64,
-) -> bool needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, BtMacSys, BtUpdateSys } {
+) -> bool needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Clock, BtMacSys, BtUpdateSys } {
     if ev.kind == dm_EV_PTY_WAKE {
         return false
     }
@@ -6202,7 +6202,7 @@ priv fn bt_run_app_inner(
     mut app: BtApp,
     parsed: DmArgs,
     mux: view BtMux,
-) -> u8 needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, ui.terminal.KittyTransferSys, BtLaunchSys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, BtMacSys, BtUpdateSys } {
+) -> u8 needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, ui.terminal.KittyTransferSys, BtLaunchSys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio, std.Log, std.sys.Clock, BtMacSys, BtUpdateSys } {
     let now0: u64 = std.sys.Clock.now()
     app.last_cfg_poll_ns = now0
     app.last_state_save_ns = now0

@@ -6,31 +6,52 @@ priv fn bt_handle_msg(
     msg: BtMsg,
     mux: view BtMux,
     now_ns: u64,
-) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Net, std.sys.Poll, std.sys.Clock, std.sys.Random, std.sys.TlsRoots, http.HostLookup, BtMacSys, BtUpdateSys } {
+) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, std.sys.Clock, BtMacSys, BtUpdateSys } {
+    let effects: Vec<BtEffect> = bt_reduce_msg(mut app, win_id, msg, now_ns)
+    bt_apply_effects(mut app, move effects, mux, now_ns)
+}
+
+priv fn bt_reduce_msg(
+    mut app: BtApp,
+    win_id: u64,
+    msg: BtMsg,
+    now_ns: u64,
+) -> Vec<BtEffect> {
+    let effects: Vec<BtEffect> = Vec.new<BtEffect>()
     let edit: BtSettingEdit = bt_apply_setting_msg(mut app.cfg, msg)
     if edit.handled {
         if edit.changed {
-            bt_persist_field(mut app, win_id, edit.key, edit.raw_value, edit.as_string, now_ns)
+            effects.push(BtEffect.PersistField {
+                win_id,
+                key_path: edit.key,
+                raw_value: edit.raw_value,
+                as_string: edit.as_string,
+            })
             if edit.second_key.len() > 0u64 {
-                bt_persist_field(mut app, win_id, edit.second_key, edit.second_raw, edit.second_as_string, now_ns)
+                effects.push(BtEffect.PersistField {
+                    win_id,
+                    key_path: edit.second_key,
+                    raw_value: edit.second_raw,
+                    as_string: edit.second_as_string,
+                })
             }
-            bt_apply_config_all(mut app, mux, now_ns, edit.remeasure)
+            effects.push(BtEffect.ApplyConfigAll { remeasure: edit.remeasure })
             if edit.sync_hotkey {
-                bt_sync_hotkey(mut app, mux, now_ns)
+                effects.push(BtEffect.SyncHotkey)
             }
             if edit.mark_update_check {
                 app.last_update_check_ns = now_ns
             }
         }
-        return
+        return effects
     }
     match msg {
         .Noop => {}
-        .SelectTab(idx) => bt_exec_action(mut app, win_id, BtAction.SelectTab(idx), mux, now_ns),
-        .CloseTab(idx) => bt_request_close_tab(mut app, win_id, idx, mux, now_ns),
-        .NewTab => bt_exec_action(mut app, win_id, BtAction.NewTab, mux, now_ns),
-        .OpenSettings => bt_exec_action(mut app, win_id, BtAction.OpenSettings, mux, now_ns),
-        .OpenPalette => bt_exec_action(mut app, win_id, BtAction.OpenPalette, mux, now_ns),
+        .SelectTab(idx) => bt_push_effects(mut effects, bt_reduce_action(mut app, win_id, BtAction.SelectTab(idx), now_ns)),
+        .CloseTab(idx) => effects.push(BtEffect.RequestCloseTab { win_id, tab_idx: idx }),
+        .NewTab => effects.push(BtEffect.NewTab { win_id }),
+        .OpenSettings => effects.push(BtEffect.OpenSettings { win_id }),
+        .OpenPalette => effects.push(BtEffect.OpenPalette { win_id }),
         .CloseOverlay => {
             if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
                 if app.wins[wi].model.overlay is BtOverlay.None {
@@ -50,64 +71,18 @@ priv fn bt_handle_msg(
             }
         }
         .PickTheme(idx) => {
-            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
+            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(_wi) {
                 if bt_theme_pick_name(app.theme_catalog.view_of(), idx) is .Some(name) {
                     app.theme_override = .None
                     app.cfg.theme = name.clone()
-                    bt_persist_field(mut app, win_id, "theme", name, true, now_ns)
-                    bt_apply_config_all(mut app, mux, now_ns, false)
+                    effects.push(BtEffect.PersistField { win_id, key_path: "theme", raw_value: name, as_string: true })
+                    effects.push(BtEffect.ApplyConfigAll { remeasure: false })
                 }
             }
         }
-        .ImportGhostty => {
-            let imported: Result<BtConfig, str> = cio_import_ghostty(mut app.cfg_store, false)
-            match move imported {
-                .Ok(next_cfg) => {
-                    bt_apply_imported_config(mut app, win_id, move next_cfg, "Imported config", mux, now_ns)
-                }
-                .Err(err_msg) => {
-                    if err_msg == CIO_ERR_EXISTS {
-                        if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                            bt_clear_pending_clipboard_if_overlay(mut app, wi)
-                            bt_clear_win_pointer_state(mut app.wins[wi])
-                            app.wins[wi].model.overlay = BtOverlay.Confirm {
-                                kind: BtConfirmKind.ImportGhostty,
-                                running_count: 0u64,
-                                title: app.cfg_store.path.clone(),
-                            }
-                            app.wins[wi].model.dirty = true
-                        }
-                    } else {
-                        bt_sync_config_meta(mut app)
-                        bt_set_toast(mut app, win_id, err_msg, now_ns)
-                    }
-                }
-            }
-        }
-        .RevealConfig => {
-            let path: str = app.cfg_store.path.clone()
-            if path.is_empty() {
-                bt_set_toast(mut app, win_id, "No config file configured", now_ns)
-                return
-            }
-            if cio_stat_checked(path) is .Missing {
-                let _ = cio_save_config(mut app.cfg_store, app.cfg)
-                bt_sync_config_meta(mut app)
-            }
-            let norm: str = path.clone()
-            let err_opt: Option<str> = try {
-                ui.desktop.reveal_file(norm)?
-                .None
-            } catch {
-                ui.desktop.Error.Unsupported => .Some("Reveal in file manager unsupported on this platform"),
-                ui.desktop.Error.InvalidInput { .. } | ui.desktop.Error.InvalidUrl { .. } => .Some("Invalid config file path"),
-                ui.desktop.Error.Failed { message } => .Some(message),
-            }
-            if err_opt is .Some(err_msg) {
-                bt_set_toast(mut app, win_id, err_msg, now_ns)
-            }
-        }
-        .ReloadConfig => bt_reload_config(mut app, win_id, mux, now_ns, true),
+        .ImportGhostty => effects.push(BtEffect.ImportGhostty { win_id, allow_overwrite: false }),
+        .RevealConfig => effects.push(BtEffect.RevealConfig { win_id }),
+        .ReloadConfig => effects.push(BtEffect.ReloadConfig { win_id, show_feedback: true }),
         .PalettePick(row_idx) => {
             let picked: Option<(BtAction, Option<u64>)> = if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
                 if row_idx < app.wins[wi].model.palette_filtered.len() {
@@ -132,8 +107,8 @@ priv fn bt_handle_msg(
             }
             if picked is .Some((action, theme_idx_opt)) {
                 match theme_idx_opt {
-                    .Some(ti) => bt_handle_msg(mut app, win_id, BtMsg.PickTheme(ti), mux, now_ns),
-                    .None => bt_exec_action(mut app, win_id, action, mux, now_ns),
+                    .Some(ti) => bt_push_effects(mut effects, bt_reduce_msg(mut app, win_id, BtMsg.PickTheme(ti), now_ns)),
+                    .None => bt_push_effects(mut effects, bt_reduce_action(mut app, win_id, action, now_ns)),
                 }
             }
         }
@@ -176,10 +151,10 @@ priv fn bt_handle_msg(
                 _ => .None,
             }
             if idx == 15u64 {
-                bt_open_quick_look(mut app, win_id, now_ns)
+                effects.push(BtEffect.OpenQuickLook { win_id })
             } else {
                 match act {
-                    .Some(action) => bt_exec_action(mut app, win_id, action, mux, now_ns),
+                    .Some(action) => bt_push_effects(mut effects, bt_reduce_action(mut app, win_id, action, now_ns)),
                     .None => {}
                 }
             }
@@ -206,7 +181,7 @@ priv fn bt_handle_msg(
                             let active: u64 = app.wins[wi].model.ws.active
                             if ly_rename_tab(mut app.wins[wi].model.ws, active, next_title) {
                                 app.wins[wi].model.dirty = true
-                                bt_sync_native_title(mut app.wins[wi])
+                                effects.push(BtEffect.SyncNativeTitle { win_id })
                             }
                         }
                     },
@@ -221,7 +196,7 @@ priv fn bt_handle_msg(
                                         app.wins[wi].model.panes[pi].title = dm_DEFAULT_TITLE.clone()
                                     }
                                     app.wins[wi].model.dirty = true
-                                    bt_sync_native_title(mut app.wins[wi])
+                                    effects.push(BtEffect.SyncNativeTitle { win_id })
                                 }
                             }
                         }
@@ -230,7 +205,7 @@ priv fn bt_handle_msg(
                         if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
                             app.wins[wi].model.window_title_override = next_title
                             app.wins[wi].model.dirty = true
-                            bt_sync_native_title(mut app.wins[wi])
+                            effects.push(BtEffect.SyncNativeTitle { win_id })
                         }
                     },
                 }
@@ -306,58 +281,28 @@ priv fn bt_handle_msg(
                     .ClosePane(raw) => {
                         if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
                             if bt_find_pane_by_raw(app.wins[wi].model.panes.view_of(), raw) is .Some(pid) {
-                                bt_close_pane_force(mut app, win_id, pid, mux, now_ns)
+                                effects.push(BtEffect.ClosePaneForce { win_id, pane_id: pid })
                             }
                         }
                     }
                     .CloseTab(raw) => {
                         if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
                             if bt_find_tab_by_raw(app.wins[wi].model.ws.tabs.view_of(), raw) is .Some(ti) {
-                                bt_close_tab_force(mut app, win_id, ti, mux, now_ns)
+                                effects.push(BtEffect.CloseTabForce { win_id, tab_idx: ti })
                             }
                         }
                     }
-                    .CloseWindow => bt_close_window_force(mut app, win_id, mux),
+                    .CloseWindow => effects.push(BtEffect.CloseWindowForce { win_id }),
                     .QuitApp => { app.quitting = true }
                     .ImportGhostty => {
                         if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
                             app.wins[wi].model.overlay = BtOverlay.Settings { tab: BtSettingsTab.Appearance }
                             app.wins[wi].model.dirty = true
                         }
-                        let imported: Result<BtConfig, str> = cio_import_ghostty(mut app.cfg_store, true)
-                        match move imported {
-                            .Ok(next_cfg) => {
-                                bt_apply_imported_config(mut app, win_id, move next_cfg, "Imported config (saved .bak)", mux, now_ns)
-                            }
-                            .Err(err_msg) => {
-                                bt_sync_config_meta(mut app)
-                                bt_set_toast(mut app, win_id, err_msg, now_ns)
-                            }
-                        }
+                        effects.push(BtEffect.ImportGhostty { win_id, allow_overwrite: true })
                     }
-                    .ClipboardWrite => {
-                        if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                            let clip: str = std.mem.replace(mut app.wins[wi].pending_clipboard, "")
-                            let _ = app.wins[wi].sh.clipboard_write(clip)
-                            bt_set_toast(mut app, win_id, "Copied to clipboard", now_ns)
-                        }
-                    }
-                    .ClipboardRead => {
-                        if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                            match std.mem.replace(mut app.wins[wi].pending_clipboard_read, .None) {
-                                .Some(pr) => {
-                                    if bt_find_pane_idx(app.wins[wi].model.panes.view_of(), pr.pane_id) is .Some(pi) {
-                                        if app.wins[wi].model.panes[pi].mux_id == pr.mux_id {
-                                            let clip: str = app.wins[wi].sh.clipboard_read() ?? ""
-                                            let reply: std.bytes.Bytes = bt_osc52_reply_bytes(pr.selection, clip, pr.term)
-                                            bt_send_pty_bytes(mut app, pr.mux_id, move reply, mux)
-                                        }
-                                    }
-                                },
-                                .None => {},
-                            }
-                        }
-                    }
+                    .ClipboardWrite => effects.push(BtEffect.ConfirmClipboardWrite { win_id }),
+                    .ClipboardRead => effects.push(BtEffect.ConfirmClipboardRead { win_id }),
                 }
             }
         }
@@ -383,5 +328,5 @@ priv fn bt_handle_msg(
         }
         _ => {}
     }
+    effects
 }
-

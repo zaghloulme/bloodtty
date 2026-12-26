@@ -31,7 +31,7 @@ Package {
     }
     batches: [
         Batch { name: "tests", marks: [.Test, .Leaf], include: ["window_state_tests.blood", "settings_state_tests.blood"] }
-        Batch { name: "window_state", include: ["window_state.blood", "settings_state.blood", "app_messages.blood", "app_actions.blood"] }
+        Batch { name: "window_state", include: ["window_state.blood", "settings_state.blood", "app_effects.blood", "app_messages.blood", "app_actions.blood"] }
         Batch { name: "gui_glue", include: ["gui_glue.blood"] }
         Batch { name: "notif", include: ["notif.blood"] }
         Batch { name: "layout", include: ["layout.blood"] }
