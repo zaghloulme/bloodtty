@@ -26,12 +26,11 @@ priv const in_MAX_SCROLL_LINES: i64 = 1_000i64
 @derive(Copy, Eq, Hash, Show)
 pub enum HostPlatform {
     MacOs,
-    Other,
 }
 
 /// Returns the compile-time target platform (`MacOs` on Darwin, `Other` on Linux/Windows/Wasm).
 pub fn HostPlatform.current() -> HostPlatform {
-    if std.os.target_os() == 1u8 { HostPlatform.MacOs } else { HostPlatform.Other }
+    HostPlatform.MacOs
 }
 
 /// Measured geometry of one monospace terminal cell and outer pane padding, in logical points.
@@ -383,7 +382,6 @@ pub fn mods_from_host_for(bits: u32, platform: HostPlatform) -> vt.KeyMods {
     let bit8: bool = (bits & in_HOST_MOD_CTRL) != 0u32
     let (ctrl, super_key) = match platform {
         .MacOs => (bit8, bit1),
-        .Other => (bit1, bit8),
     }
     vt.KeyMods {
         shift: (bits & in_HOST_MOD_SHIFT) != 0u32,
@@ -509,17 +507,6 @@ pub fn shortcut_from_host(
             if cmd_only && code == ui.engine.HOST_KEY_DOWN {
                 return .Some(PaneInput.JumpPrompt(1i64))
             }
-            .None
-        }
-        .Other => {
-            if !ctrl_shift {
-                return .None
-            }
-            if in_is_ascii_letter(code, 102i32) { return .Some(PaneInput.OpenFind) }
-            if in_is_ascii_letter(code, 99i32) { return .Some(PaneInput.Copy) }
-            if in_is_ascii_letter(code, 118i32) { return .Some(PaneInput.Paste("")) }
-            if code == ui.engine.HOST_KEY_UP { return .Some(PaneInput.JumpPrompt(-1i64)) }
-            if code == ui.engine.HOST_KEY_DOWN { return .Some(PaneInput.JumpPrompt(1i64)) }
             .None
         }
     }

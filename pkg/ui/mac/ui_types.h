@@ -10,11 +10,8 @@
 typedef float blood_f32x4 __attribute__((ext_vector_type(4)));
 #elif defined(__GNUC__)
 typedef float blood_f32x4 __attribute__((vector_size(16)));
-#elif defined(_MSC_VER) && defined(_M_ARM64)
-#include <arm_neon.h>
-typedef __n128 blood_f32x4;
 #else
-#error "blood_f32x4 requires Clang, GCC, or MSVC ARM64 vector ABI support"
+#error "blood_f32x4 requires Clang or GCC vector ABI support"
 #endif
 #endif
 #ifndef blood_f16x4_defined
@@ -25,11 +22,8 @@ typedef _Float16 blood_f16x4 __attribute__((ext_vector_type(4)));
 typedef _Float16 blood_f16x4 __attribute__((vector_size(8)));
 #elif defined(__GNUC__)
 typedef uint16_t blood_f16x4 __attribute__((vector_size(8)));
-#elif defined(_MSC_VER) && defined(_M_ARM64)
-#include <arm_neon.h>
-typedef __n64 blood_f16x4;
 #else
-#error "blood_f16x4 requires Clang, GCC, or MSVC ARM64 vector ABI support"
+#error "blood_f16x4 requires Clang or GCC vector ABI support"
 #endif
 #endif
 typedef struct QuadInst {
@@ -61,11 +55,8 @@ _Static_assert(offsetof(QuadInst, shadow) == 72, "QuadInst.shadow: offset");
 typedef float blood_f32x2 __attribute__((ext_vector_type(2)));
 #elif defined(__GNUC__)
 typedef float blood_f32x2 __attribute__((vector_size(8)));
-#elif defined(_MSC_VER) && defined(_M_ARM64)
-#include <arm_neon.h>
-typedef __n64 blood_f32x2;
 #else
-#error "blood_f32x2 requires Clang, GCC, or MSVC ARM64 vector ABI support"
+#error "blood_f32x2 requires Clang or GCC vector ABI support"
 #endif
 #endif
 #ifndef blood_f16x2_defined
@@ -103,11 +94,8 @@ _Static_assert(offsetof(GlyphInst, clip_ix) == 28, "GlyphInst.clip_ix: offset");
 typedef uint32_t blood_u32x4 __attribute__((ext_vector_type(4)));
 #elif defined(__GNUC__)
 typedef uint32_t blood_u32x4 __attribute__((vector_size(16)));
-#elif defined(_MSC_VER) && defined(_M_ARM64)
-#include <arm_neon.h>
-typedef __n128 blood_u32x4;
 #else
-#error "blood_u32x4 requires Clang, GCC, or MSVC ARM64 vector ABI support"
+#error "blood_u32x4 requires Clang or GCC vector ABI support"
 #endif
 #endif
 typedef struct StrokeInst {

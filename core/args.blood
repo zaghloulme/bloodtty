@@ -63,7 +63,7 @@ pub struct DmArgs {
 }
 
 pub fn dm_help_text() -> str {
-    "usage: bloodtty [OPTIONS]\n       bloodtty +<command> [ARGS]\n\n  --demo                Show static ANSI/Unicode/vector showcase\n  --ws <url>            Attach to a remote /api/pty WebSocket URL\n  --auth-env <var>      Read the HTTP Authorization header value from env var <var> (for --ws)\n  --allow-insecure      Allow cleartext ws:// (and http:// resize) with --ws\n  --allow-private-ips   Allow loopback/private IP addresses with --ws\n  --cmd <command>       Run a shell command instead of the login shell\n  --dir <path>          Start the shell in the given working directory\n  --config <path>       Load and save TOML configuration at <path> (interactive and --demo;\n                        ignored by --ws and non-demo --screenshot)\n  --config-file <path>  Alias for --config\n  --light               Override the configured theme with Blood Light\n  --dark                Override the configured theme with Blood Dark\n  --cols <n>            Target column count (window resizes after font measurement; default 100)\n  --rows <n>            Target row count (window resizes after font measurement; default 30)\n  --screenshot <path>   Render one headless 2x PNG and exit (immediate for --demo; polls up to\n                        500 ms (2 s on Windows) until visible output settles for 80 ms or exits)\n  --headless-mode <m>   Initial view for --demo --screenshot: terminal, settings, palette, or splits\n  -V, --version         Print version and exit\n  -h, --help            Print this help text\n\nInfo commands:\n  +help                                     Show this help text\n  +version                                  Print version\n  +list-themes [--path] [--color <dark|light|all>] [--dark|--light]\n                                            List built-in and compatible themes\n  +list-keybinds [--default] [--config <path>]\n                                            List effective keybindings\n  +list-actions                             List action names\n  +list-fonts [--family <name>] [--style <style>] [--bold] [--italic]\n                                            List available fonts\n  +list-colors [--theme <name>] [--ansi]    List CSS named colors, or a theme's colors with --theme\n  +show-config [--default] [--config <path>]\n                                            Show the effective TOML config\n  +validate-config [--config-file <path>]   Validate a config file\n  +explain-config [--option <name>] [--keybind <action>]\n                                            Explain a config option or keybind action\n  +show-face [--cp <cp>] [--string <text>]  Show the font face used for a codepoint\n  +edit-config                              Open the configuration in $$VISUAL or $$EDITOR\n  +ssh [flags] [--] <ssh args...>           Wrap ssh with xterm-bloodtty terminfo/cache, env forwarding,\n                                            opt-in --mux/--persist/--mux-exit/--remote-env/--check\n  +ssh-cache [--add=dest|--remove=dest|--prune=dur|--clear] [dest]\n                                            Manage the SSH terminfo cache\n"
+    "usage: bloodtty [OPTIONS]\n       bloodtty +<command> [ARGS]\n\n  --demo                Show static ANSI/Unicode/vector showcase\n  --ws <url>            Attach to a remote /api/pty WebSocket URL\n  --auth-env <var>      Read the HTTP Authorization header value from env var <var> (for --ws)\n  --allow-insecure      Allow cleartext ws:// (and http:// resize) with --ws\n  --allow-private-ips   Allow loopback/private IP addresses with --ws\n  --cmd <command>       Run a shell command instead of the login shell\n  --dir <path>          Start the shell in the given working directory\n  --config <path>       Load and save TOML configuration at <path> (interactive and --demo;\n                        ignored by --ws and non-demo --screenshot)\n  --config-file <path>  Alias for --config\n  --light               Override the configured theme with Blood Light\n  --dark                Override the configured theme with Blood Dark\n  --cols <n>            Target column count (window resizes after font measurement; default 100)\n  --rows <n>            Target row count (window resizes after font measurement; default 30)\n  --screenshot <path>   Render one headless 2x PNG and exit (immediate for --demo; polls up to\n                        500 ms until visible output settles for 80 ms or exits)\n  --headless-mode <m>   Initial view for --demo --screenshot: terminal, settings, palette, or splits\n  -V, --version         Print version and exit\n  -h, --help            Print this help text\n\nInfo commands:\n  +help                                     Show this help text\n  +version                                  Print version\n  +list-themes [--path] [--color <dark|light|all>] [--dark|--light]\n                                            List built-in and compatible themes\n  +list-keybinds [--default] [--config <path>]\n                                            List effective keybindings\n  +list-actions                             List action names\n  +list-fonts [--family <name>] [--style <style>] [--bold] [--italic]\n                                            List available fonts\n  +list-colors [--theme <name>] [--ansi]    List CSS named colors, or a theme's colors with --theme\n  +show-config [--default] [--config <path>]\n                                            Show the effective TOML config\n  +validate-config [--config-file <path>]   Validate a config file\n  +explain-config [--option <name>] [--keybind <action>]\n                                            Explain a config option or keybind action\n  +show-face [--cp <cp>] [--string <text>]  Show the font face used for a codepoint\n  +edit-config                              Open the configuration in $$VISUAL or $$EDITOR\n  +ssh [flags] [--] <ssh args...>           Wrap ssh with xterm-bloodtty terminfo/cache, env forwarding,\n                                            opt-in --mux/--persist/--mux-exit/--remote-env/--check\n  +ssh-cache [--add=dest|--remove=dest|--prune=dur|--clear] [dest]\n                                            Manage the SSH terminfo cache\n"
 }
 
 priv fn dm_parse_color_filter(raw: str) -> Option<Option<bool>> {
@@ -689,19 +689,6 @@ pub fn dm_allows_local_reveal(args: DmArgs) -> bool {
     !(args.mode is DmMode.Remote { .. })
 }
 
-pub fn dm_normalize_reveal_path(path: str, is_windows: bool) -> str {
-    let has_win_uri_drive: bool = is_windows
-        && path.len() >= 4u64
-        && path.byte(0u64) == '/'
-        && std.text.is_ascii_alpha(path.byte(1u64))
-        && path.byte(2u64) == ':'
-        && (path.byte(3u64) == '/' || path.byte(3u64) == '\\')
-    if has_win_uri_drive {
-        return path[1u64..path.len()].clone()
-    }
-    path.clone()
-}
-
 pub const dm_DEFAULT_TITLE: str = "Bloodtty"
 priv const dm_MAC_TITLEBAR_PT: f32 = 32.0
 priv const dm_MAC_TITLEBAR_FX: i32 = 512i32
@@ -710,16 +697,16 @@ pub const dm_TITLE_MAX_BYTES: u64 = 255u64
 priv const dm_TITLE_MIN_WIDTH_PT: f32 = 192.0
 priv const dm_TITLE_CHAR_EST_PT: f32 = 7.5
 
-pub fn dm_top_inset_pt(platform: BtPlatform, is_headless: bool) -> f32 {
-    if !is_headless && (platform is BtPlatform.MacOs) {
+pub fn dm_top_inset_pt(is_headless: bool) -> f32 {
+    if !is_headless {
         dm_MAC_TITLEBAR_PT
     } else {
         0.0
     }
 }
 
-pub fn dm_top_inset_fx(platform: BtPlatform, is_headless: bool) -> i32 {
-    if !is_headless && (platform is BtPlatform.MacOs) {
+pub fn dm_top_inset_fx(is_headless: bool) -> i32 {
+    if !is_headless {
         dm_MAC_TITLEBAR_FX
     } else {
         0i32
@@ -839,19 +826,13 @@ pub fn dm_parse_trace_interval(raw: Option<str>) -> u64 {
     }
 }
 
-pub fn dm_resolve_local_shell(is_windows: bool) -> str needs { std.sys.Env } {
+pub fn dm_resolve_local_shell() -> str needs { std.sys.Env } {
     if std.sys.Env.var("SHELL") is .Some(sv)
         && std.text.trim_view(sv).len() > 0u64
-        && (!is_windows || std.path.is_fully_qualified_win(sv))
     {
         return sv
     }
-    let flavor: std.path.PathFlavor = if is_windows {
-        std.path.PathFlavor.Windows
-    } else {
-        std.path.PathFlavor.Posix
-    }
-    std.sys.shell_command_for(flavor, "").program
+    std.sys.shell_command_for(std.path.PathFlavor.Posix, "").program
 }
 
 pub fn dm_shell_basename(shell: str) -> str {
@@ -866,18 +847,8 @@ pub fn dm_shell_basename(shell: str) -> str {
     shell.clone()
 }
 
-pub fn dm_local_shell_command(shell: str, command: str, is_windows: bool) -> std.sys.Command {
+pub fn dm_local_shell_command(shell: str, command: str) -> std.sys.Command {
     let base: str = dm_shell_basename(shell)
-    let is_cmd: bool = is_windows
-        && (std.text.eq_ignore_ascii_case(base, "cmd")
-            || std.text.eq_ignore_ascii_case(base, "cmd.exe"))
-    if is_cmd {
-        return if command.len() > 0u64 {
-            std.sys.Command.win_shell(shell, command)
-        } else {
-            std.sys.command(shell)
-        }
-    }
     let cmd: std.sys.Command = std.sys.command(shell)
     let is_ps: bool = std.text.eq_ignore_ascii_case(base, "powershell")
         || std.text.eq_ignore_ascii_case(base, "powershell.exe")

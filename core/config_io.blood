@@ -249,25 +249,18 @@ pub fn cio_default_config_path() -> Option<str> needs { std.sys.Env } {
     if std.sys.Env.var_non_empty("HOME") is .Some(home) {
         return .Some(cio_join_rel(home, ".config/bloodtty/config.toml", '/'))
     }
-    if std.os.target() is .Windows {
-        if std.sys.Env.var_non_empty("APPDATA") is .Some(appdata) {
-            return .Some(cio_join_rel(appdata, "bloodtty\\config.toml", '\\'))
-        }
-    }
     .None
 }
 
 priv fn cio_ghostty_config_path() -> Option<str> needs { std.sys.Env, std.sys.Fs } {
-    if std.os.target() is .MacOs {
-        if std.sys.Env.var_non_empty("HOME") is .Some(home) {
-            let mac_path: str = cio_join_rel(home, "Library/Application Support/com.mitchellh.ghostty/config.ghostty", '/')
-            if cio_path_exists(mac_path) {
-                return .Some(mac_path)
-            }
-            let mac_legacy: str = cio_join_rel(home, "Library/Application Support/com.mitchellh.ghostty/config", '/')
-            if cio_path_exists(mac_legacy) {
-                return .Some(mac_legacy)
-            }
+    if std.sys.Env.var_non_empty("HOME") is .Some(home) {
+        let mac_path: str = cio_join_rel(home, "Library/Application Support/com.mitchellh.ghostty/config.ghostty", '/')
+        if cio_path_exists(mac_path) {
+            return .Some(mac_path)
+        }
+        let mac_legacy: str = cio_join_rel(home, "Library/Application Support/com.mitchellh.ghostty/config", '/')
+        if cio_path_exists(mac_legacy) {
+            return .Some(mac_legacy)
         }
     }
     if std.sys.Env.var_non_empty("XDG_CONFIG_HOME") is .Some(xdg) {

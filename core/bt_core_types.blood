@@ -101,11 +101,10 @@ pub fn BtTheme.for_kind(kind: BtThemeKind) -> BtTheme {
 @derive(Copy, Eq, Hash, Show)
 pub enum BtPlatform {
     MacOs,
-    Other,
 }
 
 pub fn BtPlatform.current() -> BtPlatform {
-    if std.os.target_os() == 1u8 { BtPlatform.MacOs } else { BtPlatform.Other }
+    BtPlatform.MacOs
 }
 
 @derive(Copy, Eq, Show)
@@ -160,7 +159,6 @@ pub fn bt_mods_from_host_for(bits: u32, platform: BtPlatform) -> vt.KeyMods {
     let bit8: bool = (bits & 8u32) != 0u32
     let (ctrl, super_key) = match platform {
         .MacOs => (bit8, bit1),
-        .Other => (bit1, bit8),
     }
     vt.KeyMods {
         shift: (bits & 2u32) != 0u32,

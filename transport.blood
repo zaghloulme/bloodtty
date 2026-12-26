@@ -47,9 +47,6 @@ priv fn dm_has_pending_tx(transport: DmTransport) -> bool {
 }
 
 priv fn dm_transport_can_poll_fd(transport: DmTransport) -> bool {
-    if std.os.target_os() >= 2u8 {
-        return false
-    }
     match transport {
         .Local(_) => true,
         .Static | .LocalDraining(_) | .Remote { .. } => false,
@@ -214,13 +211,10 @@ priv fn bt_local_hostname() -> str needs { std.sys.Env } {
     if std.sys.Env.var("HOSTNAME") is .Some(v) && v.len() > 0u64 {
         return v
     }
-    if std.sys.Env.var("COMPUTERNAME") is .Some(v) && v.len() > 0u64 {
-        return v
-    }
     ""
 }
 
-priv fn bt_decode_osc7_cwd(raw: str, is_windows: bool, local_host: str) -> Option<str> {
+priv fn bt_decode_osc7_cwd(raw: str, local_host: str) -> Option<str> {
     let raw_len: u64 = raw.len()
     if raw_len == 0u64 || raw_len > 4096u64 {
         return .None
@@ -297,11 +291,10 @@ priv fn bt_decode_osc7_cwd(raw: str, is_windows: bool, local_host: str) -> Optio
     } else {
         trimmed
     }
-    let norm: str = dm_normalize_reveal_path(decoded, is_windows)
-    if norm.is_empty() {
+    if decoded.is_empty() {
         .None
     } else {
-        .Some(norm)
+        .Some(decoded.clone())
     }
 }
 
@@ -447,10 +440,7 @@ priv fn bt_nu_quote_path(path: str) -> str {
 
 priv fn bt_shell_integration_root() -> Option<str> needs { std.sys.Env } {
     if std.sys.Env.var("HOME") is .Some(home) && home.len() > 0u64 {
-        if std.os.target_os() == 1u8 {
-            return .Some(std.text.concat(home, "/Library/Caches/bloodtty/shell-integration"))
-        }
-        return .Some(std.text.concat(home, "/.cache/bloodtty/shell-integration"))
+        return .Some(std.text.concat(home, "/Library/Caches/bloodtty/shell-integration"))
     }
     .None
 }
@@ -465,7 +455,7 @@ priv fn bt_prepare_shell_env(
         ("TERM_PROGRAM", "bloodtty"),
         ("TERM_PROGRAM_VERSION", VERSION_TRIPLE),
     ]
-    if !enable_integration || command.len() > 0u64 || (std.os.target() is .Windows) {
+    if !enable_integration || command.len() > 0u64 {
         return (move env, .None)
     }
     let .Some(kind) = bt_detect_shell_kind(shell) else { return (move env, .None) }
@@ -638,11 +628,10 @@ priv fn bt_spawn_local_session(
 ) -> Option<ui.terminal.LocalSession>
     needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, pty.PtySys, std.os.Libc }
 {
-    let is_win: bool = std.os.target() is .Windows
-    let shell: str = dm_resolve_local_shell(is_win)
-    let shell_cmd: std.sys.Command = dm_local_shell_command(shell, command, is_win)
+    let shell: str = dm_resolve_local_shell()
+    let shell_cmd: std.sys.Command = dm_local_shell_command(shell, command)
     let (extra_env, staged_path) = bt_prepare_shell_env(shell, command, enable_shell_integration, login_shell)
-    if command.is_empty() && !is_win {
+    if command.is_empty() {
         let kind: Option<ui.terminal.ShellKind> = bt_detect_shell_kind(shell)
         match kind {
             .Some(.Bash) => {
@@ -833,7 +822,6 @@ priv fn dm_poll_transport(
             let stats: DmPollStats = DmPollStats {}
             let alive: bool = true
             let feed_now_ns: u64 = now_ns
-            let can_poll: bool = std.os.target_os() < 2u8
             let last_read_len: u64 = 0u64
             let retries: u64 = 0u64
             dm_flush_local_tx(mut local)
@@ -881,11 +869,11 @@ priv fn dm_poll_transport(
                         }
                     }
                     .Pending => {
-                        if can_poll && last_read_len >= dm_POSIX_FULL_READ_HINT && retries < dm_POSIX_RETRY_READS {
+                        if last_read_len >= dm_POSIX_FULL_READ_HINT && retries < dm_POSIX_RETRY_READS {
                             retries += 1u64
                             continue
                         }
-                        if can_poll && wait_budget_ns > 0u64 && last_read_len >= dm_POSIX_FULL_READ_HINT {
+                        if wait_budget_ns > 0u64 && last_read_len >= dm_POSIX_FULL_READ_HINT {
                             feed_now_ns = std.sys.Clock.now()
                             if dm_elapsed_ns(now_ns, feed_now_ns) < wait_budget_ns && local.wait_readable(1i32) {
                                 last_read_len = 0u64
