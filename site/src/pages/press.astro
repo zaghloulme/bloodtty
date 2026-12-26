@@ -15,7 +15,7 @@ const colors = [
   { name: 'Ink 900', hex: '#07080D', role: 'Primary background' },
   { name: 'Ink 850', hex: '#0A0C12', role: 'Terminal background' },
   { name: 'Ink 700', hex: '#161B2A', role: 'Elevated surface' },
-  { name: 'Crimson 500', hex: '#FF485B', role: 'Brand accent / blood' },
+  { name: 'Crimson 500', hex: '#FF485B', role: 'Brand accent' },
   { name: 'Crimson 600', hex: '#DE2541', role: 'Buttons / emphasis' },
   { name: 'Crimson 700', hex: '#B0162D', role: 'Deep accent' },
   { name: 'Coral 400', hex: '#FF6B78', role: 'Highlights on dark' },
@@ -35,18 +35,20 @@ const shots = [
 
 const facts = [
   ['Name', 'Bloodtty'],
-  ['What it is', 'Native terminal emulator'],
+  ['What it is', 'Native terminal emulator for macOS'],
   ['Written in', 'Blood (toolchain 0.0.21)'],
-  ['Platforms', 'macOS 15+ (universal), Linux x86_64 (Wayland + X11)'],
-  ['Rendering', 'AppKit + Metal (macOS); wgpu / Vulkan (Linux)'],
-  ['Version', '1.0.2; 1.0.1 and 1.0.0 were prior releases'],
+  ['Platforms', 'macOS 15+ (universal Apple Silicon + Intel)'],
+  ['Rendering', 'AppKit + Metal'],
+  ['Version', SITE.version],
   ['License', 'MIT'],
   ['Telemetry', 'None'],
   ['Maintainer', 'Zaghloul (@zaghloulme)'],
   ['Website', 'https://bloodtty.org'],
   ['Source', 'https://github.com/zaghloulme/bloodtty'],
-  ['Config & themes', '211 options, 88 actions, 350 themes'],
+  ['Config', '193 options, 86 actions, 350 themes'],
 ];
+
+const about = 'Bloodtty is a native terminal emulator for macOS 15+, written in Blood. It uses AppKit and Metal with native vibrancy, Quick Terminal, AppleScript automation, Quick Look, 193 configuration options, 86 actions, 350 bundled themes, Kitty graphics and keyboard protocols, synchronized output, OSC 8 hyperlinks, OSC 52 clipboard policy, shell integration for zsh, bash, fish, Nushell and Elvish, and an SSH wrapper with xterm-bloodtty terminfo. macOS releases are Developer ID signed, notarized, stapled and distributed as a universal DMG/ZIP, Homebrew cask and Sparkle 2 automatic updates. MIT licensed; no telemetry. https://bloodtty.org';
 ---
 
 <BaseLayout title="Press Kit" description="Bloodtty press kit: logos, screenshots, demo video, boilerplate copy and facts.">
@@ -60,7 +62,7 @@ const facts = [
           <a href="/press/bloodtty-press-kit.zip" class="btn btn-primary btn-lg"><Icon name="download" size={17} /> Download press kit (.zip)</a>
           <a href="#brand" class="btn btn-secondary btn-lg">Jump to brand assets</a>
         </div>
-        <p style="margin-top:14px;font-size:13px;color:var(--muted);">Contains SVG/PNG logos, screenshots, demo video poster and written material.</p>
+        <p style="margin-top:14px;font-size:13px;color:var(--muted);">Contains SVG/PNG logos, screenshots, demo video poster and the README.</p>
       </div>
     </div>
   </section>
@@ -70,7 +72,7 @@ const facts = [
       <div class="section-head reveal" style="margin-bottom:24px;">
         <p class="eyebrow">Logos &amp; marks</p>
         <h2 class="section-title" style="font-size:clamp(1.8rem,3vw,2.5rem);">Brand assets</h2>
-        <p class="section-lead">The Bloodtty icon is a crimson blood drop with a terminal prompt inside, on a deep ink rounded square. Do not recolor, stretch, rotate or add effects. Keep clear space around the mark at least the height of the drop's stem.</p>
+        <p class="section-lead">The Bloodtty icon is a crimson blood drop with a terminal prompt inside, on a deep ink rounded square. Keep clear space around the mark; do not recolor, stretch or add effects.</p>
       </div>
       <div class="press-assets">
         {logos.map((l) => (
@@ -94,7 +96,7 @@ const facts = [
       <div class="section-head reveal" style="margin-bottom:20px;">
         <p class="eyebrow">Color</p>
         <h2 class="section-title" style="font-size:clamp(1.8rem,3vw,2.5rem);">Palette</h2>
-        <p class="section-lead">Deep ink, signal crimson and warm off-white. The wordmark uses <strong style="color:#ff485b;">blood</strong> in crimson and <strong>tty</strong> in mist white on ink (or ink on light).</p>
+        <p class="section-lead">Deep ink, crimson and warm off-white. The wordmark uses <strong style="color:#ff485b;">blood</strong> in crimson and <strong>tty</strong> in mist white on ink.</p>
       </div>
       <div class="color-swatches reveal">
         {colors.map((c) => (
@@ -104,14 +106,13 @@ const facts = [
           </div>
         ))}
       </div>
-      <p style="margin-top:14px;font-size:13px;color:var(--muted);">Typography on bloodtty.org: <strong>Instrument Sans</strong> for UI and body, <strong>Instrument Serif</strong> italic for accents, <strong>JetBrains Mono</strong> for code and the wordmark. All are open-source fonts.</p>
     </div>
   </section>
 
   <section class="section-tight" style="padding-top:26px;">
     <div class="wrap">
       <div class="section-head reveal" style="margin-bottom:24px;">
-        <p class="eyebrow">Screenshots &amp; film</p>
+        <p class="eyebrow">Screenshots &amp; demo</p>
         <h2 class="section-title" style="font-size:clamp(1.8rem,3vw,2.5rem);">Screenshots</h2>
         <p class="section-lead">Captured from the app at 1720 × 1112.</p>
       </div>
@@ -127,7 +128,7 @@ const facts = [
         ))}
       </div>
       <div class="film-asset reveal">
-        <img src="/media/poster.png" alt="Bloodtty demo video poster" loading="lazy" />
+        <img src="/media/poster.png" alt="Bloodtty demo poster" loading="lazy" />
         <div>
           <span class="badge badge-accent">Demo video · 16:9</span>
           <h3>Bloodtty demo</h3>
@@ -145,19 +146,15 @@ const facts = [
     <div class="wrap-narrow">
       <div class="section-head reveal" style="margin-bottom:22px;">
         <p class="eyebrow">Boilerplate</p>
-        <h2 class="section-title" style="font-size:clamp(1.8rem,3vw,2.5rem);">Boilerplate</h2>
+        <h2 class="section-title" style="font-size:clamp(1.8rem,3vw,2.5rem);">Copy and facts</h2>
       </div>
       <div class="boilerplate-box reveal">
-        <h3>One line <button type="button" class="copy-btn" data-copy="Bloodtty is a native terminal emulator for macOS and Linux, written in Blood."><Icon name="copy" size={12} /><span>Copy</span></button></h3>
-        <p>Bloodtty is a native terminal emulator for macOS and Linux, written in Blood.</p>
+        <h3>One line <button type="button" class="copy-btn" data-copy="Bloodtty is a native terminal emulator for macOS, written in Blood."><Icon name="copy" size={12} /><span>Copy</span></button></h3>
+        <p>Bloodtty is a native terminal emulator for macOS, written in Blood.</p>
       </div>
       <div class="boilerplate-box reveal">
-        <h3>Short <button type="button" class="copy-btn" data-copy="Bloodtty is a native terminal emulator for macOS and Linux, written in Blood. It pairs AppKit + Metal on macOS with Wayland/X11 + wgpu/Vulkan on Linux, and recognizes 211 configuration keys alongside 350 bundled themes, 88 actions, modern terminal protocols, shell integration and an SSH terminfo wrapper. It is MIT licensed with no telemetry."><Icon name="copy" size={12} /><span>Copy</span></button></h3>
-        <p>Bloodtty is a native terminal emulator for macOS and Linux, written in Blood. It pairs AppKit + Metal on macOS with Wayland/X11 + wgpu/Vulkan on Linux, and recognizes 211 configuration keys alongside 350 bundled themes, 88 actions, modern terminal protocols, shell integration and an SSH terminfo wrapper. It is MIT licensed with no telemetry.</p>
-      </div>
-      <div class="boilerplate-box reveal">
-        <h3>About <button type="button" class="copy-btn" data-copy="Bloodtty is a native terminal emulator written in Blood for macOS 15+ and Linux x86_64. On macOS it uses AppKit and Metal with native vibrancy, Quick Terminal, AppleScript automation, Quick Look and Sparkle 2 updates. On Linux it uses Wayland/X11 with wgpu/Vulkan, FreeType, HarfBuzz and Fontconfig, AT-SPI2 accessibility, and signed apt, RPM and Flatpak repositories, AppImage, tarball and .deb packages. It supports tabs, splits, a command palette, 350 bundled themes, Kitty graphics, synchronized output, OSC 8 hyperlinks, OSC 52 clipboard policy, shell integration for zsh, bash, fish, Nushell and Elvish, and an SSH wrapper with xterm-bloodtty terminfo. MIT licensed; no telemetry."><Icon name="copy" size={12} /><span>Copy</span></button></h3>
-        <p>Bloodtty is a native terminal emulator written in Blood for macOS 15+ and Linux x86_64. On macOS it uses AppKit and Metal with native vibrancy, Quick Terminal, AppleScript automation, Quick Look and Sparkle 2 updates. On Linux it uses Wayland/X11 with wgpu/Vulkan, FreeType, HarfBuzz and Fontconfig, AT-SPI2 accessibility, and signed apt, RPM and Flatpak repositories, AppImage, tarball and .deb packages. It supports tabs, splits, a command palette, 350 bundled themes, Kitty graphics, synchronized output, OSC 8 hyperlinks, OSC 52 clipboard policy, shell integration for zsh, bash, fish, Nushell and Elvish, and an SSH wrapper with xterm-bloodtty terminfo. MIT licensed; no telemetry.</p>
+        <h3>About <button type="button" class="copy-btn" data-copy={about}><Icon name="copy" size={12} /><span>Copy</span></button></h3>
+        <p>{about}</p>
       </div>
 
       <div class="info-card" style="margin-top:28px;">

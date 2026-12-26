@@ -3,7 +3,7 @@ import BaseLayout from '../components/BaseLayout.astro';
 import Icon from '../components/Icon.astro';
 import { SITE } from '../data/site';
 
-const updated = 'December 24, 2026';
+const updated = 'December 26, 2026';
 ---
 
 <BaseLayout title="Privacy Policy" description="Bloodtty privacy policy: no analytics, no telemetry, no crash reporting, no accounts. Update checks are opt-out; your data stays on your machine.">
@@ -30,13 +30,12 @@ const updated = 'December 24, 2026';
         </ul>
 
         <h2 id="updates">Update checks</h2>
-        <p>On macOS, Bloodtty checks for updates by default against the official signed appcast feed so you receive security fixes and new versions. It also exposes a manual <strong>Check for Updates…</strong> action.</p>
+        <p>Bloodtty checks for updates by default against the official signed appcast feed so you receive security fixes and new versions. It also exposes a manual <strong>Check for Updates…</strong> action.</p>
         <ul>
-          <li><strong>macOS:</strong> automatic checks fetch the Sparkle 2 EdDSA-signed <code>appcast.xml</code> (served via <code>bloodtty.org/appcast.xml</code>) and open the signed release download when an update is found.</li>
-          <li><strong>Linux:</strong> updates are delivered through apt, Flatpak, AppImage metadata or your package manager, as configured on your system.</li>
+          <li><strong>Updates:</strong> automatic checks fetch the Sparkle 2 EdDSA-signed <code>appcast.xml</code> (served via <code>bloodtty.org/appcast.xml</code>) and download the signed release when an update is found.</li>
         </ul>
         <p>You can turn automatic update checks off in <strong>Settings</strong> or by setting <code>auto-update = "off"</code> in your config. Like any HTTPS request, an update check necessarily reveals your IP address and basic request metadata to the server hosting the feed; Bloodtty adds no identifiers to those requests and uses them only to deliver updates.</p>
-        <p>Automatic updates through apt, Flatpak or your AUR helper are controlled by those package managers and your system configuration.</p>
+        
 
         <h2 id="sessions">Terminal sessions</h2>
         <ul>
@@ -48,8 +47,8 @@ const updated = 'December 24, 2026';
         </ul>
 
         <h2 id="website">This website (bloodtty.org)</h2>
-        <p>bloodtty.org is a static website hosted on Cloudflare Pages. It uses no cookies, no analytics and no advertising trackers. It does store one preference in your browser's <code>localStorage</code> — your light/dark theme choice — which never leaves your device. Cloudflare may process standard request logs (such as IP address, user agent and requested URL) to operate and secure the site under its own policies.</p>
-        <p>Download links on this site point to GitHub Releases and package repositories operated by GitHub, Cloudflare, Fastly/Flathub or distribution mirrors. Their privacy policies apply when you visit them. The site loads all fonts and assets locally; it does not call third-party font or analytics services.</p>
+        <p>bloodtty.org is a static website hosted on Cloudflare Pages. It uses no cookies, no analytics and no advertising trackers. It loads all fonts and assets locally and does not call third-party font or analytics services.</p>
+        <p>Download links point to GitHub Releases and Homebrew. Their privacy policies apply when you visit them. Cloudflare may process standard request logs (such as IP address, user agent and requested URL) to operate and secure the site under its own policies.</p>
 
         <h2 id="sharing">Data sharing</h2>
         <p>We do not sell, rent, trade or share personal information. There is no personal information collected by Bloodtty to share.</p>

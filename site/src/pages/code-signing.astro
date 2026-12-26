@@ -4,13 +4,13 @@ import Icon from '../components/Icon.astro';
 import { SITE } from '../data/site';
 ---
 
-<BaseLayout title="Code Signing Policy" description="How Bloodtty release artifacts are signed and verified: Apple Developer ID notarization, Sparkle 2 signed appcast, Linux GPG-signed apt/RPM repositories and Flatpak OSTree commits.">
+<BaseLayout title="Code Signing Policy" description="How Bloodtty macOS release artifacts are signed and verified: Apple Developer ID signing, notarization, stapling and Sparkle 2 signed appcasts.">
   <section class="page-hero">
     <div class="wrap">
       <div style="max-width:820px;">
         <p class="eyebrow">Trust &amp; verification</p>
         <h1>Code signing <span class="serif">policy.</span></h1>
-        <p class="lead">Every official Bloodtty artifact is built in public CI from a tagged commit, checksummed, and signed through the chain appropriate to its platform. This page explains what is signed today, what v1.0 delivers, and how to verify a download.</p>
+        <p class="lead">Every official Bloodtty artifact is built in public CI from a tagged commit, checksummed, signed and notarized by Apple. This page explains how to verify a download.</p>
       </div>
     </div>
   </section>
@@ -20,36 +20,17 @@ import { SITE } from '../data/site';
       <div class="prose">
         <h2 id="macos">macOS</h2>
         <p>macOS releases are built in the public GitHub Actions workflow from tagged source in the Bloodtty repository.</p>
-        <p>Official v1.0.2 releases use <strong>Developer ID hardened-runtime signing</strong> with a secure timestamp, Apple <strong>notarization</strong> with <code>notarytool</code>, and ticket <strong>stapling</strong>. They ship as a polished DMG and ZIP with Sparkle automatic updates and a Homebrew cask.</p>
+        <p>Official v{SITE.version} releases use <strong>Developer ID hardened-runtime signing</strong> with a secure timestamp, Apple <strong>notarization</strong> with <code>notarytool</code>, and ticket <strong>stapling</strong>. They ship as a DMG and ZIP with Sparkle automatic updates and a Homebrew cask.</p>
         <p>Local development builds are ad-hoc signed; when installing one from a browser, approve it with <strong>Done → System Settings → Privacy &amp; Security → Open Anyway</strong>. The install script avoids the browser quarantine path by downloading over <code>curl</code> after verifying SHA-256.</p>
-        <p>Signed macOS releases use a Developer ID Application certificate (Team ID <code>L5NFSWU858</code>), the hardened runtime, <code>notarytool</code> notarization, and stapling.</p>
+        <p>Signed releases use a Developer ID Application certificate (Team ID <code>L5NFSWU858</code>), the hardened runtime, <code>notarytool</code> notarization, and stapling.</p>
         <p>Update checks use a <strong>Sparkle 2 EdDSA-signed <code>appcast.xml</code></strong>. The public key is distributed in the app and the feed is served from <code>bloodtty.org/appcast.xml</code>, which redirects to the latest signed release asset; the private key is stored only in GitHub Actions secrets. Automatic checks are enabled by default and can be disabled in <strong>Settings</strong> (or with <code>auto-update = "off"</code>).</p>
         <p>Homebrew 7 disables unsigned casks that fail Gatekeeper checks, so the Homebrew cask is published only for notarized releases.</p>
 
-        <h2 id="linux">Linux</h2>
-        <p>Linux releases are built in the public GitHub Actions workflow from tagged source. Packages are signed with the Bloodtty archive GPG key as part of the v1.0 distribution:</p>
-        <ul>
-          <li><strong>apt:</strong> <code>InRelease</code> is clearsigned and <code>Release.gpg</code> is detached-signed; <code>Release</code> carries SHA-256/SHA-512/MD5 checksums, <code>Valid-Until</code> and by-hash metadata. Install with the <code>signed-by</code> keyring published by Bloodtty (see <a href="/docs/install/#apt">the install command</a>).</li>
-          <li><strong>RPM / COPR:</strong> repository metadata is signed with the same Bloodtty archive GPG key.</li>
-          <li><strong>Flatpak:</strong> Flathub repository commits are signed with the Bloodtty OSTree key.</li>
-          <li><strong>AppImage:</strong> releases carry <code>SHA256SUMS.txt</code> and AppImageUpdate metadata.</li>
-          <li><strong>Bundled libraries:</strong> the bundled <code>libwgpu_native.so</code> is the official wgpu-native v29.0.1.1 release library (see <code>THIRD_PARTY_NOTICES.md</code>).</li>
-        </ul>
-        <p><strong>Release key fingerprint:</strong> <code>2CA9 7FB1 7360 5784 4C72  6095 1E50 C352 5690 6D88</code></p>
-        <ul>
-          <li><a href="/bloodtty-archive-keyring.gpg">bloodtty-archive-keyring.gpg</a> · <a href="/bloodtty-archive-keyring.asc">.asc</a> — apt keyring and RPM public key</li>
-          <li><a href="/RPM-GPG-KEY-bloodtty">RPM-GPG-KEY-bloodtty</a> — armored RPM signing key</li>
-          <li><a href="/bloodtty-flatpak.asc">bloodtty-flatpak.asc</a> · <a href="/bloodtty-flatpak.gpg">.gpg</a> — Flatpak/OSTree key</li>
-        </ul>
-        <p>The private key is imported into GitHub Actions from the <code>LINUX_GPG_PRIVATE_KEY</code> secret and is never committed. <strong>Never trust a repository signing key obtained from an unverified mirror</strong> — fetch it from <code>bloodtty.org</code>, <code>apt.bloodtty.org</code>, or the link published in the Bloodtty repository.</p>
-
         <h2 id="provenance">Artifact provenance</h2>
         <ul class="check-list">
-          <li>All release artifacts are produced only by CI from the tagged commit; no local developer build is published as a release.</li>
+          <li>All release artifacts are produced only by CI from the tagged commit.</li>
           <li>Every release includes <code>SHA256SUMS.txt</code>.</li>
-          <li>Verify checksums on macOS and Linux with <code>shasum -a 256 -c SHA256SUMS.txt</code>.</li>
-          <li>Verify apt metadata with <code>gpg --verify InRelease</code> or by running <code>apt update</code> with the published keyring.</li>
-          <li>Continuous updates: <code>apt</code>, Flatpak and the Sparkle 2 signed appcast check signed metadata on their configured schedule; macOS update checks can be disabled in Settings or with <code>auto-update = "off"</code>.</li>
+          <li>Verify checksums with <code>shasum -a 256 -c SHA256SUMS.txt</code>.</li>
         </ul>
 
         <h2 id="verify">Verify a download</h2>
@@ -59,7 +40,7 @@ import { SITE } from '../data/site';
 # 2. From the directory containing both:
 shasum -a 256 -c SHA256SUMS.txt
 
-# macOS: inspect the app's signature and notarization ticket
+# Verify the app's signature and notarization ticket
 codesign --verify --deep --strict --verbose=2 /Applications/Bloodtty.app
 spctl --assess --type execute --verbose=4 /Applications/Bloodtty.app
 xcrun stapler validate /Applications/Bloodtty.app`}</code></pre>
@@ -68,7 +49,7 @@ xcrun stapler validate /Applications/Bloodtty.app`}</code></pre>
         <h2 id="roles">Team roles</h2>
         <ul>
           <li><strong>Author, committer, reviewer, approver:</strong> Zaghloul (<a href="https://github.com/zaghloulme" target="_blank" rel="noopener noreferrer">@zaghloulme</a>)</li>
-          <li><strong>Build provenance:</strong> all release artifacts are produced only by CI from the tagged commit; no local developer build is published as a release.</li>
+          <li><strong>Build provenance:</strong> all release artifacts are produced only by CI from the tagged commit.</li>
           <li><strong>Key custody:</strong> signing keys live in GitHub Actions secrets and are never committed to the repository.</li>
         </ul>
 

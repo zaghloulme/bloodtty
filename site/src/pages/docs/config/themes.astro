@@ -50,7 +50,7 @@ const bundle = (themesData as any[]).slice();
   <h2 id="built-in-themes">350 bundled themes</h2>
   <p>Bloodtty bundles <strong>350 themes</strong>. The gallery on this site previews 42 of them with complete, real color data from the source, and the app also discovers custom theme files. Select any theme with the <code>theme</code> option:</p>
   <CodeBlock title="~/.config/bloodtty/config.toml" lang="toml" code={`theme = "Tokyo Night"`} />
-  <p>Bloodtty <strong>1.0.2</strong> ships <strong>350 bundled themes</strong>. The {bundle.length} complete palettes below ({bundle.filter((t) => t.dark).length} dark and {bundle.filter((t) => !t.dark).length} light) are the interactive preview set with full ANSI color data. In addition, Bloodtty discovers theme files from your config and installed resource directories, so your own themes work without conversion.</p>
+  <p>Bloodtty <strong>1.0.3</strong> ships <strong>350 bundled themes</strong>. The {bundle.length} complete palettes below ({bundle.filter((t) => t.dark).length} dark and {bundle.filter((t) => !t.dark).length} light) are the interactive preview set with full ANSI color data. In addition, Bloodtty discovers theme files from your config and installed resource directories, so your own themes work without conversion.</p>
   <div class="theme-chips">
     {bundle.map((t) => (
       <a href={`/themes/#theme-${t.slug}`} class="theme-chip" title={`Preview ${t.name}`}>
@@ -98,7 +98,7 @@ theme = "light:Catppuccin Latte,dark:Catppuccin Mocha"`} />
   <p>To reference a theme by name, place the file in one of these directories (Bloodtty checks user directories first):</p>
   <ul>
     <li><code>$XDG_CONFIG_HOME/bloodtty/themes/</code> or <code>~/.config/bloodtty/themes/</code></li>
-    <li>macOS: <code>~/Library/Application Support/com.anomaly.bloodtty/themes/</code> and legacy theme directories</li>
+    <li><code>~/Library/Application Support/com.anomaly.bloodtty/themes/</code></li>
     <li>Resource directory: <code>$BLOODTTY_RESOURCES_DIR/themes</code> when <code>BLOODTTY_RESOURCES_DIR</code> is set</li>
   </ul>
   <p>The filename (without needing an extension) is the theme name. Name matching is case-insensitive.</p>
@@ -107,7 +107,7 @@ theme = "light:Catppuccin Latte,dark:Catppuccin Mocha"`} />
   <p>Save this as <code>~/.config/bloodtty/themes/catppuccin-frappe-custom</code> and select it with <code>theme = "catppuccin-frappe-custom"</code>:</p>
   <CodeBlock title="~/.config/bloodtty/themes/catppuccin-frappe-custom" lang="ini" code={custom} />
   <Callout type="tip" title="Preview before you commit">
-    <p>Open the <a href="/themes/">theme gallery</a> to compare built-in palettes side by side, or run <code>bloodtty +list-colors --theme &lt;name&gt;</code> to print the resolved colors. When a theme file is edited, use <kbd>⌘</kbd><kbd>⇧</kbd><kbd>,</kbd> (macOS) or <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>,</kbd> (Linux) to reload.</p>
+    <p>Open the <a href="/themes/">theme gallery</a> to compare built-in palettes side by side, or run <code>bloodtty +list-colors --theme &lt;name&gt;</code> to print the resolved colors. When a theme file is edited, use <kbd>⌘</kbd><kbd>⇧</kbd><kbd>,</kbd> to reload.</p>
   </Callout>
 </DocsLayout>
 

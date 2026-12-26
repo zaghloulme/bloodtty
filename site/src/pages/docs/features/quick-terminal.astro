@@ -7,8 +7,7 @@ import Icon from '../../../components/Icon.astro';
 const toc = [
   { id: 'what-it-is', label: 'What is Quick Terminal?' },
   { id: 'macos', label: 'On macOS: drop-down + global hotkey' },
-  { id: 'linux', label: 'On Linux: Wayland layer-shell + hotkeys' },
-  { id: 'configuration', label: 'Configuration' },
+    { id: 'configuration', label: 'Configuration' },
   { id: 'limitations', label: 'Limitations & troubleshooting' },
 ];
 
@@ -22,8 +21,8 @@ quick_terminal_size = "100%,45%"    # width/height or single size
 quick_terminal_animation_duration = 0.18`;
 ---
 
-<DocsLayout title="Quick Terminal" description="Bloodtty Quick Terminal: a drop-down terminal on macOS, Wayland layer-shell with portal global shortcuts, X11 global hotkeys and an in-app fallback on Linux." section="Features" toc={toc} editPath="/docs/features/quick-terminal.astro">
-  <p>Quick Terminal is a dedicated terminal that stays out of your tab and split layout — ready for a quick command, then gone again. Its behavior is intentionally different on each platform in 1.0.2.</p>
+<DocsLayout title="Quick Terminal" description="Bloodtty Quick Terminal: a native macOS drop-down terminal with configurable position, size, screen, autohide and global hotkey." section="Features" toc={toc} editPath="/docs/features/quick-terminal.astro">
+  <p>Quick Terminal is a dedicated terminal that stays out of your tab and split layout — ready for a quick command, then gone again. </p>
 
   <div class="qt-grid">
     <div class="qt-card featured">
@@ -32,19 +31,13 @@ quick_terminal_animation_duration = 0.18`;
       <p>A real drop-down window with a configurable global hotkey. Summon it over any app, choose its screen edge, size and screen, then dismiss it with the hotkey or autohide.</p>
       <span class="badge badge-green">Global hotkey · drop-down</span>
     </div>
-    <div class="qt-card">
-      <span class="qt-icon"><Icon name="linux" size={18} /></span>
-      <h3>Linux · layer-shell + hotkeys</h3>
-      <p>Wayland uses a <code>zwlr_layer_shell_v1</code> drop-down when available, with XDG Desktop Portal global shortcuts. X11 uses <code>quick_terminal_hotkey</code>, and <code>toggle_quick_terminal</code> remains the fallback.</p>
-      <span class="badge badge-accent">Wayland layer-shell · X11 hotkey</span>
-    </div>
   </div>
 
   <h2 id="what-it-is">What is Quick Terminal?</h2>
   <p>Quick Terminal keeps a separate shell session that never disturbs the tabs and splits in your main windows. Use it to check a build, run a git command, or jot down a note without losing your place. It supports the same rendering, themes, fonts, shell integration and modern protocols as every other Bloodtty surface.</p>
   <p>Because it is a real terminal session, it has its own scrollback, focus handling and working directory. Toggle it from the action <code>toggle_quick_terminal</code> or from the command palette.</p>
 
-  <h2 id="macos">On macOS: drop-down + global hotkey</h2>
+  <h2 id="macos">Drop-down + global hotkey</h2>
   <ul>
     <li>Register a global hotkey in <code>quick_terminal_hotkey</code>. Pressing it from any app slides the Quick Terminal in or out.</li>
     <li>Choose the edge with <code>quick-terminal-position</code>: <code>top</code>, <code>bottom</code>, <code>left</code>, <code>right</code> or <code>center</code>.</li>
@@ -56,31 +49,20 @@ quick_terminal_animation_duration = 0.18`;
     <p>Try <code>quick_terminal_hotkey = "alt+space"</code> or another chord not claimed by Spotlight or your launcher. Re-save the config to register a changed hotkey.</p>
   </Callout>
 
-  <h2 id="linux">On Linux: Wayland layer-shell + hotkeys</h2>
-  <p>On Wayland, Quick Terminal uses <code>zwlr_layer_shell_v1</code> on the top layer, anchored top and keyboard-exclusive, when the compositor supports layer-shell. Global hotkeys use XDG Desktop Portal GlobalShortcuts (<code>org.freedesktop.portal.GlobalShortcuts</code>) where the portal backend implements them. Compositors without layer-shell or GlobalShortcuts fall back to a normal xdg-shell window and the in-app action.</p>
-  <p>On X11, configure <code>quick_terminal_hotkey</code> (for example <code>ctrl+grave</code>) to toggle the Quick Terminal globally via XGrabKey.</p>
-  <ul>
-    <li>Open the command palette (<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>P</kbd>) and choose <strong>Toggle Quick Terminal</strong>.</li>
-    <li>Or bind a key in <code>[keys]</code>, for example <code>"ctrl+shift+grave" = "toggle_quick_terminal"</code>. The binding works while Bloodtty has focus on both Wayland and X11.</li>
-    <li>Wayland layer-shell Quick Terminal always anchors top; <code>quick-terminal-position</code> is honored on macOS and preserved on Linux. <code>quick-terminal-size</code> is honored.</li>
-    <li>Portal global shortcuts vary by desktop: KDE Plasma, GNOME 48+ and some wlroots compositors support them; if registration is unavailable, use the in-app action.</li>
-    <li>Transparency, decoration and fractional scaling follow your desktop environment and Bloodtty's Linux window settings.</li>
-  </ul>
-
   <h2 id="configuration">Configuration</h2>
   <CodeBlock title="~/.config/bloodtty/config.toml" lang="toml" code={config} />
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Key</th><th>Values</th><th>Behavior in 1.0.2</th></tr></thead>
+      <thead><tr><th>Key</th><th>Values</th><th>Behavior in 1.0.3</th></tr></thead>
       <tbody>
-        <tr><td><code>quick_terminal_hotkey</code></td><td>chord string</td><td><strong>macOS:</strong> global shortcut. <strong>Linux X11:</strong> XGrabKey global shortcut. <strong>Wayland:</strong> XDG Desktop Portal GlobalShortcuts where available, in-app fallback.</td></tr>
-        <tr><td><code>quick-terminal-position</code></td><td><code>top</code>, <code>bottom</code>, <code>left</code>, <code>right</code>, <code>center</code></td><td>Drop-down edge on macOS; accepted and preserved on Linux (Wayland layer-shell anchors top).</td></tr>
-        <tr><td><code>quick-terminal-autohide</code></td><td><code>true</code> / <code>false</code></td><td>Hide the drop-down automatically when focus is lost where the platform reports blur (macOS and supported Linux sessions).</td></tr>
+        <tr><td><code>quick_terminal_hotkey</code></td><td>chord string</td><td>Global shortcut.</td></tr>
+        <tr><td><code>quick-terminal-position</code></td><td><code>top</code>, <code>bottom</code>, <code>left</code>, <code>right</code>, <code>center</code></td><td>Drop-down edge.</td></tr>
+        <tr><td><code>quick-terminal-autohide</code></td><td><code>true</code> / <code>false</code></td><td>Hide the drop-down automatically when focus is lost.</td></tr>
         <tr><td><code>quick-terminal-screen</code></td><td><code>main</code>, <code>mouse</code>, <code>macos-menu-bar</code></td><td>macOS display selection for the drop-down.</td></tr>
-        <tr><td><code>quick-terminal-size</code></td><td>percent or pixels</td><td>Size of the drop-down, e.g. <code>100%,45%</code> or <code>600px</code>; honored on macOS and Wayland layer-shell.</td></tr>
+        <tr><td><code>quick-terminal-size</code></td><td>percent or pixels</td><td>Size of the drop-down, e.g. <code>100%,45%</code> or <code>600px</code>.</td></tr>
         <tr><td><code>quick-terminal-animation-duration</code></td><td>seconds</td><td>Slide/fade duration; 0 disables animation.</td></tr>
         <tr><td><code>quick-terminal-space-behavior</code></td><td><code>move</code>, <code>remain</code></td><td>macOS Spaces behavior.</td></tr>
-        <tr><td><code>quick-terminal-keyboard-interactivity</code></td><td><code>none</code>, <code>on-demand</code>, <code>exclusive</code></td><td>Applied on Wayland layer-shell; macOS always behaves like <code>on-demand</code>.</td></tr>
+        <tr><td><code>quick-terminal-keyboard-interactivity</code></td><td><code>none</code>, <code>on-demand</code>, <code>exclusive</code></td><td>Accepted and preserved on macOS, which behaves like <code>on-demand</code>.</td></tr>
       </tbody>
     </table>
   </div>
@@ -88,9 +70,6 @@ quick_terminal_animation_duration = 0.18`;
 
   <h2 id="limitations">Limitations &amp; troubleshooting</h2>
   <ul>
-    <li><strong>Wayland global hotkey:</strong> requires an XDG Desktop Portal GlobalShortcuts provider (for example xdg-desktop-portal-kde or xdg-desktop-portal-gnome 48+). If your compositor/portal lacks it, use the in-app <code>toggle_quick_terminal</code> action or X11.</li>
-    <li><strong>Wayland layer-shell:</strong> requires a compositor implementing <code>zwlr_layer_shell_v1</code>; without it the Quick Terminal opens as a regular window.</li>
-    <li><strong>Wayland position:</strong> the layer-shell drop-down anchors to the top edge; left/right/bottom/center positions are not applied on Wayland.</li>
     <li><strong>macOS hotkey conflicts:</strong> another app or launcher may already own the chord. Pick a different combination and save the config.</li>
     <li><strong>Autohide feels aggressive:</strong> set <code>quick-terminal-autohide = false</code> to keep the drop-down visible until you toggle it off.</li>
     <li><strong>Wrong monitor on macOS:</strong> set <code>quick-terminal-screen = "mouse"</code> to appear on the display under the pointer.</li>

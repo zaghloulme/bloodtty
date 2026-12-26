@@ -37,7 +37,7 @@ const ld = jsonLd ?? {
   '@type': 'SoftwareApplication',
   name: 'Bloodtty',
   applicationCategory: 'DeveloperApplication',
-  operatingSystem: 'macOS 15+, Linux (x86_64)',
+  operatingSystem: 'macOS 15+',
   description: SITE.description,
   url: SITE.url,
   downloadUrl: `${SITE.url}/download/`,
@@ -61,7 +61,7 @@ const ld = jsonLd ?? {
     <meta name="theme-color" content="#0a0a0a" />
     <meta name="color-scheme" content="dark" />
     <meta name="author" content="Zaghloul" />
-    <meta name="keywords" content="Bloodtty, terminal emulator, GPU terminal, macOS terminal, Linux terminal, configuration, Metal, Vulkan, Wayland, X11, Blood language" />
+    <meta name="keywords" content="Bloodtty, terminal emulator, GPU terminal, macOS terminal, configuration, Metal, Blood language" />
 
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
@@ -212,13 +212,9 @@ const ld = jsonLd ?? {
           var plat = (uaData && uaData.platform) || navigator.platform || '';
           var ua = navigator.userAgent || '';
           if (/mac/i.test(plat) || /Mac OS X|Macintosh/i.test(ua)) os = 'macos';
-          else if (/linux/i.test(plat) || /Linux/i.test(ua)) os = 'linux';
         } catch (e) {}
         doc.querySelectorAll('[data-os-label]').forEach(function (el) {
-          el.textContent = os === 'macos' ? 'Download for macOS' : os === 'linux' ? 'Download for Linux' : 'Download Bloodtty';
-        });
-        doc.querySelectorAll('[data-os-pill]').forEach(function (el) {
-          if (os === 'macos' || os === 'linux') el.textContent = os === 'macos' ? 'macOS detected' : 'Linux detected';
+          el.textContent = os === 'macos' ? 'Download for macOS' : 'Download Bloodtty';
         });
       })();
     </script>

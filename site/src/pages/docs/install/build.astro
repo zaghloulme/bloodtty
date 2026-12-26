@@ -6,10 +6,9 @@ import { SITE } from '../../../data/site';
 
 const toc = [
   { id: 'toolchain', label: 'Install the Blood toolchain' },
-  { id: 'platform-deps', label: 'Platform dependencies' },
+  { id: 'platform-deps', label: 'Requirements' },
   { id: 'get-source', label: 'Get the source & check' },
-  { id: 'build-macos', label: 'Build packages on macOS' },
-  { id: 'build-linux', label: 'Build packages on Linux' },
+  { id: 'build-macos', label: 'Build packages' },
   { id: 'cutting-a-release', label: 'Cutting a release' },
 ];
 
@@ -30,54 +29,33 @@ scripts/package-mac.sh --arch universal --out target/release/mac
 
 # Release packaging: universal app, zip, DMG and checksums
 scripts/package-mac-release.sh --version ${SITE.version} --out target/release`;
-const linuxBuild = `scripts/package-linux.sh --version ${SITE.version} --out target/release
-# Produces the Linux tar.gz and .deb release archives`;
-const linuxDeps = `sudo apt-get install -y --no-install-recommends \\
-  clang lld llvm libwayland-dev libxkbcommon-dev libxcb1-dev \\
-  libfontconfig1-dev libfreetype-dev libharfbuzz-dev libdbus-1-dev libvulkan-dev \
-  libx11-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev`;
 ---
 
-<DocsLayout title="Build from Source" description="Build Bloodtty from source on macOS and Linux: install the pinned Blood toolchain, platform dependencies, run checks, and package release archives." section="Install" toc={toc} editPath="/docs/install/build.astro">
+<DocsLayout title="Build from Source" description="Build Bloodtty from source on macOS: install the pinned Blood toolchain, run checks, and package release archives." section="Install" toc={toc} editPath="/docs/install/build.astro">
   <p>Bloodtty is built with the <a href={SITE.bloodUrl} target="_blank" rel="noopener noreferrer">Blood</a> compiler and pinned in <code>workspace.blood</code> to toolchain <code>0.0.21</code>. Building from source gives you the exact same code path CI uses to produce release artifacts.</p>
 
   <h2 id="toolchain">Install the Blood toolchain</h2>
-  <p>Install Blood from its releases or with the official installer:</p>
   <CodeBlock title="Install Blood 0.0.21" lang="sh" code={toolchain} />
   <p>Verify with <code>blood --version</code>. Use the pinned version from <code>workspace.blood</code>; newer toolchains may work but are not what releases are built with.</p>
 
-  <h2 id="platform-deps">Platform dependencies</h2>
-  <h3>macOS</h3>
+  <h2 id="platform-deps">Requirements</h2>
   <ul>
     <li><strong>macOS 15+</strong> with Xcode Command Line Tools (<code>xcode-select --install</code>).</li>
-    <li>Clang/Objective-C toolchain, Metal and AppKit frameworks come from the OS SDK.</li>
+    <li>Clang/Objective-C toolchain; Metal and AppKit frameworks come from the OS SDK.</li>
     <li>Packaging produces a universal binary for Apple Silicon and Intel.</li>
   </ul>
-  <h3>Linux (x86_64)</h3>
-  <ul>
-    <li><strong>Clang 19+</strong> and a C toolchain.</li>
-    <li>Wayland, XCB, xkbcommon, FreeType, HarfBuzz, Fontconfig and libdbus development packages (Debian/Ubuntu example below).</li>
-    <li>A working <strong>Vulkan driver</strong> for running the app.</li>
-    <li><strong>wgpu-native v29</strong> headers and library installed in <code>/usr/local</code>, or pointed to by <code>WGPU_NATIVE_LIB</code>.</li>
-  </ul>
-  <CodeBlock title="Debian / Ubuntu build dependencies" lang="sh" code={linuxDeps} />
 
   <h2 id="get-source">Get the source &amp; check</h2>
   <CodeBlock title="Clone, fetch and lint" lang="sh" code={source} />
-  <p>If you modify vendored files under <code>pkg/ui/**</code> or <code>pkg/vt/**</code>, note the local change in <code>pkg/UPSTREAM.md</code> so it can be carried forward on the next sync.</p>
 
-  <h2 id="build-macos">Build packages on macOS</h2>
+  <h2 id="build-macos">Build packages</h2>
   <p>The packaging scripts assemble <code>Bloodtty.app</code>, generate the app icon and Info.plist, sign or ad-hoc sign the bundle as appropriate, and emit DMG/zip archives plus checksums.</p>
   <CodeBlock title="macOS build commands" lang="sh" code={macBuild} />
   <Callout type="note" title="Local builds are not releases">
-    <p>Only artifacts produced by the public GitHub Actions workflow from a tagged commit are published as official releases. Local development bundles should stay ad-hoc signed and clearly marked as local builds.</p>
+    <p>Only artifacts produced by the public GitHub Actions workflow from a tagged commit are published as official releases. Local development bundles should stay ad-hoc signed.</p>
   </Callout>
 
-  <h2 id="build-linux">Build packages on Linux</h2>
-  <CodeBlock title="Linux packaging" lang="sh" code={linuxBuild} />
-  <p>The packaged Linux build bundles <code>libwgpu_native.so</code> and uses small wrapper launchers that set <code>LD_LIBRARY_PATH</code> and <code>BLOODTTY_RESOURCES_DIR</code>. The <code>.deb</code> declares the desktop library dependencies listed above.</p>
-
   <h2 id="cutting-a-release">Cutting a release</h2>
-  <p>Pushing a tag such as <code>v1.0.2</code> starts the release workflow. It runs lint, builds macOS and Linux, executes smoke tests and installer tests, signs repository metadata where configured, and publishes archives, <code>SHA256SUMS.txt</code> and update metadata to GitHub Releases and bloodtty.org.</p>
-  <p>Next: read <a href="/docs/install/packaging/">Packaging</a> for the full artifact and signing matrix, or <a href="/docs/install/release-notes/">Release Notes</a> for what is in {SITE.version}.</p>
+  <p>Pushing a tag such as <code>v{SITE.version}</code> starts the release workflow. It runs lint, builds and signs the universal macOS app, notarizes it, tests the installer, and publishes the DMG, ZIP, appcast and <code>SHA256SUMS.txt</code> to GitHub Releases.</p>
+  <p>Next: read <a href="/docs/install/packaging/">Packaging</a> for the artifact and signing details, or <a href="/docs/install/release-notes/">Release Notes</a> for what is in {SITE.version}.</p>
 </DocsLayout>

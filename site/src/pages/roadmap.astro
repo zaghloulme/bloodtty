@@ -4,37 +4,36 @@ import Icon from '../components/Icon.astro';
 import { SITE } from '../data/site';
 
 const shipping = [
-  ['Performance', 'Metal on macOS, wgpu/Vulkan on Linux, multithreaded PTY workers, synchronized rendering and efficient idle rendering.'],
+  ['Performance', 'Metal and AppKit on macOS, multithreaded PTY workers, synchronized rendering and efficient idle rendering.'],
   ['Native macOS', 'AppKit/Metal UI, native menus and conventions, window state restore, Quick Terminal, AppleScript automation, Quick Look, Secure Keyboard Entry and automatic secure input.'],
-  ['Linux', 'Wayland/X11 + Vulkan, custom titlebar and tabs, xdg-open/reveal, D-Bus notifications and AT-SPI2 accessibility, fractional scaling, X11/Wayland text input, Wayland layer-shell Quick Terminal and portal global shortcuts, and X11 global Quick Terminal hotkeys via quick_terminal_hotkey.'],
   ['Tabs & splits', 'Multi-window, tabs, horizontal/vertical splits, resize, zoom/equalize, drag reorder, rename and color tabs, prompt titles.'],
   ['Shell integration', 'zsh, bash, fish, Nushell, Elvish — CWD tracking, prompt marks and jumping, resize-safe prompts, new splits in the current directory.'],
-  ['Customization', '211 config options, 350 bundled themes plus theme files, live light/dark switching, fonts and ligatures, opacity and background effects, padding, cursor, scrollback, keybindings, live reload.'],
+  ['Customization', '193 config options, 350 bundled themes plus theme files, live light/dark switching, fonts and ligatures, opacity and background effects, padding, cursor, scrollback, keybindings, live reload.'],
   ['Modern protocols', 'Kitty graphics, Kitty keyboard protocol, DEC 2026 synchronized output, OSC 8 hyperlinks, OSC 52 clipboard, host dark/light notifications, Unicode grapheme handling.'],
-  ['Security & usability', 'Safe paste, password-prompt detection, secure input, configurable clipboard behavior, native accessible UI on macOS and AT-SPI2 accessibility on Linux, automatic shell detection.'],
+  ['Security & usability', 'Safe paste, password-prompt detection, secure input, configurable clipboard behavior, native accessible UI, automatic shell detection.'],
   ['Embeddable core', 'Documented terminal/session library and C ABI for embedding Bloodtty\'s terminal engine in other applications.'],
-  ['Distribution', 'macOS signed/notarized DMG/zip, Homebrew cask and Sparkle 2 signed appcast update checks with a Settings toggle; Linux signed apt repository, AppImage, Flatpak, RPM/COPR and AUR, with automatic updates.'],
+  ['Distribution', 'macOS signed/notarized DMG/ZIP, Homebrew cask and Sparkle 2 signed appcast update checks with a Settings toggle.'],
   ['Terminal support', 'Git, SSH, Docker, Node.js, Python, Vim/Neovim, tmux, Claude Code, Codex CLI and standard xterm behavior.'],
 ];
 
 const after = [
-  ['More native integrations', 'Deeper desktop integration on macOS and Linux, building on the 1.0 surface.'],
+  ['More native integrations', 'Deeper macOS desktop integration, building on the 1.0 surface.'],
   ['New protocol work', 'Continue tracking modern terminal protocols and configuration support as the ecosystem evolves.'],
   ['Performance improvements', 'Lower latency, faster startup, and more tooling for reproducible benchmarks.'],
   ['Community requests', 'The features and polish users ask for most after living with 1.0.'],
 ];
 ---
 
-<BaseLayout title="Roadmap" description="The Bloodtty roadmap: what ships in Bloodtty 1.0 for macOS and Linux, and what comes after.">
+<BaseLayout title="Roadmap" description="The Bloodtty roadmap: what ships in Bloodtty 1.0 for macOS, and what comes after.">
   <section class="page-hero">
     <div class="wrap">
       <div style="max-width:820px;">
         <p class="eyebrow">Roadmap</p>
         <h1>Where Bloodtty is <span class="serif">heading.</span></h1>
-        <p class="lead">Bloodtty targets macOS and Linux. The 1.0 release focuses on fast native performance, native platform feel, modern terminal protocols, and painless installation and updates.</p>
+        <p class="lead">Bloodtty targets macOS. The 1.0 release focuses on fast native performance, native platform feel, modern terminal protocols, and simple installation and updates.</p>
         <div class="hero-ctas">
           <a href="/releases/" class="btn btn-primary"><Icon name="file" size={16} /> Read release notes</a>
-          <a href="/docs/install/" class="btn btn-secondary"><Icon name="download" size={16} /> Install v1.0.2</a>
+          <a href="/docs/install/" class="btn btn-secondary"><Icon name="download" size={16} /> Install v{SITE.version}</a>
         </div>
       </div>
     </div>
@@ -46,10 +45,10 @@ const after = [
         <div class="roadmap-col now reveal">
           <div class="release-head" style="margin-bottom:0;">
             <span class="release-version">1.0</span>
-            <span class="badge badge-accent">Shipping now · v1.0.2</span>
+            <span class="badge badge-accent">Shipping now · v{SITE.version}</span>
           </div>
           <h3>The 1.0 release</h3>
-          <p>Everything below is the scope of Bloodtty 1.0 for macOS 15+ and Linux x86_64.</p>
+          <p>Everything below is the scope of Bloodtty 1.0 for macOS 15+.</p>
           <ul class="roadmap-list">
             {shipping.map(([title, desc]) => (
               <li><Icon name="check" size={15} /> <span><strong>{title}.</strong> {desc}</span></li>
@@ -70,10 +69,10 @@ const after = [
 
           <div class="roadmap-col reveal" style="margin-top:16px;--reveal-delay:140ms;">
             <p class="eyebrow">Scope</p>
-            <h3>macOS + Linux, full stop.</h3>
-            <p>Bloodtty 1.0 officially supports macOS 15+ and Linux x86_64. Other desktop platforms are not on the roadmap. Keeping the scope tight is how we make the two supported platforms excellent.</p>
+            <h3>macOS, full stop.</h3>
+            <p>Bloodtty {SITE.version} officially supports macOS 15+ on Apple Silicon and Intel. Other platforms are not supported.</p>
             <ul class="roadmap-list">
-              <li><Icon name="shield" size={15} /> <span><strong>Not in 1.0:</strong> host-specific features that Bloodtty recognizes but does not apply — custom shaders, background images, some titlebar and GTK-specific settings.</span></li>
+              <li><Icon name="shield" size={15} /> <span><strong>Not in 1.0:</strong> host-specific features that Bloodtty recognizes but does not apply — custom shaders, background images and some titlebar settings.</span></li>
               <li><Icon name="clock" size={15} /> <span><strong>Track progress:</strong> watch releases and milestones on <a href={SITE.github} target="_blank" rel="noopener noreferrer" style="color:var(--accent-bright);text-decoration:underline;text-underline-offset:3px;">GitHub</a>.</span></li>
             </ul>
           </div>

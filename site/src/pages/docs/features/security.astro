@@ -27,7 +27,7 @@ bloodtty +validate-config`;
 
   <h2 id="reporting">Reporting a vulnerability</h2>
   <Callout type="warn" title="Please report privately">
-    <p>Use GitHub's <a href={SITE.securityAdvisories} target="_blank" rel="noopener noreferrer">Report a vulnerability</a> form instead of opening a public issue. Include the affected version, platform (macOS version/architecture or Linux distro/display server/Vulkan driver), reproduction steps and impact. We will acknowledge reports and coordinate a fix and disclosure.</p>
+    <p>Use GitHub's <a href={SITE.securityAdvisories} target="_blank" rel="noopener noreferrer">Report a vulnerability</a> form instead of opening a public issue. Include the affected version, macOS version and architecture, reproduction steps and impact. We will acknowledge reports and coordinate a fix and disclosure.</p>
   </Callout>
   <p>See the <a href="/security/">Security page</a> for the policy overview and <a href="/code-signing/">Code Signing</a> for verification details.</p>
 
@@ -35,7 +35,7 @@ bloodtty +validate-config`;
   <ul>
     <li><strong>Local by default:</strong> terminal sessions talk to the shell you launch on your machine. There is no Bloodtty account, sync service, analytics or crash reporter.</li>
     <li><strong>Explicit remote connections:</strong> network connections happen only when you use a remote feature (<code>--ws</code>, <code>+ssh</code>) or run a command that makes them.</li>
-    <li><strong>Opt-out updates:</strong> on macOS, Bloodtty checks a Sparkle 2 signed appcast by default and can be turned off in Settings or with <code>auto-update = "off"</code>. On Linux, updates are handled by apt, Flatpak, AppImage metadata or your package manager.</li>
+    <li><strong>Opt-out updates:</strong> on macOS, Bloodtty checks a Sparkle 2 signed appcast by default and can be turned off in Settings or with <code>auto-update = "off"</code>. </li>
     <li><strong>Least surprise parsing:</strong> malformed escape sequences and invalid config are rejected or surfaced as warnings rather than crashing the terminal.</li>
   </ul>
 
@@ -63,7 +63,6 @@ clipboard-paste-protection = true`} />
   <h2 id="secure-input">Secure input</h2>
   <ul>
     <li><strong>macOS:</strong> Secure Keyboard Entry can be toggled manually and is enabled automatically at recognized password prompts (<code>macos-auto-secure-input</code>). Auto-secure input behavior and its menu indicator are configurable.</li>
-    <li><strong>Linux:</strong> password-prompt detection is used for UI hints and clipboard protections; actual keystroke isolation depends on the compositor.</li>
     <li><strong>Read-only mode:</strong> toggle a pane read-only (<code>toggle_readonly</code>) to prevent accidental input when viewing logs or untrusted output.</li>
   </ul>
 
@@ -90,8 +89,7 @@ bloodtty --ws ws://127.0.0.1:4096/api/pty/1/connect --allow-insecure --allow-pri
   <ul>
     <li>Release artifacts are produced only by public CI from tagged commits; local developer builds are never published as releases.</li>
     <li>Every GitHub Release includes <code>SHA256SUMS.txt</code>. Verify manually downloaded archives before installing.</li>
-    <li>macOS: Developer ID signature, hardened runtime, notarization and stapled ticket for v1.0.1 builds; the Sparkle 2 appcast is EdDSA-signed and the public key ships in the app.</li>
-    <li>Linux: apt and RPM metadata are signed with the Bloodtty archive GPG key; Flatpak commits use the Bloodtty OSTree key; AppImage releases carry checksums and update metadata.</li>
+    <li>macOS: Developer ID signature, hardened runtime, notarization and stapled ticket for v1.0.3 builds; the Sparkle 2 appcast is EdDSA-signed and the public key ships in the app.</li>
   </ul>
   <CodeBlock title="Verify and inspect" lang="sh" code={verify} />
   <p>Full details and key fingerprints: <a href="/code-signing/">bloodtty.org/code-signing</a>.</p>

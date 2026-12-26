@@ -52,7 +52,7 @@ end`;
 
   <h2 id="overview">What shell integration does</h2>
   <ul>
-    <li><strong>Prompt marks:</strong> jump between prompts with <kbd>⌘</kbd><kbd>↑</kbd>/<kbd>↓</kbd> (macOS) or <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>↑</kbd>/<kbd>↓</kbd> (Linux), and select or copy a whole command output.</li>
+    <li><strong>Prompt marks:</strong> jump between prompts with <kbd>⌘</kbd><kbd>↑</kbd>/<kbd>↓</kbd>, and select or copy a whole command output.</li>
     <li><strong>Working-directory tracking:</strong> each pane reports its CWD so new tabs and splits can open in the same directory when CWD inheritance is enabled.</li>
     <li><strong>Resize-safe prompts:</strong> prompt redraws stay clean when the window or pane is resized.</li>
     <li><strong>Title &amp; context:</strong> running commands can update the tab/pane title; optional hooks help with <code>sudo</code>, <code>ssh</code> and PATH handling.</li>
@@ -68,10 +68,10 @@ end`;
   <p>If detection guesses wrong (for example, a custom wrapper script launches your shell), set <code>shell_integration</code> to the exact shell name. Accepted values are <code>none</code>, <code>detect</code>, <code>bash</code>, <code>elvish</code>, <code>fish</code>, <code>zsh</code>, <code>nushell</code>.</p>
 
   <h2 id="shells">Supported shells</h2>
-  <p>All five shells below are first-class in Bloodtty 1.0 on both macOS and Linux.</p>
+  <p>All five shells below are first-class in Bloodtty 1.0 on macOS.</p>
 
   <h3 id="zsh">zsh</h3>
-  <p><strong>Detection:</strong> default login shell on macOS and many Linux setups. <strong>Force with:</strong> <code>shell_integration = "zsh"</code>.</p>
+  <p><strong>Detection:</strong> default login shell on macOS. <strong>Force with:</strong> <code>shell_integration = "zsh"</code>.</p>
   <p>Bloodtty hooks <code>precmd</code> and <code>preexec</code> to emit prompt marks and the current directory. Existing prompt themes (Powerlevel10k, Starship, oh-my-zsh, pure, etc.) continue to work — integration wraps around your prompt rather than replacing it.</p>
   <details>
     <summary>Manual fallback hooks (advanced)</summary>

@@ -4,47 +4,17 @@ import Icon from '../components/Icon.astro';
 import CodeBlock from '../components/CodeBlock.astro';
 import Callout from '../components/Callout.astro';
 import {
-  SITE, DMG_URL, ZIP_URL, APPIMAGE_URL, BREW_CMD, INSTALL_CMD, UNINSTALL_CMD,
-  APT_KEY_CMD, APT_REPO_LINE, APT_REPO_CMD, APT_INSTALL_CMD,
+  SITE, DMG_URL, ZIP_URL, BREW_CMD, INSTALL_CMD, UNINSTALL_CMD,
 } from '../data/site';
-
-const aptFull = `${APT_KEY_CMD}
-${APT_REPO_CMD}
-${APT_INSTALL_CMD}`;
-const appimageCmds = `chmod +x Bloodtty-${SITE.version}-x86_64.AppImage
-./Bloodtty-${SITE.version}-x86_64.AppImage`;
-const flatpakCmds = `flatpak install flathub org.bloodtty.Bloodtty
-flatpak run org.bloodtty.Bloodtty`;
-const coprCmds = `sudo dnf copr enable zaghloulme/bloodtty
-sudo dnf install bloodtty`;
-const aurCmds = `yay -S bloodtty
-# or: paru -S bloodtty`;
-const channels = [
-  { id: 'apt', label: 'Debian / Ubuntu · apt', icon: 'package' },
-  { id: 'script', label: 'Install script', icon: 'terminal' },
-  { id: 'appimage', label: 'AppImage', icon: 'download' },
-  { id: 'flatpak', label: 'Flatpak · Flathub', icon: 'layers' },
-  { id: 'rpm', label: 'Fedora · RPM / COPR', icon: 'package' },
-  { id: 'aur', label: 'Arch · AUR', icon: 'terminal' },
-];
 ---
 
-<BaseLayout title="Download Bloodtty" description="Download Bloodtty for macOS 15+ (universal DMG/zip, install script, Homebrew cask) or Linux x86_64 (apt, install script, AppImage, Flatpak, RPM/COPR, AUR)." image="/og.png">
+<BaseLayout title="Download Bloodtty" description="Download Bloodtty for macOS 15+ (universal DMG/ZIP, install script, Homebrew cask)." image="/og.png">
   <section class="page-hero">
     <div class="wrap">
       <div style="max-width: 820px;">
-        <p class="eyebrow">Download · v{SITE.version} for macOS + Linux</p>
+        <p class="eyebrow">Download · v{SITE.version} for macOS</p>
         <h1>Download Bloodtty</h1>
-        <p class="lead">Free and MIT licensed. macOS 15+ (universal) and Linux x86_64.</p>
-        <div class="os-toggle" role="tablist" aria-label="Choose operating system">
-          <button type="button" role="tab" id="tab-macos" data-os-tab="macos" aria-selected="true" aria-controls="panel-macos" class="is-active">
-            <Icon name="apple" size={17} /> macOS
-          </button>
-          <button type="button" role="tab" id="tab-linux" data-os-tab="linux" aria-selected="false" aria-controls="panel-linux">
-            <Icon name="linux" size={17} /> Linux
-          </button>
-        </div>
-        <p class="os-detect" data-os-detect><span data-os-pill>macOS 15+ · universal binary</span> · Linux x86_64 · Wayland &amp; X11</p>
+        <p class="lead">Free and MIT licensed. macOS 15+ universal binary for Apple Silicon and Intel.</p>
       </div>
     </div>
   </section>
@@ -53,8 +23,7 @@ const channels = [
     <div class="wrap">
       <div class="dl-grid">
         <div>
-          <!-- macOS panel -->
-          <div class="dl-panel is-active" id="panel-macos" role="tabpanel" aria-labelledby="tab-macos" data-os-panel="macos">
+          <div class="dl-panel is-active" id="panel-macos">
             <div class="dl-card">
               <div class="dl-card-head">
                 <h2><Icon name="apple" size={19} style="display:inline;vertical-align:-2px;margin-right:6px;" /> macOS 15+ · universal</h2>
@@ -80,7 +49,7 @@ const channels = [
             <div class="dl-card">
               <div class="dl-card-head">
                 <h3>Homebrew cask</h3>
-                <span class="badge">v1.0 distribution</span>
+                <span class="badge">macOS</span>
               </div>
               <p>Installs the notarized universal app and updates through Homebrew.</p>
               <CodeBlock title="Homebrew" lang="sh" code={BREW_CMD} />
@@ -90,75 +59,14 @@ const channels = [
               <p>macOS verifies the Developer ID signature and Apple notarization ticket automatically. Local development builds are ad-hoc signed and need <strong>System Settings → Privacy &amp; Security → Open Anyway</strong>.</p>
             </Callout>
           </div>
-
-          <!-- Linux panel -->
-          <div class="dl-panel" id="panel-linux" role="tabpanel" aria-labelledby="tab-linux" data-os-panel="linux" hidden>
-            <div class="dl-card">
-              <div class="dl-card-head">
-                <h2><Icon name="linux" size={19} style="display:inline;vertical-align:-2px;margin-right:6px;" /> Linux x86_64</h2>
-                <span class="badge badge-accent">Wayland + X11 · Vulkan</span>
-              </div>
-              <p>Native Wayland/X11 app rendered with wgpu on Vulkan, using FreeType, HarfBuzz and Fontconfig. Choose your distribution's channel below. All repository channels are part of the published 1.0 distribution.</p>
-
-              <div class="channel-tabs" role="tablist" aria-label="Linux package channel">
-                {channels.map((c, i) => (
-                  <button type="button" role="tab" class:list={[{ 'is-active': i === 0 }]} aria-selected={i === 0 ? 'true' : 'false'} data-channel-tab={c.id}>
-                    <Icon name={c.icon} size={14} /> {c.label}
-                  </button>
-                ))}
-              </div>
-
-              <div class="channel-panel is-active" data-channel-panel="apt">
-                <h3>Signed apt repository</h3>
-                <p>Debian and Ubuntu. Automatic updates through <code>apt</code>; repository metadata is signed with the Bloodtty archive GPG key.</p>
-                <CodeBlock title="Add repository & install" lang="sh" code={aptFull} />
-                <p class="repo-line"><span class="mono">Repo line:</span> <code>{APT_REPO_LINE}</code></p>
-              </div>
-
-              <div class="channel-panel" data-channel-panel="script">
-                <h3>Universal install script</h3>
-                <p>Any modern Linux distribution. Verifies SHA-256, installs into <code>~/.local</code>, adds the desktop launcher and icons, and wires the bundled <code>libwgpu_native.so</code> through wrapper launchers.</p>
-                <CodeBlock title="Linux install script" lang="sh" code={INSTALL_CMD} />
-              </div>
-
-              <div class="channel-panel" data-channel-panel="appimage">
-                <h3>AppImage</h3>
-                <p>A portable single-file build for any distribution with a working Vulkan driver. Ships with <code>SHA256SUMS.txt</code> and AppImageUpdate metadata.</p>
-                <CodeBlock title="Run the AppImage" lang="sh" code={appimageCmds} />
-                <div class="dl-actions">
-                  <a href={APPIMAGE_URL} class="btn btn-primary" target="_blank" rel="noopener noreferrer"><Icon name="download" size={16} /> Download AppImage</a>
-                </div>
-              </div>
-
-              <div class="channel-panel" data-channel-panel="flatpak">
-                <h3>Flatpak · Flathub</h3>
-                <p>Sandboxed distribution with signed OSTree commits as part of the v1.0 distribution.</p>
-                <CodeBlock title="Flathub" lang="sh" code={flatpakCmds} />
-              </div>
-
-              <div class="channel-panel" data-channel-panel="rpm">
-                <h3>Fedora &amp; RHEL · RPM / COPR</h3>
-                <p>Signed RPM repository and COPR project as part of the v1.0 distribution.</p>
-                <CodeBlock title="COPR" lang="sh" code={coprCmds} />
-              </div>
-
-              <div class="channel-panel" data-channel-panel="aur">
-                <h3>Arch Linux · AUR</h3>
-                <p>Install the <code>bloodtty</code> package from the AUR as part of the v1.0 distribution.</p>
-                <CodeBlock title="AUR" lang="sh" code={aurCmds} />
-              </div>
-            </div>
-          </div>
         </div>
 
         <aside class="dl-side">
           <div class="dl-card">
             <h3 style="margin-bottom:12px;">System requirements</h3>
             <ul>
-              <li><Icon name="check" size={15} /> <span><strong>macOS 15+</strong> (Sonoma or later), Apple Silicon or Intel.</span></li>
-              <li><Icon name="check" size={15} /> <span><strong>Linux x86_64</strong> with Wayland or X11.</span></li>
-              <li><Icon name="check" size={15} /> <span><strong>Vulkan driver</strong> — e.g. <code>mesa-vulkan-drivers</code> for Intel/AMD or CPU rendering.</span></li>
-              <li><Icon name="check" size={15} /> <span>Wayland/X11, xkbcommon, Fontconfig, FreeType, HarfBuzz and D-Bus libraries.</span></li>
+              <li><Icon name="check" size={15} /> <span><strong>macOS 15+</strong>, Apple Silicon or Intel.</span></li>
+              <li><Icon name="check" size={15} /> <span>Universal app bundle.</span></li>
             </ul>
           </div>
           <div class="dl-card">
@@ -169,9 +77,9 @@ const channels = [
           </div>
           <div class="dl-card">
             <h3 style="margin-bottom:10px;">Uninstall</h3>
-            <p style="margin-bottom:10px;">Remove the app, launcher and desktop files installed by the script. For package-manager installs, use your package manager instead.</p>
+            <p style="margin-bottom:10px;">Remove the app and launcher installed by the script.</p>
             <CodeBlock title="Uninstall script" lang="sh" code={UNINSTALL_CMD} />
-            <p style="margin:0;font-size:12.5px;color:var(--muted);">Custom install dirs: pass the same <code>BLOODTTY_INSTALL_DIR</code>, <code>BLOODTTY_BIN_DIR</code> or <code>BLOODTTY_PREFIX</code> you installed with.</p>
+            <p style="margin:0;font-size:12.5px;color:var(--muted);">Custom install dirs: pass the same <code>BLOODTTY_INSTALL_DIR</code> or <code>BLOODTTY_BIN_DIR</code> you installed with.</p>
           </div>
           <div class="dl-card" style="background:radial-gradient(300px 160px at 100% 0%, var(--accent-soft), transparent 70%), var(--surface);">
             <h3 style="margin-bottom:8px;">Need help installing?</h3>
@@ -183,107 +91,3 @@ const channels = [
     </div>
   </section>
 </BaseLayout>
-
-<style>
-  .dl-filename {
-    margin: 14px 0 0 !important;
-    font-size: 11px !important;
-    color: var(--faint) !important;
-    overflow-wrap: anywhere;
-  }
-  .repo-line {
-    margin: 8px 0 0 !important;
-    font-size: 12.5px !important;
-    color: var(--muted) !important;
-    overflow-wrap: anywhere;
-  }
-  .text-inline {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    margin-top: 10px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--accent-bright);
-  }
-  .text-inline:hover {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-  .dl-side .codeblock pre {
-    font-size: 11px;
-  }
-</style>
-
-<script is:inline>
-  (function () {
-    var osTabs = Array.prototype.slice.call(document.querySelectorAll('[data-os-tab]'));
-    var osPanels = Array.prototype.slice.call(document.querySelectorAll('[data-os-panel]'));
-    var detect = document.querySelector('[data-os-detect]');
-    var os = 'macos';
-    try {
-      var plat = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
-      var ua = navigator.userAgent || '';
-      if (/linux/i.test(plat) || /Linux/i.test(ua)) os = 'linux';
-      else if (/mac/i.test(plat) || /Mac OS X|Macintosh/i.test(ua)) os = 'macos';
-    } catch (e) {}
-
-    function setOs(next, userInitiated) {
-      os = next;
-      osTabs.forEach(function (tab) {
-        var on = tab.getAttribute('data-os-tab') === next;
-        tab.classList.toggle('is-active', on);
-        tab.setAttribute('aria-selected', on ? 'true' : 'false');
-        tab.tabIndex = on ? 0 : -1;
-      });
-      osPanels.forEach(function (panel) {
-        var on = panel.getAttribute('data-os-panel') === next;
-        panel.classList.toggle('is-active', on);
-        panel.hidden = !on;
-      });
-      if (detect) {
-        var detected = os === 'linux' ? 'linux' : 'macos';
-        var label = next === 'macos' ? 'macOS 15+ · universal binary (Apple Silicon + Intel)' : 'Linux x86_64 · Wayland + X11 · Vulkan';
-        detect.innerHTML = (userInitiated ? 'Showing ' : 'We detected <strong>' + (detected === 'macos' ? 'macOS' : 'Linux') + '</strong> — showing ') + '<span data-os-pill>' + label + '</span>';
-      }
-      try { sessionStorage.setItem('bt-os', next); } catch (e) {}
-    }
-
-    osTabs.forEach(function (tab) {
-      tab.addEventListener('click', function () { setOs(tab.getAttribute('data-os-tab'), true); });
-      tab.addEventListener('keydown', function (e) {
-        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-          e.preventDefault();
-          var next = os === 'macos' ? 'linux' : 'macos';
-          setOs(next, true);
-          var target = osTabs.find(function (t) { return t.getAttribute('data-os-tab') === next; });
-          if (target) target.focus();
-        }
-      });
-    });
-
-    // Channel tabs
-    var chTabs = Array.prototype.slice.call(document.querySelectorAll('[data-channel-tab]'));
-    var chPanels = Array.prototype.slice.call(document.querySelectorAll('[data-channel-panel]'));
-    chTabs.forEach(function (tab) {
-      tab.addEventListener('click', function () {
-        var id = tab.getAttribute('data-channel-tab');
-        chTabs.forEach(function (t) {
-          var on = t === tab;
-          t.classList.toggle('is-active', on);
-          t.setAttribute('aria-selected', on ? 'true' : 'false');
-        });
-        chPanels.forEach(function (p) {
-          var on = p.getAttribute('data-channel-panel') === id;
-          p.classList.toggle('is-active', on);
-          p.hidden = !on;
-        });
-      });
-    });
-
-    // Auto-detect OS on load (Linux gets selected automatically; stored choice wins only if user picked)
-    var stored = null;
-    try { stored = sessionStorage.getItem('bt-os'); } catch (e) {}
-    setOs(stored === 'macos' || stored === 'linux' ? stored : os, false);
-  })();
-</script>
