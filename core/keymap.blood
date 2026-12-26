@@ -111,7 +111,7 @@ priv struct BtChord {
     super_key: bool,
 }
 
-@derive(Copy, Eq, Show)
+@derive(Eq, Show)
 pub enum BtKeyMatch {
     Unmatched,
     Matched(BtAction),
@@ -126,7 +126,6 @@ priv struct BtBinding {
 
 pub struct BtKeymap {
     bindings: Vec<BtBinding>,
-    send_texts: Vec<str>,
 }
 
 pub struct BtPaletteEntry {
@@ -420,7 +419,6 @@ priv fn km_remove_chord(mut bindings: Vec<BtBinding>, chord: BtChord) {
 
 priv fn km_apply_default_pairs(
     mut bindings: Vec<BtBinding>,
-    mut send_texts: Vec<str>,
     pairs: [(str, str)],
     platform: BtPlatform,
 ) {
@@ -429,7 +427,7 @@ priv fn km_apply_default_pairs(
         let raw_chord: str = pairs[i].0.clone()
         let raw_action: str = pairs[i].1.clone()
         if km_parse_chord(raw_chord, platform) is .Some(chord) {
-            if km_parse_action(raw_action, mut send_texts) is .Some(action) {
+            if km_parse_action(raw_action) is .Some(action) {
                 km_remove_chord(mut bindings, chord)
                 bindings.push(BtBinding { chord, action, raw_chord: raw_chord.clone() })
             }
@@ -440,16 +438,14 @@ priv fn km_apply_default_pairs(
 
 priv fn km_default(platform: BtPlatform) -> BtKeymap {
     let bindings: Vec<BtBinding> = Vec.new<BtBinding>()
-    let send_texts: Vec<str> = Vec.new<str>()
     match platform {
         .MacOs => km_apply_default_pairs(
             mut bindings,
-            mut send_texts,
             BT_MAC_DEFAULT_KEYBINDS,
             platform,
         ),
     }
-    BtKeymap { bindings, send_texts }
+    BtKeymap { bindings }
 }
 
 pub fn km_build(platform: BtPlatform, overrides: [BtKeybind]) -> BtKeymap {
@@ -459,7 +455,7 @@ pub fn km_build(platform: BtPlatform, overrides: [BtKeybind]) -> BtKeymap {
     while i < n {
         let parsed_chord: Option<BtChord> = km_parse_chord(overrides[i].chord, platform)
         if parsed_chord is .Some(chord) {
-            let parsed_action: Option<BtAction> = km_parse_action(overrides[i].action, mut km.send_texts)
+            let parsed_action: Option<BtAction> = km_parse_action(overrides[i].action)
             if parsed_action is .Some(action) {
                 km_remove_chord(mut km.bindings, chord)
                 if !(action == BtAction.Unbound) {
@@ -656,7 +652,7 @@ priv fn km_lookup_chord(km: BtKeymap, want: BtChord, is_repeat: bool) -> BtKeyMa
     let n: u64 = km.bindings.len()
     while i < n {
         if km.bindings[i].chord == want {
-            let action: BtAction = km.bindings[i].action
+            let action: BtAction = km.bindings[i].action.clone()
             if action == BtAction.Unbound {
                 return BtKeyMatch.Consumed
             }
@@ -821,7 +817,7 @@ priv fn km_push_palette_cmd(
         title: title.clone(),
         category: category.clone(),
         shortcut: km_find_action_shortcut(bindings, action, platform),
-        action,
+        action: action.clone(),
         theme_idx: .None,
     })
 }
@@ -901,7 +897,7 @@ priv fn km_find_action_shortcut(
     let i: u64 = 0u64
     let n: u64 = bindings.len()
     while i < n {
-        if km_action_equiv(bindings[i].action, action) {
+        if km_action_equiv(bindings[i].action.clone(), action) {
             return km_format_chord_display(bindings[i].chord, platform)
         }
         i += 1u64

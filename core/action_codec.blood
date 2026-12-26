@@ -1,6 +1,6 @@
 namespace bloodtty
 
-@derive(Copy, Eq, Show)
+@derive(Eq, Show)
 pub enum BtAction {
     Unbound,
     Ignore,
@@ -57,7 +57,7 @@ pub enum BtAction {
     OpenPalette,
     OpenFind,
     EndSearch,
-    SearchText(u64),
+    SearchText(str),
     SearchSelection,
     NavigateSearchPrev,
     NavigateSearchNext,
@@ -86,30 +86,30 @@ pub enum BtAction {
     ScrollPageDown,
     ScrollPageFractional(i32),
     ScrollPageLines(i32),
-    AdjustSelection(u64),
-    WriteScrollbackFile(u64),
-    WriteScreenFile(u64),
-    WriteSelectionFile(u64),
+    AdjustSelection(str),
+    WriteScrollbackFile(str),
+    WriteScreenFile(str),
+    WriteSelectionFile(str),
     PromptSurfaceTitle,
     PromptTabTitle,
     PromptWindowTitle,
     PromptTabColor,
     ClearTabColor,
-    SetSurfaceTitle(u64),
-    SetTabTitle(u64),
-    SetWindowTitle(u64),
+    SetSurfaceTitle(str),
+    SetTabTitle(str),
+    SetWindowTitle(str),
     Inspector(u8),
     Reset,
-    SendCsi(u64),
-    SendEsc(u64),
-    SendCursorKey(u64),
-    SendText(u64),
+    SendCsi(str),
+    SendEsc(str),
+    SendCursorKey(str),
+    SendText(str),
     CheckForUpdates,
     Undo,
     Redo,
     EndKeySequence,
-    ActivateKeyTable(u64),
-    ActivateKeyTableOnce(u64),
+    ActivateKeyTable(str),
+    ActivateKeyTableOnce(str),
     DeactivateKeyTable,
     DeactivateAllKeyTables,
     Crash,
@@ -203,14 +203,6 @@ priv const BT_GHOSTTY_ACTIONS: [str; 86] = [
     "quit",
     "crash",
 ]
-
-pub fn km_text(km: BtKeymap, idx: u64) -> Option<str> {
-    if idx < km.send_texts.len() {
-        .Some(km.send_texts[idx].clone())
-    } else {
-        .None
-    }
-}
 
 pub fn km_action_list_count() -> u64 {
     BT_GHOSTTY_ACTIONS.len()
@@ -317,7 +309,7 @@ priv fn km_parse_scaled(raw: str, scale: u64) -> Option<i64> {
     .Some(if neg { 0i64 - val } else { val })
 }
 
-pub fn km_parse_action(raw: str, mut send_texts: Vec<str>) -> Option<BtAction> {
+pub fn km_parse_action(raw: str) -> Option<BtAction> {
     let lead: str = raw.trim_start()
     if lead.len() == 0u64 {
         return .None
@@ -342,22 +334,19 @@ pub fn km_parse_action(raw: str, mut send_texts: Vec<str>) -> Option<BtAction> {
         if !has_param {
             return .None
         }
-        let idx: u64 = send_texts.len()
-        send_texts.push(cfg_unescape_keybind_text(param))
-        return .Some(BtAction.SendText(idx))
+        return .Some(BtAction.SendText(cfg_unescape_keybind_text(param)))
     }
     if base == "csi" || base == "esc" || base == "cursor_key" {
         if !has_param {
             return .None
         }
-        let idx: u64 = send_texts.len()
-        send_texts.push(cfg_unescape_keybind_text(param))
+        let text: str = cfg_unescape_keybind_text(param)
         if base == "csi" {
-            return .Some(BtAction.SendCsi(idx))
+            return .Some(BtAction.SendCsi(text))
         } else if base == "esc" {
-            return .Some(BtAction.SendEsc(idx))
+            return .Some(BtAction.SendEsc(text))
         }
-        return .Some(BtAction.SendCursorKey(idx))
+        return .Some(BtAction.SendCursorKey(text))
     }
     let ptrim: str = param.trim()
     let plower: str = std.text.ascii_lower_str(ptrim)
@@ -395,9 +384,7 @@ pub fn km_parse_action(raw: str, mut send_texts: Vec<str>) -> Option<BtAction> {
             if !has_param {
                 return .None
             }
-            let idx: u64 = send_texts.len()
-            send_texts.push(cfg_unescape_keybind_text(param))
-            .Some(BtAction.SearchText(idx))
+            .Some(BtAction.SearchText(cfg_unescape_keybind_text(param)))
         },
         "search_selection" => .Some(BtAction.SearchSelection),
         "navigate_search" => match plower {
@@ -429,9 +416,7 @@ pub fn km_parse_action(raw: str, mut send_texts: Vec<str>) -> Option<BtAction> {
         "adjust_selection" => if plower.len() == 0u64 {
             .None
         } else {
-            let idx: u64 = send_texts.len()
-            send_texts.push(plower.clone())
-            .Some(BtAction.AdjustSelection(idx))
+            .Some(BtAction.AdjustSelection(plower.clone()))
         },
         "jump_to_prompt" => match km_parse_i32_text(ptrim) {
             .Some(-1i32) => .Some(BtAction.JumpPrevPrompt),
@@ -442,14 +427,12 @@ pub fn km_parse_action(raw: str, mut send_texts: Vec<str>) -> Option<BtAction> {
         "write_scrollback_file" | "write_screen_file" | "write_selection_file" => if plower.len() == 0u64 {
             .None
         } else {
-            let idx: u64 = send_texts.len()
-            send_texts.push(plower.clone())
             if base == "write_scrollback_file" {
-                .Some(BtAction.WriteScrollbackFile(idx))
+                .Some(BtAction.WriteScrollbackFile(plower.clone()))
             } else if base == "write_screen_file" {
-                .Some(BtAction.WriteScreenFile(idx))
+                .Some(BtAction.WriteScreenFile(plower.clone()))
             } else {
-                .Some(BtAction.WriteSelectionFile(idx))
+                .Some(BtAction.WriteSelectionFile(plower.clone()))
             }
         },
         "new_window" => .Some(BtAction.NewWindow),
@@ -478,14 +461,13 @@ pub fn km_parse_action(raw: str, mut send_texts: Vec<str>) -> Option<BtAction> {
             if !has_param {
                 return .None
             }
-            let idx: u64 = send_texts.len()
-            send_texts.push(cfg_unescape_keybind_text(param))
+            let text: str = cfg_unescape_keybind_text(param)
             if base == "set_surface_title" {
-                .Some(BtAction.SetSurfaceTitle(idx))
+                .Some(BtAction.SetSurfaceTitle(text))
             } else if base == "set_tab_title" {
-                .Some(BtAction.SetTabTitle(idx))
+                .Some(BtAction.SetTabTitle(text))
             } else {
-                .Some(BtAction.SetWindowTitle(idx))
+                .Some(BtAction.SetWindowTitle(text))
             }
         },
         "new_split" => match plower {
@@ -583,12 +565,10 @@ pub fn km_parse_action(raw: str, mut send_texts: Vec<str>) -> Option<BtAction> {
         "activate_key_table" | "activate_key_table_once" => if plower.len() == 0u64 {
             .None
         } else {
-            let idx: u64 = send_texts.len()
-            send_texts.push(plower.clone())
             if base == "activate_key_table" {
-                .Some(BtAction.ActivateKeyTable(idx))
+                .Some(BtAction.ActivateKeyTable(plower.clone()))
             } else {
-                .Some(BtAction.ActivateKeyTableOnce(idx))
+                .Some(BtAction.ActivateKeyTableOnce(plower.clone()))
             }
         },
         "deactivate_key_table" => .Some(BtAction.DeactivateKeyTable),
@@ -781,73 +761,77 @@ pub fn km_action_name(action: BtAction) -> Option<str> {
     .Some(out.into_str_lossy())
 }
 
-pub fn km_format_action(action: BtAction, send_texts: [str]) -> Option<str> {
+pub fn km_format_action(action: BtAction) -> Option<str> {
     let out: std.bytes.Bytes = std.bytes.Bytes.new()
     match action {
-        .SendText(idx) => {
-            if idx >= send_texts.len() {
-                return .None
-            }
+        .SendText(text) => {
             out.push_str("text:")
-            cli_push_escaped_bytes(mut out, send_texts[idx], CliEscapeMode.KeybindText)
+            cli_push_escaped_bytes(mut out, text, CliEscapeMode.KeybindText)
             return .Some(out.into_str_lossy())
         },
-        .SendCsi(idx) | .SendEsc(idx) | .SendCursorKey(idx) => {
-            if idx >= send_texts.len() {
-                return .None
-            }
-            if action is .SendCsi(_) {
-                out.push_str("csi:")
-            } else if action is .SendEsc(_) {
-                out.push_str("esc:")
-            } else {
-                out.push_str("cursor_key:")
-            }
-            cli_push_escaped_bytes(mut out, send_texts[idx], CliEscapeMode.KeybindText)
+        .SendCsi(text) => {
+            out.push_str("csi:")
+            cli_push_escaped_bytes(mut out, text, CliEscapeMode.KeybindText)
             return .Some(out.into_str_lossy())
         },
-        .SearchText(idx) | .SetSurfaceTitle(idx) | .SetTabTitle(idx) | .SetWindowTitle(idx) => {
-            if idx >= send_texts.len() {
-                return .None
-            }
-            if action is .SearchText(_) {
-                out.push_str("search:")
-            } else if action is .SetSurfaceTitle(_) {
-                out.push_str("set_surface_title:")
-            } else if action is .SetTabTitle(_) {
-                out.push_str("set_tab_title:")
-            } else {
-                out.push_str("set_window_title:")
-            }
-            cli_push_escaped_bytes(mut out, send_texts[idx], CliEscapeMode.KeybindText)
+        .SendEsc(text) => {
+            out.push_str("esc:")
+            cli_push_escaped_bytes(mut out, text, CliEscapeMode.KeybindText)
             return .Some(out.into_str_lossy())
         },
-        .AdjustSelection(idx) | .WriteScrollbackFile(idx) | .WriteScreenFile(idx) | .WriteSelectionFile(idx) => {
-            if idx >= send_texts.len() {
-                return .None
-            }
-            if action is .AdjustSelection(_) {
-                out.push_str("adjust_selection:")
-            } else if action is .WriteScrollbackFile(_) {
-                out.push_str("write_scrollback_file:")
-            } else if action is .WriteScreenFile(_) {
-                out.push_str("write_screen_file:")
-            } else {
-                out.push_str("write_selection_file:")
-            }
-            out.push_str(send_texts[idx])
+        .SendCursorKey(text) => {
+            out.push_str("cursor_key:")
+            cli_push_escaped_bytes(mut out, text, CliEscapeMode.KeybindText)
             return .Some(out.into_str_lossy())
         },
-        .ActivateKeyTable(idx) | .ActivateKeyTableOnce(idx) => {
-            if idx >= send_texts.len() {
-                return .None
-            }
-            if action is .ActivateKeyTable(_) {
-                out.push_str("activate_key_table:")
-            } else {
-                out.push_str("activate_key_table_once:")
-            }
-            out.push_str(send_texts[idx])
+        .SearchText(text) => {
+            out.push_str("search:")
+            cli_push_escaped_bytes(mut out, text, CliEscapeMode.KeybindText)
+            return .Some(out.into_str_lossy())
+        },
+        .SetSurfaceTitle(text) => {
+            out.push_str("set_surface_title:")
+            cli_push_escaped_bytes(mut out, text, CliEscapeMode.KeybindText)
+            return .Some(out.into_str_lossy())
+        },
+        .SetTabTitle(text) => {
+            out.push_str("set_tab_title:")
+            cli_push_escaped_bytes(mut out, text, CliEscapeMode.KeybindText)
+            return .Some(out.into_str_lossy())
+        },
+        .SetWindowTitle(text) => {
+            out.push_str("set_window_title:")
+            cli_push_escaped_bytes(mut out, text, CliEscapeMode.KeybindText)
+            return .Some(out.into_str_lossy())
+        },
+        .AdjustSelection(text) => {
+            out.push_str("adjust_selection:")
+            out.push_str(text)
+            return .Some(out.into_str_lossy())
+        },
+        .WriteScrollbackFile(text) => {
+            out.push_str("write_scrollback_file:")
+            out.push_str(text)
+            return .Some(out.into_str_lossy())
+        },
+        .WriteScreenFile(text) => {
+            out.push_str("write_screen_file:")
+            out.push_str(text)
+            return .Some(out.into_str_lossy())
+        },
+        .WriteSelectionFile(text) => {
+            out.push_str("write_selection_file:")
+            out.push_str(text)
+            return .Some(out.into_str_lossy())
+        },
+        .ActivateKeyTable(text) => {
+            out.push_str("activate_key_table:")
+            out.push_str(text)
+            return .Some(out.into_str_lossy())
+        },
+        .ActivateKeyTableOnce(text) => {
+            out.push_str("activate_key_table_once:")
+            out.push_str(text)
             return .Some(out.into_str_lossy())
         },
         _ => {},
@@ -861,9 +845,9 @@ pub fn km_format_keybinds(km: BtKeymap, with_docs: bool) -> str {
     let i: u64 = 0u64
     while i < n {
         let chord: BtChord = km.bindings[i].chord
-        let action: BtAction = km.bindings[i].action
+        let action: BtAction = km.bindings[i].action.clone()
         if km_format_chord(chord) is .Some(chord_str) {
-            if km_format_action(action, km.send_texts.view_of()) is .Some(name) {
+            if km_format_action(action) is .Some(name) {
                 out.push_str("keybind = ")
                 out.push_str(chord_str)
                 out.push_byte('=')

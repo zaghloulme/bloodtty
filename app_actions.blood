@@ -256,60 +256,52 @@ priv fn bt_exec_action(
                 }
             }
         }
-        .SendText(idx) => {
-            if km_text(app.keymap, idx) is .Some(text) {
-                let payload: std.bytes.Bytes = std.bytes.Bytes.new()
-                payload.push_str(text)
-                bt_send_focused_bytes(mut app, win_id, move payload, mux)
-            }
+        .SendText(text) => {
+            let payload: std.bytes.Bytes = std.bytes.Bytes.new()
+            payload.push_str(text)
+            bt_send_focused_bytes(mut app, win_id, move payload, mux)
         }
-        .SendCsi(idx) => {
-            if km_text(app.keymap, idx) is .Some(text) {
-                let payload: std.bytes.Bytes = std.bytes.Bytes.new()
-                payload.push_str("\x1b[")
-                payload.push_str(text)
-                bt_send_focused_bytes(mut app, win_id, move payload, mux)
-            }
+        .SendCsi(text) => {
+            let payload: std.bytes.Bytes = std.bytes.Bytes.new()
+            payload.push_str("\x1b[")
+            payload.push_str(text)
+            bt_send_focused_bytes(mut app, win_id, move payload, mux)
         }
-        .SendEsc(idx) => {
-            if km_text(app.keymap, idx) is .Some(text) {
-                let payload: std.bytes.Bytes = std.bytes.Bytes.new()
-                payload.push_str("\x1b")
-                payload.push_str(text)
-                bt_send_focused_bytes(mut app, win_id, move payload, mux)
-            }
+        .SendEsc(text) => {
+            let payload: std.bytes.Bytes = std.bytes.Bytes.new()
+            payload.push_str("\x1b")
+            payload.push_str(text)
+            bt_send_focused_bytes(mut app, win_id, move payload, mux)
         }
-        .SendCursorKey(idx) => {
-            if km_text(app.keymap, idx) is .Some(text) {
-                let key_name: str = std.text.ascii_lower_str(text.trim())
-                let letter: str = match key_name {
-                    "up" | "arrow_up" => "A",
-                    "down" | "arrow_down" => "B",
-                    "right" | "arrow_right" => "C",
-                    "left" | "arrow_left" => "D",
-                    "home" => "H",
-                    "end" => "F",
-                    _ => "",
-                }
-                if letter.len() > 0u64 {
-                    let app_cursor: bool = if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                        if ly_active_pane(app.wins[wi].model.ws) is .Some(pid) {
-                            if bt_find_pane_idx(app.wins[wi].model.panes.view_of(), pid) is .Some(pi) {
-                                app.wins[wi].model.panes[pi].state.term.modes().app_cursor
-                            } else {
-                                false
-                            }
+        .SendCursorKey(text) => {
+            let key_name: str = std.text.ascii_lower_str(text.trim())
+            let letter: str = match key_name {
+                "up" | "arrow_up" => "A",
+                "down" | "arrow_down" => "B",
+                "right" | "arrow_right" => "C",
+                "left" | "arrow_left" => "D",
+                "home" => "H",
+                "end" => "F",
+                _ => "",
+            }
+            if letter.len() > 0u64 {
+                let app_cursor: bool = if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
+                    if ly_active_pane(app.wins[wi].model.ws) is .Some(pid) {
+                        if bt_find_pane_idx(app.wins[wi].model.panes.view_of(), pid) is .Some(pi) {
+                            app.wins[wi].model.panes[pi].state.term.modes().app_cursor
                         } else {
                             false
                         }
                     } else {
                         false
                     }
-                    let payload: std.bytes.Bytes = std.bytes.Bytes.new()
-                    payload.push_str(if app_cursor { "\x1bO" } else { "\x1b[" })
-                    payload.push_str(letter)
-                    bt_send_focused_bytes(mut app, win_id, move payload, mux)
+                } else {
+                    false
                 }
+                let payload: std.bytes.Bytes = std.bytes.Bytes.new()
+                payload.push_str(if app_cursor { "\x1bO" } else { "\x1b[" })
+                payload.push_str(letter)
+                bt_send_focused_bytes(mut app, win_id, move payload, mux)
             }
         }
         .Reset => bt_focus_pane_reset(mut app, win_id),
@@ -350,12 +342,7 @@ priv fn bt_exec_action(
         .FontIncreaseBy(v) => bt_set_font_size(mut app, win_id, app.cfg.font_size + v.to_f32() / 100.0, mux, now_ns),
         .FontDecreaseBy(v) => bt_set_font_size(mut app, win_id, app.cfg.font_size - v.to_f32() / 100.0, mux, now_ns),
         .SetFontSize(v) => bt_set_font_size(mut app, win_id, v.to_f32() / 100.0, mux, now_ns),
-        .SearchText(idx) => {
-            if km_text(app.keymap, idx) is .Some(text) {
-                let query: str = text
-                bt_focus_pane_set_find(mut app, win_id, query)
-            }
-        }
+        .SearchText(query) => bt_focus_pane_set_find(mut app, win_id, query),
         .SearchSelection => {
             let sel: str = bt_focus_pane_selection_text(app, win_id)
             if sel.len() > 0u64 {
@@ -378,12 +365,7 @@ priv fn bt_exec_action(
                 bt_focus_pane_scroll(mut app, win_id, vt.ScrollTarget.Delta(0i64 - lines.to_i64()))
             }
         }
-        .AdjustSelection(idx) => {
-            if km_text(app.keymap, idx) is .Some(text) {
-                let dir: str = text
-                bt_focus_pane_adjust_selection(mut app, win_id, dir)
-            }
-        }
+        .AdjustSelection(dir) => bt_focus_pane_adjust_selection(mut app, win_id, dir),
         .JumpPromptBy(v) => {
             let step: i64 = if v > 0i32 { 1i64 } else { -1i64 }
             let count: u64 = if v < 0i32 { (0i32 - v).to_u64() } else { v.to_u64() }
@@ -394,24 +376,9 @@ priv fn bt_exec_action(
                 i += 1u64
             }
         }
-        .WriteScrollbackFile(idx) => {
-            if km_text(app.keymap, idx) is .Some(text) {
-                let spec: str = text
-                bt_write_focused_file(mut app, win_id, 0u8, spec, mux, now_ns)
-            }
-        }
-        .WriteScreenFile(idx) => {
-            if km_text(app.keymap, idx) is .Some(text) {
-                let spec: str = text
-                bt_write_focused_file(mut app, win_id, 1u8, spec, mux, now_ns)
-            }
-        }
-        .WriteSelectionFile(idx) => {
-            if km_text(app.keymap, idx) is .Some(text) {
-                let spec: str = text
-                bt_write_focused_file(mut app, win_id, 2u8, spec, mux, now_ns)
-            }
-        }
+        .WriteScrollbackFile(spec) => bt_write_focused_file(mut app, win_id, 0u8, spec, mux, now_ns),
+        .WriteScreenFile(spec) => bt_write_focused_file(mut app, win_id, 1u8, spec, mux, now_ns),
+        .WriteSelectionFile(spec) => bt_write_focused_file(mut app, win_id, 2u8, spec, mux, now_ns),
         .LastTab => {
             if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
                 let n: u64 = app.wins[wi].model.ws.tabs.len()
@@ -653,47 +620,38 @@ priv fn bt_exec_action(
         .PromptWindowTitle => bt_open_title_prompt(mut app, win_id, BtTitleTarget.Window),
         .PromptTabColor => bt_open_tab_color_prompt(mut app, win_id),
         .ClearTabColor => bt_apply_tab_color(mut app, win_id, .None),
-        .SetSurfaceTitle(idx) => {
-            if km_text(app.keymap, idx) is .Some(text) {
-                let raw: str = text
-                if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                    if ly_active_pane(app.wins[wi].model.ws) is .Some(pid) {
-                        if bt_find_pane_idx(app.wins[wi].model.panes.view_of(), pid) is .Some(pi) {
-                            let next: Option<str> = ch_tab_title_value(raw)
-                            if next is .Some(t) {
-                                app.wins[wi].model.panes[pi].title_override = .Some(t.clone())
-                            } else {
-                                app.wins[wi].model.panes[pi].title_override = .None
-                                app.wins[wi].model.panes[pi].title = dm_DEFAULT_TITLE.clone()
-                            }
-                            app.wins[wi].model.dirty = true
-                            bt_sync_native_title(mut app.wins[wi])
+        .SetSurfaceTitle(raw) => {
+            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
+                if ly_active_pane(app.wins[wi].model.ws) is .Some(pid) {
+                    if bt_find_pane_idx(app.wins[wi].model.panes.view_of(), pid) is .Some(pi) {
+                        let next: Option<str> = ch_tab_title_value(raw)
+                        if next is .Some(t) {
+                            app.wins[wi].model.panes[pi].title_override = .Some(t.clone())
+                        } else {
+                            app.wins[wi].model.panes[pi].title_override = .None
+                            app.wins[wi].model.panes[pi].title = dm_DEFAULT_TITLE.clone()
                         }
-                    }
-                }
-            }
-        }
-        .SetTabTitle(idx) => {
-            if km_text(app.keymap, idx) is .Some(text) {
-                let raw: str = text
-                if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                    let active: u64 = app.wins[wi].model.ws.active
-                    let next: Option<str> = ch_tab_title_value(raw)
-                    if ly_rename_tab(mut app.wins[wi].model.ws, active, next) {
                         app.wins[wi].model.dirty = true
                         bt_sync_native_title(mut app.wins[wi])
                     }
                 }
             }
         }
-        .SetWindowTitle(idx) => {
-            if km_text(app.keymap, idx) is .Some(text) {
-                let raw: str = text
-                if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
-                    app.wins[wi].model.window_title_override = ch_tab_title_value(raw)
+        .SetTabTitle(raw) => {
+            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
+                let active: u64 = app.wins[wi].model.ws.active
+                let next: Option<str> = ch_tab_title_value(raw)
+                if ly_rename_tab(mut app.wins[wi].model.ws, active, next) {
                     app.wins[wi].model.dirty = true
                     bt_sync_native_title(mut app.wins[wi])
                 }
+            }
+        }
+        .SetWindowTitle(raw) => {
+            if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi) {
+                app.wins[wi].model.window_title_override = ch_tab_title_value(raw)
+                app.wins[wi].model.dirty = true
+                bt_sync_native_title(mut app.wins[wi])
             }
         }
         .Inspector(code) => {
@@ -728,10 +686,8 @@ priv fn bt_exec_action(
         .Undo => {}
         .Redo => {}
         .EndKeySequence => {}
-        .ActivateKeyTable(idx) | .ActivateKeyTableOnce(idx) => {
-            if km_text(app.keymap, idx) is .Some(text) {
-                bt_set_toast(mut app, win_id, "Key tables are not supported yet", now_ns)
-            }
+        .ActivateKeyTable(_) | .ActivateKeyTableOnce(_) => {
+            bt_set_toast(mut app, win_id, "Key tables are not supported yet", now_ns)
         }
         .DeactivateKeyTable => {}
         .DeactivateAllKeyTables => {}

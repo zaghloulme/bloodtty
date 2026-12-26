@@ -114,7 +114,7 @@ priv fn bt_handle_msg(
                     let ei: u64 = app.wins[wi].model.palette_filtered[row_idx]
                     if ei < app.wins[wi].model.palette_entries.len() {
                         .Some((
-                            app.wins[wi].model.palette_entries[ei].action,
+                            app.wins[wi].model.palette_entries[ei].action.clone(),
                             app.wins[wi].model.palette_entries[ei].theme_idx,
                         ))
                     } else {
