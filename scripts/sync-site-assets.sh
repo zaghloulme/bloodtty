@@ -13,7 +13,6 @@ cp -f "$ROOT/assets/screenshots/demo.png" "$PUB/screenshots/demo.png"
 cp -f "$ROOT/assets/screenshots/splits.png" "$PUB/screenshots/splits.png"
 cp -f "$ROOT/assets/screenshots/settings.png" "$PUB/screenshots/settings.png"
 cp -f "$ROOT/assets/screenshots/palette.png" "$PUB/screenshots/command-palette.png"
-cp -f "$ROOT"/packaging/keys/* "$PUB/"
 cp -f "$ROOT/scripts/install.sh" "$PUB/install.sh"
 cp -f "$ROOT/scripts/uninstall.sh" "$PUB/uninstall.sh"
 chmod 0755 "$PUB/install.sh" "$PUB/uninstall.sh"
@@ -26,7 +25,11 @@ fi
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/bloodtty-press.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
-cp -f "$ROOT"/press/*.md "$TMP/"
+shopt -s nullglob
+for f in "$ROOT"/press/*.md; do
+  cp -f "$f" "$TMP/"
+done
+shopt -u nullglob
 mkdir -p "$TMP/brand" "$TMP/screenshots" "$TMP/media"
 cp -f "$ROOT"/assets/logo/* "$TMP/brand/"
 cp -f "$ROOT/assets/screenshots/demo.png" "$TMP/screenshots/demo.png"

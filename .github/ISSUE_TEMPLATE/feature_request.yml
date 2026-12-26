@@ -25,9 +25,9 @@ body:
       label: Platforms
       multiple: true
       options:
-        - macOS
-        - Linux
-        - All platforms
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Other
   - type: textarea
     id: alternatives
     attributes:

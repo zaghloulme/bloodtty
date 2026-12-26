@@ -18,6 +18,3 @@ site/public/media/
 site/public/press/
 site/public/install.sh
 site/public/uninstall.sh
-site/public/*.gpg
-site/public/*.asc
-site/public/RPM-GPG-KEY-bloodtty

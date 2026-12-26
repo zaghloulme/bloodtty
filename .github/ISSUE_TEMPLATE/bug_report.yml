@@ -22,8 +22,6 @@ body:
       options:
         - macOS (Apple Silicon)
         - macOS (Intel)
-        - Linux x86_64 (Wayland)
-        - Linux x86_64 (X11)
         - Other
     validations:
       required: true
