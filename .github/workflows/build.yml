@@ -12,7 +12,7 @@ permissions:
 jobs:
   lint:
     name: Check and lint
-    runs-on: macos-26-intel
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - name: Install Blood 0.0.21
@@ -27,7 +27,7 @@ jobs:
 
   macos:
     name: macOS universal smoke
-    runs-on: macos-26-intel
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - name: Install Blood 0.0.21

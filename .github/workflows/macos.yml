@@ -9,7 +9,7 @@ permissions:
 jobs:
   macos:
     name: macOS universal
-    runs-on: macos-15
+    runs-on: macos-26
     env:
       BLOODTTY_SIGN_ID: ${{ secrets.BLOODTTY_SIGN_ID }}
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
