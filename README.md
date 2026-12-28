@@ -9,8 +9,11 @@ Bloodtty is an AppKit + Metal app with tabs, splits, 350 bundled themes, shell i
 Homebrew:
 
 ```sh
+brew trust zaghloulme/tap
 brew install --cask zaghloulme/tap/bloodtty
 ```
+
+Update an existing Homebrew install with `brew upgrade --cask bloodtty` (after the tap is trusted).
 
 Install script:
 
