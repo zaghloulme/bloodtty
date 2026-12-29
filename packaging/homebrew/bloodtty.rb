@@ -4,8 +4,8 @@ cask "bloodtty" do
 
   url "https://github.com/zaghloulme/bloodtty/releases/download/v#{version}/Bloodtty-#{version}-macos-universal.dmg"
   name "Bloodtty"
-  desc "Fast native GPU-accelerated terminal emulator"
-  homepage "https://github.com/zaghloulme/bloodtty"
+  desc "Native macOS terminal built in Blood"
+  homepage "https://bloodtty.org"
 
   livecheck do
     url :url
