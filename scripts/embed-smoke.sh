@@ -22,3 +22,8 @@ clang -O2 -Wall -Wextra -o "$WORK/c_driver" \
   "$ROOT/embed/examples/c_driver.c" -I"$WORK" \
   "$WORK/libbloodtty_embed.dylib" -Wl,-rpath,"$WORK"
 "$WORK/c_driver"
+
+clang -O2 -Wall -Wextra -o "$WORK/minimal" \
+  "$ROOT/embed/examples/minimal.c" -I"$WORK" \
+  "$WORK/libbloodtty_embed.dylib" -Wl,-rpath,"$WORK"
+"$WORK/minimal" | grep -q "hello from embedded Bloodtty"

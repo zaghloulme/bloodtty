@@ -12,7 +12,7 @@ body:
     attributes:
       label: Bloodtty version
       description: Output of `bloodtty +version`
-      placeholder: "Bloodtty (bloodtty) 1.0.3"
+      placeholder: "Bloodtty (bloodtty) 1.0.4"
     validations:
       required: true
   - type: dropdown

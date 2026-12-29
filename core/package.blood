@@ -1,6 +1,6 @@
 Package {
     name: "core"
-    version: "1.0.3"
+    version: "1.0.4"
     src: "."
     caps: [.Clock, .Env, .Fs, .Process]
     deps: [
