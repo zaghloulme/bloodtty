@@ -14,12 +14,11 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 W, H, FPS = 1920, 1080, 30
 DUR = 28.0
 
-BG = (6, 6, 7, 255)
-INK = (10, 10, 11, 255)
-RED = (247, 32, 58, 255)
-WHITE = (245, 240, 232, 255)
-GREY = (150, 145, 137, 255)
-DIM = (82, 79, 74, 255)
+BLACK = (7, 7, 9, 255)
+RED = (239, 32, 56, 255)
+CREAM = (244, 239, 231, 255)
+DIM = (118, 113, 106, 255)
+DARK = (10, 10, 12, 255)
 
 REPO = Path(__file__).resolve().parents[1]
 IMPACT = "/System/Library/Fonts/Supplemental/Impact.ttf"
@@ -41,11 +40,6 @@ def smooth(x):
 def ease_out(x):
     x = clamp01(x)
     return 1.0 - (1.0 - x) ** 3
-
-
-def ease_in(x):
-    x = clamp01(x)
-    return x ** 3
 
 
 def ease_out_back(x, s=1.8):
@@ -85,7 +79,7 @@ def text_sprite(text, path, size, color, tracking=0.0, index=0):
     return im
 
 
-def fit_size(text, path, max_w, max_h, start=420):
+def fit_size(text, path, max_w, max_h, start=500):
     size = start
     while size > 8:
         f = font(path, size)
@@ -96,7 +90,7 @@ def fit_size(text, path, max_w, max_h, start=420):
     return size
 
 
-def fit_text(text, path, max_w, max_h, color, start=420, tracking=0.0):
+def fit_text(text, path, max_w, max_h, color, start=500, tracking=0.0):
     return text_sprite(text, path, fit_size(text, path, max_w, max_h, start), color, tracking)
 
 
@@ -143,50 +137,37 @@ def zoom_crop(im, zoom, cx=W / 2, cy=H / 2):
     return im.resize((W, H), Image.BICUBIC, box=(x0, y0, x0 + cw, y0 + ch))
 
 
-def base_dynamic(t, tint=(247, 32, 58), glow=0.28, angle_speed=0.55):
-    im = Image.new("RGBA", (W, H), BG)
+def flat(red=False):
+    return Image.new("RGBA", (W, H), RED if red else BLACK)
+
+
+@lru_cache(maxsize=32)
+def halftone_disc(size, fg=(239, 32, 56), bg=(7, 7, 9), invert=False):
+    im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    ox = int((t * 42) % 72)
-    oy = int((t * 26) % 72)
-    for xx in range(-72 + ox, W + 72, 72):
-        d.line((xx, 0, xx, H), fill=(255, 255, 255, 8), width=1)
-    for yy in range(-72 + oy, H + 72, 72):
-        d.line((0, yy, W, yy), fill=(255, 255, 255, 8), width=1)
-    # sweeping crimson light beams
-    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    od = ImageDraw.Draw(ov)
-    bx = int((t * angle_speed * 520) % (W + 900)) - 450
-    od.polygon([(bx, 0), (bx + 210, 0), (bx - 240, H), (bx - 450, H)], fill=(*tint[:3], 24))
-    bx2 = int((W + 900 - (t * angle_speed * 340) % (W + 900))) - 450
-    od.polygon([(bx2, 0), (bx2 + 120, 0), (bx2 - 330, H), (bx2 - 450, H)], fill=(*tint[:3], 15))
-    im = Image.alpha_composite(im, ov)
-    if glow > 0:
-        g = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        gd = ImageDraw.Draw(g)
-        cx = W / 2 + math.sin(t * 1.13) * 260
-        cy = H / 2 + math.cos(t * 0.9) * 110
-        for r, a in [(620, 9), (430, 14), (260, 20)]:
-            gd.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(*tint[:3], a))
-        g = g.filter(ImageFilter.GaussianBlur(100))
-        im = Image.alpha_composite(im, g)
+    step = max(6, size // 100)
+    cx = cy = size / 2
+    rad = size * 0.46
+    for y in range(0, size, step):
+        for x in range(0, size, step):
+            dx, dy = x - cx, y - cy
+            dist = math.sqrt(dx * dx + dy * dy) / rad
+            if dist > 1.0:
+                continue
+            # halftone density: denser toward rim, lighter center
+            val = 0.18 + 0.82 * (dist ** 1.5)
+            rr = step * 0.56 * math.sqrt(val) * (1.0 if not invert else 0.9)
+            if rr > 0.4:
+                d.ellipse((x - rr, y - rr, x + rr, y + rr), fill=fg)
     return im
 
 
-def label(im, text, x, y, color, size=26, tracking=1.2, alpha=1.0):
-    blit(im, text_sprite(text, MONO, size, color, tracking), x, y, alpha)
-
-
-def bar(im, x, y, w, h, color, p, alpha=255):
-    if p <= 0:
-        return
-    ov = Image.new("RGBA", (max(1, int(w * p)), int(h)), color)
-    if alpha < 255:
-        ov.putalpha(ov.getchannel("A").point(lambda v: int(v * alpha / 255)))
-    blit(im, ov, x, y)
+def label(im, text, x, y, color, size=24, tracking=1.2, alpha=1.0, index=0):
+    blit(im, text_sprite(text, MONO, size, color, tracking, index), x, y, alpha)
 
 
 @lru_cache(maxsize=64)
-def screenshot(path, w, border=WHITE, bw=3):
+def screenshot(path, w, border=CREAM, bw=3):
     im = Image.open(path).convert("RGB")
     h = int(round(im.height * w / im.width))
     im = im.resize((w, h), Image.LANCZOS).convert("RGBA")
@@ -195,73 +176,49 @@ def screenshot(path, w, border=WHITE, bw=3):
 
 
 def window_chrome(im, title="bloodtty", meta=""):
-    barh = 38
-    out = Image.new("RGBA", (im.width, im.height + barh), (12, 12, 15, 255))
+    barh = 34
+    out = Image.new("RGBA", (im.width, im.height + barh), (10, 10, 12, 255))
     d = ImageDraw.Draw(out)
-    d.rectangle((0, 0, im.width - 1, barh), fill=(18, 18, 23, 255))
-    d.line((0, barh, im.width, barh), fill=(255, 255, 255, 34), width=1)
+    d.rectangle((0, 0, im.width - 1, barh), fill=(20, 20, 24, 255))
+    d.line((0, barh, im.width, barh), fill=(255, 255, 255, 40), width=1)
     for i in range(3):
-        cx = 20 + i * 19
-        d.ellipse((cx - 5, barh // 2 - 5, cx + 5, barh // 2 + 5), fill=RED if i == 0 else (72, 69, 64, 255))
-    d.text((80, 10), title, font=font(MONO, 16), fill=(190, 184, 174, 255))
+        cx = 18 + i * 18
+        d.ellipse((cx - 5, barh // 2 - 5, cx + 5, barh // 2 + 5), fill=RED if i == 0 else (76, 73, 68, 255))
+    d.text((78, 9), title, font=font(MONO, 15), fill=(196, 190, 180, 255))
     if meta:
-        d.text((im.width - 18 - font(MONO, 13).getlength(meta), 12), meta, font=font(MONO, 13), fill=(112, 107, 101, 255))
+        d.text((im.width - 16 - font(MONO, 12).getlength(meta), 11), meta, font=font(MONO, 12), fill=(120, 115, 108, 255))
     out.alpha_composite(im, (0, barh))
     return out
 
 
-def round_shot(shot, radius=12):
-    mask = Image.new("L", shot.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, shot.width - 1, shot.height - 1), radius=radius, fill=255)
-    out = shot.copy()
-    out.putalpha(mask)
-    return out
+def round_mask(im, radius=12):
+    mask = Image.new("L", im.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, im.width - 1, im.height - 1), radius=radius, fill=255)
+    out = im.copy(); out.putalpha(mask); return out
 
-
-# ------------------------------ scenes ------------------------------
 
 LOCKUP = None
-TRANSITION_MASKS = []
 SHAKE_HITS = []
 
 
 def init_textures():
-    global LOCKUP, TRANSITION_MASKS
+    global LOCKUP
     icon = resized_sprite(str(MARK), 300)
-    f_sz = 210
-    blood = text_sprite("blood", MONO, f_sz, WHITE, index=1)
-    tty = text_sprite("tty", MONO, f_sz, WHITE, index=1)
-    cur = text_sprite("_", MONO, f_sz, RED, index=1)
-    LOCKUP = (icon, blood, tty, cur)
-    masks = []
-    steps = 12
-    for i in range(steps):
-        p = i / (steps - 1)
-        small = Image.new("L", (W // 4, H // 4), 0)
-        dsm = ImageDraw.Draw(small)
-        x_edge = -int(0.4 * W / 4) + int(p * 1.8 * W / 4)
-        slant = int(0.42 * H / 4)
-        dsm.polygon([(0, 0), (x_edge + slant, 0), (x_edge - slant, H // 4), (0, H // 4)], fill=255)
-        mask = small.resize((W, H), Image.BILINEAR)
-        ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        dov = ImageDraw.Draw(ov)
-        xe = -int(0.4 * W) + int(p * 1.8 * W)
-        sl = int(0.42 * H)
-        fade = 1.0 - 0.55 * p
-        dov.polygon([(xe + sl - 46, 0), (xe + sl + 10, 0), (xe - sl + 10, H), (xe - sl - 46, H)],
-                    fill=(247, 32, 58, int(225 * fade)))
-        masks.append((mask, ov))
-    TRANSITION_MASKS = masks
+    sz = 210
+    LOCKUP = (icon,
+              text_sprite("blood", MONO, sz, CREAM, index=1),
+              text_sprite("tty", MONO, sz, CREAM, index=1),
+              text_sprite("_", MONO, sz, RED, index=1))
 
 
 def build_shake_hits():
     global SHAKE_HITS
-    hits = [(0.50, 30.0), (1.60, 16.0), (5.0, 16.0), (8.4, 16.0), (11.8, 16.0), (15.2, 16.0),
-            (18.6, 18.0), (22.4, 16.0), (24.6, 20.0)]
-    for s in (1.6, 5.0, 8.4, 11.8, 15.2):
-        hits.append((s + 0.95, 20.0))
-    for i in range(4):
-        hits.append((18.6 + i * 0.95, 12.0))
+    starts = [0.5, 1.2, 2.2, 5.6, 9.0, 12.4, 15.8, 19.2, 23.8, 25.6]
+    hits = [(x, 30.0 if x == 0.5 else 18.0) for x in starts]
+    for s in (2.2, 5.6, 9.0, 12.4, 15.8):
+        hits += [(s + 0.95, 18.0), (s + 1.65, 26.0)]
+    for i in range(5):
+        hits.append((19.2 + i * 0.92, 16.0))
     SHAKE_HITS = hits
 
 
@@ -269,388 +226,324 @@ def shake_amp(t):
     amp = 0.0
     for ht, a in SHAKE_HITS:
         if t >= ht:
-            amp += a * math.exp(-(t - ht) * 14.0)
-    return min(26.0, amp)
+            amp += a * math.exp(-(t - ht) * 15.0)
+    return min(28.0, amp)
 
 
-def scene_ident(lt):
-    im = base_dynamic(lt, glow=0.5)
-    typed = "bloodtty"[: max(0, min(8, int(lt / 0.045)))]
-    prompt = text_sprite("$ ", MONO, 58, RED)
-    typed_sp = text_sprite(typed, MONO, 58, WHITE)
-    px = (W - (prompt.width + typed_sp.width + 24)) // 2
-    if lt < 0.52:
-        blit(im, prompt, px, 510)
-        blit(im, typed_sp, px + prompt.width, 510)
-        if int(lt * 6) % 2 == 0:
-            blit(im, Image.new("RGBA", (16, 54), RED), px + prompt.width + typed_sp.width + 6, 522)
-    if lt >= 0.5:
-        icon, blood, tty, cur = LOCKUP
-        p = ease_out_back((lt - 0.5) / 0.26, 1.7)
-        scale = 2.6 - 1.6 * p
-        row_w = icon.width + 26 + blood.width + tty.width + cur.width - 16
-        x0 = (W - row_w) // 2
-        y0 = 300
-        if lt < 0.78:
-            ring = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-            rd = ImageDraw.Draw(ring)
-            rr = 160 + 520 * smooth((lt - 0.5) / 0.24)
-            rd.ellipse((W / 2 - rr, 480 - rr * 0.55, W / 2 + rr, 480 + rr * 0.55),
-                       outline=(247, 32, 58, int(170 * (1 - (lt - 0.5) / 0.28))), width=12)
-            im = Image.alpha_composite(im, ring)
-        blit_center(im, icon, x0 + icon.width / 2, y0 + icon.height / 2, alpha=clamp01((lt - 0.5) / 0.06), scale=scale, angle=lerp(-8, 0, p))
-        tp = ease_out((lt - 0.58) / 0.22)
-        tx = x0 + icon.width + 8 + 220 * (1 - tp)
-        blit(im, blood, tx, y0 + 66)
-        blit(im, tty, tx + blood.width - 4, y0 + 66)
-        blit(im, cur, tx + blood.width + tty.width - 8, y0 + 66, alpha=0.4 + 0.6 * (int(lt * 7) % 2))
-        tagp = ease_out((lt - 0.8) / 0.25)
-        if tagp > 0:
-            tag = text_sprite("A NATIVE TERMINAL FOR MACOS", MONO, 27, (190, 184, 174, 240), 2.6)
-            blit(im, tag, (W - tag.width) // 2 - 120 * (1 - tagp), 752)
-    if 0.5 <= lt < 0.72:
-        fl = Image.new("RGBA", (W, H), (255, 255, 255, int(120 * (1 - (lt - 0.5) / 0.22))))
-        im = Image.alpha_composite(im, fl)
-    return zoom_crop(im, 1.02 + 0.03 * smooth(lt / 1.6), W / 2, H / 2)
-
-
-# metric data
 METRICS = {
     "size": dict(
-        title="APP SIZE", ghost="SIZE", method="on-disk app bundle · MB", unit="MB", decimals=1,
-        rows=[("Bloodtty", 18.6, "18.6 MB"), ("Alacritty 0.17.0", 14.7, "14.7 MB"),
-              ("Ghostty 1.4.0", 70.6, "70.6 MB"), ("kitty 0.51.1", 258.8, "258.8 MB")],
-        max_val=258.8, callout="3.8× SMALLER THAN GHOSTTY", sub=["18.6 MB vs 70.6 MB", "one native app bundle"], layout="h"),
+        title="APP SIZE", method="on-disk app bundle · MB", unit="MB", decimals=1, color="black",
+        rows=[("Bloodtty", 18.6, "18.6 MB"), ("Alacritty", 14.7, "14.7 MB"),
+              ("Ghostty", 70.6, "70.6 MB"), ("kitty", 258.8, "258.8 MB")],
+        max_val=258.8, hero="18.6 MB", hero_label="APP BUNDLE", hero_sub="14.7 / 70.6 / 258.8 MB · other terminals", layout="h"),
     "cli": dict(
-        title="CLI STARTUP", ghost="CLI", method="warm --version p50 · n=30 · milliseconds", unit="ms", decimals=1,
-        rows=[("Bloodtty", 1.994, "2.0 ms"), ("Alacritty 0.17.0", 3.608, "3.6 ms"),
-              ("kitty 0.51.1", 4.03, "4.0 ms"), ("Ghostty 1.4.0", 8.402, "8.4 ms")],
-        max_val=8.402, callout="4.2× FASTER THAN GHOSTTY", sub=["1.8× faster than Alacritty", "2.0× faster than kitty"], layout="h"),
+        title="CLI STARTUP", method="warm --version p50 · n=30 · ms", unit="ms", decimals=1, color="red",
+        rows=[("Bloodtty", 1.994, "2.0 ms"), ("Alacritty", 3.608, "3.6 ms"),
+              ("kitty", 4.03, "4.0 ms"), ("Ghostty", 8.402, "8.4 ms")],
+        max_val=8.402, hero="4.2×", hero_label="FASTER CLI", hero_sub="2.0 ms warm startup · fastest of four", layout="h"),
     "launch": dict(
-        title="APP LAUNCH", ghost="LAUNCH", method="launch to command marker p50 · n=5 · milliseconds", unit="ms", decimals=0,
-        rows=[("Bloodtty", 200.084, "200 ms"), ("Ghostty 1.4.0", 306.572, "307 ms"),
-              ("Alacritty 0.17.0", 367.543, "368 ms"), ("kitty 0.51.1", 616.655, "617 ms")],
-        max_val=616.655, callout="1.5× FASTER THAN GHOSTTY", sub=["1.8× faster than Alacritty", "3.1× faster than kitty"], layout="v"),
+        title="APP LAUNCH", method="launch to command marker p50 · n=5 · ms", unit="ms", decimals=0, color="black",
+        rows=[("Bloodtty", 200.084, "200 ms"), ("Ghostty", 306.572, "307 ms"),
+              ("Alacritty", 367.543, "368 ms"), ("kitty", 616.655, "617 ms")],
+        max_val=616.655, hero="200 ms", hero_label="FASTEST LAUNCH", hero_sub="307 / 368 / 617 ms · other terminals", layout="v"),
     "tab": dict(
-        title="LOADED NEW TAB", ghost="TAB", method="zsh + git status + ls · p50 · n=15 · milliseconds", unit="ms", decimals=0,
-        rows=[("Bloodtty", 100.99, "101 ms"), ("Ghostty 1.4.0", 150.9, "151 ms"), ("Alacritty 0.17.0", 164.72, "165 ms")],
-        max_val=164.72, callout="1.5× FASTER THAN GHOSTTY", sub=["101 ms to a running shell + real command", "Alacritty has no tabs: new window, same load"], layout="h"),
+        title="LOADED NEW TAB", method="zsh + git status + ls · p50 · n=15 · ms", unit="ms", decimals=0, color="red",
+        rows=[("Bloodtty", 100.99, "101 ms"), ("Ghostty", 150.9, "151 ms"), ("Alacritty", 165.78, "166 ms")],
+        max_val=165.78, hero="101 ms", hero_label="FASTEST LOADED TAB", hero_sub="zsh + git status + ls · 151 / 166 ms · Alacritty has no tabs", layout="h"),
     "memory": dict(
-        title="IDLE MEMORY", ghost="RAM", method="RSS after 1 s p50 · n=3 · MiB", unit="MiB", decimals=0,
-        rows=[("Bloodtty", 73.36, "73 MiB"), ("Alacritty 0.17.0", 97.06, "97 MiB"),
-              ("Ghostty 1.4.0", 116.12, "116 MiB"), ("kitty 0.51.1", 126.84, "127 MiB")],
-        max_val=126.84, callout="1.6× LESS MEMORY THAN GHOSTTY", sub=["1.3× less than Alacritty", "1.7× less than kitty"], layout="h"),
+        title="IDLE MEMORY", method="RSS after 1 s p50 · n=3 · MiB", unit="MiB", decimals=0, color="black",
+        rows=[("Bloodtty", 73.36, "73 MiB"), ("Alacritty", 97.06, "97 MiB"),
+              ("Ghostty", 116.12, "116 MiB"), ("kitty", 126.84, "127 MiB")],
+        max_val=126.84, hero="73 MiB", hero_label="LEAST IDLE MEMORY", hero_sub="97 / 116 / 127 MiB · other terminals", layout="h"),
 }
 
 FOOT = "same host · Apple M5 · macOS 27.2.1 · release builds · p50"
 
 
-def draw_hbars(im, lt, cfg, start=0.14):
-    area_x, area_w = 520, 1000
+def scene_ident(lt):
+    im = flat()
+    # red halftone disc sliding in behind
+    p_disc = ease_out(lt / 0.5)
+    disc = halftone_disc(760, (239, 32, 56), BLACK)
+    blit_center(im, disc, 1180 + 260 * p_disc, 560 - 120 * p_disc, alpha=0.75 * p_disc)
+    icon, blood, tty, cur = LOCKUP
+    p = ease_out_back((lt - 0.24) / 0.24, 1.8)
+    row_w = icon.width + 26 + blood.width + tty.width + cur.width - 16
+    x0 = (W - row_w) // 2
+    y0 = 330
+    scale = 1.9 - 0.9 * p
+    blit_center(im, icon, x0 + icon.width / 2, y0 + icon.height / 2, alpha=clamp01((lt - 0.2) / 0.08), scale=scale)
+    tp = ease_out((lt - 0.28) / 0.2)
+    tx = x0 + icon.width + 10 + 130 * (1 - tp)
+    blit(im, blood, tx, y0 + 64)
+    blit(im, tty, tx + blood.width - 4, y0 + 64)
+    blit(im, cur, tx + blood.width + tty.width - 8, y0 + 64, alpha=0.4 + 0.6 * (int(lt * 7) % 2))
+    if lt > 0.62:
+        tag = text_sprite("A NATIVE TERMINAL FOR MACOS", MONO, 25, (186, 180, 170, 240), 2.4)
+        blit(im, tag, (W - tag.width) // 2, 730, alpha=smooth((lt - 0.62) / 0.2))
+    if 0.22 <= lt < 0.44:
+        im = Image.alpha_composite(im, Image.new("RGBA", (W, H), (255, 255, 255, int(110 * (1 - (lt - 0.22) / 0.22)))))
+    return zoom_crop(im, 1.01 + 0.03 * ease_out(lt / 1.2), W / 2, H / 2)
+
+
+def scene_statement(lt):
+    # one-second red type explosion, reference-style
+    red = Image.new("RGBA", (W, H), RED)
+    huge = fit_text("BENCHMARKED.", IMPACT, 1830, 420, BLACK, start=520)
+    p = ease_out_back((lt - 0.02) / 0.3, 1.5)
+    blit_center(red, huge, W / 2, 360, scale=1.25 - 0.25 * p, alpha=clamp01(lt / 0.08))
+    line = fit_text("4 TERMINALS. SAME MAC.", IMPACT, 1700, 170, BLACK, start=250)
+    blit(red, line, 98 - 140 * (1 - ease_out((lt - 0.12) / 0.25)), 650)
+    label(red, "REAL KERNELS · REAL LOADS · REAL NUMBERS", 104, 880, (70, 4, 12, 240), 30, 2.0, smooth((lt - 0.2) / 0.2))
+    return zoom_crop(red, 1.035 - 0.025 * ease_out(lt / 1.0), W / 2, H / 2)
+
+
+def draw_hbars(im, lt, cfg, red_bg=False, start=0.16):
     rows = cfg["rows"]
-    top = 336
-    gap = 116 if len(rows) == 4 else 142
+    top = 350
+    gap = 118 if len(rows) == 4 else 146
     max_val = cfg["max_val"]
     dec = cfg["decimals"]
+    area_x, area_w = 560, 1020
+    if red_bg:
+        bt_col, oth_col, txt_col, dim_col, val_col = BLACK, (66, 4, 12, 255), BLACK, (86, 12, 20, 240), DARK
+    else:
+        bt_col, oth_col, txt_col, dim_col, val_col = RED, (66, 64, 60, 255), CREAM, (120, 115, 108, 235), CREAM
     for i, (name, val, disp) in enumerate(rows):
         is_bt = name == "Bloodtty"
-        p = ease_out((lt - start - i * 0.065) / 0.62)
+        p = ease_out_back((lt - start - i * 0.06) / 0.62, 1.15)
         if p <= 0:
             continue
         y = top + i * gap
-        la = clamp01((lt - 0.04 - i * 0.04) / 0.16)
-        if is_bt:
-            hl = Image.new("RGBA", (W - 150, 86), (247, 32, 58, 22))
-            blit(im, hl, 74, y - 12, alpha=la)
-            ImageDraw.Draw(im).rectangle((74, y - 12, 80, y + 74), fill=(247, 32, 58, int(255 * la)))
-        blit(im, text_sprite(name.upper(), MONO, 32, RED if is_bt else (190, 184, 174, 255), 1.3), 100, y + 16, alpha=la)
+        la = clamp01((lt - 0.04 - i * 0.035) / 0.16)
+        blit(im, text_sprite(name.upper(), MONO, 31, txt_col if is_bt else dim_col, 1.2, 1 if is_bt else 0), 104, y + 14, alpha=la)
         bw = area_w * (val / max_val)
-        # shadow/ghost trail
-        if cfg["layout"] == "h" and cfg["title"] == "CLI STARTUP":
-            for k in range(3):
-                bar(im, area_x - 24 * (k + 1), y + 4 + k * 16, max(1, bw * p), 6, (247, 32, 58, 50 - k * 12), 1.0)
-        bar(im, area_x, y, bw, 64, (76, 73, 68, 230) if not is_bt else RED, p)
-        if cfg["title"] == "IDLE MEMORY":
-            # memory cell ticks
-            d = ImageDraw.Draw(im)
-            for sx in range(area_x, area_x + int(bw * p), 48):
-                d.line((sx, y + 6, sx, y + 58), fill=(0, 0, 0, 32), width=2)
-        if cfg["title"] == "APP SIZE":
-            # top highlight
-            bar(im, area_x, y + 4, max(1, bw * p), 5, (255, 255, 255, 60), 1.0)
-        shown = f"{val * p:.{dec}f} {cfg['unit']}" if dec > 0 else f"{int(round(val * p))} {cfg['unit']}"
-        vs = text_sprite(shown, MONO, 36, WHITE if is_bt else (166, 160, 151, 255))
-        blit(im, vs, 1560, y + 12, alpha=la)
-        if p > 0.94:
-            # impact sparks at bar end
-            sp_t = (lt - start - i * 0.065 - 0.62)
-            if 0 <= sp_t < 0.25:
-                rnd = random.Random(i * 31 + 7)
-                d = ImageDraw.Draw(im)
-                ex = area_x + bw * p
-                for _ in range(10):
-                    ang = rnd.uniform(-1.0, 1.0)
-                    ln = rnd.uniform(10, 46) * (1 - sp_t / 0.25)
-                    d.line((ex, y + 32, ex + math.cos(ang) * ln, y + 32 + math.sin(ang) * ln),
-                           fill=(247, 32, 58, int(220 * (1 - sp_t / 0.25))), width=2)
+        if red_bg:
+            # white plate accent behind bloodtty on red
+            if is_bt:
+                blit(im, Image.new("RGBA", (W - 160, 86), CREAM), 80, y - 10, alpha=la)
+                blit(im, text_sprite(name.upper(), MONO, 31, BLACK, 1.2, 1), 104, y + 14, alpha=la)
+        else:
+            if is_bt:
+                blit(im, Image.new("RGBA", (W - 160, 86), (239, 32, 56, 24)), 80, y - 10, alpha=la)
+        wp = max(0.0, min(1.0, p))
+        bw_px = max(1, int(bw * wp))
+        col = (CREAM if red_bg else RED) if is_bt else oth_col
+        if is_bt and red_bg:
+            col = BLACK
+        im.paste(Image.new("RGBA", (bw_px, 64), col), (area_x, y), Image.new("RGBA", (bw_px, 64), col))
+        shown = f"{val * wp:.{dec}f} {cfg['unit']}" if dec > 0 else f"{int(round(val * wp))} {cfg['unit']}"
+        vs = text_sprite(shown, MONO, 35, val_col if is_bt else dim_col)
+        blit(im, vs, 1604, y + 12, alpha=la)
 
 
-def draw_vbars(im, lt, cfg, start=0.14):
+def draw_vbars(im, lt, cfg, red_bg=False, start=0.16):
     rows = cfg["rows"]
     max_val = cfg["max_val"]
-    dec = cfg["decimals"]
-    base_y = 760
-    max_h = 430
+    base_y, max_h = 780, 420
     xs = [250, 650, 1050, 1450]
     bw = 210
     for i, (name, val, disp) in enumerate(rows):
         is_bt = name == "Bloodtty"
-        p = ease_out((lt - start - i * 0.065) / 0.62)
+        p = ease_out_back((lt - start - i * 0.06) / 0.62, 1.15)
         if p <= 0:
             continue
         x = xs[i]
-        bh = max_h * (val / max_val) * p
-        la = clamp01((lt - 0.04 - i * 0.04) / 0.16)
-        # platform line
-        bar(im, 130, base_y + 6, 1660, 3, (255, 255, 255, 40), la)
-        bar(im, x, base_y - bh, bw, bh, RED if is_bt else (76, 73, 68, 235), 1.0)
-        if is_bt:
-            bar(im, x, base_y - bh, bw, 8, (255, 255, 255, 1), 1.0)
-        val_s = text_sprite(f"{val * p:.0f} ms", MONO, 34, WHITE if is_bt else (170, 164, 155, 255))
-        blit(im, val_s, x + (bw - val_s.width) / 2, base_y - bh - 58, alpha=la)
-        nm_s = text_sprite(name.upper(), MONO, 24, RED if is_bt else (180, 174, 165, 255), 0.8)
-        blit(im, nm_s, x + (bw - nm_s.width) / 2, base_y + 24, alpha=la)
+        bh = max_h * (val / max_val) * max(0.0, min(1.0, p))
+        la = clamp01((lt - 0.04 - i * 0.035) / 0.16)
+        col = (BLACK if red_bg else RED) if is_bt else ((66, 64, 60, 255) if not red_bg else CREAM)
+        im.paste(Image.new("RGBA", (bw, max(1, int(bh))), col), (x, base_y - int(bh)), Image.new("RGBA", (bw, max(1, int(bh))), col))
+        val_s = text_sprite(f"{val * max(0, min(1, p)):.0f} ms", MONO, 33, BLACK if red_bg else (CREAM if is_bt else DIM))
+        blit(im, val_s, x + (bw - val_s.width) / 2, base_y - bh - 56, alpha=la)
+        nm_s = text_sprite(name.upper(), MONO, 23, BLACK if red_bg else (RED if is_bt else DIM), 0.8, 1 if is_bt else 0)
+        blit(im, nm_s, x + (bw - nm_s.width) / 2, base_y + 22, alpha=la)
 
 
 def metric_scene(lt, cfg, start):
-    im = base_dynamic(lt + start, glow=0.24)
-    # giant moving ghost word behind
-    ghost = text_sprite(cfg["ghost"], IMPACT, 560, (255, 255, 255, 12))
-    gx = int(-220 + (lt * 140) % 500)
-    blit(im, ghost, gx, 290, alpha=0.8)
-
-    hp = ease_out_back((lt - 0.02) / 0.24, 1.4)
-    head = fit_text(cfg["title"], IMPACT, 1460, 150, RED if cfg["title"] not in ("APP LAUNCH",) else WHITE, start=190)
-    hx = 94 - 260 * (1 - clamp01((lt - 0.02) / 0.26))
-    hy = 64 + 14 * math.sin(lt * 46) * max(0.0, 1 - lt / 0.35)
-    blit(im, head, hx, hy, alpha=clamp01(lt / 0.1))
-    label(im, cfg["method"].upper(), 102, 224, (120, 115, 107, 240), 20, 1.25, smooth((lt - 0.05) / 0.2))
-
-    if cfg["layout"] == "v":
-        draw_vbars(im, lt, cfg)
-    else:
-        draw_hbars(im, lt, cfg)
-
-    cp = ease_out((lt - 0.94) / 0.3)
-    ca = smooth((lt - 0.94) / 0.22)
-    if ca > 0:
-        # punch-in scale + red shimmer flash at callout hit
-        scale = 1.28 - 0.28 * cp
-        co = fit_text(cfg["callout"], IMPACT, 1640, 160, WHITE, start=180)
-        cx = 88
-        cy = 790
-        # red underline block slam
-        lw = int(760 * ease_out((lt - 1.02) / 0.35))
-        bar(im, 94, cy + 146, lw, 10, RED, 1.0)
-        blit_center(im, co, cx + co.width * scale / 2, cy + 74 * scale - (0 if scale == 1 else 0), alpha=ca, scale=scale)
-        for j, line in enumerate(cfg["sub"]):
-            if lt > 1.06 + j * 0.1:
-                s = text_sprite(line, MONO, 25, (166, 160, 151, 235), 1.2)
-                blit(im, s, 98, 968 + j * 31, alpha=smooth((lt - 1.06 - j * 0.1) / 0.2))
-    label(im, FOOT.upper(), 98, 1036, (92, 89, 84, 235), 18, 1.2, smooth((lt - 0.4) / 0.3))
-    # camera punch around callout hit
-    hit = max(0.0, 1 - abs(lt - 0.98) / 0.35)
-    z = 1.012 + 0.035 * smooth(lt / 3.4) + 0.035 * hit
-    return zoom_crop(im, z, W / 2 + 18 * math.sin(lt * 0.8), H / 2 - 12 * smooth(lt / 3.4))
+    red_bg = cfg["color"] == "red"
+    if lt < 1.65:
+        im = flat(red_bg)
+        bg = RED if red_bg else BLACK
+        fg = BLACK if red_bg else CREAM
+        accent = BLACK if red_bg else RED
+        # halftone disc accents on side
+        disc_col = DARK if red_bg else RED
+        blit_center(im, halftone_disc(640, disc_col, bg), 1770 - 30 * ease_out(lt / 1.65), 170 + 20 * math.sin(lt * 1.8), alpha=0.55)
+        hp = ease_out_back((lt - 0.02) / 0.22, 1.5)
+        head = fit_text(cfg["title"], IMPACT, 1480, 168, accent if not red_bg else BLACK, start=220)
+        blit(im, head, 92 - 240 * (1 - clamp01((lt - 0.02) / 0.24)), 58)
+        label(im, cfg["method"].upper(), 102, 236, (86, 12, 20, 240) if red_bg else (128, 123, 115, 240), 20, 1.25, smooth((lt - 0.05) / 0.2))
+        if cfg["layout"] == "v":
+            draw_vbars(im, lt, cfg, red_bg)
+        else:
+            draw_hbars(im, lt, cfg, red_bg)
+        label(im, FOOT.upper(), 100, 1038, (86, 12, 20, 220) if red_bg else (96, 93, 88, 235), 17, 1.2, smooth((lt - 0.35) / 0.25))
+        # fast punchy drift
+        return zoom_crop(im, 1.0 + 0.025 * ease_out(lt / 1.65), W / 2 + 16 * math.sin(lt * 2.1), H / 2)
+    # phase B: giant hero number on contrasting flat background
+    hlt = lt - 1.65
+    red_hero = not red_bg
+    im = flat(red_hero)
+    bg = RED if red_hero else BLACK
+    fg = BLACK if red_hero else CREAM
+    accent = BLACK if red_hero else RED
+    hp = ease_out_back(hlt / 0.24, 1.45)
+    hero = fit_text(cfg["hero"], IMPACT, 1730, 620, fg, start=720)
+    cy = 430 + 20 * math.sin(hlt * 30) * max(0, 1 - hlt / 0.25)
+    blit_center(im, hero, W / 2, cy, scale=1.35 - 0.35 * clamp01(hlt / 0.26))
+    lab = fit_text(cfg["hero_label"], IMPACT, 1500, 140, accent if not red_hero else CREAM, start=200)
+    blit(im, lab, 100 - 100 * (1 - ease_out((hlt - 0.12) / 0.22)), 770)
+    label(im, cfg["hero_sub"].upper(), 106, 946, fg if red_hero else (168, 162, 153, 235), 25, 1.35, smooth((hlt - 0.25) / 0.2))
+    # moving halftone disc for motion graphics feel
+    disc = halftone_disc(560, DARK if red_hero else RED, bg)
+    blit_center(im, disc, 260 + 420 * ease_out(hlt / 1.7), 250 + 40 * math.sin(hlt * 2.2), alpha=0.5)
+    label(im, FOOT.upper(), 106, 1038, (70, 4, 12, 220) if red_hero else (96, 93, 88, 235), 17, 1.2, 0.9)
+    if hlt < 0.10:
+        im = Image.alpha_composite(im, Image.new("RGBA", (W, H), (255, 255, 255, int(65 * (1 - hlt / 0.10)))))
+    return zoom_crop(im, 1.03 - 0.02 * ease_out(hlt / 1.75), W / 2, H / 2)
 
 
 def scene_size(lt):
-    return metric_scene(lt, METRICS["size"], 1.6)
+    return metric_scene(lt, METRICS["size"], 2.2)
 
 
 def scene_cli(lt):
-    return metric_scene(lt, METRICS["cli"], 5.0)
+    return metric_scene(lt, METRICS["cli"], 5.6)
 
 
 def scene_launch(lt):
-    return metric_scene(lt, METRICS["launch"], 8.4)
+    return metric_scene(lt, METRICS["launch"], 9.0)
 
 
 def scene_tab(lt):
-    return metric_scene(lt, METRICS["tab"], 11.8)
+    return metric_scene(lt, METRICS["tab"], 12.4)
 
 
 def scene_memory(lt):
-    return metric_scene(lt, METRICS["memory"], 15.2)
+    return metric_scene(lt, METRICS["memory"], 15.8)
 
 
-FEATURE_CLIPS = [
-    ("350", "THEMES", "live switch · light + dark", "settings.png", "⌘T · ⌘D · ⌘⇧P"),
-    ("TABS. SPLITS.", "PALETTE.", "keyboard-first", "splits.png", "⌘⇧P palette"),
-    ("191", "OPTIONS · 86 ACTIONS", "validated · live reload", "settings.png", "TOML · hot reload"),
-    ("KITTY · OSC 8", "SYNC OUTPUT", "truecolor · ssh · shells", "demo.png", "zsh · fish · nu · elvish"),
+FEATURES = [
+    ("TABS", "SPLITS", "splits.png", "⌘T · ⌘D"),
+    ("COMMAND", "PALETTE", "palette.png", "⌘⇧P"),
+    ("TRUECOLOR", "UNICODE", "demo.png", "24-bit · grapheme aware"),
+    ("KITTY", "GRAPHICS", "demo.png", "keyboard · images · sync output"),
+    ("SSH + SHELLS", "INTEGRATION", "settings.png", "zsh · bash · fish · nu · elvish"),
 ]
 
 
 def scene_features(lt):
-    idx = min(3, int(lt / 0.95))
-    sub = lt - idx * 0.95
-    title_a, title_b, tag, shot_name, _ = FEATURE_CLIPS[idx]
-    im = base_dynamic(lt + 18.6, tint=RED if idx % 2 == 0 else (255, 255, 255), glow=0.3)
-    # big sliding text slabs
-    if idx % 2 == 0:
-        bgfill = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-        d = ImageDraw.Draw(bgfill)
-        d.polygon([(0, 0), (W, 0), (W, 180), (0, 250)], fill=(247, 32, 58, 225))
-        im = Image.alpha_composite(im, bgfill)
-    # screenshot kinetic plane
-    shot = window_chrome(round_shot(screenshot(str(SCREENS / shot_name), 1080, border=WHITE if idx % 2 else RED, bw=2)), "bloodtty", tag)
-    zoom = 1.0 + 0.32 * ease_out(sub / 0.95)
-    px = W / 2 + (1 if idx % 2 == 0 else -1) * (220 - 120 * ease_out(sub / 0.95))
-    py = 540 + (idx - 1.5) * 38
-    ang = (-4.5 if idx % 2 == 0 else 4.5) * (1 - 0.5 * ease_out(sub / 0.95))
-    blit_center(im, shot, px, py, alpha=clamp01(sub / 0.07), scale=0.92 * zoom, angle=ang)
-    # giant kinetic titles slam
-    tp = ease_out(sub / 0.16)
-    a = fit_text(title_a, IMPACT, 1480, 170, WHITE if idx % 2 == 0 else RED, start=190)
-    b = fit_text(title_b, IMPACT, 1480, 170, WHITE, start=190)
-    offx = (-180 if idx % 2 == 0 else 180) * (1 - tp)
-    yy = 78 if idx % 2 == 0 else 810
-    blit(im, a, 88 + offx, yy, alpha=clamp01(sub / 0.08))
-    blit(im, b, 92 - offx, yy + 152, alpha=clamp01(sub / 0.08))
-    # small tag strip
-    tag_sp = text_sprite(tag.upper(), MONO, 23, (12, 12, 15, 240), 1.4)
-    if idx % 2 == 0:
-        blit(im, tag_sp, 98, 870)
-    else:
-        blit(im, text_sprite(tag.upper(), MONO, 23, (190, 184, 174, 235), 1.4), 98, 700)
-    # glitch at sub clip boundary
-    if sub < 0.06:
-        rnd = random.Random(idx * 13 + 4)
-        out = im.copy()
-        for _ in range(12):
-            y0 = rnd.randrange(0, H - 80)
-            h = rnd.randrange(14, 90)
-            dx = rnd.randrange(-60, 61)
-            out.paste(im.crop((0, y0, W, y0 + h)), (dx, y0))
-        im = out
-        fl = Image.new("RGBA", (W, H), (247, 32, 58, int(70 * (1 - sub / 0.06))))
-        im = Image.alpha_composite(im, fl)
-    return zoom_crop(im, 1.015 + 0.05 * ease_out(sub / 0.95), W / 2 + (1 if idx % 2 else -1) * 40, H / 2)
+    idx = min(4, int(lt / 0.92))
+    sub = lt - idx * 0.92
+    red_bg = idx % 2 == 1
+    im = flat(red_bg)
+    fg = BLACK if red_bg else CREAM
+    accent = BLACK if red_bg else RED
+    title_a, title_b, shot_name, tag = FEATURES[idx]
+    # screenshot white/cream card plane motion
+    shot = window_chrome(round_mask(screenshot(str(SCREENS / shot_name), 1080, border=BLACK if red_bg else CREAM, bw=3)), "bloodtty", tag)
+    zp = ease_out(sub / 0.92)
+    px = W / 2 + (240 if idx % 2 == 0 else -240) * (1 - zp)
+    py = 600 + (idx - 2) * 25
+    blit_center(im, shot, px, py, alpha=clamp01(sub / 0.06), scale=0.88 + 0.14 * zp, angle=(-4 if idx % 2 == 0 else 4) * (1 - 0.7 * zp))
+    # giant label slabs
+    tp = ease_out_back(sub / 0.17, 1.4)
+    a = fit_text(title_a, IMPACT, 1500, 178, fg, start=230)
+    b = fit_text(title_b, IMPACT, 1500, 178, accent if not red_bg else CREAM, start=230)
+    yy = 68 if idx % 2 == 0 else 700
+    blit(im, a, 88 - 180 * (1 - clamp01(sub / 0.17)), yy)
+    blit(im, b, 92 + 180 * (1 - clamp01(sub / 0.17)), yy + 158)
+    if sub < 0.055:
+        im = Image.alpha_composite(im, Image.new("RGBA", (W, H), (255, 255, 255, int(90 * (1 - sub / 0.055)))))
+    return zoom_crop(im, 1.015 + 0.04 * ease_out(sub / 0.92), W / 2 + (1 if idx % 2 == 0 else -1) * 28, H / 2)
 
 
-def scene_code(lt):
-    im = base_dynamic(lt + 22.4, glow=0.2)
-    # sliding code cards from opposite edges with overshoot
-    cw, ch = 760, 600
-    left = Image.new("RGBA", (cw, ch), (11, 11, 14, 248))
-    right = Image.new("RGBA", (cw, ch), (11, 11, 14, 248))
-    for c, title in ((left, "automation.applescript"), (right, "minimal.c")):
-        d = ImageDraw.Draw(c)
-        d.rectangle((0, 0, cw - 1, ch - 1), outline=(190, 184, 174, 255), width=2)
-        d.rectangle((0, 0, cw - 1, 44), fill=RED)
-        d.text((22, 11), title, font=font(MONO, 20), fill=INK)
-        d.rectangle((1, 45, cw - 2, ch - 2), fill=(11, 11, 14, 248))
-    dl, dr = ImageDraw.Draw(left), ImageDraw.Draw(right)
-    f = font(MONO, 22)
-    as_lines = ['tell application "Bloodtty"', '  activate', '  new window', '  new tab',
-                '  send text "git status" & return', '  set title "dev"', 'end tell']
-    c_lines = ['uint64_t t = bt_terminal_new(80, 25);', 'bt_terminal_feed(t, bytes, len);',
-               'bt_terminal_snapshot_text(t, screen,', '    sizeof screen);',
-               'bt_terminal_set_theme(t, 2);', 'bt_terminal_resize(t, 120, 40);',
-               'bt_terminal_free(t);']
-    for lines, d, delay, step in ((as_lines, dl, 0.08, 52), (c_lines, dr, 0.16, 56)):
-        n = int(max(0, lt - delay) * 105)
-        consumed = 0
-        for i, line in enumerate(lines):
-            vis = max(0, min(len(line), n - consumed))
-            if vis > 0:
-                col = (255, 92, 108, 255) if any(k in line for k in ('tell', 'send', 'set', 'activate', 'new', 'bt_terminal', 'uint64_t')) else WHITE
-                d.text((26, 72 + i * step), line[:vis], font=f, fill=col)
-            consumed += len(line) + 1
-    lp = ease_out(lt / 0.36)
-    blit(im, left, lerp(-840, 90, lp), 250 + math.sin(lt * 3) * 6, alpha=clamp01(lt / 0.12))
-    blit(im, right, lerp(2000, 1070, lp), 220 - math.sin(lt * 3) * 6, alpha=clamp01(lt / 0.12))
-    t1 = fit_text("SCRIPT IT.", IMPACT, 820, 145, RED, start=190)
-    t2 = fit_text("EMBED IT.", IMPACT, 820, 145, WHITE, start=190)
-    blit(im, t1, 88 - 130 * (1 - lp), 64)
-    blit(im, t2, 1040 + 130 * (1 - lp), 884)
-    label(im, "APPLESCRIPT · CLI · SHORTCUTS", 96, 1010, (160, 155, 146, 235), 22, 1.4, smooth((lt - 0.35) / 0.2))
-    label(im, "C ABI · 1.1 MB DYLIB · C HEADER", 1104, 182, (160, 155, 146, 235), 22, 1.4, smooth((lt - 0.4) / 0.2))
-    # quick zoom punch
-    return zoom_crop(im, 1.02 + 0.04 * ease_out(lt / 2.2), W / 2 + 30 * math.sin(lt * 1.5), H / 2)
+def scene_install(lt):
+    im = flat(True)
+    red = im
+    head = fit_text("INSTALL.", IMPACT, 1700, 260, BLACK, start=320)
+    blit(im, head, 90 - 160 * (1 - ease_out(lt / 0.25)), 56)
+    # black terminal strip
+    strip = Image.new("RGBA", (1660, 360), DARK)
+    d = ImageDraw.Draw(strip)
+    d.rectangle((0, 0, 1659, 359), outline=BLACK, width=3)
+    for i in range(3):
+        d.ellipse((26 + i * 24, 20, 38 + i * 24, 32), fill=RED if i == 0 else (74, 70, 66, 255))
+    f = font(MONO, 39)
+    cmd1 = "brew trust zaghloulme/tap"
+    cmd2 = "brew install --cask zaghloulme/tap/bloodtty"
+    n1 = int(max(0, min(len(cmd1), (lt - 0.22) / 0.28 * len(cmd1))))
+    n2 = int(max(0, min(len(cmd2), (lt - 0.62) / 0.7 * len(cmd2))))
+    d.text((42, 100), "$", font=f, fill=RED)
+    d.text((88, 100), cmd1[:n1], font=f, fill=CREAM)
+    d.text((42, 194), "$", font=f, fill=RED)
+    d.text((88, 194), cmd2[:n2], font=f, fill=CREAM)
+    if n2 >= len(cmd2) and int(lt * 6) % 2 == 0:
+        cx = 88 + int(f.getlength(cmd2)) + 6
+        d.rectangle((cx, 198, cx + 20, 238), fill=RED)
+    if lt > 1.42:
+        d.text((88, 292), "installed", font=font(MONO, 28), fill=(170, 164, 154, 255))
+    blit(im, strip, 130, 390 + 60 * (1 - ease_out(lt / 0.3)), alpha=clamp01(lt / 0.15))
+    icon = resized_sprite(str(MARK), 220)
+    ip = ease_out_back((lt - 0.38) / 0.38, 2.1)
+    blit_center(im, icon, 1660, 830 - 180 * (1 - ip), alpha=clamp01((lt - 0.3) / 0.1), scale=0.8 + 0.2 * ip)
+    label(im, "MACOS · DMG / ZIP / HOMEBREW", 96, 1008, (70, 4, 12, 235), 24, 1.5)
+    return zoom_crop(im, 1.0 + 0.035 * ease_out(lt / 1.8), W / 2, H / 2)
 
 
 def scene_final(lt):
-    im = base_dynamic(lt + 24.6, glow=0.48)
-    rnd = random.Random(1337)
-    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    d = ImageDraw.Draw(ov)
-    for _ in range(140):
-        x = (rnd.random() * W + lt * (30 + rnd.random() * 90)) % W
-        y = (rnd.random() * H + math.sin(lt * 1.4 + rnd.random() * 6) * 28) % H
-        r = rnd.choice([1, 1, 2, 2, 3])
-        d.rectangle((x, y, x + r, y + r), fill=(247, 32, 58, rnd.randint(60, 170)))
-    im = Image.alpha_composite(im, ov)
+    im = flat()
+    disc = halftone_disc(940, RED, BLACK)
+    blit_center(im, disc, 1440 + 140 * ease_out(lt / 2.5), 740 - 100 * ease_out(lt / 2.5), alpha=0.32)
     icon, blood, tty, cur = LOCKUP
-    p = ease_out_back(lt / 0.28, 1.4)
+    p = ease_out_back((lt - 0.0) / 0.28, 1.45)
     breath = 1.0 + 0.008 * math.sin(lt * 2.2)
     row_w = icon.width + 26 + blood.width + tty.width + cur.width - 16
     x0 = (W - row_w) // 2
-    y0 = 270
-    scale = (0.88 + 0.12 * p) * breath
+    y0 = 300
+    scale = (0.9 + 0.1 * clamp01(p)) * breath
     blit_center(im, icon, x0 + icon.width / 2, y0 + icon.height / 2, alpha=clamp01(lt / 0.1), scale=scale)
     tx = x0 + icon.width + 12
     blit(im, blood, tx, y0 + 62)
     blit(im, tty, tx + blood.width - 4, y0 + 62)
     blit(im, cur, tx + blood.width + tty.width - 8, y0 + 62, alpha=0.35 + 0.65 * (int(lt * 4) % 2))
     if lt > 0.3:
-        tag = text_sprite("A native terminal for macOS.", MONO, 36, (198, 192, 182, 245), 0.4)
-        blit(im, tag, (W - tag.width) // 2, 670, alpha=smooth((lt - 0.3) / 0.22))
-    # typed install command in terminal strip
-    cmd = "brew install --cask zaghloulme/tap/bloodtty"
-    typed = cmd[: max(0, min(len(cmd), int((lt - 0.55) / 0.032)))]
-    if lt > 0.45:
-        strip = Image.new("RGBA", (1080, 74), (11, 11, 14, 240))
-        sd = ImageDraw.Draw(strip)
-        sd.rectangle((0, 0, 1079, 73), outline=(180, 174, 164, 200), width=2)
-        sd.text((24, 20), "$", font=font(MONO, 28), fill=RED)
-        sd.text((54, 20), typed, font=font(MONO, 28), fill=WHITE)
-        if int(lt * 6) % 2 == 0:
-            cx = 54 + int(font(MONO, 28).getlength(typed)) + 4
-            sd.rectangle((cx, 22, cx + 14, 56), fill=RED)
-        blit_center(im, strip, W / 2, 790, alpha=smooth((lt - 0.45) / 0.18))
+        tag = text_sprite("A native terminal for macOS.", MONO, 36, (196, 190, 180, 245), 0.4)
+        blit(im, tag, (W - tag.width) // 2, 690, alpha=smooth((lt - 0.3) / 0.22))
+    if lt > 0.6:
+        url = text_sprite("bloodtty.org  ·  github.com/zaghloulme/bloodtty", MONO, 29, RED, 0.8)
+        blit(im, url, (W - url.width) // 2, 782, alpha=smooth((lt - 0.6) / 0.22))
+        line = ImageDraw.Draw(im)
+        line.rectangle((W // 2 - 220, 842, W // 2 - 220 + int(440 * ease_out((lt - 0.6) / 0.45)), 846), fill=RED)
     if lt > 0.95:
-        url = text_sprite("bloodtty.org  ·  github.com/zaghloulme/bloodtty", MONO, 28, RED, 0.8)
-        blit(im, url, (W - url.width) // 2, 884, alpha=smooth((lt - 0.95) / 0.25))
-    if lt > 1.25:
-        foot = text_sprite("Benchmarks: same-host Apple M5 release builds · Ghostty 1.4.0 · Alacritty 0.17.0 · kitty 0.51.1 · p50; results vary by machine.", MONO, 17, (92, 89, 84, 225), 0.2)
-        blit(im, foot, (W - foot.width) // 2, 1024, alpha=smooth((lt - 1.25) / 0.25))
-    if lt < 0.3:
-        fl = Image.new("RGBA", (W, H), (247, 32, 58, int(55 * (1 - lt / 0.3))))
-        im = Image.alpha_composite(im, fl)
-    return zoom_crop(im, 1.0 + 0.04 * smooth(lt / 3.4), W / 2, H / 2)
+        foot = text_sprite("Benchmarks: same-host Apple M5 release builds · Ghostty · Alacritty · kitty · p50; results vary by machine.", MONO, 17, (100, 96, 90, 225), 0.2)
+        blit(im, foot, (W - foot.width) // 2, 1016, alpha=smooth((lt - 0.95) / 0.25))
+    if lt < 0.24:
+        im = Image.alpha_composite(im, Image.new("RGBA", (W, H), (239, 32, 56, int(70 * (1 - lt / 0.24)))))
+    return zoom_crop(im, 1.0 + 0.03 * ease_out(lt / 2.5), W / 2, H / 2)
 
 
 SEGMENTS = [
-    (0.0, 1.6, "ident"),
-    (1.6, 5.0, "size"),
-    (5.0, 8.4, "cli"),
-    (8.4, 11.8, "launch"),
-    (11.8, 15.2, "tab"),
-    (15.2, 18.6, "memory"),
-    (18.6, 22.4, "features"),
-    (22.4, 24.6, "code"),
-    (24.6, 28.0, "final"),
+    (0.0, 1.2, "ident"),
+    (1.2, 2.2, "statement"),
+    (2.2, 5.6, "size"),
+    (5.6, 9.0, "cli"),
+    (9.0, 12.4, "launch"),
+    (12.4, 15.8, "tab"),
+    (15.8, 19.2, "memory"),
+    (19.2, 23.8, "features"),
+    (23.8, 25.6, "install"),
+    (25.6, 28.0, "final"),
 ]
 
 
 def scene_for_time(t):
     for idx, (a, b, name) in enumerate(SEGMENTS):
         if a <= t < b:
-            return name, t - a, (SEGMENTS[idx - 1] if idx > 0 else None)
-    name, a, b = SEGMENTS[-1]
-    return name, t - a, None
+            return idx, name, t - a, (SEGMENTS[idx - 1] if idx > 0 else None)
+    idx = len(SEGMENTS) - 1
+    a, b, name = SEGMENTS[-1]
+    return idx, name, t - a, None
 
 
 def render_scene(name, lt, t):
@@ -665,62 +558,51 @@ def rgb_split(im, shift):
 
 
 def render_frame(t, frame_idx=0):
-    name, lt, prev = scene_for_time(t)
+    idx, name, lt, prev = scene_for_time(t)
     im = render_scene(name, lt, t)
-    if prev is not None and lt < 0.16 and TRANSITION_MASKS:
+    # whip-slide cuts between segments: 0.12s horizontal slide with flash + slice glitch
+    if prev is not None and lt < 0.12:
         pa, pb, pname = prev
         prev_im = render_scene(pname, pb - pa, t)
-        idx = min(len(TRANSITION_MASKS) - 1, int((lt / 0.16) * (len(TRANSITION_MASKS) - 1)))
-        mask, edge = TRANSITION_MASKS[idx]
-        im = Image.composite(im, prev_im, mask)
-        im = Image.alpha_composite(im, edge)
-        im = zoom_crop(im, 1.075 - 0.075 * ease_out(lt / 0.16))
-        if lt < 0.10:
-            rnd = random.Random(frame_idx * 19 + 3)
+        p = ease_out(lt / 0.12)
+        dx = int(W * (1.0 - p))
+        canvas = flat(False)
+        canvas.paste(prev_im, (-int(W * p), 0))
+        canvas.paste(im, (dx, 0))
+        im = canvas
+        if lt < 0.07:
+            rnd = random.Random(frame_idx * 17 + idx * 5)
             out = im.copy()
-            for _ in range(11):
+            for _ in range(8):
                 y0 = rnd.randrange(0, H - 90)
-                h = rnd.randrange(12, 86)
-                dx = rnd.randrange(-56, 57)
-                out.paste(im.crop((0, y0, W, y0 + h)), (dx, y0))
+                h = rnd.randrange(14, 80)
+                off = rnd.randrange(-42, 43)
+                out.paste(im.crop((0, y0, W, y0 + h)), (off, y0))
             im = out
-            im = Image.alpha_composite(im, Image.new("RGBA", (W, H), (247, 32, 58, 45 if lt < 0.05 else 18)))
-    else:
-        for a, b, sname in SEGMENTS:
-            if sname == name and b < DUR:
-                remain = b - t
-                if 0 <= remain < 0.1:
-                    z = 1.0 + 0.045 * (1 - remain / 0.1)
-                    im = zoom_crop(im, z)
-                    if remain < 0.05:
-                        im = Image.alpha_composite(im, Image.new("RGBA", (W, H), (255, 255, 255, int(50 * (1 - remain / 0.05)))))
-                break
-    # global shake + punch
+            im = Image.alpha_composite(im, Image.new("RGBA", (W, H), (255, 255, 255, int(60 * (1 - lt / 0.07)))))
+    # internal metric cut flash at 1.65s inside metric segments
+    if name in ("size", "cli", "launch", "tab", "memory"):
+        dt = lt - 1.65
+        if 0 <= dt < 0.09:
+            im = Image.alpha_composite(im, Image.new("RGBA", (W, H), (255, 255, 255, int(70 * (1 - dt / 0.09)))))
+    # global shake / punch
     amp = shake_amp(t)
     if amp > 0.3:
-        dx = math.sin(t * 187.0) * amp
-        dy = math.cos(t * 143.0) * amp
-        im = zoom_crop(im, 1.055, W / 2 + dx, H / 2 + dy)
+        dx = math.sin(t * 191.0) * amp
+        dy = math.cos(t * 147.0) * amp
+        im = zoom_crop(im, 1.06, W / 2 + dx, H / 2 + dy)
     else:
-        im = zoom_crop(im, 1.008, W / 2 + math.sin(t * 1.9) * 2.0, H / 2 + math.cos(t * 1.4) * 1.4)
+        im = zoom_crop(im, 1.005, W / 2 + math.sin(t * 1.9) * 1.5, H / 2 + math.cos(t * 1.4) * 1.0)
     rgb = im.convert("RGB")
-    # chromatic split on hard cuts / callout hits
     split = 0
     for ht, a in SHAKE_HITS:
-        if 0 <= t - ht < 0.09:
-            split = max(split, int(3 + a * 0.5))
+        if 0 <= t - ht < 0.08:
+            split = max(split, int(3 + a * 0.45))
     if split > 0:
         rgb = rgb_split(rgb, split)
-    # subtle scanlines/grain
-    sl = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    d = ImageDraw.Draw(sl)
-    for yy in range(2, H, 4):
-        d.line((0, yy, W, yy), fill=(0, 0, 0, 11))
-    rgb = Image.alpha_composite(rgb.convert("RGBA"), sl).convert("RGB")
-    if t > DUR - 0.45:
-        k = clamp01((t - (DUR - 0.45)) / 0.45)
-        ink = Image.new("RGB", (W, H), (6, 6, 7))
-        rgb = Image.blend(rgb, ink, smooth(k))
+    if t > DUR - 0.35:
+        k = clamp01((t - (DUR - 0.35)) / 0.35)
+        rgb = Image.blend(rgb, Image.new("RGB", (W, H), (7, 7, 9)), smooth(k))
     return rgb
 
 
@@ -746,7 +628,7 @@ def synth_audio(path):
         for k in range(n):
             buf[i0 + k] += samples[k] * amp
 
-    def kick(length=0.34, f0=150.0, f1=48.0):
+    def kick(length=0.34, f0=155.0, f1=46.0):
         n = int(length * SR); out = [0.0] * n; phase = 0.0
         for i in range(n):
             x = i / n; f = f1 + (f0 - f1) * math.exp(-18.0 * x); phase += 2 * math.pi * f / SR
@@ -806,34 +688,30 @@ def synth_audio(path):
             out[i] = (math.sin(2 * math.pi * freq * t) + 0.5 * math.sin(2 * math.pi * freq * 2.1 * t)) * math.exp(-45 * x)
         return out
 
-    def pad(notes, length=3.4, amp=0.18):
+    def pad(notes, length=2.6, amp=0.2):
         n = int(length * SR); out = [0.0] * n
         for i in range(n):
-            t = i / SR; x = i / n; env = min(1.0, i / (0.25 * SR)) * (1.0 - smooth((x - 0.75) / 0.25))
+            t = i / SR; x = i / n; env = min(1.0, i / (0.22 * SR)) * (1.0 - smooth((x - 0.72) / 0.28))
             s = sum(math.sin(2 * math.pi * midi(note) * t) + 0.2 * math.sin(2 * math.pi * midi(note) * 2 * t) for note in notes)
             out[i] = s / max(1, len(notes)) * env * amp
         return out
 
     K, C, H, H2 = kick(), clap(), hat(), hat(0.045, 34.0)
-    # intro riser + ident impact
-    add(bass(38, 1.2, 3.0), 0.0, 0.4)
-    add(whoosh(1.42, True), 0.02, 0.28)
+    add(bass(38, 0.95, 3.0), 0.0, 0.4)
+    add(whoosh(0.95, True), 0.03, 0.28)
     add(impact(1.8), 0.5, 0.55)
-    # driving groove 1.6-24.6 (2s bars)
     roots = [38, 38, 34, 36]
     chords = [[62, 65, 69], [62, 65, 69], [58, 62, 65], [60, 64, 67]]
-    b = 0
-    bar_t = 1.6
-    while bar_t < 24.4:
-        deg = b % 4
-        root = roots[deg]
+    b = 0; bar_t = 1.2
+    while bar_t < 25.4:
+        deg = b % 4; root = roots[deg]
         for k in range(4):
-            add(K, bar_t + k * 0.5, 0.64 if k in (0, 2) else 0.52)
-        add(C, bar_t + 0.5, 0.34); add(C, bar_t + 1.5, 0.36)
+            add(K, bar_t + k * 0.5, 0.66 if k in (0, 2) else 0.53)
+        add(C, bar_t + 0.5, 0.34); add(C, bar_t + 1.5, 0.37)
         for k in range(8):
-            add(H if k % 2 == 1 else H2, bar_t + k * 0.25, 0.17 if k % 2 == 1 else 0.07)
-        add(bass(root, 0.34, 6.0), bar_t, 0.44); add(bass(root, 0.24, 7.0), bar_t + 0.5, 0.34)
-        add(bass(root + 12, 0.22, 8.0), bar_t + 0.75, 0.25); add(bass(root, 0.32, 6.0), bar_t + 1.0, 0.38)
+            add(H if k % 2 == 1 else H2, bar_t + k * 0.25, 0.18 if k % 2 == 1 else 0.07)
+        add(bass(root, 0.34, 6.0), bar_t, 0.45); add(bass(root, 0.24, 7.0), bar_t + 0.5, 0.35)
+        add(bass(root + 12, 0.22, 8.0), bar_t + 0.75, 0.25); add(bass(root, 0.32, 6.0), bar_t + 1.0, 0.39)
         add(bass(root + 7, 0.24, 7.0), bar_t + 1.5, 0.32); add(bass(root, 0.24, 7.0), bar_t + 1.75, 0.24)
         if b >= 1:
             arp = chords[deg]
@@ -841,21 +719,22 @@ def synth_audio(path):
                 if k in (0, 3, 6):
                     add(pluck(note + 12, 0.18, 11.0, 0.5), bar_t + k * 0.25, 0.12)
         bar_t += 2.0; b += 1
-    # impact hits aligned with cuts and callouts
-    for ts, amp in [(1.6, 0.46), (5.0, 0.35), (8.4, 0.35), (11.8, 0.35), (15.2, 0.35), (18.6, 0.42),
-                    (22.4, 0.36), (24.6, 0.55)]:
-        add(impact(1.7), ts, amp); add(whoosh(0.34, True), ts - 0.3, 0.14)
-    for ts in [2.55, 5.95, 9.35, 12.75, 16.15]:
-        add(impact(1.2), ts, 0.36); add(tick(1700, 0.035), ts, 0.2)
-    for i in range(4):
-        ts = 18.6 + i * 0.95
-        add(whoosh(0.28, True), ts - 0.24, 0.18); add(tick(1500 + i * 120, 0.03), ts, 0.2)
+    for ts, amp in [(1.2, 0.45), (2.2, 0.4), (5.6, 0.38), (9.0, 0.38), (12.4, 0.38), (15.8, 0.38),
+                    (19.2, 0.42), (23.8, 0.4), (25.6, 0.55)]:
+        add(impact(1.6), ts, amp); add(whoosh(0.32, True), ts - 0.28, 0.15)
+    for s in (2.2, 5.6, 9.0, 12.4, 15.8):
+        add(tick(1750, 0.035), s + 0.95, 0.2)
+        add(impact(1.2), s + 1.65, 0.4)
+        add(whoosh(0.24, True), s + 1.38, 0.16)
+    for i in range(5):
+        ts = 19.2 + i * 0.92
+        add(whoosh(0.24, True), ts - 0.2, 0.18); add(tick(1500 + i * 120, 0.03), ts, 0.2)
     for i in range(8):
-        add(tick(1950 + (i % 3) * 120, 0.02), 24.95 + i * 0.035, 0.05)
-    add(pad([50, 57, 62, 65, 69], 3.4, 0.2), 24.6, 0.9)
-    add(pad([38, 50, 57], 3.4, 0.2), 24.6, 0.7)
-    add(whoosh(0.6, True), 24.0, 0.16)
-    fade_start = int((DUR - 0.9) * SR)
+        add(tick(1900 + (i % 3) * 120, 0.02), 23.95 + i * 0.035, 0.05)
+    add(pad([50, 57, 62, 65, 69], 2.6, 0.2), 25.6, 0.9)
+    add(pad([38, 50, 57], 2.6, 0.2), 25.6, 0.7)
+    add(whoosh(0.5, True), 25.15, 0.16)
+    fade_start = int((DUR - 0.7) * SR)
     for i in range(N):
         x = math.tanh(buf[i] * 1.85)
         if i > fade_start:
@@ -1014,6 +893,7 @@ def encode_video(frames_dir, out_mp4, audio_wav, workdir, count, bitrate=4_600_0
 
 
 
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--stills", action="store_true")
@@ -1024,23 +904,22 @@ def main():
     ap.add_argument("--poster", default=str(REPO / "assets/video/bloodtty-launch-poster.png"))
     ap.add_argument("--work", default=str(REPO / "target/launch-video"))
     args = ap.parse_args()
-    init_textures()
-    build_shake_hits()
-    work = Path(args.work)
-    work.mkdir(parents=True, exist_ok=True)
+    init_textures(); build_shake_hits()
+    work = Path(args.work); work.mkdir(parents=True, exist_ok=True)
     if args.stills:
         sd = work / "stills"; sd.mkdir(exist_ok=True)
-        times = [0.45, 0.9, 1.4, 2.2, 2.8, 3.8, 5.5, 6.3, 7.6, 8.9, 9.7, 10.9, 12.3, 13.1, 14.5, 15.7, 16.5, 17.8, 19.0, 19.9, 20.8, 21.8, 22.8, 23.6, 24.9, 26.2, 27.2]
+        times = [0.55, 0.95, 1.55, 2.1, 2.9, 3.6, 4.6, 5.3, 6.3, 7.0, 7.9, 8.7, 9.7, 10.4, 11.3, 12.1,
+                 13.1, 13.8, 14.7, 15.5, 16.5, 17.2, 18.1, 18.9, 19.8, 20.6, 21.4, 22.3, 23.2, 24.4, 25.1, 26.1, 27.2]
         thumbs = []
         for i, t in enumerate(times):
             im = render_frame(t, int(t * FPS))
             im.save(sd / f"still-{i:02d}-{t:05.1f}.jpg", quality=92)
             th = im.resize((480, 270), Image.LANCZOS)
-            canvas = Image.new("RGB", (480, 296), (20, 20, 20)); canvas.paste(th, (0, 0))
-            ImageDraw.Draw(canvas).text((8, 273), f"{t:.1f}s", fill=(240, 240, 240)); thumbs.append(canvas)
+            canvas = Image.new("RGB", (480, 294), (20, 20, 20)); canvas.paste(th, (0, 0))
+            ImageDraw.Draw(canvas).text((8, 272), f"{t:.1f}s", fill=(240, 240, 240)); thumbs.append(canvas)
         cols = 4; rows = (len(thumbs) + cols - 1) // cols
-        sheet = Image.new("RGB", (cols * 480, rows * 296), (24, 24, 24))
-        for i, th in enumerate(thumbs): sheet.paste(th, ((i % cols) * 480, (i // cols) * 296))
+        sheet = Image.new("RGB", (cols * 480, rows * 294), (24, 24, 24))
+        for i, th in enumerate(thumbs): sheet.paste(th, ((i % cols) * 480, (i // cols) * 294))
         sheet.save(work / "stills-sheet.jpg", quality=86); print("stills", work / "stills-sheet.jpg")
     if args.audio:
         wav = work / "audio.wav"; synth_audio(wav); print("audio", wav)
@@ -1061,7 +940,7 @@ def main():
         if out.stat().st_size > 25 * 1024 * 1024:
             raise SystemExit(f"launch video too large for web hosting: {out} ({out.stat().st_size} bytes)")
         init_textures(); build_shake_hits()
-        render_frame(26.1, int(26.1 * FPS)).save(args.poster)
+        render_frame(26.8, int(26.8 * FPS)).save(args.poster)
         print("poster", args.poster)
 
 
