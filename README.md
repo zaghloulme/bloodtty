@@ -4,6 +4,10 @@ A native terminal emulator for macOS 15+, written in Blood.
 
 Bloodtty is an AppKit + Metal app with tabs, splits, 350 bundled themes, shell integration, SSH, and an embeddable terminal core.
 
+## Project status
+
+Bloodtty is an early-stage, single-maintainer open-source project. The `1.x` version number follows semantic versioning; it is not a claim of production readiness, independent security audit, or a long track record of stability. Expect changes and limited support.
+
 ## Install
 
 Homebrew:
@@ -23,7 +27,24 @@ curl -fsSL https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/in
 
 Manual downloads (DMG and ZIP) are on [GitHub Releases](https://github.com/zaghloulme/bloodtty/releases). Release builds are Developer ID signed, hardened-runtime, notarized and stapled, with Sparkle 2 automatic updates and a `SHA256SUMS.txt`.
 
-Requires macOS 15 or later on Apple Silicon or Intel.
+Requires macOS 15 or later on Apple Silicon or Intel. The install script is macOS-only and exits on other platforms; Linux and Windows are not supported.
+
+## Code signing and verification
+
+Official release artifacts are Developer ID signed (`Developer ID Application: Ahmed Zaghloul (L5NFSWU858)`), built with the hardened runtime, notarized by Apple and stapled. The Sparkle update feed is EdDSA-signed and the release assets are covered by `SHA256SUMS.txt`.
+
+The `v1.0.3` release was built from the tagged commit with `scripts/package-mac-release.sh` on the maintainer's macOS build host and notarized with Apple `notarytool`, because GitHub-hosted macOS runners were unavailable. The GitHub Actions workflow `.github/workflows/release.yml` is configured to run the same pipeline on future `v*` tags.
+
+Verify a downloaded release:
+
+```sh
+shasum -a 256 -c SHA256SUMS.txt
+codesign --verify --deep --strict --verbose=2 /Applications/Bloodtty.app
+spctl --assess --type execute --verbose=4 /Applications/Bloodtty.app
+xcrun stapler validate /Applications/Bloodtty.app
+```
+
+The app checks `https://github.com/zaghloulme/bloodtty/releases/latest/download/appcast.xml` (also available via `https://bloodtty.org/appcast.xml`, which redirects there). Local development builds are ad-hoc signed and are not releases.
 
 ## Features
 
@@ -81,7 +102,7 @@ scripts/package-mac.sh --arch universal --out target/release/mac
 scripts/package-mac-release.sh --version 1.0.3 --out target/release
 ```
 
-Pushing a tag such as `v1.0.3` runs `.github/workflows/release.yml`, which lints, builds and signs the universal app, notarizes it, smokes the installer, and publishes the DMG, ZIP, appcast and checksums.
+Tag releases are configured to run `.github/workflows/release.yml`, which lints, builds and signs the universal app, notarizes it, smokes the installer, and publishes the DMG, ZIP, appcast and checksums. The same signed/notarized pipeline can be run locally from a tagged checkout with `scripts/package-mac-release.sh` when hosted macOS runners are unavailable.
 
 ## Project layout
 

@@ -12,7 +12,7 @@ usage() {
   cat <<'EOF'
 usage: install.sh [OPTIONS]
 
-Install the latest Bloodtty release on macOS.
+Install the latest Bloodtty release on macOS 15+ (macOS only; Linux and Windows are not supported).
 
   --version <ver>     Install a specific release (default: latest)
   --install-dir <dir> macOS app directory (default: /Applications if writable)
@@ -46,7 +46,7 @@ need() {
 
 OS="$(uname -s)"
 ARCH="$(uname -m)"
-[[ "$OS" == "Darwin" ]] || die "macOS is required (found $OS)"
+[[ "$OS" == "Darwin" ]] || die "Bloodtty supports macOS 15+ only (found $OS)"
 [[ "$ARCH" == "arm64" || "$ARCH" == "x86_64" ]] || die "unsupported macOS architecture: $ARCH"
 ASSET_SUFFIX="macos-universal.zip"
 
