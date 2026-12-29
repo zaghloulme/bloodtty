@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes are provided for the latest released version of Bloodtty for macOS 15+.
+Security fixes are provided for the latest released version of Bloodtty.
 
 ## Reporting a vulnerability
 
@@ -17,4 +17,4 @@ Do not open a public issue for a vulnerability. Include:
 - reproduction steps or a proof of concept
 - potential impact
 
-Release artifacts are Developer ID signed, hardened-runtime, notarized and stapled, with `SHA256SUMS.txt` and an EdDSA-signed Sparkle update feed. If you suspect an artifact verification issue, include the exact filename and SHA-256 result.
+Release notes and updated versions are published on GitHub Releases.

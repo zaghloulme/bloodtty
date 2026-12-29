@@ -307,7 +307,7 @@ def scene_intro(lt):
             blit(im, tag, (W - tag.width) // 2, 690, alpha=tp2)
             line_p = ease_out((lt - 1.7) / 0.45)
             bar(im, (W - 460) // 2, 744, 460, 2, (246, 36, 60, 230), line_p)
-            sub = text_sprite(f"v{VERSION}  ·  APPKIT + METAL  ·  MACOS 15+", MONO, 19, (105, 101, 94, 230), 1.6)
+            sub = text_sprite(f"v{VERSION}  ·  APPKIT + METAL", MONO, 19, (105, 101, 94, 230), 1.6)
             blit(im, sub, (W - sub.width) // 2, 770, alpha=smooth((lt - 1.95) / 0.3))
     # impact flash
     if 1.05 <= lt < 1.32:
@@ -367,7 +367,7 @@ def scene_montage(lt):
     phase_text(3.55, 4.9, [("191 OPTIONS.", RED), ("86 ACTIONS.", WHITE)], 86, 96, 150)
 
     # small factual corner tags
-    tags = [("18 MB APP BUNDLE", 0.1, 1.4), ("UNIVERSAL · SIGNED · NOTARIZED", 1.5, 2.7), ("TRUECOLOR · LIGATURES · UNICODE", 2.7, 3.9), ("SCRIPTABLE · EMBEDDABLE", 3.9, 5.0)]
+    tags = [("18 MB APP BUNDLE", 0.1, 1.4), ("NATIVE APPKIT + METAL", 1.5, 2.7), ("TRUECOLOR · LIGATURES · UNICODE", 2.7, 3.9), ("SCRIPTABLE · EMBEDDABLE", 3.9, 5.0)]
     for txt, a, b in tags:
         if a <= lt < b:
             al = min(smooth((lt - a) / 0.2), 1 - smooth((lt - (b - 0.18)) / 0.18))
@@ -588,7 +588,7 @@ def scene_automation(lt):
     blit(im, h1, 88 - 100 * (1 - lp), 48)
     blit(im, h2, lerp(2060, 1080, lp) + 40 * (1 - lp), 900)
     label(im, "APPLESCRIPT · CLI · SHORTCUTS", 96, 1000, (162, 156, 147, 235), 23, 1.4, smooth((lt - 0.45) / 0.25))
-    label(im, "C ABI · 1.1 MB DYLIB · MIT HEADER", 1108, 162, (162, 156, 147, 235), 23, 1.4, smooth((lt - 0.55) / 0.25))
+    label(im, "C ABI · 1.1 MB DYLIB · C HEADER", 1108, 162, (162, 156, 147, 235), 23, 1.4, smooth((lt - 0.55) / 0.25))
 
     # arrow pulse between
     ap = clamp01((lt - 0.8) / 0.3)
@@ -633,7 +633,7 @@ def scene_install(lt):
     if lt > 1.68:
         al = smooth((lt - 1.68) / 0.22)
         d.text((42, 300), "$", font=fnt, fill=RED)
-        d.text((86, 300), "installed  ·  signed  ·  notarized  ·  universal", font=font(MONO, 30), fill=GREEN if False else (188, 182, 172, 255))
+        d.text((86, 300), "installed", font=font(MONO, 30), fill=(188, 182, 172, 255))
         if lt > 1.86:
             d.text((86, 344), "bloodtty.org/download  ·  github.com/zaghloulme/bloodtty", font=font(MONO, 22), fill=(126, 121, 114, 255))
     cp = ease_out((lt - 0.05) / 0.35)
@@ -643,7 +643,7 @@ def scene_install(lt):
     ip = ease_out_back((lt - 0.45) / 0.45, 2.0)
     if lt > 0.3:
         blit_center(im, icon, 1640, 790 - 250 * (1 - ip), alpha=clamp01((lt - 0.3) / 0.1), scale=0.8 + 0.2 * ip)
-    label(im, "MACOS 15+  ·  APPLE SILICON + INTEL  ·  MIT", 90, 1005, (150, 145, 137, 230), 23, 1.5)
+    label(im, "BLOODTTY.ORG  ·  GITHUB.COM/ZAGHLOULME/BLOODTTY", 90, 1005, (150, 145, 137, 230), 23, 1.5)
     return zoom_crop(im, 1.0 + 0.035 * smooth(lt / 2.6), W / 2, H / 2 - 10)
 
 

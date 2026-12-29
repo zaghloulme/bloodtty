@@ -2,7 +2,7 @@
 
 **A native macOS terminal built in [Blood](https://github.com/anomalyco/blood).**
 
-AppKit + Metal · AppleScript & CLI automation · embeddable C core · signed and notarized · no telemetry.
+AppKit + Metal · AppleScript & CLI automation · embeddable C core.
 
 | Terminal | Tabs & splits |
 | --- | --- |
@@ -12,19 +12,19 @@ AppKit + Metal · AppleScript & CLI automation · embeddable C core · signed an
 
 ## Why Bloodtty
 
-- **Built in Blood, native on macOS.** A real AppKit + Metal application, not a web view or Electron shell. Universal binary for Apple Silicon and Intel.
+- **Built in Blood, native on macOS.** A real AppKit + Metal application, not a web view or Electron shell.
 - **Scriptable.** Control windows, tabs and terminal input from AppleScript, Shortcuts or `osascript`; inspect configuration and behavior from the `bloodtty` CLI.
 - **Embeddable.** The terminal/session engine ships with a C ABI so Mac apps and tools written in C, Swift, Rust or any C-interoperable language can embed a terminal without shipping a browser stack.
 
 ## Install
 
-One-line installer (verifies SHA-256, installs `Bloodtty.app` and the `bloodtty` launcher):
+One-line installer (installs `Bloodtty.app` and the `bloodtty` launcher):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/install.sh | bash
 ```
 
-Manual downloads (DMG and ZIP) are on [GitHub Releases](https://github.com/zaghloulme/bloodtty/releases). Release builds are Developer ID signed, hardened-runtime, notarized and stapled, with Sparkle 2 automatic updates and `SHA256SUMS.txt`.
+Manual downloads (DMG and ZIP) are on [GitHub Releases](https://github.com/zaghloulme/bloodtty/releases).
 
 Homebrew alternative:
 
@@ -33,7 +33,6 @@ brew trust zaghloulme/tap
 brew install --cask zaghloulme/tap/bloodtty
 ```
 
-Requires macOS 15 or later on Apple Silicon or Intel.
 
 ## Automation
 
@@ -93,7 +92,6 @@ bt_terminal_free(term);
 - Shell integration for zsh, bash, fish, Nushell and Elvish
 - `bloodtty +ssh` with `xterm-bloodtty` terminfo, clipboard/environment forwarding, optional mux persistence and a destination cache
 - Headless PNG screenshots and an embeddable terminal/session library with C ABI (`embed/`)
-- No telemetry, analytics or crash reporting
 
 `bloodtty +version`, `+help`, `+list-actions`, `+list-keybinds`, `+list-fonts` and `+show-config` expose information from the CLI.
 
@@ -181,11 +179,10 @@ Package a development or release build on macOS (Xcode Command Line Tools):
 
 ```sh
 scripts/package-mac.sh --dev --unsigned
-scripts/package-mac.sh --arch universal --out target/release/mac
 scripts/package-mac-release.sh --version 1.0.4 --out target/release
 ```
 
-Tag releases run `.github/workflows/release.yml`, which lints, builds and signs the universal app, notarizes it, smokes the installer and publishes the DMG, ZIP, appcast and checksums. The same signed/notarized pipeline can be run locally from a tagged checkout with `scripts/package-mac-release.sh` when hosted macOS runners are unavailable.
+Tag releases run `.github/workflows/release.yml`, which runs checks and publishes the DMG, ZIP, appcast and metadata. The same pipeline can be run locally from a tagged checkout with `scripts/package-mac-release.sh`.
 
 ## Project layout
 
@@ -198,41 +195,20 @@ Tag releases run `.github/workflows/release.yml`, which lints, builds and signs 
 | `layout.blood`, `chrome.blood`, `inspector.blood` | Split/tab state machine, UI chrome, terminal inspector |
 | `embed/` | Embeddable terminal/session library, C ABI and examples |
 | `examples/` | Tested AppleScript automation and embedding examples |
-| `pkg/ui/**`, `pkg/vt/**` | Native UI and VT packages (MIT) |
+| `pkg/ui/**`, `pkg/vt/**` | Native UI and VT packages |
 | `assets/` | App icon, logo/wordmark, screenshots |
-| `scripts/` | Packaging, DMG, notarization, Sparkle appcast, installers, lint |
+| `scripts/` | Packaging, DMG, appcast, installers, lint |
 | `packaging/` | Homebrew cask template and DMG background |
 | `.github/workflows/` | CI (`build.yml`), tag releases (`release.yml`), manual packaging (`macos.yml`) |
 
 The `bloodtty.org` website lives in a separate repository: [zaghloulme/bloodtty-website](https://github.com/zaghloulme/bloodtty-website).
 
-## Code signing and verification
-
-Official release artifacts are Developer ID signed (`Developer ID Application: Ahmed Zaghloul (L5NFSWU858)`), built with the hardened runtime, notarized by Apple and stapled. The Sparkle update feed is EdDSA-signed and release assets are covered by `SHA256SUMS.txt`.
-
-The `v1.0.4` release was built from tagged source with `scripts/package-mac-release.sh` and notarized with Apple `notarytool`.
-
-```sh
-shasum -a 256 -c SHA256SUMS.txt
-codesign --verify --deep --strict --verbose=2 /Applications/Bloodtty.app
-spctl --assess --type execute --verbose=4 /Applications/Bloodtty.app
-xcrun stapler validate /Applications/Bloodtty.app
-```
-
-The app checks `https://github.com/zaghloulme/bloodtty/releases/latest/download/appcast.xml` (also available via `https://bloodtty.org/appcast.xml`). Local development builds are ad-hoc signed and are not releases.
-
-## Project status
-
-Bloodtty is an early-stage, single-maintainer open-source project. The `1.x` version number follows semantic versioning; it is not a claim of production readiness, independent security audit, or a long track record of stability. Expect changes and limited support.
-
 ## Limitations
 
-- macOS 15+ only, universal binary.
 - The Shortcuts app extension is not bundled; AppleScript commands work with Shortcuts and `osascript`.
 - A few host-specific options (custom shaders, background images, some titlebar settings) are recognized in config but not applied.
-- Local development builds are ad-hoc signed and need **System Settings → Privacy & Security → Open Anyway** on first launch.
 - `+ssh` multiplexing is POSIX-only and uses your system `ssh`.
 
-## License and credits
+## Credits
 
-Bloodtty is MIT licensed (see `LICENSE`). It is built on [Blood](https://github.com/anomalyco/blood). Third-party licenses and notices are in `THIRD_PARTY_NOTICES.md` and `licenses/`.
+Built on [Blood](https://github.com/anomalyco/blood). License and third-party notices are in `LICENSE`, `THIRD_PARTY_NOTICES.md` and `licenses/`.
