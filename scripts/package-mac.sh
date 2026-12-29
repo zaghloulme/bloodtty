@@ -569,58 +569,26 @@ else
   echo "package-mac.sh: warning: Sparkle.framework unavailable; building without embedded auto-updater" >&2
 fi
 
-ICON_BUNDLE="$APP_SRC_DIR/assets/AppIcon.icon"
-ICON_PNG="$ICON_BUNDLE/Assets/terminal-drop.png"
-ICON_ICNS="$ICON_BUNDLE/AppIcon.icns"
+ICON_ICNS="$APP_SRC_DIR/assets/logo/mac/AppIcon.icns"
+ICON_PNG="$APP_SRC_DIR/assets/logo/bloodtty-icon-square.png"
 ICON_OK=0
 if [[ -f "$ICON_ICNS" ]]; then
   cp -f "$ICON_ICNS" "$TMP_APP/Contents/Resources/AppIcon.icns"
   ICON_OK=1
 fi
-if [[ "$ICON_OK" != "1" && -d "$ICON_BUNDLE" ]] && xcrun --find actool >/dev/null 2>&1; then
-  ACTOOL_LOG="$TMP_ICON_OUT/actool.log"
-  if xcrun actool "$ICON_BUNDLE" \
-      --compile "$TMP_ICON_OUT" \
-      --app-icon AppIcon \
-      --enable-on-demand-resources NO \
-      --development-region en \
-      --target-device mac \
-      --minimum-deployment-target "$MACOSX_DEPLOYMENT_TARGET" \
-      --platform macosx \
-      --output-partial-info-plist "$TMP_ICON_OUT/partial.plist" \
-      --include-all-app-icons >"$ACTOOL_LOG" 2>&1; then
-    if [[ -f "$TMP_ICON_OUT/Assets.car" ]]; then
-      cp -f "$TMP_ICON_OUT/Assets.car" "$TMP_APP/Contents/Resources/Assets.car"
-      ICON_OK=1
-    fi
-    if [[ -f "$TMP_ICON_OUT/AppIcon.icns" ]]; then
-      cp -f "$TMP_ICON_OUT/AppIcon.icns" "$TMP_APP/Contents/Resources/AppIcon.icns"
-      ICON_OK=1
-    fi
-    if [[ "$ICON_OK" != "1" ]]; then
-      echo "package-mac.sh: warning: actool produced neither Assets.car nor AppIcon.icns; falling back to iconutil" >&2
-      cat "$ACTOOL_LOG" >&2
-    fi
-  else
-    echo "package-mac.sh: warning: actool failed; falling back to iconutil" >&2
-    cat "$ACTOOL_LOG" >&2
-  fi
+if [[ "$ICON_OK" != "1" && -f "$ICON_PNG" ]] && command -v iconutil >/dev/null 2>&1 && command -v sips >/dev/null 2>&1; then
+  ICONSET="$TMP_ICON_OUT/AppIcon.iconset"
+  mkdir -p "$ICONSET"
+  for sz in 16 32 128 256 512; do
+    sips -z "$sz" "$sz" "$ICON_PNG" --out "$ICONSET/icon_${sz}x${sz}.png" >/dev/null
+    sz2=$((sz * 2))
+    sips -z "$sz2" "$sz2" "$ICON_PNG" --out "$ICONSET/icon_${sz}x${sz}@2x.png" >/dev/null
+  done
+  iconutil -c icns "$ICONSET" -o "$TMP_APP/Contents/Resources/AppIcon.icns"
+  ICON_OK=1
 fi
-
 if [[ "$ICON_OK" != "1" ]]; then
-  if [[ -f "$ICON_PNG" ]] && command -v iconutil >/dev/null 2>&1 && command -v sips >/dev/null 2>&1; then
-    ICONSET="$TMP_ICON_OUT/AppIcon.iconset"
-    mkdir -p "$ICONSET"
-    for sz in 16 32 128 256 512; do
-      sips -z "$sz" "$sz" "$ICON_PNG" --out "$ICONSET/icon_${sz}x${sz}.png" >/dev/null
-      sz2=$((sz * 2))
-      sips -z "$sz2" "$sz2" "$ICON_PNG" --out "$ICONSET/icon_${sz}x${sz}@2x.png" >/dev/null
-    done
-    iconutil -c icns "$ICONSET" -o "$TMP_APP/Contents/Resources/AppIcon.icns"
-    ICON_OK=1
-  else
-    echo "package-mac.sh: warning: skipping icon compilation (missing actool/iconutil or $ICON_BUNDLE)" >&2
-  fi
+  echo "package-mac.sh: warning: skipping icon compilation (missing assets/logo/mac/AppIcon.icns, iconutil or sips)" >&2
 fi
 
 PLIST="$TMP_APP/Contents/Info.plist"
