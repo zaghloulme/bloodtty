@@ -117,7 +117,7 @@ shell_integration = "detect"
 
 - `scripts/lint.sh` runs type/ownership checks, lint, the workspace test suite and version-surface validation.
 - `scripts/embed-smoke.sh` builds the embed cdylib and generated C header, compiles the C examples, and verifies the ABI lifecycle, snapshots, title/CWD, replies, XTWINOPS geometry/window operations, OSC 52 clipboard, palette reset, Media Copy print events and locator pointer state.
-- `scripts/esctest.sh` runs Ghostty's pinned [`esctest2`](https://github.com/ThomasDickey/esctest2) suite against the VT engine (`82893b9fcf97cedc5c856d70dc2fbfde8a3bc6bb`). The latest local run (2026-12-29) reported **614 passed, 26 expected xterm-profile known deviations, 0 failed**. Bloodtty advertises only implemented Device Attributes features (`65;1;2;6;9;15;16;17;18;21;22;28;29`): printer port/Media Copy, national replacement and DEC Technical character sets, locator reporting, state reports, color, rectangular editing and 132-column mode. This is an engine conformance metric, not a claim of complete xterm parity or GUI rendering coverage.
+- `scripts/esctest.sh` runs Ghostty's pinned [`esctest2`](https://github.com/ThomasDickey/esctest2) suite against the VT engine (`82893b9fcf97cedc5c856d70dc2fbfde8a3bc6bb`). Bloodtty advertises only implemented Device Attributes features (`65;1;2;6;9;15;16;17;18;21;22;28;29`): printer port/Media Copy, national replacement and DEC Technical character sets, locator reporting, state reports, color, rectangular editing and 132-column mode. This is an engine behavior check, not a claim of complete xterm parity or GUI rendering coverage.
 - `scripts/macos-window-smoke.py` launches the real GUI/AppKit host with a PTY command and verifies live XTWINOPS state, position, pixel/character geometry, move, iconify and deiconify.
 - `scripts/bench_ghostty.py`, `scripts/bench.sh` and `scripts/bench_pty.py` provide reproducible performance measurements.
 
@@ -131,6 +131,15 @@ Release builds compile with `--opt=3 --lto=full`. The measurements below were ta
 | GUI launch-to-command marker p50 (n=5) | 208.7 ms | 287.5 ms |
 | Idle RSS after 1 s, p50 (n=3) | 72.9 MiB | 117.0 MiB |
 | Terminal output plain / ANSI / UTF-8 / scrollback (MiB/s, n=7) | 197.8 / 178.7 / 243.4 / 63.8 | 358.9 / 260.5 / 170.7 / 308.8 |
+
+Same-host comparison with major macOS terminals (release builds, Apple M5 10-core, 16 GiB, macOS 27.2.1; `scripts/bench_terminals.py`, raw samples in `bench/terminals-2026-12-29.json`):
+
+| Metric | Bloodtty | Ghostty 1.4.0 | Alacritty 0.17.0 | kitty 0.51.1 |
+| --- | ---: | ---: | ---: | ---: |
+| CLI `--version` warm p50 (n=30) | 2.0 ms | 8.4 ms | 3.6 ms | 4.0 ms |
+| GUI launch to command marker p50 (n=5) | 200 ms | 307 ms | 368 ms | 617 ms |
+| Idle RSS after 1 s p50 (n=3) | 73 MiB | 116 MiB | 97 MiB | 127 MiB |
+| App bundle on disk | 18 MB | 67 MB | 14 MB | 247 MB |
 
 Bloodtty-only measurements (same host/release build):
 

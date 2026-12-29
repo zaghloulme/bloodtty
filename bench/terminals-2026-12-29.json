@@ -1,0 +1,119 @@
+{
+  "host": "Apple M5",
+  "macos": "27.2.1",
+  "captured_at": "2026-12-29",
+  "terminals": {
+    "Bloodtty": {
+      "version": "bloodtty 1.0.4",
+      "cli_version_warm": {
+        "n": 30,
+        "p50": 1.994,
+        "p95": 2.252,
+        "mean": 2.014,
+        "min": 1.821,
+        "max": 2.289
+      },
+      "bundle_bytes": 18632704,
+      "launch_to_marker_ms": {
+        "n": 5,
+        "p50": 200.084,
+        "p95": 301.901,
+        "mean": 226.095,
+        "min": 196.154,
+        "max": 324.336
+      },
+      "idle_rss_bytes_after_1s": {
+        "n": 3,
+        "p50": 76922880.0,
+        "p95": 77011353.6,
+        "mean": 76895573.333,
+        "min": 76742656,
+        "max": 77021184
+      }
+    },
+    "Ghostty": {
+      "version": "Ghostty 1.4.0",
+      "cli_version_warm": {
+        "n": 30,
+        "p50": 8.402,
+        "p95": 9.683,
+        "mean": 8.547,
+        "min": 7.747,
+        "max": 11.533
+      },
+      "bundle_bytes": 70569984,
+      "launch_to_marker_ms": {
+        "n": 5,
+        "p50": 306.572,
+        "p95": 410.028,
+        "mean": 332.704,
+        "min": 293.394,
+        "max": 429.268
+      },
+      "idle_rss_bytes_after_1s": {
+        "n": 3,
+        "p50": 121765888.0,
+        "p95": 122281984.0,
+        "mean": 121716736,
+        "min": 121044992,
+        "max": 122339328
+      }
+    },
+    "Alacritty": {
+      "version": "alacritty 0.17.0 (94e7c88)",
+      "cli_version_warm": {
+        "n": 30,
+        "p50": 3.608,
+        "p95": 5.176,
+        "mean": 3.883,
+        "min": 3.135,
+        "max": 6.377
+      },
+      "bundle_bytes": 14671872,
+      "launch_to_marker_ms": {
+        "n": 5,
+        "p50": 367.543,
+        "p95": 429.849,
+        "mean": 366.255,
+        "min": 317.136,
+        "max": 442.625
+      },
+      "idle_rss_bytes_after_1s": {
+        "n": 3,
+        "p50": 101777408.0,
+        "p95": 101806899.2,
+        "mean": 101777408,
+        "min": 101744640,
+        "max": 101810176
+      }
+    },
+    "kitty": {
+      "version": "kitty 0.51.1 created by Kovid Goyal",
+      "cli_version_warm": {
+        "n": 30,
+        "p50": 4.03,
+        "p95": 6.666,
+        "mean": 4.434,
+        "min": 3.63,
+        "max": 7.348
+      },
+      "bundle_bytes": 258772992,
+      "launch_to_marker_ms": {
+        "n": 5,
+        "p50": 616.655,
+        "p95": 1005.428,
+        "mean": 723.285,
+        "min": 502.212,
+        "max": 1012.799
+      },
+      "idle_rss_bytes_after_1s": {
+        "n": 3,
+        "p50": 133005312.0,
+        "p95": 133344460.8,
+        "mean": 133114538.667,
+        "min": 132956160,
+        "max": 133382144
+      }
+    }
+  }
+}
