@@ -8,6 +8,8 @@ AppKit + Metal · AppleScript & CLI automation · embeddable C core · signed an
 | --- | --- |
 | ![Bloodtty terminal](assets/screenshots/demo.png) | ![Bloodtty tabs and splits](assets/screenshots/splits.png) |
 
+[Read the Bloodtty 1.0.4 launch post](https://bloodtty.org/blog/bloodtty-1-0-4/).
+
 ## Why Bloodtty
 
 - **Built in Blood, native on macOS.** A real AppKit + Metal application, not a web view or Electron shell. Universal binary for Apple Silicon and Intel.

@@ -8,7 +8,7 @@ Install it in one line:
 curl -fsSL https://raw.githubusercontent.com/zaghloulme/bloodtty/main/scripts/install.sh | bash
 ```
 
-[Watch the launch demo](https://bloodtty.org/) <!-- replace with launch video link when published -->
+[Read the launch post and demo on bloodtty.org](https://bloodtty.org/blog/bloodtty-1-0-4/)
 
 ## Why another terminal?
 
