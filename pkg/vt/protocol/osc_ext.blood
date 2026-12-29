@@ -227,6 +227,7 @@ pub enum Osc52Command {
 @derive(Eq, Show)
 pub struct Osc52 {
     pub selection: u8,
+    pub selection_token: str,
     pub command: Osc52Command,
 }
 
@@ -1609,40 +1610,72 @@ pub fn osc_ext_parse_osc52(rest: [u8]) -> Option<Osc52> {
     let n: u64 = rest.len()
     let semi: u64 = ox_find_byte(rest, 0u64, ';')
     let sel_raw: [u8] = rest[0u64..semi]
-    let selection: u8 = if sel_raw.len() == 0u64 {
-        'c'
+    let selection: u8 = 'c'
+    let selection_token: str = "s0"
+    if sel_raw.len() == 0u64 {
+        selection = 'c'
+        selection_token = "s0"
     } else if sel_raw.len() == 1u64 && ox_is_valid_osc52_selection_byte(sel_raw[0u64]) {
-        sel_raw[0u64]
+        selection = sel_raw[0u64]
+        selection_token = std.text.from_scalar(sel_raw[0u64].to_u32())
+    } else if sel_raw.len() == 2u64 && sel_raw[0u64] == 's' && sel_raw[1u64] >= '0' && sel_raw[1u64] <= '7' {
+        selection = 's'
+        let .Some(tok) = ox_to_str_opt(sel_raw) else { return .None }
+        selection_token = move tok
     } else {
         return .None
     }
     if semi >= n {
-        return .Some(Osc52 { selection, command: .Clear })
+        return .Some(Osc52 { selection, selection_token, command: .Clear })
     }
     let payload: [u8] = rest[(semi + 1u64)..n]
     if payload.len() == 0u64 {
-        return .Some(Osc52 { selection, command: .Clear })
+        return .Some(Osc52 { selection, selection_token, command: .Clear })
     }
     if payload.len() == 1u64 && payload[0u64] == '?' {
-        return .Some(Osc52 { selection, command: .Query })
+        return .Some(Osc52 { selection, selection_token, command: .Query })
     }
-    if !ox_osc52_b64_valid(payload) {
+    let mut_len: u64 = 0u64
+    while mut_len < payload.len() {
+        let c: u8 = payload[mut_len]
+        if !ox_is_b64_alphabet_byte(c) && c != '=' {
+            break
+        }
+        mut_len += 1u64
+    }
+    if mut_len == 0u64 {
         return .None
     }
-    let .Some(encoded) = ox_to_str_opt(payload) else { return .None }
-    .Some(Osc52 { selection, command: .Write(move encoded) })
+    let clean: [u8] = payload[0u64..mut_len]
+    if !ox_osc52_b64_valid(clean) {
+        return .None
+    }
+    let .Some(encoded) = ox_to_str_opt(clean) else { return .None }
+    .Some(Osc52 { selection, selection_token, command: .Write(move encoded) })
 }
 
-pub fn osc_ext_format_osc52_reply(selection: u8, payload: str, term: OscTerminator) -> std.bytes.Bytes {
-    let sel: u8 = if ox_is_valid_osc52_selection_byte(selection) { selection } else { 'c' }
+pub fn osc_ext_format_osc52_reply_token(selection_token: str, payload: str, term: OscTerminator) -> std.bytes.Bytes {
     let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(payload.len() + 24u64)
     out.push_byte(0x1Bu8)
     out.push_str("]52;")
-    out.push_byte(sel)
+    if selection_token.len() > 0u64 && selection_token.len() <= 2u64 {
+        out.push_str(selection_token)
+    } else {
+        out.push_byte('c')
+    }
     out.push_byte(';')
     out.push_str(payload)
     op_push_osc_term(mut out, term)
     out
+}
+
+pub fn osc_ext_format_osc52_reply(selection: u8, payload: str, term: OscTerminator) -> std.bytes.Bytes {
+    let tok: str = if ox_is_valid_osc52_selection_byte(selection) {
+        std.text.from_scalar(selection.to_u32())
+    } else {
+        "c"
+    }
+    osc_ext_format_osc52_reply_token(tok, payload, term)
 }
 
 

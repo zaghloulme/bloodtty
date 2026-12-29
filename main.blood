@@ -346,10 +346,10 @@ priv fn bt_osc52_selection_label(selection: u8) -> str {
     "clipboard"
 }
 
-priv fn bt_osc52_reply_bytes(selection: u8, clip: str, term: vt.OscTerminator) -> std.bytes.Bytes {
+priv fn bt_osc52_reply_bytes(selection_token: str, clip: str, term: vt.OscTerminator) -> std.bytes.Bytes {
     let clip_bytes: Vec<u8> = std.bytes.of_str(clip)
     let payload: str = std.enc.base64_str(clip_bytes.view_of(), std.enc.Base64.Standard)
-    vt.osc_ext_format_osc52_reply(selection, payload, term)
+    vt.osc_ext_format_osc52_reply_token(selection_token, payload, term)
 }
 
 
@@ -463,11 +463,12 @@ priv struct BtInlineLocal {
     last_pw_check_ns: u64 = 0u64,
 }
 
-@derive(Copy, Eq)
+@derive(Eq)
 priv struct BtPendingClipboardRead {
     pane_id: PaneId,
     mux_id: u64,
     selection: u8,
+    selection_token: str,
     term: vt.OscTerminator,
 }
 
@@ -1302,10 +1303,10 @@ priv fn bt_open_quick_look(mut app: BtApp, win_id: u64, now_ns: u64) needs { BtM
             let bytes: Vec<u8> = std.bytes.of_str(path)
             let ok: bool = BtMacSys.quicklook_show(bytes.view_of()) == 1i32
             if !ok {
-                bt_set_toast(mut app, win_id, "Could not preview path", now_ns)
+                bt_set_toast(mut app, win_id, "Could not open Quick Look preview", now_ns)
             }
         }
-        .None => bt_set_toast(mut app, win_id, "No file to preview", now_ns),
+        .None => bt_set_toast(mut app, win_id, "Hover or select a file to preview", now_ns),
     }
 }
 
@@ -1719,7 +1720,11 @@ priv fn bt_bind_window_fonts(mut win: BtWin, cfg: BtConfig, now_ns: u64) -> bool
             win.bound_font_features_raw = want_raw.clone()
         }
         if rejected_count > 0u64 && raw_changed {
-            win.model.toast = "Ignored invalid font feature(s)"
+            win.model.toast = if rejected_count == 1u64 {
+                "Ignored 1 invalid font feature"
+            } else {
+                "Ignored ${rejected_count} invalid font features"
+            }
             win.toast_until_ns = now_ns.saturating_add(bt_TOAST_NS)
             win.model.dirty = true
         }
@@ -2456,6 +2461,189 @@ priv fn bt_sync_window_layout(
     }
 }
 
+priv fn bt_px_round_u32(v: f32) -> u32 {
+    if !std.f32.is_finite(v) || v <= 0.0 { return 0u32 }
+    if v >= 16_000_000.0 { return 16_000_000u32 }
+    std.f32.round(v).to_u32()
+}
+
+priv fn bt_window_host_state_for(
+    sh: ui.Window,
+    win_w: f32,
+    win_h: f32,
+    metrics: ui.terminal.CellMetrics,
+    grid: vt.GridSize,
+) -> vt.WindowHostState needs { ui.WindowHost } {
+    let out: [f32; 8] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    let got: u64 = if sh.host_handle() != 0u64 {
+        ui.WindowHost.window_metrics(sh.host_handle(), mut out)
+    } else { 0u64 }
+    let scale: f32 = if std.f32.is_finite(metrics.scale_factor) && metrics.scale_factor > 0.0 {
+        metrics.scale_factor
+    } else { 1.0 }
+    let cw: u32 = std.f32.max(1.0, std.f32.round(metrics.cell_w * scale)).to_u32()
+    let ch: u32 = std.f32.max(1.0, std.f32.round(metrics.cell_h * scale)).to_u32()
+    let host: vt.WindowHostState = vt.WindowHostState.default()
+    host.cell_px = vt.PixelSize { width: cw, height: ch }
+    if got == 1u64 {
+        host.x = std.f32.round(out[0u64]).to_i32()
+        host.y = std.f32.round(out[1u64]).to_i32()
+        host.shell_px = vt.PixelSize {
+            width: bt_px_round_u32(out[2u64]),
+            height: bt_px_round_u32(out[3u64]),
+        }
+        host.display_px = vt.PixelSize {
+            width: bt_px_round_u32(out[4u64]),
+            height: bt_px_round_u32(out[5u64]),
+        }
+        host.iconified = out[7u64] > 0.5
+    } else {
+        let tw: u32 = bt_px_round_u32(metrics.cell_w * grid.cols.to_f32() * scale)
+        let th: u32 = bt_px_round_u32(metrics.cell_h * grid.rows.to_f32() * scale)
+        host.shell_px = vt.PixelSize { width: tw, height: th }
+        host.display_px = vt.PixelSize { width: bt_px_round_u32(win_w * scale), height: bt_px_round_u32(win_h * scale) }
+    }
+    host
+}
+
+priv fn bt_resize_window_to_grid(
+    mut app: BtApp,
+    wi: u64,
+    pane_id: PaneId,
+    want_rows_in: u64,
+    want_cols_in: u64,
+) needs { ui.WindowHost } {
+    if app.is_headless || app.wins[wi].model.is_quick
+        || app.wins[wi].model.ws.tabs.len() != 1u64 || app.wins[wi].model.panes.len() != 1u64
+    {
+        return
+    }
+    let cur: vt.GridSize = app.wins[wi].model.panes[0u64].state.term.size()
+    let want_rows: u64 = if want_rows_in == 0u64 { cur.rows } else { want_rows_in }
+    let want_cols: u64 = if want_cols_in == 0u64 { cur.cols } else { want_cols_in }
+    if want_rows == cur.rows && want_cols == cur.cols { return }
+    let metrics: ui.terminal.CellMetrics = bt_measure_metrics(
+        app.wins[wi].sh,
+        app.cfg,
+        app.wins[wi].reg_face,
+        app.is_headless,
+    )
+    let rect: LyRect = bt_pane_rect_for(app.wins[wi].model, pane_id)
+    let want_w: f32 = want_cols.to_f32() * metrics.cell_w + metrics.pad_x * 2.0
+    let want_h: f32 = want_rows.to_f32() * metrics.cell_h + metrics.pad_y * 2.0
+    let nw: u32 = dm_ceil_u32(app.wins[wi].model.win_w + (want_w - rect.w))
+    let nh: u32 = dm_ceil_u32(app.wins[wi].model.win_h + (want_h - rect.h))
+    app.wins[wi].sh.set_logical_size(nw, nh)
+}
+
+priv fn bt_window_display_max_chars(
+    sh: ui.Window,
+    metrics: ui.terminal.CellMetrics,
+    cur: vt.GridSize,
+) -> (u64, u64) needs { ui.WindowHost } {
+    if sh.host_handle() == 0u64 { return (cur.rows, cur.cols) }
+    let out: [f32; 8] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    if ui.WindowHost.window_metrics(sh.host_handle(), mut out) != 1u64 {
+        return (cur.rows, cur.cols)
+    }
+    let scale: f32 = if std.f32.is_finite(metrics.scale_factor) && metrics.scale_factor > 0.0 {
+        metrics.scale_factor
+    } else { 1.0 }
+    let cw: f32 = std.f32.max(1.0, std.f32.round(metrics.cell_w * scale))
+    let ch: f32 = std.f32.max(1.0, std.f32.round(metrics.cell_h * scale))
+    let cols: u64 = if out[4u64] > 0.0 { std.f32.floor(out[4u64] / cw).to_u64() } else { cur.cols }
+    let rows: u64 = if out[5u64] > 0.0 { std.f32.floor(out[5u64] / ch).to_u64() } else { cur.rows }
+    (if rows == 0u64 { cur.rows } else { rows }, if cols == 0u64 { cur.cols } else { cols })
+}
+
+priv fn bt_apply_pane_window_op(
+    mut app: BtApp,
+    wi: u64,
+    pane_id: PaneId,
+    move op: vt.WindowOp,
+) needs { ui.WindowHost } {
+    if app.is_headless || app.wins[wi].model.is_quick { return }
+    let handle: u64 = app.wins[wi].sh.host_handle()
+    if handle == 0u64 { return }
+    match move op {
+        .Deiconify => { let _ = ui.WindowHost.window_iconify(handle, 0u64) },
+        .Iconify => { let _ = ui.WindowHost.window_iconify(handle, 1u64) },
+        .Move { x, y } => { let _ = ui.WindowHost.window_move(handle, x.to_f32(), y.to_f32()) },
+        .Maximize { mode } => {
+            let m: u64 = match mode {
+                .Exit => 0u64,
+                .Both => 1u64,
+                .Vertical => 2u64,
+                .Horizontal => 3u64,
+            }
+            let _ = ui.WindowHost.window_maximize(handle, m)
+        },
+        .Fullscreen { action } => {
+            let a: u64 = match action {
+                .Exit => 0u64,
+                .Enter => 1u64,
+                .Toggle => 2u64,
+            }
+            let _ = ui.WindowHost.window_set_fullscreen(handle, a)
+        },
+        .Raise => { let _ = ui.WindowHost.window_raise(handle) },
+        .Lower => { let _ = ui.WindowHost.window_lower(handle) },
+        .Refresh => { app.wins[wi].model.dirty = true },
+        .ResizeChars { rows, cols } => {
+            if app.wins[wi].model.ws.tabs.len() != 1u64 || app.wins[wi].model.panes.len() != 1u64 { return }
+            let cur: vt.GridSize = app.wins[wi].model.panes[0u64].state.term.size()
+            let metrics: ui.terminal.CellMetrics = bt_measure_metrics(
+                app.wins[wi].sh, app.cfg, app.wins[wi].reg_face, app.is_headless,
+            )
+            let (max_rows, max_cols) = bt_window_display_max_chars(app.wins[wi].sh, metrics, cur)
+            let want_rows: u64 = match rows {
+                .Some(0u64) => max_rows,
+                .Some(v) => v,
+                .None => cur.rows,
+            }
+            let want_cols: u64 = match cols {
+                .Some(0u64) => max_cols,
+                .Some(v) => v,
+                .None => cur.cols,
+            }
+            bt_resize_window_to_grid(mut app, wi, pane_id, want_rows, want_cols)
+        },
+        .ResizePixels { width, height } => {
+            if app.wins[wi].model.ws.tabs.len() != 1u64 || app.wins[wi].model.panes.len() != 1u64 { return }
+            let cur: vt.GridSize = app.wins[wi].model.panes[0u64].state.term.size()
+            let metrics: ui.terminal.CellMetrics = bt_measure_metrics(
+                app.wins[wi].sh, app.cfg, app.wins[wi].reg_face, app.is_headless,
+            )
+            let scale: f32 = if std.f32.is_finite(metrics.scale_factor) && metrics.scale_factor > 0.0 {
+                metrics.scale_factor
+            } else { 1.0 }
+            let cw: u32 = std.f32.max(1.0, std.f32.round(metrics.cell_w * scale)).to_u32()
+            let ch: u32 = std.f32.max(1.0, std.f32.round(metrics.cell_h * scale)).to_u32()
+            let cur_px: vt.PixelSize = match app.wins[wi].model.panes[0u64].state.pixel_size() {
+                .Some(px) => px,
+                .None => vt.PixelSize { width: cw * cur.cols.to_u32(), height: ch * cur.rows.to_u32() },
+            }
+            let out: [f32; 8] = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+            let got: u64 = ui.WindowHost.window_metrics(handle, mut out)
+            let disp_w: u32 = if got == 1u64 { bt_px_round_u32(out[4u64]) } else { cur_px.width }
+            let disp_h: u32 = if got == 1u64 { bt_px_round_u32(out[5u64]) } else { cur_px.height }
+            let target_w: u32 = match width {
+                .Some(0u32) => if disp_w > 0u32 { disp_w } else { cur_px.width },
+                .Some(v) => v,
+                .None => cur_px.width,
+            }
+            let target_h: u32 = match height {
+                .Some(0u32) => if disp_h > 0u32 { disp_h } else { cur_px.height },
+                .Some(v) => v,
+                .None => cur_px.height,
+            }
+            let want_cols: u64 = std.num.max<u64>(1u64, (target_w / cw).to_u64())
+            let want_rows: u64 = std.num.max<u64>(1u64, (target_h / ch).to_u64())
+            bt_resize_window_to_grid(mut app, wi, pane_id, want_rows, want_cols)
+        },
+    }
+}
+
 priv fn bt_dispatch_pane_actions(
     mut app: BtApp,
     win_id: u64,
@@ -2481,6 +2669,24 @@ priv fn bt_dispatch_pane_actions(
             }
             .ResizePty { size, pixels } => {
                 bt_resize_pty(mut app, mux_id, size, pixels, mux)
+            }
+            .ResizeWindow { rows, cols } => {
+                let cur: vt.GridSize = app.wins[wi].model.panes[pi].state.term.size()
+                let want_rows: u64 = if rows == 0u64 { cur.rows } else { rows }
+                let want_cols: u64 = if cols == 0u64 { cur.cols } else { cols }
+                bt_resize_window_to_grid(mut app, wi, pane_id, want_rows, want_cols)
+            }
+            .WindowOp(op) => {
+                bt_apply_pane_window_op(mut app, wi, pane_id, move op)
+            }
+            .Print(text) => {
+                let handle: u64 = app.wins[wi].sh.host_handle()
+                if !app.is_headless && handle != 0u64 {
+                    let bytes: [u8] = text
+                    if ui.WindowHost.print_text(handle, bytes) != 1u64 {
+                        bt_set_toast(mut app, win_id, "Printing failed: /usr/bin/lp unavailable or no printer", now_ns)
+                    }
+                }
             }
             .CopyText(text) => {
                 if from_user {
@@ -2527,11 +2733,11 @@ priv fn bt_dispatch_pane_actions(
                     }
                 }
             }
-            .ClipboardRead { selection, term } => {
+            .ClipboardRead { selection, selection_token, term } => {
                 match bt_clipboard_read_policy(app.cfg.clipboard_read) {
                     .Allow => {
                         let clip: str = app.wins[wi].sh.clipboard_read() ?? ""
-                        let reply: std.bytes.Bytes = bt_osc52_reply_bytes(selection, clip, term)
+                        let reply: std.bytes.Bytes = bt_osc52_reply_bytes(selection_token, clip, term)
                         bt_send_pty_bytes(mut app, mux_id, move reply, mux)
                     },
                     .Deny => {},
@@ -2542,6 +2748,7 @@ priv fn bt_dispatch_pane_actions(
                                 pane_id,
                                 mux_id,
                                 selection,
+                                selection_token,
                                 term,
                             })
                             bt_clear_win_pointer_state(mut app.wins[wi])
@@ -3649,7 +3856,7 @@ priv fn bt_sync_hotkey(
         return
     }
     let .Some((vk, mods)) = bt_gui_km_to_macos_hotkey(want) else {
-        bt_set_toast(mut app, app.focused_win_id, "Could not register global hotkey", now_ns)
+        bt_set_toast(mut app, app.focused_win_id, "Could not register the Quick Terminal shortcut", now_ns)
         bt_check_resident_liveness(mut app)
         return
     }
@@ -3702,7 +3909,7 @@ priv fn bt_sync_hotkey(
                 app.hotkey_needs_sync = false
             }
             if app.wins.len() > 0u64 {
-                bt_set_toast(mut app, app.focused_win_id, "Could not register global hotkey", now_ns)
+                bt_set_toast(mut app, app.focused_win_id, "Could not register the Quick Terminal shortcut", now_ns)
             }
         }
     }
@@ -3855,7 +4062,7 @@ priv fn bt_reload_config(
 ) needs { ui.WindowHost, ui.desktop.Host, pty.PtySys, std.os.Libc, std.sys.Env, std.sys.Fs, std.sys.Process, std.Log, BtMacSys, BtUpdateSys } {
     if app.cfg_store.path.is_empty() {
         if show_feedback {
-            bt_set_toast(mut app, win_id, "No config file configured", now_ns)
+            bt_set_toast(mut app, win_id, "No config file in use", now_ns)
         }
         return
     }
@@ -4204,7 +4411,7 @@ priv fn bt_exec_new_tab(
         if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi2) {
             let _ = ly_close_pane(mut app.wins[wi2].model.ws, new_pane)
         }
-        bt_set_toast(mut app, win_id, "Failed to start shell", now_ns)
+        bt_set_toast(mut app, win_id, "Could not start shell", now_ns)
         return
     }
     bt_sync_window_layout(mut app, win_id, mux, now_ns, false)
@@ -4242,7 +4449,7 @@ priv fn bt_exec_split(
         if bt_find_win_idx(app.wins.view_of(), win_id) is .Some(wi2) {
             let _ = ly_close_pane(mut app.wins[wi2].model.ws, new_pane)
         }
-        bt_set_toast(mut app, win_id, "Failed to start shell", now_ns)
+        bt_set_toast(mut app, win_id, "Could not start shell", now_ns)
         return
     }
     bt_sync_window_layout(mut app, win_id, mux, now_ns, false)
@@ -4536,7 +4743,8 @@ priv fn bt_write_focused_file(
     } else if act == "paste" {
         bt_send_focused_input(mut app, win_id, ui.terminal.PaneInput.Paste(path), mux, now_ns)
     } else {
-        bt_set_toast(mut app, win_id, std.text.concat("Wrote ", path), now_ns)
+        let what: str = if scope == 2u8 { "selection" } else { "terminal text" }
+        bt_set_toast(mut app, win_id, std.text.concat("Wrote ", std.text.concat(what, std.text.concat(" to ", path))), now_ns)
     }
 }
 
@@ -5764,7 +5972,7 @@ priv fn bt_apply_mux_events(
     if events.len() == 0u64 {
         return
     }
-    let close_hint: str = "\r\n[press Enter, Space, or Cmd+W to close]\r\n"
+    let close_hint: str = "\r\n[Press Enter, Space, or Cmd+W to close]\r\n"
     for ev in move events {
         match move ev {
             .Output { mux_id, bytes } => {
@@ -5772,6 +5980,31 @@ priv fn bt_apply_mux_events(
                     let .Some(wi) = bt_find_win_idx(app.wins.view_of(), win_id) else { continue }
                     let .Some(pi) = bt_find_pane_idx(app.wins[wi].model.panes.view_of(), pane_id) else { continue }
                     let actions: Vec<ui.terminal.PaneAction> = Vec.new<ui.terminal.PaneAction>()
+                    let host_metrics: ui.terminal.CellMetrics = app.wins[wi].model.panes[pi].state.cell_metrics()
+                    let host_grid: vt.GridSize = app.wins[wi].model.panes[pi].state.term.size()
+                    let host_state: vt.WindowHostState = bt_window_host_state_for(
+                        app.wins[wi].sh,
+                        app.wins[wi].model.win_w,
+                        app.wins[wi].model.win_h,
+                        host_metrics,
+                        host_grid,
+                    )
+                    let mut_host: vt.WindowHostState = host_state
+                    let mouse_cell: Option<(u64, u64)> = app.wins[wi].model.panes[pi].state.last_mouse_cell()
+                    if app.wins[wi].has_ptr && mouse_cell is .Some(cell) {
+                        mut_host.pointer_valid = true
+                        mut_host.pointer_col = (cell.0 + 1u64).to_u32()
+                        mut_host.pointer_row = (cell.1 + 1u64).to_u32()
+                        let pscale: f32 = if std.f32.is_finite(host_metrics.scale_factor) && host_metrics.scale_factor > 0.0 {
+                            host_metrics.scale_factor
+                        } else { 1.0 }
+                        let prect: LyRect = bt_pane_rect_for(app.wins[wi].model, pane_id)
+                        let px_pt: f32 = app.wins[wi].pointer_x - prect.x
+                        let py_pt: f32 = app.wins[wi].pointer_y - prect.y
+                        mut_host.pointer_x_px = bt_px_round_u32(if px_pt > 0.0 { px_pt * pscale } else { 0.0 })
+                        mut_host.pointer_y_px = bt_px_round_u32(if py_pt > 0.0 { py_pt * pscale } else { 0.0 })
+                    }
+                    app.wins[wi].model.panes[pi].state.set_window_host_state(mut_host)
                     app.wins[wi].model.panes[pi].state.feed_local_deferred(
                         bytes.view_of(),
                         now_ns,
@@ -5826,7 +6059,7 @@ priv fn bt_apply_mux_events(
                                 }
                                 let act: str = std.text.ascii_lower_str(raw_act)
                                 if act.contains("notify") && !act.contains("no-notify") {
-                                    let _ = bt_post_desktop_notification("Command finished", status, "bloodtty.command-finish")
+                                    let _ = bt_post_desktop_notification("Command failed", dm_format_exit_notice(exit_status), "bloodtty.command-finish")
                                 } else if !act.contains("no-bell") {
                                     app.wins[wi2].model.bell_flash = true
                                     app.wins[wi2].bell_until_ns = now_ns.saturating_add(bt_BELL_FLASH_NS)

@@ -1129,7 +1129,11 @@ priv fn rn_format_find_counter(fb: FindBar) -> str {
     let out: str = std.text.with_capacity(24u64)
     let total: u64 = fb.matches.len()
     if total == 0u64 {
-        out.push("0/0")
+        if fb.query.len() == 0u64 {
+            out.push("0/0")
+        } else {
+            out.push("No matches")
+        }
     } else {
         std.text.push_u64(mut out, fb.active + 1u64)
         out.push("/")
@@ -1144,7 +1148,7 @@ priv fn rn_format_find_counter(fb: FindBar) -> str {
 }
 
 priv fn rn_format_paste_detail(prompt: SafePastePrompt) -> str {
-    let out: str = std.text.with_capacity(96u64)
+    let out: str = std.text.with_capacity(120u64)
     out.push("This paste contains ")
     std.text.push_u64(mut out, prompt.line_count)
     if prompt.line_count == 1u64 {
@@ -1152,33 +1156,39 @@ priv fn rn_format_paste_detail(prompt: SafePastePrompt) -> str {
     } else {
         out.push(" lines")
     }
-    if prompt.has_control {
-        out.push(", control bytes")
-    }
-    if prompt.has_bracket_end {
-        out.push(", and a bracketed-paste end sequence")
+    if prompt.has_control && prompt.has_bracket_end {
+        out.push(", including control characters and a bracketed-paste end sequence")
+    } else if prompt.has_control {
+        out.push(", including control characters")
+    } else if prompt.has_bracket_end {
+        out.push(", including a bracketed-paste end sequence")
     }
     out.push(".")
     out
 }
 
 pub fn a11y_find_desc(fb: FindBar) -> str {
-    let out: str = std.text.with_capacity(64u64 + fb.query.len())
+    let out: str = std.text.with_capacity(80u64 + fb.query.len())
     out.push("Find in terminal")
     if fb.query.len() == 0u64 {
         out.push(", empty")
-        return out
-    }
-    out.push(": ")
-    out.push(fb.query)
-    let total: u64 = fb.matches.len()
-    if total == 0u64 {
-        out.push(", no matches")
     } else {
-        out.push(", ")
-        std.text.push_u64(mut out, fb.active + 1u64)
-        out.push(" of ")
-        std.text.push_u64(mut out, total)
+        out.push(": ")
+        out.push(fb.query)
+        let total: u64 = fb.matches.len()
+        if total == 0u64 {
+            out.push(", no matches")
+        } else {
+            out.push(", ")
+            std.text.push_u64(mut out, fb.active + 1u64)
+            out.push(" of ")
+            std.text.push_u64(mut out, total)
+        }
+    }
+    if fb.case_sensitive {
+        out.push(", case-sensitive")
+    } else {
+        out.push(", case-insensitive")
     }
     out
 }
@@ -1198,13 +1208,22 @@ priv fn rn_a11y_root_desc(state: PaneState) -> str {
     }
     out.push(", ")
     std.text.push_u64(mut out, state.snap.size.rows)
-    out.push("x")
+    if state.snap.size.rows == 1u64 {
+        out.push(" row by ")
+    } else {
+        out.push(" rows by ")
+    }
     std.text.push_u64(mut out, state.snap.size.cols)
+    if state.snap.size.cols == 1u64 {
+        out.push(" column")
+    } else {
+        out.push(" columns")
+    }
     match state.snap.cursor {
         .Visible { row, col, .. } => {
             out.push(", row ")
             std.text.push_u64(mut out, row + 1u64)
-            out.push(", col ")
+            out.push(", column ")
             std.text.push_u64(mut out, col + 1u64)
             if row < state.snap.rows.len() {
                 let rs: vt.RowSnapshot = state.snap.rows[row]
@@ -1237,7 +1256,7 @@ priv fn rn_a11y_root_desc(state: PaneState) -> str {
             }
         }
         .ScrolledAway => {
-            out.push(", scrolled back")
+            out.push(", scrolled back in history")
         }
         .Hidden => {}
     }
@@ -1957,7 +1976,7 @@ pub fn view_pane<Msg>(state: PaneState, mut v: ui.View<Msg>) {
                         v.describe(0u8, a11y_find_desc(fb))
                         let label_font: ui.Font = ui.Font { scale: 1.0, face: state.mono_face, size_pt: 12.0, explicit_face: true }
                         let query_display: str = if fb.query.len() == 0u64 {
-                            "Find..."
+                            "Find…"
                         } else {
                             std.text.concat("Find: ", fb.query)
                         }
@@ -2018,7 +2037,7 @@ pub fn view_pane<Msg>(state: PaneState, mut v: ui.View<Msg>) {
                             color: .Some(srgb_to_ui(state.snap_theme.fg, 0.65)),
                             font: body_font,
                         })
-                        v.text("hint", "Press Enter to paste, Esc to cancel.", hint_st)
+                        v.text("hint", "Press Enter to paste it as-is, or Esc to cancel.", hint_st)
                     }
                 }
             }

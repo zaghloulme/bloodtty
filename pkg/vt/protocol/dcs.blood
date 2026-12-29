@@ -479,7 +479,7 @@ pub fn dcs_handle_xtgettcap(body: [u8]) -> std.bytes.Bytes {
 }
 
 
-@derive(Copy, Eq, Hash, Show)
+@derive(Eq, Hash, Show)
 pub struct DcsStateSnapshot {
     pub style: Style,
     pub scroll_top: u64,
@@ -490,6 +490,13 @@ pub struct DcsStateSnapshot {
     pub cursor_shape: CursorShape,
     pub cursor_blink: bool,
     pub modify_other_keys: ModifyOtherKeys,
+    pub rows: u64,
+    pub prot_mode: u8,
+    pub decsace: u8,
+    pub status_display: u8,
+    pub status_line_type: u8,
+    pub conformance_level: u8,
+    pub conformance_7bit: bool,
 }
 
 @derive(Copy, Eq)
@@ -606,6 +613,12 @@ pub fn dcs_handle_decrqss(body: [u8], st: DcsStateSnapshot) -> std.bytes.Bytes {
             out.push_str("s\x1b\\")
             return out
         }
+        if b0 == 't' {
+            out.push_bytes(b"\x1bP1$r")
+            out.push_u64(st.rows)
+            out.push_str("t\x1b\\")
+            return out
+        }
     } else if n == 2u64 {
         if body[0u64] == ' ' && body[1u64] == 'q' {
             let code: u64 = match st.cursor_shape {
@@ -616,6 +629,44 @@ pub fn dcs_handle_decrqss(body: [u8], st: DcsStateSnapshot) -> std.bytes.Bytes {
             out.push_bytes(b"\x1bP1$r")
             out.push_u64(code)
             out.push_str(" q\x1b\\")
+            return out
+        }
+        if body[0u64] == '"' && body[1u64] == 'q' {
+            out.push_bytes(b"\x1bP1$r")
+            out.push_byte(if st.prot_mode == 1u8 { '1' } else { '0' })
+            out.push_str("\"q\x1b\\")
+            return out
+        }
+        if body[0u64] == '"' && body[1u64] == 'p' {
+            out.push_bytes(b"\x1bP1$r")
+            out.push_u64(st.conformance_level.to_u64())
+            out.push_byte(';')
+            out.push_byte(if st.conformance_7bit { '1' } else { '0' })
+            out.push_str("\"p\x1b\\")
+            return out
+        }
+        if body[0u64] == '$' && body[1u64] == '}' {
+            out.push_bytes(b"\x1bP1$r")
+            out.push_u64(st.status_display.to_u64())
+            out.push_str("$}\x1b\\")
+            return out
+        }
+        if body[0u64] == '$' && body[1u64] == '~' {
+            out.push_bytes(b"\x1bP1$r")
+            out.push_u64(st.status_line_type.to_u64())
+            out.push_str("$~\x1b\\")
+            return out
+        }
+        if body[0u64] == '*' && body[1u64] == 'x' {
+            out.push_bytes(b"\x1bP1$r")
+            out.push_u64(st.decsace.to_u64())
+            out.push_str("*x\x1b\\")
+            return out
+        }
+        if body[0u64] == '*' && body[1u64] == '|' {
+            out.push_bytes(b"\x1bP1$r")
+            out.push_u64(st.rows)
+            out.push_str("*|\x1b\\")
             return out
         }
     } else if n == 3u64 {

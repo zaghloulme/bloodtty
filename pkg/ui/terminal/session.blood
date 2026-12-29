@@ -105,8 +105,11 @@ pub enum ImeState {
 pub enum PaneAction {
     SendBytes(std.bytes.Bytes),
     ResizePty { size: vt.GridSize, pixels: Option<vt.PixelSize> },
+    ResizeWindow { rows: u64, cols: u64 },
+    WindowOp(vt.WindowOp),
+    Print(str),
     CopyText(str),
-    ClipboardRead { selection: u8, term: vt.OscTerminator },
+    ClipboardRead { selection: u8, selection_token: str, term: vt.OscTerminator },
     OpenLink(LinkTarget),
     RequestPaste,
     Bell,
@@ -228,6 +231,7 @@ priv fn se_theme_to_palette(theme: Theme) -> vt.Palette {
         base_bg: se_srgb_to_rgb(theme.bg),
         base_cursor: se_srgb_to_rgb(theme.cursor),
         overrides: Vec.new<Option<vt.Rgb>>(),
+        special: Vec.new<Option<vt.Rgb>>(),
         fg_override: .None,
         bg_override: .None,
         cursor_override: .None,
@@ -246,12 +250,24 @@ priv fn se_clone_palette(p: vt.Palette) -> vt.Palette {
         }
         out
     }
+    let special: Vec<Option<vt.Rgb>> = if p.special.len() == 0u64 {
+        Vec.new<Option<vt.Rgb>>()
+    } else {
+        let out: Vec<Option<vt.Rgb>> = Vec.filled<Option<vt.Rgb>>(p.special.len(), .None)
+        let i: u64 = 0u64
+        while i < p.special.len() {
+            out[i] = p.special[i]
+            i += 1u64
+        }
+        out
+    }
     vt.Palette {
         base_ansi: p.base_ansi,
         base_fg: p.base_fg,
         base_bg: p.base_bg,
         base_cursor: p.base_cursor,
         overrides: move overrides,
+        special: move special,
         fg_override: p.fg_override,
         bg_override: p.bg_override,
         cursor_override: p.cursor_override,
@@ -453,6 +469,22 @@ pub fn PaneState.published_cwd(state: PaneState) -> str {
 }
 
 
+
+pub fn PaneState.set_window_host_state(mut state: PaneState, host: vt.WindowHostState) {
+    state.term.set_window_host_state(host)
+}
+
+pub fn PaneState.last_mouse_cell(state: PaneState) -> Option<(u64, u64)> {
+    state.last_mouse_cell
+}
+
+pub fn PaneState.cell_metrics(state: PaneState) -> CellMetrics {
+    state.metrics
+}
+
+pub fn PaneState.pixel_size(state: PaneState) -> Option<vt.PixelSize> {
+    state.term.pixel_size()
+}
 
 pub fn PaneState.restore_metadata(mut state: PaneState, title: str, cwd: str) {
     state.term.sink.title_str = title.clone()
@@ -1129,6 +1161,15 @@ priv fn se_drain_vt_events(mut state: PaneState, mut actions: Vec<PaneAction>) {
             .TmuxControl(tm) => {
                 actions.push(PaneAction.TmuxControl(move tm))
             }
+            .ResizeWindow { rows, cols } => {
+                actions.push(PaneAction.ResizeWindow { rows, cols })
+            }
+            .WindowOp(op) => {
+                actions.push(PaneAction.WindowOp(op))
+            }
+            .Print(text) => {
+                actions.push(PaneAction.Print(text))
+            }
             .IconTitle(_) | .PromptMark(_) => {}
         }
     }
@@ -1280,8 +1321,9 @@ priv fn se_handle_osc_ext(mut state: PaneState, move ext: vt.OscExtEvent, mut ac
         }
         .Clipboard52 { clipboard, term: ct } => {
             let selection: u8 = clipboard.selection
+            let selection_token: str = clipboard.selection_token.clone()
             match move clipboard.command {
-                .Query => { actions.push(PaneAction.ClipboardRead { selection, term: ct }) },
+                .Query => { actions.push(PaneAction.ClipboardRead { selection, selection_token, term: ct }) },
                 .Clear => { actions.push(PaneAction.CopyText("")) },
                 .Write(encoded) => {
                     if se_decode_b64_utf8_bounded(encoded, se_MAX_CLIPBOARD_B64_BYTES) is .Some(text) {
@@ -2792,6 +2834,9 @@ pub fn PaneState.handle_input(
         }
         .PointerDown { button, col: raw_col, row, x_pt, y_pt, clicks, mods } => {
             let col: u64 = se_remap_ptr_col(state, row, raw_col)
+            if state.last_mouse_cell is .None {
+                state.last_mouse_cell = .Some((col, row))
+            }
             se_note_activity(mut state, now_ns)
             let modes: vt.Modes = state.term.modes()
             let wants_open: bool = (button is vt.MouseButton.Left)
@@ -3001,6 +3046,8 @@ pub fn PaneState.handle_input(
                         actions.push(PaneAction.SendBytes(move out))
                     }
                 }
+            } else {
+                state.last_mouse_cell = .Some((col, row))
             }
             let next_hover: Option<HoverLink> = se_detect_link_at_cell(state, row, col)
             if state.hover != next_hover {

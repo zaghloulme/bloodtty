@@ -123,8 +123,6 @@ def one_run(cmd, env):
     code = os.waitstatus_to_exitcode(status)
     proc.returncode = code
     max_rss_bytes = ru.ru_maxrss
-    if sys.platform != "darwin":
-        max_rss_bytes *= 1024
     return elapsed_ms, code, max_rss_bytes
 
 

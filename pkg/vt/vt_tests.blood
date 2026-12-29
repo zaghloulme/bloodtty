@@ -1,0 +1,593 @@
+namespace vt
+
+@overflow(wrap)
+priv fn vtt_lcg_next(x: u64) -> u64 {
+    x * 6364136223846793005u64 + 1442695040888963407u64
+}
+
+priv fn vtt_feed_str(mut t: Terminal, s: str) {
+    t.feed(s[0u64..s.len()])
+}
+
+priv fn vtt_collect_replies(mut t: Terminal) -> str {
+    let evs: Vec<Event> = Vec.new<Event>()
+    t.drain_events(mut evs)
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    for ev in evs {
+        if ev is .Reply(b) {
+            out.push_bytes(b.view_of())
+        }
+    }
+    out.into_str_lossy()
+}
+
+priv fn vtt_has_resize(evs: Vec<Event>, rows: u64, cols: u64) -> bool {
+    for ev in evs {
+        if ev is .ResizeWindow { rows: r, cols: c } {
+            if r == rows && c == cols { return true }
+        }
+    }
+    false
+}
+
+test "vt parser is invariant to arbitrary input fragmentation" {
+    let stream: str = std.text.with_capacity(512u64)
+    stream.push("plain text 0123456789\r\n")
+    stream.push("\x1b[1;31mred bold\x1b[0m\r\n")
+    stream.push("wide \u{1F44D}\u{1F3FD} and e\u{0301}\r\n")
+    stream.push("\x1b]0;Split Title\x07")
+    stream.push("\x1b]7;file:///tmp/split\x07")
+    stream.push("\x1b[2;5H\x1b[4munder\x1b[0m")
+    stream.push("\x1b[?1049h\x1b[2;1Halt text\x1b[?1049l")
+    stream.push("\x1b[3;10H\x1b[K\x1b[5;1H\x1b[2J\x1b[Hfinal")
+    let whole = Terminal.new(6u64, 40u64)
+    vtt_feed_str(mut whole, stream)
+    let want_text = whole.format_plain(100u64)
+    let want_title = whole.title()
+    let want_cwd = whole.cwd()
+    let want_cur = whole.cursor()
+    let len: u64 = stream.len()
+    let view: [u8] = stream
+    let split: u64 = 0u64
+    while split <= len {
+        let t = Terminal.new(6u64, 40u64)
+        t.feed(view[0u64..split])
+        t.feed(view[split..len])
+        assert t.format_plain(100u64) == want_text
+        assert t.title() == want_title
+        assert t.cwd() == want_cwd
+        assert t.cursor().row == want_cur.row && t.cursor().col == want_cur.col
+        split += 1u64
+    }
+    let bytewise = Terminal.new(6u64, 40u64)
+    let i: u64 = 0u64
+    while i < len {
+        bytewise.feed(view[i..i + 1u64])
+        i += 1u64
+    }
+    assert bytewise.format_plain(100u64) == want_text
+    assert bytewise.title() == want_title
+    assert bytewise.cursor().row == want_cur.row && bytewise.cursor().col == want_cur.col
+}
+
+test "vt utf8 and grapheme decoding survives byte boundaries" {
+    let text = "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466} \u{1F44D}\u{1F3FD} e\u{0301} \u{4F60}\u{597D}"
+    let bytes: [u8] = text
+    let whole = Terminal.new(3u64, 30u64)
+    whole.feed(bytes)
+    let want = whole.row_text(0u64)
+    let want_col = whole.cursor().col
+    let i: u64 = 0u64
+    while i <= bytes.len() {
+        let t = Terminal.new(3u64, 30u64)
+        t.feed(bytes[0u64..i])
+        t.feed(bytes[i..bytes.len()])
+        assert t.row_text(0u64) == want
+        assert t.cursor().col == want_col
+        i += 1u64
+    }
+    let bytewise = Terminal.new(3u64, 30u64)
+    let j: u64 = 0u64
+    while j < bytes.len() {
+        bytewise.feed(bytes[j..j + 1u64])
+        j += 1u64
+    }
+    assert bytewise.row_text(0u64) == want
+    assert bytewise.cursor().col == want_col
+    let bad_arr: [u8; 9] = [0xF0u8, 0x28u8, 0x8Cu8, 0x28u8, 0xC0u8, 0xAFu8, 0xEDu8, 0xA0u8, 0x80u8]
+    let malformed = Terminal.new(2u64, 10u64)
+    malformed.feed(bad_arr[0u64..9u64])
+    assert malformed.row_text(0u64).len() > 0u64
+    assert !malformed.row_text(0u64).contains("\x00")
+}
+
+test "vt erases ignore margins and obey protection modes" {
+    let t = Terminal.new(5u64, 10u64)
+    vtt_feed_str(mut t, "\x1b[1;1Habcdefghij\x1b[2;1Hklmnopqrst")
+    vtt_feed_str(mut t, "\x1b[?69h\x1b[5;8s\x1b[3;4r\x1b[1;3H\x1b[0K")
+    assert t.row_text(0u64) == "ab"
+    vtt_feed_str(mut t, "\x1b[?69l\x1b[1;1Habcdefghij\x1b[?69h\x1b[1;4H\x1b[1K")
+    assert t.row_text(0u64) == "    efghij"
+    vtt_feed_str(mut t, "\x1b[?69l\x1b[1;1Habcdefghij\x1b[?69h\x1b[1;4H\x1b[2K")
+    assert t.row_text(0u64) == ""
+    vtt_feed_str(mut t, "\x1b[?69l\x1b[1;1Habcdefghij\x1b[?69h\x1b[1;4H\x1b[2X")
+    assert t.row_text(0u64) == "abc  fghij"
+    vtt_feed_str(mut t, "\x1b[?69l\x1b[1;1Habcdefghij\x1b[2;1Hklmnopqrst\x1b[?69h\x1b[2;3H\x1b[0J")
+    assert t.row_text(1u64) == "kl"
+
+    let p = Terminal.new(2u64, 6u64)
+    vtt_feed_str(mut p, "ab\x1bVc\x1bW\x1b[?69h\x1b[2;4s\x1b[1;1H\x1b[0J")
+    assert p.row_text(0u64) == "  c"
+    let q = Terminal.new(2u64, 6u64)
+    vtt_feed_str(mut q, "\x1b[1\"qab\x1b[2\"qX\x1b[?2J")
+    assert q.row_text(0u64) == "ab"
+    vtt_feed_str(mut q, "\x1b[2J")
+    assert q.row_text(0u64) == ""
+    let r = Terminal.new(2u64, 6u64)
+    vtt_feed_str(mut r, "\x1b[1\"qX\x1b[!p\x1b[2J")
+    assert r.row_text(0u64) == ""
+}
+
+test "vt reverse wrap requires modes and obeys scroll margins" {
+    let t = Terminal.new(6u64, 10u64)
+    vtt_feed_str(mut t, "\x1b[?7h\x1b[?1045h\x1b[3;1H\x08")
+    assert t.cursor().row == 1u64 && t.cursor().col == 9u64
+    vtt_feed_str(mut t, "\x1b[?1045l\x1b[3;1H\x08")
+    assert t.cursor().row == 2u64 && t.cursor().col == 0u64
+    vtt_feed_str(mut t, "\x1b[?1045h\x1b[2;6r\x1b[2;1H\x08")
+    assert t.cursor().row == 5u64 && t.cursor().col == 9u64
+    vtt_feed_str(mut t, "\x1b[!p\x1b[2;1H\x08")
+    assert t.cursor().row == 1u64 && t.cursor().col == 0u64
+    vtt_feed_str(mut t, "\x1b[?7h\x1b[?1045h\x1b[?69h\x1b[5;10s\x1b[3;5H\x08")
+    assert t.cursor().row == 1u64 && t.cursor().col == 9u64
+    vtt_feed_str(mut t, "\x1b[?69l\x1b[?1045l\x1b[?45h\x1b[?7h\x1b[3;1H\x08")
+    assert t.cursor().row == 2u64 && t.cursor().col == 0u64
+    vtt_feed_str(mut t, "\x1b[1;1H\x1b[1;10Habcdef\x1b[2;1H\x08")
+    assert t.cursor().row == 0u64 && t.cursor().col == 9u64
+}
+
+test "vt tab stops and more-fix wrap behavior" {
+    let t = Terminal.new(3u64, 20u64)
+    vtt_feed_str(mut t, "\x1b[?69h\x1b[10;20s\x1b[1;1H\t")
+    assert t.cursor().col == 8u64
+    vtt_feed_str(mut t, "\t\t\t\t")
+    assert t.cursor().col == 19u64
+    vtt_feed_str(mut t, "\x1b[?69l\x1b[1;1H\x1b[?41h\x1b[1;1Habcdefghijklmnopqrst\t")
+    assert t.cursor().row == 1u64 && t.cursor().col == 8u64
+    let n = Terminal.new(3u64, 10u64)
+    vtt_feed_str(mut n, "\x1b[?41l\x1b[1;1Habcdefghij\t")
+    assert n.cursor().row == 0u64 && n.cursor().col == 9u64 && n.cursor().pending_wrap
+    vtt_feed_str(mut n, "X")
+    assert n.row_text(1u64).starts_with("X")
+}
+
+test "vt deccolm emits resize requests and respects conformance" {
+    let t = Terminal.new(4u64, 10u64)
+    vtt_feed_str(mut t, "\x1b[65;1\"p\x1b[?40h\x1b[?3h")
+    let evs: Vec<Event> = Vec.new<Event>()
+    t.drain_events(mut evs)
+    assert vtt_has_resize(evs, 0u64, 132u64)
+    t.resize(4u64, 132u64)
+    vtt_feed_str(mut t, "keep\x1b[?95h\x1b[?3l")
+    let evs2: Vec<Event> = Vec.new<Event>()
+    t.drain_events(mut evs2)
+    assert vtt_has_resize(evs2, 0u64, 80u64)
+    assert t.row_text(0u64).starts_with("keep")
+    let lv = Terminal.new(4u64, 10u64)
+    vtt_feed_str(mut lv, "\x1b[64;1\"p\x1b[?40h\x1b[?95h\x1b[1;1Hkeep\x1b[?3h")
+    let evs3: Vec<Event> = Vec.new<Event>()
+    lv.drain_events(mut evs3)
+    assert vtt_has_resize(evs3, 0u64, 132u64)
+    assert lv.row_text(0u64) == ""
+    let ris = Terminal.new(4u64, 10u64)
+    vtt_feed_str(mut ris, "\x1b[?40h\x1b[?3h\x1bc")
+    let evs4: Vec<Event> = Vec.new<Event>()
+    ris.drain_events(mut evs4)
+    assert vtt_has_resize(evs4, 0u64, 80u64)
+}
+
+test "vt decrqm and decrqss respond with current state" {
+    let t = Terminal.new(4u64, 20u64)
+    vtt_feed_str(mut t, "\x1b[?4$$p")
+    assert vtt_collect_replies(mut t) == "\x1b[?4;2$$y"
+    vtt_feed_str(mut t, "\x1b[?4h\x1b[?4$$p\x1b[4$$p\x1b[4h\x1b[4$$p")
+    let r2: str = vtt_collect_replies(mut t)
+    assert r2.contains("\x1b[?4;1$$y")
+    assert r2.contains("\x1b[4;2$$y")
+    assert r2.contains("\x1b[4;1$$y")
+    vtt_feed_str(mut t, "\x1b[1;2r\x1b[3\"q\x1b[1m\x1bP$$q\"q\x1b\\\x1bP$$qr\x1b\\\x1bP$$qm\x1b\\")
+    let r3: str = vtt_collect_replies(mut t)
+    assert r3.contains("\x1bP1$$r1\"q\x1b\\")
+    assert r3.contains("\x1bP1$$r1;2r\x1b\\")
+    assert r3.contains("\x1bP1$$r0;1m\x1b\\")
+}
+
+test "vt xterm save restore modes and synchronized output" {
+    let t = Terminal.new(3u64, 10u64)
+    vtt_feed_str(mut t, "\x1b[?7l\x1b[?7s\x1b[?7h\x1b[?7r\x1b[1;8Habc")
+    assert t.cursor().row == 0u64 && t.cursor().col == 9u64
+    let p = Terminal.new(3u64, 10u64)
+    vtt_feed_str(mut p, "\x1b[1\"qX\x1b[2\"qY\x1b[?2J")
+    assert p.row_text(0u64).starts_with("X")
+    vtt_feed_str(mut p, "\x1b[?2026h")
+    assert p.modes().sync_output
+    let snap: Snapshot = p.snapshot()
+    assert snap.sync_output
+    vtt_feed_str(mut p, "\x1b[?2026l")
+    assert !p.modes().sync_output
+}
+
+test "vt title stack, title modes and reports" {
+    let cfg: Config = Config { allow_title_report: true, ..Config.new(3u64, 20u64) }
+    let t = Terminal.with_config(cfg)
+    vtt_feed_str(mut t, "\x1b]0;base\x07\x1b[22;0t\x1b]2;next\x07\x1b[21t")
+    assert vtt_collect_replies(mut t).contains("\x1b]lnext\x1b\\")
+    vtt_feed_str(mut t, "\x1b[23;0t")
+    assert t.title() == "base"
+    let p = Terminal.with_config(Config { allow_title_report: true, ..Config.new(3u64, 20u64) })
+    vtt_feed_str(mut p, "\x1b[>0;1t\x1b]2;6162\x07\x1b[21t")
+    assert vtt_collect_replies(mut p).contains("\x1b]l6162\x1b\\")
+    vtt_feed_str(mut p, "\x1b[>0;1T\x1b[>2;3t\x1b]2;ab\x07\x1b[21t")
+    assert vtt_collect_replies(mut p).contains("\x1b]lab\x1b\\")
+    let hidden = Terminal.new(2u64, 10u64)
+    vtt_feed_str(mut hidden, "\x1b]0;secret\x07\x1b[21t")
+    assert vtt_collect_replies(mut hidden) == ""
+}
+
+test "vt xtreportsgr and decrqcra report cell state" {
+    let cfg: Config = Config { xt_checksum: 23u8, ..Config.new(2u64, 10u64) }
+    let t = Terminal.with_config(cfg)
+    vtt_feed_str(mut t, "\x1b[1;4mab")
+    vtt_feed_str(mut t, "\x1b[1;1;1;1#|\x1b[0m\x1b[38:2::127:0:255mx\x1b[1;3;1;3#|")
+    let rep: str = vtt_collect_replies(mut t)
+    assert rep.contains("\x1b[0;1;4m")
+    assert rep.contains("\x1b[0;38:2::127:0:255m")
+    let cr = Terminal.new(2u64, 10u64)
+    vtt_feed_str(mut cr, "a\x1b[1;1;1;1;1;1*y")
+    assert vtt_collect_replies(mut cr).contains("\x1bP1!~FF9F\x1b\\")
+    vtt_feed_str(mut cr, "\x1b[23#y\x1b[1;1;1;1;1;1*y")
+    assert vtt_collect_replies(mut cr).contains("\x1bP1!~0061\x1b\\")
+}
+
+test "vt parser bounds huge and malformed sequences" {
+    let t = Terminal.new(4u64, 20u64)
+    vtt_feed_str(mut t, "\x1b]2;old\x07\x1b[?2004h\x1b[?1049h\x1b[1;1Halt")
+    let big: str = std.text.with_capacity(MAX_OSC_BYTES + 64u64)
+    big.push("\x1b]2;")
+    let i: u64 = 0u64
+    while i < MAX_OSC_BYTES + 16u64 {
+        big.push_byte('a')
+        i += 1u64
+    }
+    big.push_byte(7u8)
+    vtt_feed_str(mut t, big)
+    assert t.parser.state is ParserState.Ground
+    assert t.title() == "old"
+    assert t.parser.osc_buf.len() == 0u64
+    vtt_feed_str(mut t, "\x1bPqy\x1b\\")
+    assert t.parser.state is ParserState.Ground
+    vtt_feed_str(mut t, "\x1b[")
+    let k: u64 = 0u64
+    while k < 4096u64 {
+        vtt_feed_str(mut t, "9")
+        k += 1u64
+    }
+    vtt_feed_str(mut t, ";1HZ")
+    assert t.parser.state is ParserState.Ground
+    assert t.is_alt_screen()
+    assert t.cursor().visible
+}
+
+test "vt resize reflows wrapped text without losing data" {
+    let t = Terminal.new(3u64, 10u64)
+    vtt_feed_str(mut t, "abcdefghijklmno")
+    assert t.cursor().row == 1u64
+    t.resize(3u64, 20u64)
+    assert t.format_plain(0u64).contains("abcdefghijklmno")
+    t.resize(3u64, 8u64)
+    assert t.format_plain(0u64).contains("abcdefghijklmno")
+    let w = Terminal.new(4u64, 12u64)
+    vtt_feed_str(mut w, "\x1b[2;1H\u{4F60}\u{597D}")
+    assert w.row_text(1u64).contains("\u{4F60}\u{597D}")
+    w.resize(4u64, 20u64)
+    assert w.row_text(1u64).contains("\u{4F60}\u{597D}")
+}
+
+test "vt random byte stream stays bounded and responsive" {
+    let t = Terminal.new(8u64, 32u64)
+    let state: u64 = 0x1234_5678_9ABC_DEF0u64
+    let buf: [u8; 256] = [0u8; 256]
+    let round: u64 = 0u64
+    while round < 8u64 {
+        let i: u64 = 0u64
+        while i < 256u64 {
+            state = vtt_lcg_next(state)
+            buf[i] = ((state >> 33u64) & 0xFFu64).to_u8()
+            i += 1u64
+        }
+        t.feed(buf[0u64..256u64])
+        if round % 16u64 == 0u64 {
+            t.resize(8u64 + (round % 4u64), 32u64 + (round % 8u64))
+        }
+        if round % 8u64 == 0u64 {
+            t.scroll(.Delta(1i64))
+        }
+        round += 1u64
+    }
+    assert t.rows() >= 1u64 && t.cols() >= 1u64
+    let evs: Vec<Event> = Vec.new<Event>()
+    t.drain_events(mut evs)
+    assert evs.len() <= MAX_QUEUED_EVENTS + 256u64
+}
+
+
+test "vt rectangle fill erase copy and attributes" {
+    let t = Terminal.new(8u64, 8u64)
+    vtt_feed_str(mut t, "\x1b[37;5;5;7;7$$x")
+    assert t.row_text(4u64) == "    %%%"
+    assert t.row_text(5u64) == "    %%%"
+    vtt_feed_str(mut t, "\x1b[5;5;5;5$$z")
+    assert t.row_text(4u64) == "     %%"
+    vtt_feed_str(mut t, "\x1b[37$$x")
+    assert t.row_text(7u64) == "%%%%%%%%"
+
+    let c = Terminal.new(4u64, 6u64)
+    vtt_feed_str(mut c, "abc\r\ndef\r\nghi\r\njkl")
+    vtt_feed_str(mut c, "\x1b[1;1;2;3;1;2;2;1$$v")
+    assert c.row_text(1u64) == "dabc"
+    assert c.row_text(2u64) == "gdef"
+
+    let a = Terminal.new(3u64, 8u64)
+    vtt_feed_str(mut a, "abcdefgh\r\nabcdefgh\r\nabcdefgh")
+    vtt_feed_str(mut a, "\x1b[2*x\x1b[2;2;2;4;1$$r\x1b[2;2;2;2#|\x1b[2;1;2;1#|")
+    let rep: str = vtt_collect_replies(mut a)
+    assert rep.contains("\x1b[0;1m")
+    assert rep.contains("\x1b[0m")
+    vtt_feed_str(mut a, "\x1b[1*x\x1b[1;7;2;7;4$$t\x1b[1;7;1;7#|\x1b[1;8;1;8#|")
+    let rep2: str = vtt_collect_replies(mut a)
+    assert rep2.contains("\x1b[0;4m")
+}
+
+test "vt rectangle selective erase and protection modes" {
+    let p = Terminal.new(2u64, 6u64)
+    vtt_feed_str(mut p, "\x1b[1\"qAB\x1b[0\"qCD")
+    vtt_feed_str(mut p, "\x1b[1;1;2;6$${")
+    assert p.row_text(0u64) == "AB"
+    assert p.row_text(1u64) == ""
+    let q = Terminal.new(2u64, 6u64)
+    vtt_feed_str(mut q, "a\x1bVb\x1bW\x1b[1;1;1;2$${")
+    assert q.row_text(0u64) == ""
+    let s = Terminal.new(2u64, 6u64)
+    vtt_feed_str(mut s, "\x1b[1\"q\x1b7\x1b[0\"q\x1b8a\x1b[1;1;1;1$${")
+    assert s.row_text(0u64) == "a"
+}
+
+test "vt decdsr status reports" {
+    let t = Terminal.new(10u64, 20u64)
+    vtt_feed_str(mut t, "\x1b[5;6H\x1b[?6n\x1b[?15n\x1b[?25n\x1b[?26n\x1b[?55n\x1b[?56n\x1b[?62n\x1b[?63;123n\x1b[?75n\x1b[?85n")
+    let rep: str = vtt_collect_replies(mut t)
+    assert rep.contains("\x1b[?5;6;1R")
+    assert rep.contains("\x1b[?13n")
+    assert rep.contains("\x1b[?20n")
+    assert rep.contains("\x1b[?27;1;0;0n")
+    assert rep.contains("\x1b[?50n")
+    assert rep.contains("\x1b[?57;1n")
+    assert rep.contains("\x1b[0*{")
+    assert rep.contains("\x1bP123!~0000\x1b\\")
+    assert rep.contains("\x1b[?70n")
+    assert rep.contains("\x1b[?83n")
+}
+
+test "vt xterm extended color spaces" {
+    let specs: [str; 9] = ["CIELab:1/1/1", "CIELuv:0.5/0.5/0.5", "CIEXYZ:0.5/0.5/0.5", "CIExyY:0.5/0.5/0.5", "CIEuvY:0.5/0.5/0.5", "TekHVC:1/1/1", "rgbi:0.5/0.5/0.5", "CIExyY:1/1/1", "CIEXYZ:1/1/1"]
+    let want: [Rgb; 9] = [
+        Rgb { r: 108u8, g: 103u8, b: 103u8 },
+        Rgb { r: 14u8, g: 19u8, b: 14u8 },
+        Rgb { r: 221u8, g: 181u8, b: 160u8 },
+        Rgb { r: 247u8, g: 179u8, b: 14u8 },
+        Rgb { r: 255u8, g: 163u8, b: 174u8 },
+        Rgb { r: 26u8, g: 19u8, b: 15u8 },
+        Rgb { r: 193u8, g: 187u8, b: 187u8 },
+        Rgb { r: 255u8, g: 255u8, b: 255u8 },
+        Rgb { r: 255u8, g: 255u8, b: 255u8 },
+    ]
+    let i: u64 = 0u64
+    while i < 9u64 {
+        let s: str = specs[i]
+        let got: Option<Rgb> = parse_color_spec(s[0u64..s.len()])
+        assert got is .Some(_)
+        if got is .Some(c) {
+            assert c.r == want[i].r && c.g == want[i].g && c.b == want[i].b
+        }
+        i += 1u64
+    }
+    let bad: str = "CIExyY:0.5/not-a-number/0.5"
+    assert parse_color_spec(bad[0u64..bad.len()]) is .None
+}
+
+test "vt national replacement and DEC technical charsets" {
+    let t = Terminal.new(2u64, 12u64)
+    vtt_feed_str(mut t, "\x1b(A#\x1b(B#")
+    assert t.row_text(0u64) == "\u{00A3}#"
+    let g1 = Terminal.new(2u64, 12u64)
+    vtt_feed_str(mut g1, "\x1b)A\x0e#\x0f#")
+    assert g1.row_text(0u64) == "\u{00A3}#"
+    let pt = Terminal.new(2u64, 12u64)
+    vtt_feed_str(mut pt, "\x1b(%6[")
+    assert pt.row_text(0u64) == "\u{00C3}"
+    let ch = Terminal.new(2u64, 12u64)
+    vtt_feed_str(mut ch, "\x1b(>!")
+    assert ch.row_text(0u64) == "\u{23B7}"
+    let de = Terminal.new(2u64, 12u64)
+    vtt_feed_str(mut de, "\x1b(K[\\]{|}")
+    assert de.row_text(0u64) == "\u{00C4}\u{00D6}\u{00DC}\u{00E4}\u{00F6}\u{00FC}"
+}
+
+test "vt extended national replacement charset designations" {
+    let gr = Terminal.new(2u64, 12u64)
+    vtt_feed_str(mut gr, "\x1b(\">ab")
+    assert gr.row_text(0u64) == "\u{0391}\u{0392}"
+    let he = Terminal.new(2u64, 12u64)
+    vtt_feed_str(mut he, "\x1b(%=`a")
+    assert he.row_text(0u64) == "\u{05D0}\u{05D1}"
+    let ru = Terminal.new(2u64, 12u64)
+    vtt_feed_str(mut ru, "\x1b(&5`a")
+    assert ru.row_text(0u64) == "\u{042E}\u{0410}"
+    let tr = Terminal.new(2u64, 12u64)
+    vtt_feed_str(mut tr, "\x1b(%2&@")
+    assert tr.row_text(0u64) == "\u{011F}\u{0130}"
+    let sc = Terminal.new(2u64, 12u64)
+    vtt_feed_str(mut sc, "\x1b(%3@[")
+    assert sc.row_text(0u64) == "\u{017D}\u{0160}"
+    let dump_t = Terminal.new(2u64, 12u64)
+    vtt_feed_str(mut dump_t, "\x1b(%=a")
+    let dumped: str = dump_t.format_vt(0u64)
+    assert dumped.contains("\x1b(%=")
+}
+
+test "vt media copy emits printer jobs" {
+    let t = Terminal.new(4u64, 12u64)
+    let evs: Vec<Event> = Vec.new<Event>()
+    vtt_feed_str(mut t, "hello")
+    t.drain_events(mut evs)
+    evs.clear()
+    vtt_feed_str(mut t, "\x1b[0i")
+    t.drain_events(mut evs)
+    let found: bool = false
+    for ev in evs {
+        if ev is .Print(text) {
+            if text.starts_with("hello\n") { found = true }
+        }
+    }
+    assert found
+    let ff = Terminal.new(4u64, 12u64)
+    let evs2: Vec<Event> = Vec.new<Event>()
+    vtt_feed_str(mut ff, "line\x1b[?18h\x1b[?1i")
+    ff.drain_events(mut evs2)
+    let ff_found: bool = false
+    for ev in evs2 {
+        if ev is .Print(text) {
+            if text == "line\n" { ff_found = true }
+        }
+    }
+    assert ff_found
+    let pex = Terminal.new(4u64, 12u64)
+    let evs_pex: Vec<Event> = Vec.new<Event>()
+    vtt_feed_str(mut pex, "top\x1b[2;4r\x1b[2;1Hmid\x1b[3;1Hbot\x1b[?18h\x1b[?19h\x1b[0i")
+    pex.drain_events(mut evs_pex)
+    let pex_found: bool = false
+    for ev in evs_pex {
+        if ev is .Print(text) {
+            if text == "top\nmid\nbot\n\n\u{000C}" { pex_found = true }
+        }
+    }
+    assert pex_found
+    let pcm = Terminal.new(4u64, 12u64)
+    let evs_ex: Vec<Event> = Vec.new<Event>()
+    vtt_feed_str(mut pcm, "top\x1b[2;4r\x1b[2;1Hmid\x1b[3;1Hbot\x1b[?18h\x1b[?10i")
+    pcm.drain_events(mut evs_ex)
+    let pcm_found: bool = false
+    for ev in evs_ex {
+        if ev is .Print(text) {
+            if text == "mid\nbot\n\n\u{000C}" { pcm_found = true }
+        }
+    }
+    assert pcm_found
+    let pc = Terminal.new(4u64, 12u64)
+    let evs3: Vec<Event> = Vec.new<Event>()
+    vtt_feed_str(mut pc, "\x1b[5iabc\n\x1b[4i")
+    pc.drain_events(mut evs3)
+    let pc_found: bool = false
+    for ev in evs3 {
+        if ev is .Print(text) {
+            if text == "abc\n" { pc_found = true }
+        }
+    }
+    assert pc_found
+    assert pc.row_text(0u64) == ""
+    let split = Terminal.new(4u64, 12u64)
+    let evs_sp: Vec<Event> = Vec.new<Event>()
+    vtt_feed_str(mut split, "\x1b[5iA")
+    vtt_feed_str(mut split, "\x1b[")
+    vtt_feed_str(mut split, "4iB")
+    split.drain_events(mut evs_sp)
+    let sp_found: bool = false
+    for ev in evs_sp {
+        if ev is .Print(text) {
+            if text == "A" { sp_found = true }
+        }
+    }
+    assert sp_found
+    assert split.row_text(0u64) == "B"
+    let ap = Terminal.new(4u64, 12u64)
+    let evs4: Vec<Event> = Vec.new<Event>()
+    vtt_feed_str(mut ap, "\x1b[?5ihello\n\x1b[?4i")
+    ap.drain_events(mut evs4)
+    let ap_found: bool = false
+    for ev in evs4 {
+        if ev is .Print(text) {
+            if text.contains("hello") { ap_found = true }
+        }
+    }
+    assert ap_found
+    let apw = Terminal.new(3u64, 5u64)
+    let evs_w: Vec<Event> = Vec.new<Event>()
+    vtt_feed_str(mut apw, "\x1b[?5iabcdeZ\x1b[?4i")
+    apw.drain_events(mut evs_w)
+    let apw_found: bool = false
+    for ev in evs_w {
+        if ev is .Print(text) {
+            if text == "abcde\n" { apw_found = true }
+        }
+    }
+    assert apw_found
+    assert apw.row_text(1u64).starts_with("Z")
+}
+
+test "vt DEC locator reports pointer state and filter events" {
+    let t = Terminal.new(8u64, 20u64)
+    let host: WindowHostState = WindowHostState {
+        x: 0i32, y: 0i32, iconified: false,
+        shell_px: PixelSize { width: 800u32, height: 500u32 },
+        display_px: PixelSize { width: 1280u32, height: 800u32 },
+        cell_px: PixelSize { width: 10u32, height: 20u32 },
+        pointer_valid: true,
+        pointer_row: 3u32,
+        pointer_col: 5u32,
+        pointer_x_px: 120u32,
+        pointer_y_px: 240u32,
+        pointer_buttons: 4u8,
+    }
+    t.set_window_host_state(host)
+    vtt_feed_str(mut t, "\x1b[1;0'z")
+    vtt_feed_str(mut t, "\x1b['|")
+    let rep: str = vtt_collect_replies(mut t)
+    assert rep.contains("\x1b[1;4;3;5;0&w")
+    vtt_feed_str(mut t, "\x1b[1;1'z")
+    vtt_feed_str(mut t, "\x1b['|")
+    let rep_px: str = vtt_collect_replies(mut t)
+    assert rep_px.contains("\x1b[1;4;240;120;0&w")
+    vtt_feed_str(mut t, "\x1b[2;0'z")
+    vtt_feed_str(mut t, "\x1b['|\x1b['|")
+    let rep_once: str = vtt_collect_replies(mut t)
+    assert rep_once == "\x1b[1;4;3;5;0&w\x1b[0&w"
+    vtt_feed_str(mut t, "\x1b[1;0'z\x1b[1;1;2;2'w")
+    let rep_f: str = vtt_collect_replies(mut t)
+    assert rep_f.contains("\x1b[10;4;3;5;0&w")
+    vtt_feed_str(mut t, "\x1b['|")
+    let rep_after: str = vtt_collect_replies(mut t)
+    assert rep_after.contains("\x1b[1;4;3;5;0&w")
+    let mut_host: WindowHostState = host
+    mut_host.pointer_valid = false
+    t.set_window_host_state(mut_host)
+    vtt_feed_str(mut t, "\x1b[1;0'z\x1b['|")
+    let rep_inv: str = vtt_collect_replies(mut t)
+    assert rep_inv.contains("\x1b[0&w")
+}
+
+test "vt primary device attributes report implemented features" {
+    let t = Terminal.new(4u64, 12u64)
+    vtt_feed_str(mut t, "\x1b[c")
+    let rep: str = vtt_collect_replies(mut t)
+    assert rep == "\x1b[?65;1;2;6;9;15;16;17;18;21;22;28;29c"
+}

@@ -1,6 +1,30 @@
 
 namespace vt
 
+priv fn fm_charset_designator(cs: Charset) -> str {
+    match cs {
+        .Ascii => "B",
+        .DecSpecial => "0",
+        .Technical => ">",
+        .Uk => "A",
+        .Dutch => "4",
+        .Finnish => "5",
+        .French => "R",
+        .FrenchCanadian => "9",
+        .German => "K",
+        .Italian => "Y",
+        .NorwegianDanish => "6",
+        .Portuguese => "%6",
+        .Spanish => "Z",
+        .Swedish => "H",
+        .Swiss => "=",
+        .Greek => "\">",
+        .Hebrew => "%=",
+        .Russian => "&5",
+        .Turkish => "%2",
+        .SerboCroatian => "%3",
+    }
+}
 
 pub const DEFAULT_PERSIST_ROWS: u64 = 2000u64
 
@@ -92,6 +116,65 @@ priv fn fm_plain_screen_into(s: Screen, max_scrollback_rows: u64, mut out: std.b
         prev_wrapped = wrapped
         r += 1u64
     }
+}
+
+priv fn fm_print_abs_row_into(s: Screen, abs: u64, mut out: std.bytes.Bytes) {
+    let total: u64 = if s.has_scrollback { s.pages.total_rows } else { s.rows }
+    if abs >= total { return }
+    let loc: RowLoc = s.pages.locate(abs)
+    let pid: u64 = loc.page_id.to_u64()
+    let rip: u64 = loc.row_in_page.to_u64()
+    let cache: PageReadCache = cm_cache_new()
+    if cm_cache_load(mut cache, s.pages, pid) {
+        let m: RowMeta = std.buf.get<RowMeta>(cache.page.meta, rip)
+        fm_plain_row_page(cache.page, loc.cell_off, s.cols, m.used_cols.to_u64(), false, mut out)
+    } else {
+        let m: RowMeta = std.buf.get<RowMeta>(s.pages.pages[pid].meta, rip)
+        fm_plain_row_page(s.pages.pages[pid], loc.cell_off, s.cols, m.used_cols.to_u64(), false, mut out)
+    }
+}
+
+pub fn screen_print_line(s: Screen, row: u64) -> str {
+    if row >= s.rows { return "" }
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    fm_print_abs_row_into(s, s.live_abs_row(row), mut out)
+    out.into_str() ?? ""
+}
+
+pub fn screen_print_range(s: Screen, first_row: u64, last_row: u64) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    if s.rows == 0u64 || first_row >= s.rows || last_row >= s.rows {
+        return ""
+    }
+    let end: u64 = if first_row <= last_row { last_row } else { first_row }
+    let r: u64 = first_row
+    while r <= end {
+        fm_print_abs_row_into(s, s.live_abs_row(r), mut out)
+        out.push_byte(10u8)
+        r += 1u64
+    }
+    out.into_str() ?? ""
+}
+
+pub fn screen_print_text(s: Screen, all_pages: bool) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    if all_pages {
+        let total: u64 = if s.has_scrollback { s.pages.total_rows } else { s.rows }
+        let r: u64 = 0u64
+        while r < total {
+            fm_print_abs_row_into(s, r, mut out)
+            out.push_byte(10u8)
+            r += 1u64
+        }
+    } else {
+        let r: u64 = 0u64
+        while r < s.rows {
+            fm_print_abs_row_into(s, s.live_abs_row(r), mut out)
+            out.push_byte(10u8)
+            r += 1u64
+        }
+    }
+    out.into_str() ?? ""
 }
 
 priv fn fm_bg_cell(c: Cell) -> bool {
@@ -1134,8 +1217,8 @@ priv fn fm_vt_screen_into(s: Screen, max_scrollback_rows: u64, modes: Modes, mut
             mut gc_mode,
             mut out,
         )
-        if sv.g0 is .DecSpecial { out.push_str("\x1b(0") }
-        if sv.g1 is .DecSpecial { out.push_str("\x1b)0") }
+        if !(sv.g0 is .Ascii) { out.push_str("\x1b("); out.push_str(fm_charset_designator(sv.g0)) }
+        if !(sv.g1 is .Ascii) { out.push_str("\x1b)"); out.push_str(fm_charset_designator(sv.g1)) }
         if sv.active_charset is .G1 { out.push_byte(0x0Eu8) }
         if !sv.style.is_default() {
             fm_emit_sgr_delta(Style.default(), sv.style, mut out)
@@ -1145,8 +1228,8 @@ priv fn fm_vt_screen_into(s: Screen, max_scrollback_rows: u64, modes: Modes, mut
             out.push_str("\x1b[0m")
         }
         if sv.active_charset is .G1 { out.push_byte(0x0Fu8) }
-        if sv.g0 is .DecSpecial { out.push_str("\x1b(B") }
-        if sv.g1 is .DecSpecial { out.push_str("\x1b)B") }
+        if !(sv.g0 is .Ascii) { out.push_str("\x1b(B") }
+        if !(sv.g1 is .Ascii) { out.push_str("\x1b)B") }
         if sv.origin {
             out.push_str("\x1b[?6l")
         }
@@ -1187,8 +1270,8 @@ priv fn fm_vt_screen_into(s: Screen, max_scrollback_rows: u64, modes: Modes, mut
         out.push_str("\x1b8")
         if s.saved is .Some(sv_end) {
             if (sv_end.active_charset is .G1) && !(s.active_charset is .G1) { out.push_byte(0x0Fu8) }
-            if (sv_end.g0 is .DecSpecial) && !(s.g0 is .DecSpecial) { out.push_str("\x1b(B") }
-            if (sv_end.g1 is .DecSpecial) && !(s.g1 is .DecSpecial) { out.push_str("\x1b)B") }
+            if !(sv_end.g0 is .Ascii) && (s.g0 is .Ascii) { out.push_str("\x1b(B") }
+            if !(sv_end.g1 is .Ascii) && (s.g1 is .Ascii) { out.push_str("\x1b)B") }
             base_style = sv_end.style
         }
     } else {
@@ -1210,8 +1293,8 @@ priv fn fm_vt_screen_into(s: Screen, max_scrollback_rows: u64, modes: Modes, mut
             }
         }
     }
-    if s.g0 is .DecSpecial { out.push_str("\x1b(0") }
-    if s.g1 is .DecSpecial { out.push_str("\x1b)0") }
+    if !(s.g0 is .Ascii) { out.push_str("\x1b("); out.push_str(fm_charset_designator(s.g0)) }
+    if !(s.g1 is .Ascii) { out.push_str("\x1b)"); out.push_str(fm_charset_designator(s.g1)) }
     if s.active_charset is .G1 { out.push_byte(0x0Eu8) }
     if s.style != base_style {
         fm_emit_sgr_delta(base_style, s.style, mut out)

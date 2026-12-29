@@ -33,6 +33,68 @@ pub fn PixelSize.new(width: u32, height: u32) -> PixelSize {
     PixelSize { width, height }
 }
 
+@derive(Copy, Eq, Hash, Show)
+pub enum WindowMaximizeMode {
+    Exit,
+    Both,
+    Vertical,
+    Horizontal,
+}
+
+@derive(Copy, Eq, Hash, Show)
+pub enum WindowFullscreenAction {
+    Exit,
+    Enter,
+    Toggle,
+}
+
+@derive(Copy, Eq, Hash, Show)
+pub enum WindowOp {
+    Deiconify,
+    Iconify,
+    Move { x: i32, y: i32 },
+    ResizePixels { width: Option<u32>, height: Option<u32> },
+    ResizeChars { rows: Option<u64>, cols: Option<u64> },
+    Maximize { mode: WindowMaximizeMode },
+    Fullscreen { action: WindowFullscreenAction },
+    Raise,
+    Lower,
+    Refresh,
+}
+
+@derive(Copy, Eq, Hash, Show)
+pub struct WindowHostState {
+    pub x: i32 = 0i32,
+    pub y: i32 = 0i32,
+    pub iconified: bool = false,
+    pub shell_px: PixelSize = PixelSize { width: 0u32, height: 0u32 },
+    pub display_px: PixelSize = PixelSize { width: 0u32, height: 0u32 },
+    pub cell_px: PixelSize = PixelSize { width: 0u32, height: 0u32 },
+    pub pointer_valid: bool = false,
+    pub pointer_row: u32 = 1u32,
+    pub pointer_col: u32 = 1u32,
+    pub pointer_x_px: u32 = 0u32,
+    pub pointer_y_px: u32 = 0u32,
+    pub pointer_buttons: u8 = 0u8,
+}
+
+pub fn WindowHostState.default() -> WindowHostState {
+    WindowHostState {
+        x: 0i32,
+        y: 0i32,
+        iconified: false,
+        shell_px: PixelSize { width: 0u32, height: 0u32 },
+        display_px: PixelSize { width: 0u32, height: 0u32 },
+        cell_px: PixelSize { width: 0u32, height: 0u32 },
+        pointer_valid: false,
+        pointer_row: 1u32,
+        pointer_col: 1u32,
+        pointer_x_px: 0u32,
+        pointer_y_px: 0u32,
+        pointer_buttons: 0u8,
+    }
+}
+
 
 @derive(Copy, Eq, Hash, Show)
 pub enum ScrollTarget {
@@ -49,6 +111,17 @@ pub struct Config {
     pub size: GridSize = GridSize { rows: 24u64, cols: 80u64 },
     pub scrollback: Scrollback = .Lines(default_scrollback_lines()),
     pub color_scheme: ColorScheme = .Dark,
+    pub xt_checksum: u8 = 0u8,
+    pub allow_title_report: bool = false,
+}
+
+pub const MAX_SAVED_TITLES: u64 = 16u64;
+
+pub struct SavedTitleEntry {
+    pub icon: str,
+    pub window: str,
+    pub has_icon: bool,
+    pub has_window: bool,
 }
 
 pub fn Config.new(rows: u64, cols: u64) -> Config {
@@ -56,6 +129,8 @@ pub fn Config.new(rows: u64, cols: u64) -> Config {
         size: GridSize { rows, cols },
         scrollback: .Lines(default_scrollback_lines()),
         color_scheme: .Dark,
+        xt_checksum: 0u8,
+        allow_title_report: false,
     }
 }
 
@@ -70,6 +145,9 @@ pub enum Event {
     PaletteChanged { target: ColorTarget, color: Option<Rgb> },
     OscExt(OscExtEvent),
     TmuxControl(TmuxCcEvent),
+    ResizeWindow { rows: u64, cols: u64 },
+    WindowOp(WindowOp),
+    Print(str),
 }
 
 priv fn bytes_eq(a: [u8], b: [u8]) -> bool {
@@ -96,6 +174,11 @@ impl std.Eq for Event {
             },
             .OscExt(oa) => if b is .OscExt(ob) { oa == ob } else { false },
             .TmuxControl(ta) => if b is .TmuxControl(tb) { ta == tb } else { false },
+            .ResizeWindow { rows: ra, cols: ca } => {
+                if b is .ResizeWindow { rows: rb, cols: cb } { ra == rb && ca == cb } else { false }
+            },
+            .WindowOp(oa) => if b is .WindowOp(ob) { oa == ob } else { false },
+            .Print(pa) => if b is .Print(pb) { pa == pb } else { false },
         }
     }
 }
@@ -118,6 +201,23 @@ impl std.Show for Event {
             },
             .OscExt(o) => { s.push("OscExt("); std.Show.show(o, mut s); s.push(")") },
             .TmuxControl(tc) => { s.push("TmuxControl("); std.Show.show(tc, mut s); s.push(")") },
+            .ResizeWindow { rows, cols } => {
+                s.push("ResizeWindow { rows: ")
+                std.Show.show(rows, mut s)
+                s.push(", cols: ")
+                std.Show.show(cols, mut s)
+                s.push(" }")
+            },
+            .WindowOp(op) => {
+                s.push("WindowOp(")
+                std.Show.show(op, mut s)
+                s.push(")")
+            },
+            .Print(p) => {
+                s.push("Print(")
+                std.Show.show(p, mut s)
+                s.push(")")
+            },
         }
     }
 }
@@ -158,6 +258,26 @@ pub struct TermSink {
     priv kitty_pending_request: Option<KittyTransferRequest>,
     pub kitty: KittyGraphicsStore,
     pub glyphs: GlyphGlossary,
+    pub xt_checksum: u8,
+    pub xt_checksum_default: u8,
+    pub title_modes: u8,
+    pub title_report: bool,
+    pub title_stack: Vec<SavedTitleEntry>,
+    pub saved_modes: Vec<(u16, bool)>,
+    pub window_host: WindowHostState,
+    pub printer_controller: bool,
+    pub printer_autoprint: bool,
+    pub printer_buf: std.bytes.Bytes,
+    pub printer_ctrl: [u8; 4],
+    pub printer_ctrl_len: u8,
+    pub locator_enabled: u8,
+    pub locator_units: u8,
+    pub locator_events: u8,
+    pub locator_filter_active: bool,
+    pub locator_filter_top: u32,
+    pub locator_filter_left: u32,
+    pub locator_filter_bottom: u32,
+    pub locator_filter_right: u32,
 }
 
 pub fn TermSink.new() -> TermSink {
@@ -179,6 +299,26 @@ pub fn TermSink.new() -> TermSink {
         kitty_pending_request: .None,
         kitty: KittyGraphicsStore.new(),
         glyphs: GlyphGlossary.new(),
+        xt_checksum: 0u8,
+        xt_checksum_default: 0u8,
+        title_modes: 0u8,
+        title_report: false,
+        title_stack: Vec.new<SavedTitleEntry>(),
+        saved_modes: Vec.new<(u16, bool)>(),
+        window_host: WindowHostState.default(),
+        printer_controller: false,
+        printer_autoprint: false,
+        printer_buf: std.bytes.Bytes.new(),
+        printer_ctrl: [0u8; 4],
+        printer_ctrl_len: 0u8,
+        locator_enabled: 0u8,
+        locator_units: 0u8,
+        locator_events: 0u8,
+        locator_filter_active: false,
+        locator_filter_top: 0u32,
+        locator_filter_left: 0u32,
+        locator_filter_bottom: 0u32,
+        locator_filter_right: 0u32,
     }
 }
 
@@ -189,6 +329,36 @@ priv fn term_clear_kitty_pending(mut sink: TermSink) {
 
 
 
+
+pub fn TermSink.emit_print(mut sink: TermSink, text: str, form_feed: bool) {
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(text.len() + 1u64)
+    out.push_str(text)
+    if form_feed {
+        out.push_byte(0x0Cu8)
+    }
+    sink.push_event(.Print(out.into_str() ?? ""))
+}
+
+pub fn TermSink.emit_print_end(mut sink: TermSink, text: str, end_byte: u8) {
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(text.len() + 1u64)
+    out.push_str(text)
+    out.push_byte(end_byte)
+    sink.push_event(.Print(out.into_str() ?? ""))
+}
+
+pub fn TermSink.flush_printer_buf(mut sink: TermSink, form_feed: bool) {
+    if sink.printer_buf.len() == 0u64 && !form_feed {
+        return
+    }
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(sink.printer_buf.len() + 1u64)
+    out.push_bytes(sink.printer_buf.view_of())
+    if form_feed {
+        out.push_byte(0x0Cu8)
+    }
+    sink.printer_buf.clear()
+    let text: str = out.into_str() ?? ""
+    sink.push_event(.Print(move text))
+}
 
 pub fn TermSink.push_event(mut sink: TermSink, move ev: Event) {
     if ev is .TmuxControl(_) {
@@ -240,13 +410,17 @@ pub fn Terminal.with_config(config: Config) -> Terminal {
         .Bytes(bytes) => if bytes > MAX_SCROLLBACK_BYTES { MAX_SCROLLBACK_BYTES } else { bytes },
     }
     let modes: Modes = Modes { color_scheme: config.color_scheme, ..Modes.default() }
+    let init_sink: TermSink = TermSink.new()
+    init_sink.xt_checksum = config.xt_checksum & 31u8
+    init_sink.xt_checksum_default = config.xt_checksum & 31u8
+    init_sink.title_report = config.allow_title_report
     Terminal {
         primary: Screen.new(r, c, max_b, max_b > 0u64, 1u64),
         alt: Screen.new(r, c, 0u64, false, 2u64),
         modes,
         parser: Parser.new(),
-        sink: TermSink.new(),
-        palette: Palette.default_dark(),
+        sink: init_sink,
+        palette: Palette.default_xterm(),
         pixel_size: .None,
         scrollback_bytes: max_b,
         generation: 1u64,
@@ -257,6 +431,23 @@ pub fn Terminal.with_config(config: Config) -> Terminal {
 
 pub fn Terminal.set_palette(mut t: Terminal, move palette: Palette) {
     t.palette = move palette
+}
+
+pub fn Terminal.set_xt_checksum(mut t: Terminal, flags: u8) {
+    t.sink.xt_checksum_default = flags & 31u8
+    t.sink.xt_checksum = flags & 31u8
+}
+
+pub fn Terminal.set_title_report(mut t: Terminal, enabled: bool) {
+    t.sink.title_report = enabled
+}
+
+pub fn Terminal.set_window_host_state(mut t: Terminal, state: WindowHostState) {
+    t.sink.window_host = state
+}
+
+pub fn Terminal.window_host_state(t: Terminal) -> WindowHostState {
+    t.sink.window_host
 }
 
 pub fn Terminal.palette_color(t: Terminal, target: ColorTarget) -> Rgb {
@@ -358,6 +549,9 @@ pub fn Terminal.resize_with_pixels(mut t: Terminal, size: GridSize, pixel_size: 
     term_clear_kitty_pending(mut t.sink)
     t.pixel_size = pixel_size
     if grid_changed {
+        if t.modes.deccolm_132 && c != 132u64 {
+            t.modes.deccolm_132 = false
+        }
         let none_saved: Option<SavedCursor> = .None
         screen_reflow_resize_with_kitty(mut t.primary, r, c, t.modes, mut none_saved, mut t.sink.kitty)
         t.sink.kitty_last_pruned = t.primary.evicted_rows

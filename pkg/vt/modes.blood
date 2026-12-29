@@ -266,6 +266,15 @@ pub struct Modes {
     pub in_band_resize: bool,
     pub win32_input: bool,
     pub reverse_video: bool,
+    pub reverse_wrap: bool,
+    pub reverse_wrap_ext: bool,
+    pub allow_deccolm: bool,
+    pub deccolm_132: bool,
+    pub no_clear_deccolm: bool,
+    pub more_fix: bool,
+    pub kam: bool,
+    pub srm: bool,
+    pub dec_misc_bits: u64,
 }
 
 pub fn Modes.default() -> Modes {
@@ -295,6 +304,15 @@ pub fn Modes.default() -> Modes {
         in_band_resize: false,
         win32_input: false,
         reverse_video: false,
+        reverse_wrap: false,
+        reverse_wrap_ext: false,
+        allow_deccolm: false,
+        deccolm_132: false,
+        no_clear_deccolm: false,
+        more_fix: false,
+        kam: false,
+        srm: true,
+        dec_misc_bits: 0u64,
     }
 }
 

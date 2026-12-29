@@ -60,7 +60,7 @@ The following tables and vectors are derived from Ghostty / `libghostty-vt` (MIT
 - `pkg/vt/protocol/dcs.blood`: 273-entry `XTGETTCAP` capability table matching `libghostty-vt`
   1.1.0 (270 terminfo entries from `terminfo/ghostty.zig` plus 3 synthetic entries `TN`, `Co`,
   `RGB` from `terminfo/Source.zig`).
-- `pkg/vt/protocol/osc_ext.blood`: 782-entry X11 named color table and color parsing matching
+- `pkg/vt/protocol/osc_ext.blood`: 782-entry named color table and color parsing matching
   `terminal/color.zig` and `terminal/x11_color.zig`.
 - `pkg/vt/kitty/unicode.blood`: 297-entry Kitty graphics protocol Unicode placeholder diacritic
   table, sourced from MIT-licensed `libghostty-vt` 1.1.0 (`terminal/kitty/graphics_unicode.zig`).
@@ -187,22 +187,6 @@ tests in `sourcegraph/zoekt/index/*_test.go` using fresh synthetic data.
 - Copyright 2016 Google Inc. and Zoekt contributors
 - Licensed under the Apache License, Version 2.0 (text below)
 - Source: <https://github.com/sourcegraph/zoekt>
-
-## wayland-protocols — MIT License
-
-The generated Wayland protocol client stubs in `pkg/ui/linux/third_party/`
-(`xdg-shell-client-protocol.h`, `xdg-shell-protocol.c`,
-`xdg-decoration-unstable-v1-client-protocol.h`, `xdg-decoration-unstable-v1-protocol.c`,
-`cursor-shape-v1-client-protocol.h`, and `cursor-shape-v1-protocol.c`) are produced from
-upstream `wayland-protocols` XML definitions and retain their upstream MIT headers.
-
-- `xdg-shell`: Copyright © 2008-2013 Kristian Høgsberg; Copyright © 2013 Rafael Antognolli;
-  Copyright © 2013 Jasper St. Pierre; Copyright © 2010-2013 Intel Corporation;
-  Copyright © 2015-2017 Samsung Electronics Co., Ltd; Copyright © 2015-2017 Red Hat Inc.
-- `xdg-decoration-unstable-v1`: Copyright © 2018 Simon Ser
-- `cursor-shape-v1`: Copyright 2018 The Chromium Authors; Copyright 2023 Simon Ser
-- Licensed under the MIT License (text below)
-- Source: <https://gitlab.freedesktop.org/wayland/wayland-protocols>
 
 ## MIT License
 

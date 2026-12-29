@@ -78,7 +78,7 @@ priv fn cio_fmt_io_error(prefix: str, kind: std.sys.IoKind, err_path: str) -> st
 
 priv fn cio_fmt_utf8_error(at: u64) -> str {
     let out: std.bytes.Bytes = std.bytes.Bytes.new()
-    out.push_str("config file is not valid UTF-8 at byte ")
+    out.push_str("Could not read config: not valid UTF-8 at byte ")
     out.push_u64(at)
     out.into_str_lossy()
 }
@@ -106,9 +106,9 @@ priv fn cio_classify_invalid_read(path: str, prefix: str, kind: std.sys.IoKind, 
     match st_opt {
         .Some(st) => {
             if !(st.kind is std.sys.FileKind.File) {
-                .PermanentErr("config file is not a regular file")
+                .PermanentErr("Could not read config: not a regular file")
             } else if st.len > CIO_MAX_CONFIG_BYTES {
-                .PermanentErr("config file exceeds 1 MiB")
+                .PermanentErr("Could not read config: larger than 1 MiB")
             } else {
                 .TransientErr(cio_fmt_io_error(prefix, kind, err_path))
             }
@@ -258,7 +258,7 @@ pub fn cio_stat_checked(path: str) -> BtStatResult needs { std.sys.Fs } {
             if kind is std.sys.IoKind.NotFound {
                 .Missing
             } else {
-                .Err(cio_fmt_io_error("failed to stat config: ", kind, err_path))
+                .Err(cio_fmt_io_error("Could not inspect config: ", kind, err_path))
             }
         },
     }
@@ -305,7 +305,7 @@ pub fn cio_load(path: str) -> (BtConfig, BtConfigStore) needs { std.sys.Env, std
         },
         .Present(st) => st,
     }
-    let read_res: BtReadResult = cio_read_text_bounded(path, "failed to read config: ")
+    let read_res: BtReadResult = cio_read_text_bounded(path, "Could not read config: ")
     let raw: str = match move read_res {
         .Ok(text) => text,
         .TransientErr(msg) => {
@@ -402,7 +402,7 @@ pub fn cio_poll_reload(mut store: BtConfigStore) -> Option<BtConfig> needs { std
     if next_stamp == store.stamp && !store.transient_err {
         return .None
     }
-    let read_res: BtReadResult = cio_read_text_bounded(store.path, "failed to read config: ")
+    let read_res: BtReadResult = cio_read_text_bounded(store.path, "Could not read config: ")
     let raw: str = match move read_res {
         .Ok(text) => text,
         .TransientErr(msg) => {
@@ -482,7 +482,7 @@ priv fn cio_ensure_parent_dir(path: str) -> Result<(), str> needs { std.sys.Fs }
                 .Ok(())
             } catch {
                 std.sys.IoError { kind, path: err_path } => {
-                    .Err(cio_fmt_io_error("failed to create config directory: ", kind, err_path))
+                    .Err(cio_fmt_io_error("Could not create config folder: ", kind, err_path))
                 },
             }
         },
@@ -513,7 +513,7 @@ priv fn cio_canonical_entry_path(flavor: std.path.PathFlavor, path: str) -> Resu
         .Ok(std.sys.Fs.resolve(parent_path)?)
     } catch {
         std.sys.IoError { kind, path: err_path } => {
-            .Err(cio_fmt_io_error("failed to resolve config directory: ", kind, err_path))
+            .Err(cio_fmt_io_error("Could not resolve config folder: ", kind, err_path))
         },
     }
     let res_parent: str = match move res_parent_res {
@@ -527,7 +527,7 @@ priv fn cio_canonical_entry_path(flavor: std.path.PathFlavor, path: str) -> Resu
     }
     let leaf: str = match move leaf_opt {
         .Some(name) => name,
-        .None => return .Err("config path has no file name"),
+        .None => return .Err("Could not use config path: it has no file name"),
     }
     .Ok(std.path.join_in(flavor, res_parent, leaf))
 }
@@ -565,17 +565,17 @@ priv fn cio_check_bak_overlap(
     bak_fid: Option<std.sys.FileId>,
 ) -> Result<(), str> {
     if cand == res_bak {
-        return .Err("config file resolves to its own backup path; refusing to overwrite")
+        return .Err("Could not back up config: the config file is the backup path")
     }
     if bak_exists && check_fid {
         if cand_st is .Some(st) {
             match (bak_fid, st.file_id()) {
                 (.Some(bf), .Some(cf)) => {
                     if bf == cf {
-                        return .Err("config file resolves to its own backup path; refusing to overwrite")
+                        return .Err("Could not back up config: the config file is the backup path")
                     }
                 },
-                _ => return .Err("cannot verify whether backup path aliases config file"),
+                _ => return .Err("Could not back up config: cannot verify the backup path"),
             }
         }
     }
@@ -585,7 +585,7 @@ priv fn cio_check_bak_overlap(
 priv fn cio_inspect_write_target(path: str, forbid_bak: Option<str>) -> Result<str, str> needs { std.sys.Fs } {
     let flavor: std.path.PathFlavor = std.path.host_flavor()
     if cio_is_dir_requiring_path(flavor, path) {
-        return .Err("config path targets a directory")
+        return .Err("Could not use config path: it is a directory")
     }
     let has_bak: bool = false
     let res_bak: str = ""
@@ -599,7 +599,7 @@ priv fn cio_inspect_write_target(path: str, forbid_bak: Option<str>) -> Result<s
             .Ok(p) => p,
             .Err(msg) => return .Err(msg),
         }
-        let bs_res: Result<Option<std.sys.Stat>, str> = cio_lstat_checked(bak, "failed to stat config backup: ")
+        let bs_res: Result<Option<std.sys.Stat>, str> = cio_lstat_checked(bak, "Could not inspect config backup: ")
         let bs_opt: Option<std.sys.Stat> = match move bs_res {
             .Ok(v) => v,
             .Err(msg) => return .Err(msg),
@@ -616,7 +616,7 @@ priv fn cio_inspect_write_target(path: str, forbid_bak: Option<str>) -> Result<s
             .Ok(std.sys.Fs.resolve(probe)?)
         } catch {
             std.sys.IoError { kind, path: err_path } => {
-                .Err(cio_fmt_io_error("failed to resolve working directory: ", kind, err_path))
+                .Err(cio_fmt_io_error("Could not resolve working directory: ", kind, err_path))
             },
         }
         match move cwd_res {
@@ -634,7 +634,7 @@ priv fn cio_inspect_write_target(path: str, forbid_bak: Option<str>) -> Result<s
             .None {} => break,
         }
         let has_more: bool = cio_walk_has_more(w)
-        let cs_res: Result<Option<std.sys.Stat>, str> = cio_lstat_checked(cand, "failed to stat config: ")
+        let cs_res: Result<Option<std.sys.Stat>, str> = cio_lstat_checked(cand, "Could not inspect config: ")
         let cand_st: Option<std.sys.Stat> = match move cs_res {
             .Ok(v) => v,
             .Err(msg) => return .Err(msg),
@@ -665,7 +665,7 @@ priv fn cio_inspect_write_target(path: str, forbid_bak: Option<str>) -> Result<s
                 .Ok(std.sys.Fs.read_link(cand)?)
             } catch {
                 std.sys.IoError { kind, path: err_path } => {
-                    .Err(cio_fmt_io_error("failed to read config symlink: ", kind, err_path))
+                    .Err(cio_fmt_io_error("Could not read config symlink: ", kind, err_path))
                 },
             }
             let raw_target: str = match move rl_res {
@@ -673,17 +673,17 @@ priv fn cio_inspect_write_target(path: str, forbid_bak: Option<str>) -> Result<s
                 .Err(msg) => return .Err(msg),
             }
             if raw_target.is_empty() {
-                return .Err("config symlink target is empty")
+                return .Err("Could not use config symlink: its target is empty")
             }
             if !has_more && cio_is_dir_requiring_path(flavor, raw_target) {
-                return .Err("config symlink targets a directory")
+                return .Err("Could not use config symlink: it targets a directory")
             }
             let step_res: Result<(), str> = try {
                 std.path.resolve_link(mut w, raw_target, path)?
                 .Ok(())
             } catch {
                 std.sys.IoError { kind, path: err_path } => {
-                    .Err(cio_fmt_io_error("failed to resolve config symlink: ", kind, err_path))
+                    .Err(cio_fmt_io_error("Could not resolve config symlink: ", kind, err_path))
                 },
             }
             match move step_res {
@@ -694,7 +694,7 @@ priv fn cio_inspect_write_target(path: str, forbid_bak: Option<str>) -> Result<s
             match cand_st {
                 .Some(st) => {
                     if !(st.kind is std.sys.FileKind.Dir) {
-                        return .Err(cio_fmt_io_error("failed to resolve config path: ", .NotDir, cand))
+                        return .Err(cio_fmt_io_error("Could not resolve config path: ", .NotDir, cand))
                     }
                     if has_bak {
                         let ov_res: Result<(), str> = cio_check_bak_overlap(
@@ -713,7 +713,7 @@ priv fn cio_inspect_write_target(path: str, forbid_bak: Option<str>) -> Result<s
                 },
                 .None => {
                     if cio_walk_next_is_dotdot(w) {
-                        return .Err(cio_fmt_io_error("failed to resolve config path: ", .NotFound, cand))
+                        return .Err(cio_fmt_io_error("Could not resolve config path: ", .NotFound, cand))
                     }
                 },
             }
@@ -734,7 +734,7 @@ priv fn cio_inspect_write_target(path: str, forbid_bak: Option<str>) -> Result<s
     }
     let resolved: str = std.path.resolve_finish(w)
     if cio_is_dir_requiring_path(flavor, resolved) {
-        return .Err("config path targets a directory")
+        return .Err("Could not use config path: it is a directory")
     }
     if final_was_link {
         .Ok(resolved)
@@ -758,7 +758,7 @@ priv fn cio_write_resolved(
         .Ok(())
     } catch {
         std.sys.IoError { kind, path: err_path } => {
-            .Err(cio_fmt_io_error("failed to write config: ", kind, err_path))
+            .Err(cio_fmt_io_error("Could not write config: ", kind, err_path))
         },
     }
     match move write_res {
@@ -776,7 +776,7 @@ priv fn cio_write_resolved(
 
 priv fn cio_write_atomic(mut store: BtConfigStore, text: str, next_status: BtConfigStatus) -> Result<(), str> needs { std.sys.Fs } {
     if store.path.is_empty() {
-        return .Err("config path is empty")
+        return .Err("No config file in use")
     }
     let target: str = match cio_inspect_write_target(store.path, .None) {
         .Ok(p) => p,
@@ -787,7 +787,7 @@ priv fn cio_write_atomic(mut store: BtConfigStore, text: str, next_status: BtCon
 
 pub fn cio_save_config(mut store: BtConfigStore, cfg: BtConfig) -> Result<(), str> needs { std.sys.Fs } {
     if store.status is BtConfigStatus.Error(_) {
-        return .Err("Config has errors; fix config.toml before saving")
+        return .Err("Could not save: fix config errors first")
     }
     let rendered: str = cfg_render_toml(cfg)
     cio_write_atomic(mut store, rendered, .Loaded)
@@ -795,22 +795,22 @@ pub fn cio_save_config(mut store: BtConfigStore, cfg: BtConfig) -> Result<(), st
 
 pub fn cio_save_field(mut store: BtConfigStore, cfg: BtConfig, key_path: str, raw_value: str, as_string: bool) -> Result<(), str> needs { std.sys.Fs } {
     if store.path.is_empty() {
-        return .Err("no config path")
+        return .Err("No config file in use")
     }
     if store.status is BtConfigStatus.Error(_) {
-        return .Err("Config has errors; fix config.toml before saving")
+        return .Err("Could not save: fix config errors first")
     }
     let disk_missing: bool = match cio_stat_checked(store.path) {
         .Err(msg) => return .Err(msg),
         .Present(cur) => {
             if !store.stamp.exists || cur != store.stamp {
-                return .Err("Config changed on disk; reload before saving")
+                return .Err("Could not save: config changed on disk. Reload first.")
             }
             false
         },
         .Missing => {
             if store.stamp.exists {
-                return .Err("Config was removed on disk; reload before saving")
+                return .Err("Could not save: config was removed. Reload first.")
             }
             true
         },
@@ -831,7 +831,7 @@ priv fn cio_backup_file(src_path: str, bak_path: str) -> Result<(), str> needs {
         .Ok(std.sys.Fs.read_regular_bounded(src_path, CIO_MAX_CONFIG_BYTES)?)
     } catch {
         std.sys.IoError { kind, path: err_path } => {
-            .Err(cio_fmt_io_error("failed to read config for backup: ", kind, err_path))
+            .Err(cio_fmt_io_error("Could not read config for backup: ", kind, err_path))
         },
     }
     let orig_bytes: std.bytes.Bytes = match move orig_res {
@@ -844,21 +844,21 @@ priv fn cio_backup_file(src_path: str, bak_path: str) -> Result<(), str> needs {
         .Ok(())
     } catch {
         std.sys.IoError { kind, path: err_path } => {
-            .Err(cio_fmt_io_error("failed to write config backup: ", kind, err_path))
+            .Err(cio_fmt_io_error("Could not write config backup: ", kind, err_path))
         },
     }
 }
 
 pub fn cio_import_ghostty(mut store: BtConfigStore, allow_overwrite: bool) -> Result<BtConfig, str> needs { std.sys.Fs } {
     if store.path.is_empty() {
-        return .Err("config path is empty")
+        return .Err("No config file in use")
     }
     let gp: str = match store.ghostty_path {
         .Some(p) => p.clone(),
-        .None => return .Err("no compatible config path available"),
+        .None => return .Err("Could not import config: no Ghostty config found"),
     }
     match cio_stat_checked(gp) {
-        .Missing => return .Err("compatible config file not found"),
+        .Missing => return .Err("Could not import config: no Ghostty config found"),
         .Err(msg) => return .Err(msg),
         .Present(_) => {},
     }
@@ -872,7 +872,7 @@ pub fn cio_import_ghostty(mut store: BtConfigStore, allow_overwrite: bool) -> Re
         },
         .Missing => false,
     }
-    let read_res: BtReadResult = cio_read_text_bounded(gp, "failed to read compatible config: ")
+    let read_res: BtReadResult = cio_read_text_bounded(gp, "Could not read Ghostty config: ")
     let src: str = match move read_res {
         .Ok(text) => text,
         .TransientErr(msg) | .PermanentErr(msg) => return .Err(msg),

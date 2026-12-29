@@ -918,8 +918,8 @@ pub fn km_palette_entries_for(
 
     km_push_palette_cmd(mut out, bindings, platform, "New Tab", "Tabs", .NewTab)
     km_push_palette_cmd(mut out, bindings, platform, "Close Tab", "Tabs", .CloseTab)
-    km_push_palette_cmd(mut out, bindings, platform, "Next Tab", "Tabs", .NextTab)
-    km_push_palette_cmd(mut out, bindings, platform, "Previous Tab", "Tabs", .PrevTab)
+    km_push_palette_cmd(mut out, bindings, platform, "Select Next Tab", "Tabs", .NextTab)
+    km_push_palette_cmd(mut out, bindings, platform, "Select Previous Tab", "Tabs", .PrevTab)
     km_push_palette_cmd(mut out, bindings, platform, "Move Tab Left", "Tabs", .MoveTabLeft)
     km_push_palette_cmd(mut out, bindings, platform, "Move Tab Right", "Tabs", .MoveTabRight)
     km_push_palette_cmd(mut out, bindings, platform, "Rename Tab…", "Tabs", .PromptTabTitle)
@@ -943,23 +943,23 @@ pub fn km_palette_entries_for(
     km_push_palette_cmd(mut out, bindings, platform, "New Window", "Window", .NewWindow)
     km_push_palette_cmd(mut out, bindings, platform, "Close Window", "Window", .CloseWindow)
     km_push_palette_cmd(mut out, bindings, platform, "Toggle Quick Terminal", "Window", .ToggleQuickTerminal)
-    km_push_palette_cmd(mut out, bindings, platform, "Quit bloodtty", "Window", .QuitApp)
+    km_push_palette_cmd(mut out, bindings, platform, "Quit Bloodtty", "Window", .QuitApp)
 
     km_push_palette_cmd(mut out, bindings, platform, "Copy", "Edit", .Copy)
     km_push_palette_cmd(mut out, bindings, platform, "Paste", "Edit", .Paste)
     km_push_palette_cmd(mut out, bindings, platform, "Select All", "Edit", .SelectAll)
     km_push_palette_cmd(mut out, bindings, platform, "Find", "Edit", .OpenFind)
-    km_push_palette_cmd(mut out, bindings, platform, "Search Selection", "Edit", .SearchSelection)
+    km_push_palette_cmd(mut out, bindings, platform, "Find Selection", "Edit", .SearchSelection)
     km_push_palette_cmd(mut out, bindings, platform, "Find Next", "Edit", .NavigateSearchNext)
     km_push_palette_cmd(mut out, bindings, platform, "Find Previous", "Edit", .NavigateSearchPrev)
     km_push_palette_cmd(mut out, bindings, platform, "Copy URL", "Edit", .CopyUrl)
-    km_push_palette_cmd(mut out, bindings, platform, "Copy Title", "Edit", .CopyTitle)
+    km_push_palette_cmd(mut out, bindings, platform, "Copy Terminal Title", "Edit", .CopyTitle)
     km_push_palette_cmd(mut out, bindings, platform, "Clear Scrollback", "Edit", .ClearScrollback)
 
     km_push_palette_cmd(mut out, bindings, platform, "Increase Font Size", "View", .FontIncrease)
     km_push_palette_cmd(mut out, bindings, platform, "Decrease Font Size", "View", .FontDecrease)
     km_push_palette_cmd(mut out, bindings, platform, "Reset Font Size", "View", .FontReset)
-    km_push_palette_cmd(mut out, bindings, platform, "Toggle Fullscreen", "View", .ToggleFullscreen)
+    km_push_palette_cmd(mut out, bindings, platform, "Toggle Full Screen", "View", .ToggleFullscreen)
     km_push_palette_cmd(mut out, bindings, platform, "Toggle Read-Only", "View", .ToggleReadonly)
     km_push_palette_cmd(mut out, bindings, platform, "Toggle Inspector", "View", .Inspector(0u8))
 
@@ -971,8 +971,8 @@ pub fn km_palette_entries_for(
     km_push_palette_cmd(mut out, bindings, platform, "Reset Window Size", "Window", .ResetWindowSize)
 
     km_push_palette_cmd(mut out, bindings, platform, "Open Settings", "Config", .OpenSettings)
-    km_push_palette_cmd(mut out, bindings, platform, "Reload Config", "Config", .ReloadConfig)
-    km_push_palette_cmd(mut out, bindings, platform, "Check for Updates", "Help", .CheckForUpdates)
+    km_push_palette_cmd(mut out, bindings, platform, "Reload Configuration", "Config", .ReloadConfig)
+    km_push_palette_cmd(mut out, bindings, platform, "Check for Updates…", "Help", .CheckForUpdates)
 
     let i: u64 = 0
     let theme_count = BT_THEME_NAMES.len()

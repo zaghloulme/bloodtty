@@ -141,7 +141,7 @@ priv fn bt_apply_effects(
                         let _ = bt_step_present_window(mut app.wins[nwi], app.theme_catalog.view_of(), now_ns, false, true, false)
                     }
                 } else {
-                    bt_set_toast(mut app, wid, "Failed to open window", now_ns)
+                    bt_set_toast(mut app, wid, "Could not open a new window", now_ns)
                 }
             },
             .ToggleQuickTerminal => bt_toggle_quick_terminal(mut app, mux, now_ns),
@@ -290,15 +290,15 @@ priv fn bt_apply_effects(
             .CheckForUpdates { win_id: wid } => {
                 let rc: i32 = BtUpdateSys.check_for_updates()
                 if rc == 0i32 {
-                    bt_set_toast(mut app, wid, "Checking for updates...", now_ns)
+                    bt_set_toast(mut app, wid, "Checking for updates…", now_ns)
                 } else {
-                    bt_set_toast(mut app, wid, "Could not start update check", now_ns)
+                    bt_set_toast(mut app, wid, "Could not check for updates", now_ns)
                 }
             },
             .RevealConfig { win_id: wid } => {
                 let path: str = app.cfg_store.path.clone()
                 if path.is_empty() {
-                    bt_set_toast(mut app, wid, "No config file configured", now_ns)
+                    bt_set_toast(mut app, wid, "No config file in use", now_ns)
                 } else {
                     if cio_stat_checked(path) is .Missing {
                         let _ = cio_save_config(mut app.cfg_store, app.cfg)
@@ -309,9 +309,9 @@ priv fn bt_apply_effects(
                         ui.desktop.reveal_file(norm)?
                         .None
                     } catch {
-                        ui.desktop.Error.Unsupported => .Some("Reveal in file manager unsupported on this platform"),
-                        ui.desktop.Error.InvalidInput { .. } | ui.desktop.Error.InvalidUrl { .. } => .Some("Invalid config file path"),
-                        ui.desktop.Error.Failed { message } => .Some(message),
+                        ui.desktop.Error.Unsupported => .Some("Could not reveal config on this platform"),
+                        ui.desktop.Error.InvalidInput { .. } | ui.desktop.Error.InvalidUrl { .. } => .Some("Could not reveal config: invalid path"),
+                        ui.desktop.Error.Failed { message } => .Some(std.text.concat("Could not reveal config: ", message)),
                     }
                     if err_opt is .Some(err_msg) {
                         bt_set_toast(mut app, wid, err_msg, now_ns)
@@ -322,7 +322,11 @@ priv fn bt_apply_effects(
                 let imported: Result<BtConfig, str> = cio_import_ghostty(mut app.cfg_store, allow_overwrite)
                 match move imported {
                     .Ok(next_cfg) => {
-                        let toast: str = if allow_overwrite { "Imported config (saved .bak)" } else { "Imported config" }
+                        let toast: str = if allow_overwrite {
+                            "Imported config; previous file saved as .bak"
+                        } else {
+                            "Imported config"
+                        }
                         bt_apply_imported_config(mut app, wid, move next_cfg, toast, mux, now_ns)
                     },
                     .Err(err_msg) => {
@@ -358,7 +362,7 @@ priv fn bt_apply_effects(
                             if bt_find_pane_idx(app.wins[wi].model.panes.view_of(), pr.pane_id) is .Some(pi) {
                                 if app.wins[wi].model.panes[pi].mux_id == pr.mux_id {
                                     let clip: str = app.wins[wi].sh.clipboard_read() ?? ""
-                                    let reply: std.bytes.Bytes = bt_osc52_reply_bytes(pr.selection, clip, pr.term)
+                                    let reply: std.bytes.Bytes = bt_osc52_reply_bytes(pr.selection_token, clip, pr.term)
                                     bt_send_pty_bytes(mut app, pr.mux_id, move reply, mux)
                                 }
                             }

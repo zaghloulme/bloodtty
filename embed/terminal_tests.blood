@@ -12,3 +12,47 @@ test "embed palettes match the Bloodtty built-in dark and light colors" {
     assert light.base_bg.r == 250u8 && light.base_bg.g == 251u8 && light.base_bg.b == 253u8
     assert light.base_ansi[1u64].r == 207u8 && light.base_ansi[1u64].g == 34u8 && light.base_ansi[1u64].b == 46u8
 }
+
+test "embed theme reset restores the configured base colors" {
+    let t = Terminal.with_config(Config.default().with_theme(.Dark))
+    t.feed_str("\x1b]10;#aaaabbbbcccc\x07\x1b]110\x07\x1b]11;#112233445566\x07\x1b]111\x07\x1b]12;#5566778899aa\x07\x1b]112\x07")
+    assert t.term.palette.get(vt.ColorTarget.Foreground) == vt.Rgb { r: 224u8, g: 228u8, b: 235u8 }
+    assert t.term.palette.get(vt.ColorTarget.Background) == vt.Rgb { r: 10u8, g: 12u8, b: 16u8 }
+    assert t.term.palette.get(vt.ColorTarget.Cursor) == vt.Rgb { r: 230u8, g: 236u8, b: 245u8 }
+    t.set_theme(.Xterm)
+    t.feed_str("\x1b]10;#aaaabbbbcccc\x07\x1b]110\x07\x1b]11;#112233445566\x07\x1b]111\x07\x1b]12;#5566778899aa\x07\x1b]112\x07")
+    assert t.term.palette.get(vt.ColorTarget.Foreground) == vt.Rgb { r: 0u8, g: 0u8, b: 0u8 }
+    assert t.term.palette.get(vt.ColorTarget.Background) == vt.Rgb { r: 255u8, g: 255u8, b: 255u8 }
+    assert t.term.palette.get(vt.ColorTarget.Cursor) == vt.Rgb { r: 0u8, g: 0u8, b: 0u8 }
+}
+
+test "embed OSC52 default selection reports the xterm s0 token" {
+    let t = Terminal.default()
+    t.feed_str("\x1b]52;;?\x1b\\")
+    let clips: Vec<ClipboardEvent> = t.take_clipboard()
+    assert clips.len() == 1u64
+    for clip in move clips {
+        match move clip {
+            .Query { selection, selection_token, term } => {
+                assert selection == 'c'
+                assert selection_token == "s0"
+                assert term is .St
+            },
+            .Write { .. } | .Clear { .. } | .Rejected { .. } => assert false,
+        }
+    }
+}
+
+test "embed printer events and locator pointer bridge" {
+    let t = Terminal.default()
+    t.set_pointer_state(3u32, 5u32, 120u32, 240u32, 4u8, true)
+    t.feed_str("\x1b[1;0'z\x1b['|")
+    let rep: std.bytes.Bytes = t.take_replies()
+    assert (rep.into_str_lossy()).contains("\x1b[1;4;3;5;0&w")
+    t.feed_str("hello\x1b[0i")
+    assert t.next_print_len() > 0u64
+    let printed: std.bytes.Bytes = t.take_print()
+    let text: str = printed.into_str_lossy()
+    assert text.starts_with("hello\n")
+    assert t.next_print_len() == 0u64
+}

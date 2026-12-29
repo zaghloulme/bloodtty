@@ -65,11 +65,6 @@ pub const MOTION_INSTANT: u8 = 2
 
 pub const PLATFORM_ANY: u8 = 0
 pub const PLATFORM_MACOS: u8 = 1
-pub const PLATFORM_WINDOWS: u8 = 2
-pub const PLATFORM_LINUX: u8 = 3
-pub const PLATFORM_IOS: u8 = 4
-pub const PLATFORM_WEB: u8 = 5
-pub const PLATFORM_TERMINAL: u8 = 6
 
 
 pub const CONTRAST_FLOOR_AAA: f64 = 7.0

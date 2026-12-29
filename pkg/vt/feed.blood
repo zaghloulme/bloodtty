@@ -81,9 +81,71 @@ priv fn step_escape(mut s: Screen, mut modes: Modes, mut p: Parser, mut sink: Te
 }
 
 
-priv fn step_ground_fresh(mut s: Screen, modes: Modes, mut p: Parser, mut sink: TermSink, b: u8) {
+priv fn step_c1_fresh(mut s: Screen, mut modes: Modes, mut p: Parser, mut sink: TermSink, b: u8) {
+    // ECMA-48 8-bit C1 controls (xterm-compatible; input bytes are always 8-bit).
+    match b {
+        0x84u8 => {
+            p.csi.clear()
+            screen_dispatch_esc(mut s, mut modes, p.csi, mut sink, 'D')
+        },
+        0x85u8 => {
+            p.csi.clear()
+            screen_dispatch_esc(mut s, mut modes, p.csi, mut sink, 'E')
+        },
+        0x88u8 => {
+            p.csi.clear()
+            screen_dispatch_esc(mut s, mut modes, p.csi, mut sink, 'H')
+        },
+        0x8Du8 => {
+            p.csi.clear()
+            screen_dispatch_esc(mut s, mut modes, p.csi, mut sink, 'M')
+        },
+        0x90u8 => {
+            p.csi.clear()
+            p.str_clear()
+            p.state = .DcsEntry
+        },
+        0x96u8 => {
+            p.csi.clear()
+            screen_dispatch_esc(mut s, mut modes, p.csi, mut sink, 'V')
+        },
+        0x97u8 => {
+            p.csi.clear()
+            screen_dispatch_esc(mut s, mut modes, p.csi, mut sink, 'W')
+        },
+        0x98u8 => {
+            p.str_clear()
+            p.state = .SosPmApcString
+        },
+        0x9Au8 => {
+            p.csi.clear()
+            screen_dispatch_esc(mut s, mut modes, p.csi, mut sink, 'Z')
+        },
+        0x9Bu8 => {
+            p.csi.clear()
+            p.state = .CsiEntry
+        },
+        0x9Du8 => {
+            p.osc_buf.clear()
+            p.osc_overflow = false
+            p.state = .OscString
+        },
+        0x9Eu8 => {
+            p.str_clear()
+            p.state = .SosPmApcString
+        },
+        0x9Fu8 => {
+            p.str_clear()
+            p.str_kind = 1u8
+            p.state = .SosPmApcString
+        },
+        _ => {},
+    }
+}
+
+priv fn step_ground_fresh(mut s: Screen, mut modes: Modes, mut p: Parser, mut sink: TermSink, b: u8) {
     if is_print_ascii(b) {
-        screen_put_scalar(mut s, modes, b.to_u32())
+        screen_put_scalar(mut s, modes, mut sink, b.to_u32())
         return
     }
     if b == 0x1Bu8 {
@@ -96,6 +158,10 @@ priv fn step_ground_fresh(mut s: Screen, modes: Modes, mut p: Parser, mut sink: 
     }
     if b < 0x20u8 {
         screen_execute_c0(mut s, modes, mut sink, b)
+        return
+    }
+    if b >= 0x80u8 && b <= 0x9Fu8 {
+        step_c1_fresh(mut s, mut modes, mut p, mut sink, b)
         return
     }
     if b >= 0xC2u8 && b <= 0xDFu8 {
@@ -134,7 +200,7 @@ priv fn step_ground_fresh(mut s: Screen, modes: Modes, mut p: Parser, mut sink: 
         p.utf8_lo = 0x80u8
         p.utf8_hi = 0x8Fu8
     } else {
-        screen_put_scalar(mut s, modes, REPLACEMENT_CHAR)
+        screen_put_scalar(mut s, modes, mut sink, REPLACEMENT_CHAR)
     }
 }
 
@@ -207,6 +273,19 @@ priv fn feed_dcs_passthrough(mut p: Parser, mut sink: TermSink, b: u8) {
     }
 }
 
+priv fn push_dcs_reply(mut sink: TermSink, move rep: std.bytes.Bytes, use_8bit: bool) {
+    let rv: [u8] = rep.view_of()
+    if use_8bit && rv.len() >= 4u64 && rv[0u64] == 0x1Bu8 && rv[1u64] == 'P' && rv[rv.len() - 2u64] == 0x1Bu8 && rv[rv.len() - 1u64] == '\\' {
+        let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(rv.len())
+        out.push_byte(0x90u8)
+        out.push_bytes(rv[2u64..rv.len() - 2u64])
+        out.push_byte(0x9Cu8)
+        sink.push_event(.Reply(move out))
+    } else {
+        sink.push_event(.Reply(move rep))
+    }
+}
+
 @cold
 priv fn feed_dcs_esc_active(s: Screen, modes: Modes, mut p: Parser, mut sink: TermSink, terminated: bool) {
     if terminated && !p.str_overflow {
@@ -215,7 +294,7 @@ priv fn feed_dcs_esc_active(s: Screen, modes: Modes, mut p: Parser, mut sink: Te
             .Xtgettcap => {
                 let rep: std.bytes.Bytes = dcs_handle_xtgettcap(p.str_buf.view_of())
                 if rep.len() > 0u64 {
-                    sink.push_event(.Reply(move rep))
+                    push_dcs_reply(mut sink, move rep, !s.conformance_7bit)
                 }
             },
             .Decrqss => {
@@ -229,10 +308,17 @@ priv fn feed_dcs_esc_active(s: Screen, modes: Modes, mut p: Parser, mut sink: Te
                     cursor_shape: s.cursor.shape,
                     cursor_blink: s.cursor.blink,
                     modify_other_keys: modes.modify_other_keys,
+                    rows: s.rows,
+                    prot_mode: s.prot_mode,
+                    decsace: s.decsace,
+                    status_display: s.status_display,
+                    status_line_type: s.status_line_type,
+                    conformance_level: s.conformance_level,
+                    conformance_7bit: s.conformance_7bit,
                 }
                 let rep: std.bytes.Bytes = dcs_handle_decrqss(p.str_buf.view_of(), snap)
                 if rep.len() > 0u64 {
-                    sink.push_event(.Reply(move rep))
+                    push_dcs_reply(mut sink, move rep, !s.conformance_7bit)
                 }
             },
             .TmuxControl => {
@@ -412,9 +498,9 @@ priv fn feed_apc_esc_active(
 }
 
 @cold
-priv fn feed_put_utf8_glyph(mut s: Screen, modes: Modes, glyphs: GlyphGlossary, cp: u32) {
-    let ov: u64 = if glyphs.width_override(cp) is .Some(gw) { gw.to_u64() } else { 0u64 }
-    screen_put_scalar_width(mut s, modes, cp, ov)
+priv fn feed_put_utf8_glyph(mut s: Screen, modes: Modes, mut sink: TermSink, cp: u32) {
+    let ov: u64 = if sink.glyphs.width_override(cp) is .Some(gw) { gw.to_u64() } else { 0u64 }
+    screen_put_scalar_width(mut s, modes, mut sink, cp, ov)
 }
 
 
@@ -429,9 +515,9 @@ priv fn feed_one_byte(mut s: Screen, mut modes: Modes, mut p: Parser, mut sink: 
                 if p.utf8_need == 0u8 {
                     let cp: u32 = p.utf8_cp
                     if sink.glyphs.len() > 0u64 && glyph_is_pua(cp) {
-                        feed_put_utf8_glyph(mut s, modes, sink.glyphs, cp)
+                        feed_put_utf8_glyph(mut s, modes, mut sink, cp)
                     } else {
-                        screen_put_scalar(mut s, modes, cp)
+                        screen_put_scalar(mut s, modes, mut sink, cp)
                     }
                 }
                 return
@@ -440,9 +526,9 @@ priv fn feed_one_byte(mut s: Screen, mut modes: Modes, mut p: Parser, mut sink: 
             p.utf8_need = 0u8
             p.utf8_lo = 0x80u8
             p.utf8_hi = 0xBFu8
-            screen_put_scalar(mut s, modes, REPLACEMENT_CHAR)
+            screen_put_scalar(mut s, modes, mut sink, REPLACEMENT_CHAR)
         }
-        step_ground_fresh(mut s, modes, mut p, mut sink, b)
+        step_ground_fresh(mut s, mut modes, mut p, mut sink, b)
         return
     }
     
@@ -577,6 +663,13 @@ priv fn feed_one_byte(mut s: Screen, mut modes: Modes, mut p: Parser, mut sink: 
                 p.osc_overflow = false
                 p.csi.clear()
                 p.state = .Escape
+            } else if b == 0x9Cu8 {
+                if !p.osc_overflow {
+                    screen_dispatch_osc(mut s, modes, mut sink, mut palette, .St, p.osc_buf.view_of())
+                }
+                p.osc_buf.clear()
+                p.osc_overflow = false
+                p.state = .Ground
             } else if b == 0x07u8 {
                 if !p.osc_overflow {
                     screen_dispatch_osc(mut s, modes, mut sink, mut palette, .Bel, p.osc_buf.view_of())
@@ -663,10 +756,16 @@ priv fn feed_one_byte(mut s: Screen, mut modes: Modes, mut p: Parser, mut sink: 
             }
         },
         .DcsPassthrough => {
-            feed_dcs_passthrough(mut p, mut sink, b)
+            if b == 0x9Cu8 {
+                feed_dcs_esc_active(s, modes, mut p, mut sink, true)
+                p.state = .Ground
+            } else {
+                feed_dcs_passthrough(mut p, mut sink, b)
+            }
         },
         .DcsIgnore => {
             if b == 0x1Bu8 { p.state = .DcsEsc }
+            else if b == 0x9Cu8 { p.state = .Ground }
         },
         .DcsEsc => {
             if !(p.dcs_kind is .Ignore) {
@@ -683,6 +782,12 @@ priv fn feed_one_byte(mut s: Screen, mut modes: Modes, mut p: Parser, mut sink: 
         .SosPmApcString => {
             if b == 0x1Bu8 {
                 p.state = .SosPmApcEsc
+            } else if b == 0x9Cu8 {
+                if p.str_kind != 0u8 {
+                    feed_apc_esc_active(mut s, modes, mut p, mut sink, pixel_size, true)
+                }
+                p.str_clear()
+                p.state = .Ground
             } else if p.str_kind != 0u8 {
                 feed_apc_byte(mut p, b)
             }
@@ -1529,7 +1634,7 @@ priv fn try_attach_zwj_run(mut s: Screen, modes: Modes, data: [u8], start: u64, 
 
 
 @overflow(wrap)
-priv fn try_fast_utf8(mut s: Screen, modes: Modes, data: [u8], start: u64, n: u64) -> u64 {
+priv fn try_fast_utf8(mut s: Screen, modes: Modes, mut sink: TermSink, data: [u8], start: u64, n: u64) -> u64 {
     let dn: u64 = if n < data.len() { n } else { data.len() }
     if start >= dn { return start }
     let i: u64 = start
@@ -1581,7 +1686,7 @@ priv fn try_fast_utf8(mut s: Screen, modes: Modes, data: [u8], start: u64, n: u6
             let dcp: u32 = 0x2000u32 | ((c1 & 0x3Fu8).to_u32() << 6u32) | (c2 & 0x3Fu8).to_u32()
             let dw: u64 = utf8_fast_width_general(dcp, gc)
             if dw == 0u64 {
-                screen_put_scalar(mut s, modes, dcp)
+                screen_put_scalar(mut s, modes, mut sink, dcp)
                 return i + 3u64
             }
             cp0 = dcp
@@ -1602,21 +1707,21 @@ priv fn try_fast_utf8(mut s: Screen, modes: Modes, data: [u8], start: u64, n: u6
             } else if dcp >= 0x1F3FBu32 && dcp <= 0x1F3FFu32 {
                 if gc {
                     if op_attach_to_prev(mut s, modes, dcp, true) { return i + 4u64 }
-                    screen_put_scalar(mut s, modes, dcp)
+                    screen_put_scalar(mut s, modes, mut sink, dcp)
                     return i + 4u64
                 }
                 cp0 = dcp; blen0 = 4u64; w0 = 2u64
             } else if dcp >= 0x1F1E6u32 && dcp <= 0x1F1FFu32 {
                 if gc {
                     if op_attach_to_prev(mut s, modes, dcp, true) { return i + 4u64 }
-                    screen_put_scalar(mut s, modes, dcp)
+                    screen_put_scalar(mut s, modes, mut sink, dcp)
                     return i + 4u64
                 }
                 cp0 = dcp; blen0 = 4u64; w0 = 1u64
             } else {
                 let dw: u64 = utf8_fast_width_general(dcp, gc)
                 if dw == 0u64 {
-                    screen_put_scalar(mut s, modes, dcp)
+                    screen_put_scalar(mut s, modes, mut sink, dcp)
                     return i + 4u64
                 }
                 cp0 = dcp; blen0 = 4u64; w0 = dw
@@ -1643,7 +1748,7 @@ priv fn try_fast_utf8(mut s: Screen, modes: Modes, data: [u8], start: u64, n: u6
                 utf8_fast_width_general(dcp, gc)
             }
             if w0 == 0u64 {
-                screen_put_scalar(mut s, modes, dcp)
+                screen_put_scalar(mut s, modes, mut sink, dcp)
                 return i + dlen
             }
         } else {
@@ -1658,7 +1763,7 @@ priv fn try_fast_utf8(mut s: Screen, modes: Modes, data: [u8], start: u64, n: u6
     let cols: u64 = s.cols
     if s.cursor.pending_wrap {
         if !modes.autowrap || (gc && !utf8_is_prev_safe_inline(s, pid, loc.cell_off, col)) {
-            screen_put_scalar(mut s, modes, cp0)
+            screen_put_scalar(mut s, modes, mut sink, cp0)
             return i + blen0
         }
         wrap_cursor_row(mut s)
@@ -1675,7 +1780,7 @@ priv fn try_fast_utf8(mut s: Screen, modes: Modes, data: [u8], start: u64, n: u6
             && op_attach_to_prev(mut s, modes, cp0, true) {
             return i + blen0
         }
-        screen_put_scalar(mut s, modes, cp0)
+        screen_put_scalar(mut s, modes, mut sink, cp0)
         return i + blen0
     }
     let extra_f: u16 = if s.resolve_style_for_page(loc.page_id) != 0u16 { ROW_STYLED } else { 0u16 }
@@ -1938,10 +2043,10 @@ priv fn try_fast_utf8(mut s: Screen, modes: Modes, data: [u8], start: u64, n: u6
             let _ = op_attach_to_prev(mut s, modes, 0xFE0Fu32, false)
         } else if gc && pend_cp >= 0x1F3FBu32 && pend_cp <= 0x1F3FFu32 {
             if !op_attach_to_prev(mut s, modes, pend_cp, true) {
-                screen_put_scalar(mut s, modes, pend_cp)
+                screen_put_scalar(mut s, modes, mut sink, pend_cp)
             }
         } else {
-            screen_put_scalar(mut s, modes, pend_cp)
+            screen_put_scalar(mut s, modes, mut sink, pend_cp)
         }
         return i + pend_len
     }
@@ -1955,11 +2060,12 @@ priv fn feed_active(mut s: Screen, mut modes: Modes, mut p: Parser, mut sink: Te
     let n: u64 = data.len()
     let i: u64 = start
     while i < n {
-        if !(p.state is .Ground) || p.utf8_need != 0u8 || modes.insert_mode || modes.left_right_margin || s.active_is_dec_graphics() || s.has_double_width || sink.glyphs.len() > 0u64 {
+        if sink.printer_controller { return i }
+        if !(p.state is .Ground) || p.utf8_need != 0u8 || modes.insert_mode || modes.left_right_margin || modes.reverse_wrap || modes.reverse_wrap_ext || modes.more_fix || s.write_protect || s.active_is_non_ascii() || s.has_double_width || sink.glyphs.len() > 0u64 || sink.printer_autoprint {
             if (p.state is .DcsIgnore) || ((p.state is .SosPmApcString) && p.str_kind == 0u8) {
                 while i < n {
                     let sb: u8 = data[i]
-                    if sb == 0x1Bu8 || sb == 0x18u8 || sb == 0x1Au8 { break }
+                    if sb == 0x1Bu8 || sb == 0x18u8 || sb == 0x1Au8 || sb == 0x9Cu8 { break }
                     i += 1u64
                 }
                 if i >= n { return n }
@@ -1986,6 +2092,7 @@ priv fn feed_active(mut s: Screen, mut modes: Modes, mut p: Parser, mut sink: Te
         }
         s.in_feed_batch = true
         while i < n {
+            if sink.printer_controller { break }
             let b0: u8 = data[i]
             if is_print_ascii(b0) {
                 i = emit_ascii_run(mut s, modes, data, i, n, false)
@@ -2007,14 +2114,9 @@ priv fn feed_active(mut s: Screen, mut modes: Modes, mut p: Parser, mut sink: Te
             }
             if b0 == 0x0Au8 { screen_linefeed(mut s); if modes.newline_mode { s.cursor.col = 0u64 }; i += 1u64; continue }
             if b0 == 0x0Du8 { s.cursor.col = 0u64; s.cursor.pending_wrap = false; i += 1u64; continue }
-            if b0 == 0x08u8 { s.cursor.pending_wrap = false; if s.cursor.col > 0u64 { s.cursor.col -= 1u64 }; i += 1u64; continue }
+            if b0 == 0x08u8 { let _ = op_backspace_one(mut s, modes); i += 1u64; continue }
             if b0 == 0x09u8 {
-                s.cursor.pending_wrap = false
-                if s.cursor.col + 1u64 < s.cols {
-                    let tc: u64 = s.cursor.col + 1u64
-                    while tc + 1u64 < s.cols && !s.has_tab(tc) { tc += 1u64 }
-                    s.cursor.col = tc
-                }
+                op_tab(mut s, modes)
                 i += 1u64
                 continue
             }
@@ -2047,8 +2149,8 @@ priv fn feed_active(mut s: Screen, mut modes: Modes, mut p: Parser, mut sink: Te
                     let next_i: u64 = try_fast_osc(mut s, modes, mut p, mut sink, mut palette, data, i, n)
                     if next_i != 0u64 { i = next_i; if !(p.state is .Ground) || s.has_active_link() { break }; continue }
                 }
-            } else if b0 >= 0x80u8 {
-                let next_i: u64 = try_fast_utf8(mut s, modes, data, i, n)
+            } else if b0 >= 0xA0u8 {
+                let next_i: u64 = try_fast_utf8(mut s, modes, mut sink, data, i, n)
                 if next_i != i {
                     i = next_i
                     if i < n && data[i] == 0x0Du8 { s.cursor.col = 0u64; s.cursor.pending_wrap = false; i += 1u64 }
@@ -2103,6 +2205,15 @@ priv fn advance_osc_string(mut s: Screen, modes: Modes, mut p: Parser, mut sink:
             p.state = .Escape
             return e + 1u64
         }
+        if stop == 0x9Cu8 {
+            if !p.osc_overflow {
+                screen_dispatch_osc(mut s, modes, mut sink, mut palette, .St, p.osc_buf.view_of())
+            }
+            p.osc_buf.clear()
+            p.osc_overflow = false
+            p.state = .Ground
+            return e + 1u64
+        }
         if stop == 0x18u8 || stop == 0x1Au8 {
             p.csi.clear()
             p.osc_buf.clear()
@@ -2130,6 +2241,86 @@ priv fn term_fail_pending_kitty_unsupported(mut t: Terminal) {
 
 
 
+priv fn term_feed_printer_control(mut t: Terminal, data: [u8], start: u64, end_in: u64) -> u64 {
+    let n: u64 = if end_in < data.len() { end_in } else { data.len() }
+    let i: u64 = start
+    while i < n {
+        let b: u8 = data[i]
+        if b == 0u8 || b == 0x11u8 || b == 0x13u8 {
+            i += 1u64
+            continue
+        }
+        let plen: u64 = t.sink.printer_ctrl_len.to_u64()
+        if plen == 0u64 {
+            if b == 0x1Bu8 || b == 0x9Bu8 {
+                t.sink.printer_ctrl[0u64] = b
+                t.sink.printer_ctrl_len = 1u8
+            } else {
+                t.sink.printer_buf.push_byte(b)
+            }
+            i += 1u64
+            continue
+        }
+        if plen == 1u64 {
+            let c0: u8 = t.sink.printer_ctrl[0u64]
+            if (c0 == 0x1Bu8 && b == '[') || (c0 == 0x9Bu8 && (b == '4' || b == '5')) {
+                t.sink.printer_ctrl[1u64] = b
+                t.sink.printer_ctrl_len = 2u8
+                i += 1u64
+                continue
+            }
+            t.sink.printer_buf.push_byte(c0)
+            t.sink.printer_ctrl_len = 0u8
+            continue
+        }
+        if plen == 2u64 {
+            let c0: u8 = t.sink.printer_ctrl[0u64]
+            let c1: u8 = t.sink.printer_ctrl[1u64]
+            if c0 == 0x1Bu8 && c1 == '[' {
+                if b == '4' || b == '5' {
+                    t.sink.printer_ctrl[2u64] = b
+                    t.sink.printer_ctrl_len = 3u8
+                    i += 1u64
+                    continue
+                }
+            } else if c0 == 0x9Bu8 && (c1 == '4' || c1 == '5') && b == 'i' {
+                t.sink.printer_ctrl_len = 0u8
+                if c1 == '4' {
+                    t.sink.printer_controller = false
+                    t.sink.printer_autoprint = false
+                    t.sink.flush_printer_buf(false)
+                    return i + 1u64
+                }
+                i += 1u64
+                continue
+            }
+            t.sink.printer_buf.push_byte(c0)
+            t.sink.printer_buf.push_byte(c1)
+            t.sink.printer_ctrl_len = 0u8
+            continue
+        }
+        let c0: u8 = t.sink.printer_ctrl[0u64]
+        let c1: u8 = t.sink.printer_ctrl[1u64]
+        let c2: u8 = t.sink.printer_ctrl[2u64]
+        if c0 == 0x1Bu8 && c1 == '[' && (c2 == '4' || c2 == '5') && b == 'i' {
+            t.sink.printer_ctrl_len = 0u8
+            if c2 == '4' {
+                t.sink.printer_controller = false
+                t.sink.printer_autoprint = false
+                t.sink.flush_printer_buf(false)
+                return i + 1u64
+            }
+            i += 1u64
+            continue
+        }
+        t.sink.printer_buf.push_byte(c0)
+        t.sink.printer_buf.push_byte(c1)
+        t.sink.printer_buf.push_byte(c2)
+        t.sink.printer_ctrl_len = 0u8
+    }
+    n
+}
+
 priv fn term_feed(mut t: Terminal, data: [u8]) {
     if t.sink.kitty_pending_transfer is .Some(_) {
         term_fail_pending_kitty_unsupported(mut t)
@@ -2137,6 +2328,11 @@ priv fn term_feed(mut t: Terminal, data: [u8]) {
     let n: u64 = data.len()
     let i: u64 = 0u64
     while i < n {
+        if t.sink.printer_controller {
+            i = term_feed_printer_control(mut t, data, i, n)
+            if t.sink.printer_controller || i >= n { break }
+            continue
+        }
         match t.modes.screen {
             .Alternate => {
                 let before: u64 = t.alt.generation
@@ -2172,6 +2368,11 @@ priv fn term_feed_until_kitty_transfer(mut t: Terminal, data: [u8]) -> KittyFeed
     let n: u64 = data.len()
     let i: u64 = 0u64
     while i < n {
+        if t.sink.printer_controller {
+            i = term_feed_printer_control(mut t, data, i, n)
+            if t.sink.printer_controller || i >= n { break }
+            continue
+        }
         match t.modes.screen {
             .Alternate => {
                 let before: u64 = t.alt.generation

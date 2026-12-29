@@ -42,5 +42,4 @@ Bloodtty is an independent project.
 
 ## Fonts and system libraries
 
-Bloodtty does not bundle fonts. It uses the fonts installed on your system
-through AppKit/CoreText on macOS and Fontconfig/FreeType/HarfBuzz on Linux.
+Bloodtty does not bundle fonts. It uses the fonts installed on your system through AppKit/CoreText on macOS.

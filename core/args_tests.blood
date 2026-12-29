@@ -75,3 +75,60 @@ test "argument helpers parse numbers and sanitize text" {
     assert dm_sanitize_line_bounded("  hello\tworld  ", 64, true) == "hello world"
     assert dm_parse_trace_interval(.None) == 0
 }
+
+priv fn at_accepts_auth_header(v: str) -> bool {
+    try {
+        bt_validate_auth_header(v)?
+        true
+    } catch {
+        std.sys.IoError { .. } => false,
+    }
+}
+
+test "auth header validation rejects injection and malformed values" {
+    assert at_accepts_auth_header("Bearer abc.def-123")
+    assert at_accepts_auth_header("Basic dXNlcjpwYXNz")
+    assert !at_accepts_auth_header("")
+    assert !at_accepts_auth_header(" Bearer abc")
+    assert !at_accepts_auth_header("Bearer abc ")
+    assert !at_accepts_auth_header("Bearer abc\r\nX-Evil: 1")
+    assert !at_accepts_auth_header("Bearer abc\nX-Evil: 1")
+    assert !at_accepts_auth_header("Bearer abc\rX-Evil: 1")
+    assert !at_accepts_auth_header("Bearer abc\x00")
+    assert !at_accepts_auth_header("Bearer abc\x7f")
+}
+
+test "remote CLI defaults are fail-closed and auth-env is constrained" {
+    match dm_parse_invocation(["--ws", "wss://example.com/ws"]) {
+        .Ok(.Run(run)) => {
+            match run.mode {
+                .Remote { allow_insecure, allow_private_ips, auth_env, .. } => {
+                    assert !allow_insecure
+                    assert !allow_private_ips
+                    assert auth_env is .None
+                },
+                _ => assert false,
+            }
+        },
+        _ => assert false,
+    }
+    match dm_parse_invocation(["--auth-env", "TOKEN"]) {
+        .Err(_) => {},
+        _ => assert false,
+    }
+    match dm_parse_invocation(["--ws", "wss://example.com/ws", "--auth-env", "BAD NAME"]) {
+        .Err(_) => {},
+        _ => assert false,
+    }
+    match dm_parse_invocation(["--ws", "wss://example.com/ws", "--auth-env", "BLOOD_TOKEN"]) {
+        .Ok(.Run(run)) => {
+            match run.mode {
+                .Remote { auth_env, .. } => {
+                    assert auth_env is .Some(_)
+                },
+                _ => assert false,
+            }
+        },
+        _ => assert false,
+    }
+}

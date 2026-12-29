@@ -12,6 +12,24 @@ pub enum CursorShape {
 pub enum Charset {
     Ascii,
     DecSpecial,
+    Technical,
+    Uk,
+    Dutch,
+    Finnish,
+    French,
+    FrenchCanadian,
+    German,
+    Italian,
+    NorwegianDanish,
+    Portuguese,
+    Spanish,
+    Swedish,
+    Swiss,
+    Greek,
+    Hebrew,
+    Russian,
+    Turkish,
+    SerboCroatian,
 }
 
 
@@ -55,6 +73,8 @@ pub struct SavedCursor {
     pub g0: Charset,
     pub g1: Charset,
     pub active_charset: CharsetSlot,
+    pub prot_mode: u8 = 0u8,
+    pub write_protect: bool = false,
 }
 
 priv fn default_tab_stops(cols: u64) -> Vec<u64> {
@@ -116,6 +136,14 @@ pub struct Screen {
     pub in_feed_batch: bool,
     
     pub has_double_width: bool,
+    pub prot_mode: u8,
+    pub write_protect: bool,
+    pub has_protected: bool,
+    pub decsace: u8,
+    pub status_display: u8,
+    pub status_line_type: u8,
+    pub conformance_level: u8,
+    pub conformance_7bit: bool,
     
     priv sc_styles: [Style; 8],
     priv sc_ids: [u16; 8],
@@ -170,6 +198,14 @@ pub fn Screen.new(rows: u64, cols: u64, max_bytes: u64, has_scrollback: bool, in
         selection: .None,
         in_feed_batch: false,
         has_double_width: false,
+        prot_mode: 0u8,
+        write_protect: false,
+        has_protected: false,
+        decsace: 0u8,
+        status_display: 0u8,
+        status_line_type: 0u8,
+        conformance_level: 65u8,
+        conformance_7bit: true,
         sc_styles: [Style.default(); 8],
         sc_ids: [0u16; 8],
         sc_page_id: 0u32,
@@ -256,11 +292,19 @@ pub fn Screen.invalidate_style_cache(mut s: Screen) {
 }
 
 @inline(always)
-pub fn Screen.active_is_dec_graphics(s: Screen) -> bool {
+pub fn Screen.active_charset_value(s: Screen) -> Charset {
     match s.active_charset {
-        .G0 => s.g0 is .DecSpecial,
-        .G1 => s.g1 is .DecSpecial,
+        .G0 => s.g0,
+        .G1 => s.g1,
     }
+}
+
+pub fn Screen.active_is_non_ascii(s: Screen) -> bool {
+    !(s.active_charset_value() is .Ascii)
+}
+
+pub fn Charset.is_ascii(c: Charset) -> bool {
+    c is .Ascii
 }
 
 @inline(always)

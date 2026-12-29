@@ -23,16 +23,16 @@ pub fn main() -> u8 needs { std.sys.Stdio } {
     let clips: Vec<ClipboardEvent> = t.take_clipboard()
     for clip in clips {
         match clip {
-            ClipboardEvent.Write { selection, text } => {
+            ClipboardEvent.Write { selection, selection_token: _, text } => {
                 example_line("clipboard ${selection}: ${text}")
             },
-            ClipboardEvent.Query { selection } => {
+            ClipboardEvent.Query { selection, selection_token: _, term: _ } => {
                 example_line("clipboard query ${selection}")
             },
-            ClipboardEvent.Clear { selection } => {
+            ClipboardEvent.Clear { selection, selection_token: _ } => {
                 example_line("clipboard clear ${selection}")
             },
-            ClipboardEvent.Rejected { selection } => {
+            ClipboardEvent.Rejected { selection, selection_token: _ } => {
                 example_line("clipboard rejected ${selection}")
             },
         }
