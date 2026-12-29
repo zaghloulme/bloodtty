@@ -236,12 +236,12 @@ static int32_t bt_mac_check_for_updates_impl(int quiet) {
         feed = @"https://github.com/zaghloulme/bloodtty/releases/latest/download/appcast.xml";
     }
     if (![feed hasPrefix:@"https://"]) {
-        if (!quiet) bt_present_update_result(@"Could not check for updates", @"The update feed URL must use HTTPS.", nil);
+        if (!quiet) bt_present_update_result(@"Could not check for updates", @"The update address must use HTTPS.", nil);
         return -1;
     }
     NSURL *url = [NSURL URLWithString:feed];
     if (url == nil) {
-        if (!quiet) bt_present_update_result(@"Could not check for updates", @"The update feed URL is invalid.", nil);
+        if (!quiet) bt_present_update_result(@"Could not check for updates", @"The update address is not valid.", nil);
         return -1;
     }
     NSURLSessionConfiguration *cfg = [NSURLSessionConfiguration ephemeralSessionConfiguration];
@@ -250,7 +250,7 @@ static int32_t bt_mac_check_for_updates_impl(int quiet) {
     NSURLSession *session = [NSURLSession sessionWithConfiguration:cfg];
     NSURLSessionDataTask *task = [session dataTaskWithURL:url completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         if (error != nil || data == nil) {
-            NSString *reason = error.localizedDescription ?: @"The update feed could not be downloaded.";
+            NSString *reason = error.localizedDescription ?: @"The update information could not be downloaded.";
             if (!quiet) bt_present_update_result(@"Could not check for updates", reason, nil);
             [session finishTasksAndInvalidate];
             return;
@@ -258,7 +258,7 @@ static int32_t bt_mac_check_for_updates_impl(int quiet) {
         if ([response isKindOfClass:[NSHTTPURLResponse class]]) {
             NSInteger status = ((NSHTTPURLResponse *)response).statusCode;
             if (status < 200 || status >= 300) {
-                NSString *reason = [NSString stringWithFormat:@"The update feed returned HTTP %ld.", (long)status];
+                NSString *reason = [NSString stringWithFormat:@"The update server returned HTTP %ld.", (long)status];
                 if (!quiet) bt_present_update_result(@"Could not check for updates", reason, nil);
                 [session finishTasksAndInvalidate];
                 return;
@@ -269,7 +269,7 @@ static int32_t bt_mac_check_for_updates_impl(int quiet) {
         xml.delegate = parser;
         BOOL parsed = [xml parse];
         if (!parsed || parser.items.count == 0) {
-            if (!quiet) bt_present_update_result(@"Could not check for updates", @"The update feed could not be parsed.", nil);
+            if (!quiet) bt_present_update_result(@"Could not check for updates", @"The update information could not be read.", nil);
             [session finishTasksAndInvalidate];
             return;
         }
@@ -282,7 +282,7 @@ static int32_t bt_mac_check_for_updates_impl(int quiet) {
         } else {
             NSString *newVersion = item.shortVersion.length > 0 ? item.shortVersion : item.version;
             NSString *newBuild = item.version.length > 0 ? item.version : @"?";
-            NSString *body = [NSString stringWithFormat:@"You are running %@ (build %@). Version %@ (build %@) is available. Open the release page to download the update.", currentVersion, currentBuild, newVersion, newBuild];
+            NSString *body = [NSString stringWithFormat:@"You're running %@ (build %@). Open the release page to download version %@ (build %@).", currentVersion, currentBuild, newVersion, newBuild];
             NSString *openURL = item.releaseNotesURL.length > 0 ? item.releaseNotesURL : item.url;
             NSString *title = [NSString stringWithFormat:@"Bloodtty %@ is available", newVersion];
             bt_present_update_result(title, body, openURL);

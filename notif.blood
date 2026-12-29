@@ -306,7 +306,7 @@ priv fn dm_notif_ingest(
         return .None
     }
     if title.len() == 0u64 {
-        title = if app_name.len() > 0u64 { move app_name } else { "bloodtty" }
+        title = if app_name.len() > 0u64 { move app_name } else { "Bloodtty" }
     }
     let identifier: Option<str> = if notification.id.len() > 0u64 { .Some(notification.id.clone()) } else { .None }
     DmNotifAction.Post(DmReadyNotif {

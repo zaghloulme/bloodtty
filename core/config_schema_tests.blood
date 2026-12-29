@@ -1,7 +1,7 @@
 namespace bloodtty
 
 test "option schema has one descriptor row per key and a sorted index" {
-    assert cfg_schema_count() == 193u64
+    assert cfg_schema_count() == 191u64
     assert BT_OPTIONS.len() == cfg_schema_count()
     assert BT_OPTION_SORTED.len() == cfg_schema_count()
     let seen: Set<str> = Set.new<str>()

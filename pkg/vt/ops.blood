@@ -351,6 +351,118 @@ priv fn screen_erase_row_range(mut s: Screen, row: u64, start_col: u64, end_col:
     erase_row_range_raw(mut s, row, start_col, end_col, true, true)
 }
 
+priv fn op_clear_cell_keep_links(mut s: Screen, row: u64, pid: u64, off: u64, fill_raw: u64) {
+    let raw: u64 = std.buf.get<u64>(s.pages.pages[pid].cells, off)
+    if (raw & CELL_HYPERLINK_BIT) != 0u64 {
+        s.pages.pages[pid].links.unbind(off.to_u32())
+    }
+    std.buf.set<u64>(mut s.pages.pages[pid].cells, off, fill_raw)
+}
+
+priv fn op_erase_protected_range(
+    mut s: Screen,
+    row: u64,
+    start_in: u64,
+    end_in: u64,
+    reset_size: bool,
+    dec_only: bool,
+) {
+    if row >= s.rows || s.cols == 0u64 { return }
+    let start: u64 = if start_in > s.cols { s.cols } else { start_in }
+    let end: u64 = if end_in > s.cols { s.cols } else { end_in }
+    if start >= end { return }
+    let loc: RowLoc = s.pages.locate(s.live_abs_row(row))
+    let pid: u64 = loc.page_id.to_u64()
+    let rip: u64 = loc.row_in_page.to_u64()
+    let off0: u64 = loc.cell_off
+    let fill_raw: u64 = s.cached_erase_raw
+    let changed: bool = false
+    let col: u64 = start
+    while col < end {
+        let raw: u64 = std.buf.get<u64>(s.pages.pages[pid].cells, off0 + col)
+        let c: Cell = Cell.from_raw(raw)
+        let c_prot: bool = if dec_only { c.is_dec_protected() } else { c.is_protected() }
+        if c_prot {
+            col += 1u64
+            continue
+        }
+        let wb: u64 = c.width_bits()
+        if wb == WIDE_TAIL {
+            if col > 0u64 {
+                let hraw: u64 = std.buf.get<u64>(s.pages.pages[pid].cells, off0 + col - 1u64)
+                let hc: Cell = Cell.from_raw(hraw)
+                let h_prot: bool = if dec_only { hc.is_dec_protected() } else { hc.is_protected() }
+                if !h_prot {
+                    op_clear_cell_keep_links(mut s, row, pid, off0 + col - 1u64, fill_raw)
+                    op_clear_cell_keep_links(mut s, row, pid, off0 + col, fill_raw)
+                    changed = true
+                }
+            }
+            col += 1u64
+            continue
+        }
+        if wb == WIDE_PRIMARY {
+            if col + 1u64 < s.cols {
+                let traw: u64 = std.buf.get<u64>(s.pages.pages[pid].cells, off0 + col + 1u64)
+                let tc: Cell = Cell.from_raw(traw)
+                let t_prot: bool = if dec_only { tc.is_dec_protected() } else { tc.is_protected() }
+                if t_prot {
+                    col += 1u64
+                    continue
+                }
+                op_clear_cell_keep_links(mut s, row, pid, off0 + col + 1u64, fill_raw)
+            }
+            op_clear_cell_keep_links(mut s, row, pid, off0 + col, fill_raw)
+            changed = true
+            col += 2u64
+            continue
+        }
+        op_clear_cell_keep_links(mut s, row, pid, off0 + col, fill_raw)
+        changed = true
+        col += 1u64
+    }
+    if !changed { return }
+    let m: RowMeta = std.buf.get<RowMeta>(s.pages.pages[pid].meta, rip)
+    let nf: u16 = if fill_raw != 0u64 { m.flags | ROW_STYLED } else { m.flags }
+    let kept_flags: u16 = if reset_size && start == 0u64 && end >= s.cols {
+        nf & ~ROW_WRAP
+    } else {
+        nf
+    }
+    std.buf.set<RowMeta>(mut s.pages.pages[pid].meta, rip, RowMeta {
+        id: m.id,
+        gen: m.gen,
+        flags: kept_flags,
+        used_cols: m.used_cols,
+    })
+    let hi: u64 = if m.used_cols.to_u64() > end { m.used_cols.to_u64() } else { end }
+    recompute_used_cols(mut s, loc, hi)
+    s.mark_dirty(row)
+}
+
+priv fn op_erase_span(
+    mut s: Screen,
+    row: u64,
+    start_col: u64,
+    end_col: u64,
+    protect: bool,
+    reset_size: bool,
+) {
+    if row >= s.rows || start_col >= end_col || s.cols == 0u64 { return }
+    let start: u64 = if start_col > s.cols { s.cols } else { start_col }
+    let end: u64 = if end_col > s.cols { s.cols } else { end_col }
+    if start >= end { return }
+    if protect && s.has_protected {
+        op_erase_protected_range(mut s, row, start, end, reset_size, false)
+        return
+    }
+    if reset_size && start == 0u64 && end >= s.cols {
+        screen_erase_row_reset_size(mut s, row, 0u64, s.cols)
+    } else {
+        screen_erase_row_range(mut s, row, start, end)
+    }
+}
+
 
 priv fn screen_erase_row_reset_size(mut s: Screen, row: u64, start_col: u64, end_col: u64) {
     erase_row_range_raw(mut s, row, start_col, end_col, true, false)
@@ -1067,8 +1179,114 @@ priv fn op_scroll_down_margins(mut s: Screen, modes: Modes, top: u64, bottom: u6
 @inline(always)
 priv fn op_carriage_return(mut s: Screen, modes: Modes) {
     let left: u64 = s.effective_left(modes)
-    s.cursor.col = if s.cursor.col >= left { left } else { 0u64 }
+    if modes.origin {
+        s.cursor.col = left
+    } else if s.cursor.col >= left {
+        s.cursor.col = left
+    } else {
+        s.cursor.col = 0u64
+    }
     s.cursor.pending_wrap = false
+}
+
+priv fn op_tab(mut s: Screen, modes: Modes) {
+    if s.cursor.pending_wrap {
+        if modes.more_fix {
+            s.cursor.pending_wrap = false
+            if modes.autowrap {
+                op_wrap_cursor_row(mut s, modes)
+            }
+        } else {
+            return
+        }
+    }
+    let right: u64 = s.effective_right(modes)
+    let limit: u64 = if s.cursor.col <= right { right } else { s.cols - 1u64 }
+    let lim: u64 = if s.has_double_width { screen_clamp_col_dw(s, s.cursor.row, limit) } else { limit }
+    if s.cursor.col < lim {
+        let c: u64 = s.cursor.col + 1u64
+        while c < lim && !s.has_tab(c) {
+            c += 1u64
+        }
+        s.cursor.col = c
+    }
+}
+
+@inline(always)
+priv fn op_reverse_wrap_active(modes: Modes) -> bool {
+    modes.autowrap && (modes.reverse_wrap || modes.reverse_wrap_ext)
+}
+
+@inline(always)
+priv fn op_live_row_wrapped(s: Screen, row: u64) -> bool {
+    if row >= s.rows || s.cols == 0u64 { return false }
+    let abs_r: u64 = s.live_abs_row(row)
+    if abs_r >= s.pages.total_rows { return false }
+    let m: RowMeta = s.row_meta(abs_r)
+    m.is_wrapped()
+}
+
+priv fn op_back_wrap_row(mut s: Screen, modes: Modes) -> bool {
+    let row: u64 = s.cursor.row
+    let ext: bool = modes.reverse_wrap_ext
+    let in_region: bool = row >= s.scroll_top && row <= s.scroll_bottom
+    let target: u64 = 0u64
+    let can: bool = false
+    if ext {
+        if in_region {
+            if row > s.scroll_top {
+                target = row - 1u64
+                can = true
+            } else if s.scroll_bottom > s.scroll_top {
+                target = s.scroll_bottom
+                can = true
+            }
+        } else if row > 0u64 {
+            target = row - 1u64
+            can = true
+        }
+    } else if row > 0u64 {
+        let prev: u64 = row - 1u64
+        if op_live_row_wrapped(s, prev) {
+            target = prev
+            can = true
+        }
+    }
+    if !can { return false }
+    let right: u64 = s.effective_right(modes)
+    s.cursor.row = target
+    s.cursor.col = right
+    if s.has_double_width {
+        s.cursor.col = screen_clamp_col_dw(s, target, s.cursor.col)
+    }
+    s.cursor.pending_wrap = false
+    s.invalidate_row_cache()
+    true
+}
+
+priv fn op_backspace_one(mut s: Screen, modes: Modes) -> bool {
+    let was_pending: bool = s.cursor.pending_wrap
+    s.cursor.pending_wrap = false
+    let rw: bool = op_reverse_wrap_active(modes)
+    if was_pending && rw {
+        return true
+    }
+    let left: u64 = s.effective_left(modes)
+    if rw {
+        if s.cursor.col == 0u64 || (left > 0u64 && s.cursor.col == left) {
+            if op_back_wrap_row(mut s, modes) { return true }
+            return false
+        }
+    }
+    if s.cursor.col > 0u64 {
+        if !rw && s.cursor.col == left { return false }
+        s.cursor.col -= 1u64
+        if s.has_double_width {
+            s.cursor.col = screen_clamp_col_dw(s, s.cursor.row, s.cursor.col)
+        }
+        return true
+    }
+    false
 }
 
 @inline(always)
@@ -1899,22 +2117,28 @@ priv fn op_attach_to_prev(mut s: Screen, modes: Modes, cp: u32, require_join: bo
 }
 
 
+priv fn op_autoprint_wrap(s: Screen, mut sink: TermSink) {
+    if !sink.printer_autoprint { return }
+    let line: str = screen_print_line(s, s.cursor.row)
+    sink.emit_print_end(line, 10u8)
+}
+
 @inline(always)
-priv fn screen_put_scalar(mut s: Screen, modes: Modes, cp_in: u32) {
-    screen_put_scalar_width(mut s, modes, cp_in, 0u64)
+priv fn screen_put_scalar(mut s: Screen, modes: Modes, mut sink: TermSink, cp_in: u32) {
+    screen_put_scalar_width(mut s, modes, mut sink, cp_in, 0u64)
 }
 
 
 
-priv fn screen_put_scalar_width(mut s: Screen, modes: Modes, cp_in: u32, width_override: u64) {
+priv fn screen_put_scalar_width(mut s: Screen, modes: Modes, mut sink: TermSink, cp_in: u32, width_override: u64) {
     if s.pages.deferred_scroll > 0u64 { s.flush_sb0_ring() }
-    let cp: u32 = if s.active_is_dec_graphics() && cp_in >= 0x5Fu32 && cp_in <= 0x7Eu32 {
-        map_dec_graphics(cp_in)
-    } else {
-        cp_in
-    }
+    let cs: Charset = s.active_charset_value()
+    let mapped: bool = !(cs is .Ascii) && cp_in < 0x80u32
+    let cp: u32 = if mapped { map_charset(cs, cp_in) } else { cp_in }
     let w: u64 = if width_override > 0u64 {
         width_override
+    } else if mapped {
+        1u64
     } else if cp >= 0x20u32 && cp < 0x7Fu32 {
         1u64
     } else if cp < 0x110000u32 && (cp < 0xD800u32 || cp > 0xDFFFu32) {
@@ -1936,6 +2160,7 @@ priv fn screen_put_scalar_width(mut s: Screen, modes: Modes, cp_in: u32, width_o
         let edge_r: u64 = if s.cursor.col <= right { right } else { s.cols - 1u64 }
         if s.has_double_width { edge_r = screen_clamp_col_dw(s, s.cursor.row, edge_r) }
         if modes.autowrap {
+            op_autoprint_wrap(s, mut sink)
             op_wrap_cursor_row(mut s, modes)
         } else {
             s.cursor.col = edge_r
@@ -1969,6 +2194,8 @@ priv fn screen_put_scalar_width(mut s: Screen, modes: Modes, cp_in: u32, width_o
     
     if eff_w == 2u64 && s.cursor.col + 1u64 > eff_r {
         if modes.autowrap {
+            let can_wrap_line: bool = has_lr || s.cursor.row == s.scroll_bottom || s.cursor.row + 1u64 < s.rows
+            if can_wrap_line { op_autoprint_wrap(s, mut sink) }
             let prev_loc: RowLoc = s.cursor_row_loc()
             let ppid: u64 = prev_loc.page_id.to_u64()
             if !has_lr {
@@ -2041,14 +2268,20 @@ priv fn screen_put_scalar_width(mut s: Screen, modes: Modes, cp_in: u32, width_o
         clear_range_overlaps(mut s, loc, col, col + eff_w)
     }
     let has_link: bool = if s.has_active_link() { bind_active_link(mut s, loc, col) } else { false }
+    let prot_bits: u64 = if s.write_protect {
+        if s.prot_mode == 2u8 { CELL_PROTECTED_ISO_BIT } else { CELL_PROTECTED_BIT }
+    } else {
+        0u64
+    }
+    if prot_bits != 0u64 { s.has_protected = true }
     let flags: u16 = if sid != 0u16 { ROW_STYLED } else { 0u16 }
     if has_link { flags = flags | ROW_HAS_HYPERLINK }
     if eff_w == 2u64 {
         let cell0: Cell = cell_codepoint_raw(cp, WIDE_PRIMARY, sid, has_link).with_semantic(s.semantic)
         let tail_link: bool = if has_link { bind_active_link(mut s, loc, col + 1u64) } else { false }
         let cell1: Cell = cell_codepoint_raw(0u32, WIDE_TAIL, sid, tail_link).with_semantic(s.semantic)
-        std.buf.set<u64>(mut s.pages.pages[pid].cells, loc.cell_off + col, cell0.raw())
-        std.buf.set<u64>(mut s.pages.pages[pid].cells, loc.cell_off + col + 1u64, cell1.raw())
+        std.buf.set<u64>(mut s.pages.pages[pid].cells, loc.cell_off + col, cell0.raw() | prot_bits)
+        std.buf.set<u64>(mut s.pages.pages[pid].cells, loc.cell_off + col + 1u64, cell1.raw() | prot_bits)
         s.mark_dirty_loc(s.cursor.row, loc, flags | ROW_HAS_WIDE, col + 2u64)
         if col + 2u64 > post_r {
             s.cursor.col = post_r
@@ -2058,7 +2291,7 @@ priv fn screen_put_scalar_width(mut s: Screen, modes: Modes, cp_in: u32, width_o
         }
     } else {
         let cell0: Cell = cell_codepoint_raw(cp, WIDE_NARROW, sid, has_link).with_semantic(s.semantic)
-        std.buf.set<u64>(mut s.pages.pages[pid].cells, loc.cell_off + col, cell0.raw())
+        std.buf.set<u64>(mut s.pages.pages[pid].cells, loc.cell_off + col, cell0.raw() | prot_bits)
         s.mark_dirty_loc(s.cursor.row, loc, flags, col + 1u64)
         if col + 1u64 > post_r {
             s.cursor.col = post_r
@@ -2079,6 +2312,8 @@ priv fn save_cursor_into(s: Screen, modes: Modes) -> SavedCursor {
         g0: s.g0,
         g1: s.g1,
         active_charset: s.active_charset,
+        prot_mode: s.prot_mode,
+        write_protect: s.write_protect,
     }
 }
 
@@ -2120,6 +2355,8 @@ priv fn restore_cursor_from(mut s: Screen, mut modes: Modes, saved: Option<Saved
     s.g0 = sc.g0
     s.g1 = sc.g1
     s.active_charset = sc.active_charset
+    s.prot_mode = sc.prot_mode
+    s.write_protect = sc.write_protect
     s.invalidate_row_cache()
 }
 
@@ -2127,6 +2364,167 @@ priv fn push_reply_str(mut sink: TermSink, text: str) {
     let b: std.bytes.Bytes = std.bytes.Bytes.with_capacity(text.len())
     b.push_str(text)
     sink.push_event(.Reply(move b))
+}
+
+priv fn op_push_da_reply(mut sink: TermSink, level: u8) {
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(32u64)
+    out.push_byte(0x1Bu8)
+    out.push_byte('[')
+    out.push_byte('?')
+    out.push_u64(level.to_u64())
+    out.push_str(";1;2;6;9;15;16;17;18;21;22;28;29c")
+    sink.push_event(.Reply(move out))
+}
+
+priv fn op_push_i64_text(mut b: std.bytes.Bytes, v: i64) {
+    if v < 0i64 {
+        b.push_byte('-')
+        if v == -9223372036854775807i64 - 1i64 {
+            b.push_u64(9223372036854775808u64)
+            return
+        }
+        b.push_u64((0i64 - v).to_u64())
+        return
+    }
+    b.push_u64(v.to_u64())
+}
+
+priv fn op_print_screen(mut s: Screen, modes: Modes, mut sink: TermSink, use_decex: bool) {
+    let ff: bool = (modes.dec_misc_bits & 2u64) != 0u64
+    let extent: bool = use_decex && ((modes.dec_misc_bits & 4u64) != 0u64)
+    let text: str = if extent {
+        screen_print_range(s, 0u64, s.rows - 1u64)
+    } else {
+        screen_print_range(s, s.scroll_top, s.scroll_bottom)
+    }
+    sink.emit_print(text, ff)
+}
+
+priv fn op_print_command(mut s: Screen, modes: Modes, mut sink: TermSink, ps: u64, dec_specific: bool) {
+    let ff: bool = (modes.dec_misc_bits & 2u64) != 0u64
+    if !dec_specific {
+        if ps == 0u64 {
+            op_print_screen(mut s, modes, mut sink, true)
+        } else if ps == 4u64 {
+            sink.printer_controller = false
+            sink.printer_autoprint = false
+            sink.printer_ctrl_len = 0u8
+        } else if ps == 5u64 {
+            sink.printer_controller = true
+            sink.printer_autoprint = false
+            sink.printer_ctrl_len = 0u8
+        }
+    } else if ps == 1u64 {
+        let line: str = screen_print_line(s, s.cursor.row)
+        sink.emit_print_end(line, 10u8)
+    } else if ps == 4u64 {
+        sink.printer_controller = false
+        sink.printer_autoprint = false
+        sink.printer_ctrl_len = 0u8
+    } else if ps == 5u64 {
+        sink.printer_controller = false
+        sink.printer_autoprint = true
+        sink.printer_ctrl_len = 0u8
+    } else if ps == 10u64 {
+        op_print_screen(mut s, modes, mut sink, false)
+    } else if ps == 11u64 {
+        let text: str = screen_print_text(s, true)
+        sink.emit_print(text, ff)
+    }
+}
+
+priv fn op_locator_report(mut sink: TermSink) {
+    let host: WindowHostState = sink.window_host
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(32u64)
+    out.push_byte(0x1Bu8)
+    out.push_byte('[')
+    if sink.locator_enabled == 0u8 || !host.pointer_valid {
+        out.push_str("0&w")
+        sink.push_event(.Reply(move out))
+        return
+    }
+    let mut_event: u64 = 1u64
+    let pr: u64 = if sink.locator_units == 1u8 {
+        host.pointer_y_px.to_u64()
+    } else {
+        host.pointer_row.to_u64()
+    }
+    let pc: u64 = if sink.locator_units == 1u8 {
+        host.pointer_x_px.to_u64()
+    } else {
+        host.pointer_col.to_u64()
+    }
+    if sink.locator_filter_active {
+        if pr < sink.locator_filter_top.to_u64() || pr > sink.locator_filter_bottom.to_u64()
+            || pc < sink.locator_filter_left.to_u64() || pc > sink.locator_filter_right.to_u64() {
+            mut_event = 10u64
+            sink.locator_filter_active = false
+        }
+    }
+    let row: u64 = pr
+    let col: u64 = pc
+    out.push_u64(mut_event)
+    out.push_byte(';')
+    out.push_u64((host.pointer_buttons & 15u8).to_u64())
+    out.push_byte(';')
+    out.push_u64(row)
+    out.push_byte(';')
+    out.push_u64(col)
+    out.push_str(";0&w")
+    sink.push_event(.Reply(move out))
+    if sink.locator_enabled == 2u8 {
+        sink.locator_enabled = 0u8
+    }
+}
+
+priv fn winop_reply2(mut sink: TermSink, code: u64, a: u64, b: u64) {
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(24u64)
+    out.push_byte(0x1Bu8)
+    out.push_byte('[')
+    out.push_u64(code)
+    out.push_byte(';')
+    out.push_u64(a)
+    out.push_byte(';')
+    out.push_u64(b)
+    out.push_byte('t')
+    sink.push_event(.Reply(move out))
+}
+
+priv fn winop_reply1(mut sink: TermSink, code: u64) {
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(8u64)
+    out.push_byte(0x1Bu8)
+    out.push_byte('[')
+    out.push_u64(code)
+    out.push_byte('t')
+    sink.push_event(.Reply(move out))
+}
+
+priv fn winop_cell_px(s: Screen, pixel_size: Option<PixelSize>, host: WindowHostState) -> Option<PixelSize> {
+    if host.cell_px.width > 0u32 && host.cell_px.height > 0u32 {
+        return .Some(host.cell_px)
+    }
+    if pixel_size is .Some(px) && s.cols > 0u64 && s.rows > 0u64 {
+        let cw: u32 = px.width / s.cols.to_u32()
+        let ch: u32 = px.height / s.rows.to_u32()
+        if cw > 0u32 && ch > 0u32 {
+            return .Some(PixelSize { width: cw, height: ch })
+        }
+    }
+    .None
+}
+
+priv fn winop_text_px(s: Screen, pixel_size: Option<PixelSize>, host: WindowHostState) -> Option<PixelSize> {
+    if pixel_size is .Some(px) {
+        if px.width > 0u32 && px.height > 0u32 { return .Some(px) }
+    }
+    if winop_cell_px(s, pixel_size, host) is .Some(cell) {
+        let w: u64 = s.cols * cell.width.to_u64()
+        let h: u64 = s.rows * cell.height.to_u64()
+        if w > 0u64 && h > 0u64 && w <= 0xFFFF_FFFFu64 && h <= 0xFFFF_FFFFu64 {
+            return .Some(PixelSize { width: w.to_u32(), height: h.to_u32() })
+        }
+    }
+    .None
 }
 
 
@@ -2275,26 +2673,16 @@ priv fn screen_execute_c0(mut s: Screen, modes: Modes, mut sink: TermSink, b: u8
     match b {
         0x07u8 => { sink.push_event(.Bell) },
         0x08u8 => {
-            s.cursor.pending_wrap = false
-            let left: u64 = s.effective_left(modes)
-            if s.cursor.col != left && s.cursor.col > 0u64 {
-                s.cursor.col -= 1u64
-            }
+            let _ = op_backspace_one(mut s, modes)
         },
         0x09u8 => {
-            s.cursor.pending_wrap = false
-            let right: u64 = s.effective_right(modes)
-            let limit: u64 = if s.cursor.col <= right { right } else { s.cols - 1u64 }
-            if s.has_double_width { limit = screen_clamp_col_dw(s, s.cursor.row, limit) }
-            if s.cursor.col < limit {
-                let c: u64 = s.cursor.col + 1u64
-                while c < limit && !s.has_tab(c) {
-                    c += 1u64
-                }
-                s.cursor.col = c
-            }
+            op_tab(mut s, modes)
         },
         0x0Au8 | 0x0Bu8 | 0x0Cu8 => {
+            if sink.printer_autoprint {
+                let line: str = screen_print_line(s, s.cursor.row)
+                sink.emit_print_end(line, b)
+            }
             op_linefeed(mut s, modes, false)
             if modes.newline_mode {
                 op_carriage_return(mut s, modes)
@@ -2306,6 +2694,38 @@ priv fn screen_execute_c0(mut s: Screen, modes: Modes, mut sink: TermSink, b: u8
         0x0Eu8 => { s.active_charset = .G1 },
         0x0Fu8 => { s.active_charset = .G0 },
         _ => {},
+    }
+}
+
+priv fn op_charset_from_designation(inter_len: u8, inter1: u8, final_b: u8) -> Option<Charset> {
+    if inter_len == 1u8 {
+        match final_b {
+            'B' => .Some(.Ascii),
+            '0' => .Some(.DecSpecial),
+            '>' => .Some(.Technical),
+            'A' => .Some(.Uk),
+            '4' => .Some(.Dutch),
+            '5' | 'C' => .Some(.Finnish),
+            '7' | 'H' => .Some(.Swedish),
+            'K' => .Some(.German),
+            '9' | 'Q' => .Some(.FrenchCanadian),
+            'f' | 'R' => .Some(.French),
+            'Y' => .Some(.Italian),
+            'Z' => .Some(.Spanish),
+            '=' => .Some(.Swiss),
+            '`' | 'E' | '6' => .Some(.NorwegianDanish),
+            _ => .None,
+        }
+    } else if inter_len == 2u8 {
+        if inter1 == '%' && final_b == '6' { .Some(.Portuguese) }
+        else if inter1 == '%' && final_b == '2' { .Some(.Turkish) }
+        else if inter1 == '%' && final_b == '=' { .Some(.Hebrew) }
+        else if inter1 == '%' && final_b == '3' { .Some(.SerboCroatian) }
+        else if inter1 == '&' && final_b == '5' { .Some(.Russian) }
+        else if inter1 == '"' && final_b == '>' { .Some(.Greek) }
+        else { .None }
+    } else {
+        .None
     }
 }
 
@@ -2331,6 +2751,8 @@ priv fn screen_dispatch_esc(mut s: Screen, mut modes: Modes, csi: CsiParams, mut
             },
             '7' => { s.saved = .Some(save_cursor_into(s, modes)) },
             '8' => { restore_cursor_from(mut s, mut modes, s.saved) },
+            'V' => { s.prot_mode = 2u8; s.write_protect = true },
+            'W' => { s.write_protect = false },
             '9' => {
                 
                 s.cursor.pending_wrap = false
@@ -2357,20 +2779,26 @@ priv fn screen_dispatch_esc(mut s: Screen, mut modes: Modes, csi: CsiParams, mut
             '>' => { modes.app_keypad = false },
             'D' => { op_linefeed(mut s, modes, false) },
             'E' => {
-                op_carriage_return(mut s, modes)
                 op_linefeed(mut s, modes, false)
+                op_carriage_return(mut s, modes)
             },
             'H' => { s.set_tab(s.cursor.col) },
             'M' => { screen_reverse_index(mut s, modes) },
+            'Z' => {
+                op_push_da_reply(mut sink, s.conformance_level)
+            },
             'c' => { sink.action = .HardReset },
             _ => {},
         }
     } else if csi.inter_len == 1u8 {
         let inter: u8 = csi.intermediates[0u64]
-        if inter == '(' {
-            s.g0 = if final_b == '0' { .DecSpecial } else { .Ascii }
-        } else if inter == ')' {
-            s.g1 = if final_b == '0' { .DecSpecial } else { .Ascii }
+        if inter == '(' || inter == ')' {
+            match op_charset_from_designation(1u8, 0u8, final_b) {
+                .Some(cs) => {
+                    if inter == '(' { s.g0 = cs } else { s.g1 = cs }
+                },
+                .None => {},
+            }
         } else if inter == '#' && final_b == '8' {
             
             
@@ -2416,6 +2844,23 @@ priv fn screen_dispatch_esc(mut s: Screen, mut modes: Modes, csi: CsiParams, mut
             if line_size_from_esc_hash(final_b) is .Some(sz) {
                 screen_set_line_size(mut s, sz)
             }
+        } else if inter == ' ' {
+            if final_b == 'F' {
+                s.conformance_7bit = true
+            } else if final_b == 'G' {
+                s.conformance_7bit = false
+            }
+        }
+    } else if csi.inter_len == 2u8 {
+        let inter0: u8 = csi.intermediates[0u64]
+        let inter1: u8 = csi.intermediates[1u64]
+        if inter0 == '(' || inter0 == ')' {
+            match op_charset_from_designation(2u8, inter1, final_b) {
+                .Some(cs) => {
+                    if inter0 == '(' { s.g0 = cs } else { s.g1 = cs }
+                },
+                .None => {},
+            }
         }
     }
 }
@@ -2432,6 +2877,43 @@ priv fn set_dec_mode(mut s: Screen, mut modes: Modes, mut sink: TermSink, pixel_
             s.invalidate_row_cache()
         },
         7u64 => { modes.autowrap = on },
+        3u64 => {
+            if !modes.allow_deccolm {
+                modes.deccolm_132 = false
+            } else {
+                modes.deccolm_132 = on
+                s.scroll_top = 0u64
+                s.scroll_bottom = s.rows - 1u64
+                s.scroll_left = 0u64
+                s.scroll_right = s.cols - 1u64
+                s.scroll_offset = 0u64
+                if !modes.no_clear_deccolm || s.conformance_level < 65u8 {
+                    let r: u64 = 0u64
+                    while r < s.rows {
+                        screen_erase_row_reset_size(mut s, r, 0u64, s.cols)
+                        r += 1u64
+                    }
+                    s.has_double_width = false
+                }
+                s.cursor.row = 0u64
+                s.cursor.col = 0u64
+                s.cursor.pending_wrap = false
+                s.invalidate_row_cache()
+                s.all_dirty = false
+                s.mark_all_dirty()
+                sink.push_event(.ResizeWindow { rows: 0u64, cols: if on { 132u64 } else { 80u64 } })
+            }
+        },
+        40u64 => { modes.allow_deccolm = on },
+        41u64 => { modes.more_fix = on },
+        45u64 => { modes.reverse_wrap = on },
+        95u64 => { modes.no_clear_deccolm = on },
+        1045u64 => { modes.reverse_wrap_ext = on },
+        4u64 | 18u64 | 19u64 | 35u64 | 42u64 | 60u64 | 66u64 | 67u64 => {
+            let mask: u64 = op_dec_misc_mask(mode)
+            if on { modes.dec_misc_bits = modes.dec_misc_bits | mask }
+            else { modes.dec_misc_bits = modes.dec_misc_bits & ~mask }
+        },
         9u64 | 1000u64 | 1002u64 | 1003u64 => { modes.set_mouse_tracking_bit(mode, on) },
         12u64 => {
             modes.cursor_blink = on
@@ -2450,6 +2932,7 @@ priv fn set_dec_mode(mut s: Screen, mut modes: Modes, mut sink: TermSink, pixel_
             }
         },
         69u64 => {
+            if s.conformance_level < 64u8 { return }
             modes.left_right_margin = on
             if !on {
                 s.scroll_left = 0u64
@@ -2509,12 +2992,62 @@ priv fn set_dec_mode(mut s: Screen, mut modes: Modes, mut sink: TermSink, pixel_
     }
 }
 
+priv fn op_dec_misc_mask(mode: u64) -> u64 {
+    match mode {
+        4u64 => 1u64,
+        18u64 => 2u64,
+        19u64 => 4u64,
+        35u64 => 8u64,
+        42u64 => 16u64,
+        60u64 => 32u64,
+        66u64 => 64u64,
+        67u64 => 128u64,
+        _ => 0u64,
+    }
+}
+
+priv fn op_ansi_mode_state(modes: Modes, mode: u64) -> DecrqmStatus {
+    match mode {
+        2u64 => DecrqmStatus.from_bool(modes.kam),
+        4u64 => DecrqmStatus.from_bool(modes.insert_mode),
+        12u64 => DecrqmStatus.from_bool(modes.srm),
+        20u64 => DecrqmStatus.from_bool(modes.newline_mode),
+        1u64 | 3u64 | 5u64 | 7u64 | 10u64 | 11u64 | 13u64 | 14u64 | 15u64
+            | 16u64 | 17u64 | 18u64 | 19u64 => .PermanentlyReset,
+        _ => .Unknown,
+    }
+}
+
+priv fn op_rqm_reply(mut sink: TermSink, dec: bool, mode: u64, state: u64) {
+    let b: std.bytes.Bytes = std.bytes.Bytes.new()
+    b.push_byte(0x1Bu8)
+    b.push_byte('[')
+    if dec { b.push_byte('?') }
+    b.push_u64(mode)
+    b.push_byte(';')
+    b.push_u64(state)
+    b.push_byte('$')
+    b.push_byte('y')
+    sink.push_event(.Reply(move b))
+}
+
 priv fn query_dec_mode(modes: Modes, mode: u64) -> DecrqmStatus {
     match mode {
         1u64 => DecrqmStatus.from_bool(modes.app_cursor),
         5u64 => DecrqmStatus.from_bool(modes.reverse_video),
         6u64 => DecrqmStatus.from_bool(modes.origin),
         7u64 => DecrqmStatus.from_bool(modes.autowrap),
+        3u64 => DecrqmStatus.from_bool(modes.deccolm_132),
+        40u64 => DecrqmStatus.from_bool(modes.allow_deccolm),
+        41u64 => DecrqmStatus.from_bool(modes.more_fix),
+        45u64 => DecrqmStatus.from_bool(modes.reverse_wrap),
+        95u64 => DecrqmStatus.from_bool(modes.no_clear_deccolm),
+        1045u64 => DecrqmStatus.from_bool(modes.reverse_wrap_ext),
+        60u64 => .PermanentlyReset,
+        4u64 | 18u64 | 19u64 | 35u64 | 42u64 | 66u64 | 67u64 => {
+            let mask: u64 = op_dec_misc_mask(mode)
+            DecrqmStatus.from_bool((modes.dec_misc_bits & mask) != 0u64)
+        },
         9u64 | 1000u64 | 1002u64 | 1003u64 => DecrqmStatus.from_bool(modes.has_mouse_tracking_bit(mode)),
         12u64 => DecrqmStatus.from_bool(modes.cursor_blink),
         25u64 => DecrqmStatus.from_bool(modes.cursor_visible),
@@ -2581,18 +3114,18 @@ priv fn screen_set_cursor(mut s: Screen, modes: Modes, row_1: u64, col_1: u64) {
 
 
 
-priv fn op_rep(mut s: Screen, modes: Modes, raw_n: u64, width_override: u64) {
+priv fn op_rep(mut s: Screen, modes: Modes, mut sink: TermSink, raw_n: u64, width_override: u64) {
     if s.last_cp == 0u32 || s.rows == 0u64 || s.cols == 0u64 || raw_n == 0u64 {
         return
     }
     let cp: u32 = s.last_cp
-    let cp_eff: u32 = if s.active_is_dec_graphics() && cp >= 0x5Fu32 && cp <= 0x7Eu32 {
-        map_dec_graphics(cp)
-    } else {
-        cp
-    }
+    let cs: Charset = s.active_charset_value()
+    let mapped: bool = !(cs is .Ascii) && cp < 0x80u32
+    let cp_eff: u32 = if mapped { map_charset(cs, cp) } else { cp }
     let w: u64 = if width_override > 0u64 {
         width_override
+    } else if mapped {
+        1u64
     } else if cp_eff >= 0x20u32 && cp_eff < 0x7Fu32 {
         1u64
     } else if cp_eff < 0x110000u32 && (cp_eff < 0xD800u32 || cp_eff > 0xDFFFu32) {
@@ -2630,7 +3163,7 @@ priv fn op_rep(mut s: Screen, modes: Modes, raw_n: u64, width_override: u64) {
     if !has_lr && !has_pinned_scroll {
         let k: u64 = 0u64
         while k < capped_n {
-            screen_put_scalar_width(mut s, modes, cp, width_override)
+            screen_put_scalar_width(mut s, modes, mut sink, cp, width_override)
             k += 1u64
         }
         return
@@ -2668,13 +3201,13 @@ priv fn op_rep(mut s: Screen, modes: Modes, raw_n: u64, width_override: u64) {
                 break
             }
             let gen_before: u64 = s.generation
-            screen_put_scalar_width(mut s, modes, cp, width_override)
+            screen_put_scalar_width(mut s, modes, mut sink, cp, width_override)
             if wrap_sub_u64(s.generation, gen_before) >= 2u64 {
                 scroll_cells_spent += cost
                 rect_scrolls += 1u64
             }
         } else {
-            screen_put_scalar_width(mut s, modes, cp, width_override)
+            screen_put_scalar_width(mut s, modes, mut sink, cp, width_override)
         }
         rem -= 1u64
         done += 1u64
@@ -2693,6 +3226,11 @@ priv fn screen_soft_reset(mut s: Screen, mut modes: Modes) {
     modes.app_cursor = false
     modes.app_keypad = false
     modes.left_right_margin = false
+    modes.reverse_wrap = false
+    modes.reverse_wrap_ext = false
+    modes.more_fix = false
+    modes.no_clear_deccolm = false
+    modes.newline_mode = false
     s.scroll_top = 0u64
     s.scroll_bottom = s.rows - 1u64
     s.scroll_left = 0u64
@@ -2705,7 +3243,671 @@ priv fn screen_soft_reset(mut s: Screen, mut modes: Modes) {
     s.g0 = .Ascii
     s.g1 = .Ascii
     s.active_charset = .G0
+    s.prot_mode = 0u8
+    s.write_protect = false
+    s.decsace = 0u8
+    s.status_display = 0u8
+    s.status_line_type = 0u8
+    modes.dec_misc_bits = 0u64
+    modes.kam = false
+    modes.srm = true
     s.cursor.pending_wrap = false
+}
+
+@overflow(wrap)
+priv fn op_u16_add(a: u16, b: u16) -> u16 {
+    a + b
+}
+
+@overflow(wrap)
+priv fn op_u16_neg(a: u16) -> u16 {
+    0u16 - a
+}
+
+@derive(Copy)
+struct OpRect {
+    top: u64,
+    left: u64,
+    bottom: u64,
+    right: u64,
+}
+
+priv fn op_rect_axis(
+    v: u64,
+    dflt: u64,
+    origin: bool,
+    margin_start: u64,
+    margin_end: u64,
+    max_dim: u64,
+) -> u64 {
+    let n: u64 = if v == 0u64 { dflt } else { v }
+    if origin {
+        let min1: u64 = margin_start + 1u64
+        let max1: u64 = margin_end + 1u64
+        let shifted: u64 = if n > std.u64.MAX - margin_start { std.u64.MAX } else { n + margin_start }
+        let clamped: u64 = if shifted < min1 { min1 } else if shifted > max1 { max1 } else { shifted }
+        clamped - 1u64
+    } else {
+        let clamped: u64 = if n < 1u64 { 1u64 } else if n > max_dim { max_dim } else { n }
+        clamped - 1u64
+    }
+}
+
+priv fn op_rect_col_margins(s: Screen, modes: Modes) -> (u64, u64) {
+    if modes.left_right_margin {
+        (s.scroll_left, s.scroll_right)
+    } else {
+        (0u64, s.cols - 1u64)
+    }
+}
+
+priv fn op_parse_rect(s: Screen, modes: Modes, csi: CsiParams, base: u64) -> OpRect {
+    let (ml, mr): (u64, u64) = op_rect_col_margins(s, modes)
+    let top: u64 = op_rect_axis(csi.primary_val(base, 0u64), 1u64, modes.origin, s.scroll_top, s.scroll_bottom, s.rows)
+    let left: u64 = op_rect_axis(csi.primary_val(base + 1u64, 0u64), 1u64, modes.origin, ml, mr, s.cols)
+    let bottom: u64 = op_rect_axis(csi.primary_val(base + 2u64, 0u64), s.rows, modes.origin, s.scroll_top, s.scroll_bottom, s.rows)
+    let right: u64 = op_rect_axis(csi.primary_val(base + 3u64, 0u64), s.cols, modes.origin, ml, mr, s.cols)
+    OpRect { top, left, bottom, right }
+}
+
+priv fn op_rect_valid(r: OpRect) -> bool {
+    r.top <= r.bottom && r.left <= r.right
+}
+
+priv fn op_rect_fill_print(mut s: Screen, modes: Modes, csi: CsiParams) {
+    let r: OpRect = op_parse_rect(s, modes, csi, 1u64)
+    if !op_rect_valid(r) { return }
+    if s.pages.deferred_scroll > 0u64 { s.flush_sb0_ring() }
+    let raw_cp: u64 = csi.primary_nz(0u64, 32u64)
+    let cp: u32 = if raw_cp > 0x10FFFFu64 { 32u32 } else { raw_cp.to_u32() }
+    let end_col: u64 = r.right + 1u64
+    let count: u64 = end_col - r.left
+    let row: u64 = r.top
+    while row <= r.bottom {
+        let loc0: RowLoc = s.pages.locate(s.live_abs_row(row))
+        clear_range_overlaps(mut s, loc0, r.left, end_col)
+        let loc: RowLoc = s.pages.locate(s.live_abs_row(row))
+        let pid: u64 = loc.page_id.to_u64()
+        let sid: u16 = s.resolve_style_for_page(loc.page_id)
+        let cell: Cell = Cell.codepoint_styled(cp, .Narrow, sid, false)
+        fill_u64_range(mut s.pages.pages[pid].cells, loc.cell_off + r.left, count, cell.raw())
+        let rip: u64 = loc.row_in_page.to_u64()
+        let m: RowMeta = std.buf.get<RowMeta>(s.pages.pages[pid].meta, rip)
+        let flags: u16 = m.flags | ROW_STYLED
+        flags = flags & ~(ROW_HAS_HYPERLINK | ROW_WRAP)
+        let uc: u64 = m.used_cols.to_u64()
+        if end_col > uc { uc = end_col }
+        std.buf.set<RowMeta>(mut s.pages.pages[pid].meta, rip, RowMeta {
+            id: m.id,
+            gen: m.gen,
+            flags,
+            used_cols: uc.to_u16(),
+        })
+        s.mark_dirty(row)
+        row += 1u64
+    }
+}
+
+priv fn op_rect_erase(mut s: Screen, modes: Modes, csi: CsiParams, selective: bool) {
+    let r: OpRect = op_parse_rect(s, modes, csi, 0u64)
+    if !op_rect_valid(r) { return }
+    if s.pages.deferred_scroll > 0u64 { s.flush_sb0_ring() }
+    let end_col: u64 = r.right + 1u64
+    let row: u64 = r.top
+    while row <= r.bottom {
+        if selective {
+            op_erase_protected_range(mut s, row, r.left, end_col, false, true)
+        } else {
+            op_erase_span(mut s, row, r.left, end_col, false, false)
+        }
+        row += 1u64
+    }
+}
+
+priv fn op_rect_attr_step(mut st: Style, code: u64, reverse: bool) {
+    if reverse {
+        match code {
+            0u64 => {
+                st.attrs = st.attrs ^ (ATTR_BOLD | ATTR_BLINK | ATTR_REVERSE)
+                st.underline = match st.underline {
+                    .None => .Single,
+                    _ => .None,
+                }
+            },
+            1u64 => { st.attrs = st.attrs ^ ATTR_BOLD },
+            4u64 => {
+                st.underline = match st.underline {
+                    .None => .Single,
+                    _ => .None,
+                }
+            },
+            5u64 => { st.attrs = st.attrs ^ ATTR_BLINK },
+            7u64 => { st.attrs = st.attrs ^ ATTR_REVERSE },
+            8u64 => { st.attrs = st.attrs ^ ATTR_HIDDEN },
+            _ => {},
+        }
+    } else {
+        match code {
+            0u64 => {
+                st.attrs = st.attrs & ~STYLE_ATTR_MASK
+                st.underline = .None
+            },
+            1u64 => { st.attrs = st.attrs | ATTR_BOLD },
+            4u64 => { st.underline = .Single },
+            5u64 => { st.attrs = st.attrs | ATTR_BLINK },
+            7u64 => { st.attrs = st.attrs | ATTR_REVERSE },
+            8u64 => { st.attrs = st.attrs | ATTR_HIDDEN },
+            22u64 => { st.attrs = st.attrs & ~ATTR_BOLD },
+            24u64 => { st.underline = .None },
+            25u64 => { st.attrs = st.attrs & ~ATTR_BLINK },
+            27u64 => { st.attrs = st.attrs & ~ATTR_REVERSE },
+            28u64 => { st.attrs = st.attrs & ~ATTR_HIDDEN },
+            _ => {},
+        }
+    }
+}
+
+priv fn op_rect_attr(mut s: Screen, modes: Modes, csi: CsiParams, reverse: bool) {
+    let r: OpRect = op_parse_rect(s, modes, csi, 0u64)
+    if !op_rect_valid(r) { return }
+    if s.pages.deferred_scroll > 0u64 { s.flush_sb0_ring() }
+    let exact: bool = s.decsace == 2u8
+    let row: u64 = r.top
+    while row <= r.bottom {
+        let seg_left: u64 = if exact || row == r.top { r.left } else { 0u64 }
+        let seg_right: u64 = if exact || row == r.bottom { r.right } else { s.cols - 1u64 }
+        if seg_left <= seg_right {
+            let loc: RowLoc = s.pages.locate(s.live_abs_row(row))
+            let pid: u64 = loc.page_id.to_u64()
+            let off0: u64 = loc.cell_off
+            let touched: bool = false
+            let styled: bool = false
+            let styled_end: u64 = 0u64
+            let col: u64 = seg_left
+            while col <= seg_right {
+                let raw: u64 = std.buf.get<u64>(s.pages.pages[pid].cells, off0 + col)
+                let c: Cell = Cell.from_raw(raw)
+                if !exact && c.is_empty() {
+                    col += 1u64
+                    continue
+                }
+                let old_style: Style = resolve_cell_style(c, s.pages.pages[pid].styles.get(c.style_id()))
+                let st: Style = old_style
+                let pi: u64 = 4u64
+                while pi < csi.len.to_u64() {
+                    if !csi.is_sub(pi) {
+                        let code: u64 = csi.param(pi, 0u64)
+                        op_rect_attr_step(mut st, code, reverse)
+                    }
+                    pi += 1u64
+                }
+                let sid: u16 = s.pages.pages[pid].intern_style(st, s.cols)
+                let new_raw: u64 = (raw & ~(CELL_STYLE_MASK << CELL_STYLE_SHIFT))
+                    | (sid.to_u64() << CELL_STYLE_SHIFT)
+                if new_raw != raw {
+                    std.buf.set<u64>(mut s.pages.pages[pid].cells, off0 + col, new_raw)
+                }
+                touched = true
+                if sid != 0u16 {
+                    styled = true
+                    if col + 1u64 > styled_end { styled_end = col + 1u64 }
+                }
+                col += 1u64
+            }
+            if touched {
+                if styled {
+                    set_row_flag(mut s, loc, ROW_STYLED)
+                    let rm: RowMeta = std.buf.get<RowMeta>(s.pages.pages[pid].meta, loc.row_in_page.to_u64())
+                    if styled_end > rm.used_cols.to_u64() {
+                        std.buf.set<RowMeta>(mut s.pages.pages[pid].meta, loc.row_in_page.to_u64(), RowMeta {
+                            id: rm.id,
+                            gen: rm.gen,
+                            flags: rm.flags,
+                            used_cols: styled_end.to_u16(),
+                        })
+                    }
+                }
+                s.mark_dirty(row)
+            }
+        }
+        row += 1u64
+    }
+}
+
+priv fn op_rect_copy_row(
+    mut s: Screen,
+    src_row: u64,
+    src_col: u64,
+    dst_row: u64,
+    dst_col: u64,
+    count: u64,
+) {
+    if count == 0u64 { return }
+    let sloc: RowLoc = s.pages.locate(s.live_abs_row(src_row))
+    let sp: u64 = sloc.page_id.to_u64()
+    let s_off: u64 = sloc.cell_off + src_col
+    let snap: Vec<u64> = Vec.new<u64>()
+    snap.reserve(count)
+    let k: u64 = 0u64
+    while k < count {
+        snap.push(std.buf.get<u64>(s.pages.pages[sp].cells, s_off + k))
+        k += 1u64
+    }
+    let dloc0: RowLoc = s.pages.locate(s.live_abs_row(dst_row))
+    clear_range_overlaps(mut s, dloc0, dst_col, dst_col + count)
+    let dloc: RowLoc = s.pages.locate(s.live_abs_row(dst_row))
+    let dp: u64 = dloc.page_id.to_u64()
+    let d_off: u64 = dloc.cell_off + dst_col
+    let cols: u64 = s.cols
+    let add_flags: u16 = 0u16
+    k = 0u64
+    while k < count {
+        let src_raw: u64 = snap[k]
+        let c: Cell = Cell.from_raw(src_raw)
+        let out_raw: u64 = src_raw & ~CELL_HYPERLINK_BIT
+        if sp != dp {
+            let sid: u16 = c.style_id()
+            if sid != 0u16 {
+                let st: Style = s.pages.pages[sp].styles.get(sid)
+                let nid: u16 = s.pages.pages[dp].intern_style(st, cols)
+                out_raw = (out_raw & ~(CELL_STYLE_MASK << CELL_STYLE_SHIFT))
+                    | (nid.to_u64() << CELL_STYLE_SHIFT)
+            }
+            if c.tag_bits() == TAG_GRAPHEME {
+                let gidx: u32 = c.grapheme_index()
+                let gs: [u32] = s.pages.pages[sp].graphemes.get(gidx)
+                let gcopy: Vec<u32> = Vec.new<u32>()
+                let gi: u64 = 0u64
+                while gi < gs.len() {
+                    gcopy.push(gs[gi])
+                    gi += 1u64
+                }
+                let glen: u64 = gcopy.len()
+                if s.pages.pages[dp].push_grapheme_slice(gcopy[0u64..glen], cols) is .Some(ng) {
+                    out_raw = (out_raw & ~CELL_SCALAR_MASK) | (ng.to_u64() & CELL_SCALAR_MASK)
+                } else {
+                    let fb: u32 = if glen > 0u64 { gcopy[0u64] } else { 0xFFFDu32 }
+                    out_raw = (out_raw & ~(CELL_SCALAR_MASK | (CELL_TAG_MASK << CELL_TAG_SHIFT)))
+                        | fb.to_u64()
+                }
+            }
+        }
+        let oc: Cell = Cell.from_raw(out_raw)
+        if oc.width_bits() != WIDE_NARROW { add_flags = add_flags | ROW_HAS_WIDE }
+        if oc.tag_bits() == TAG_GRAPHEME { add_flags = add_flags | ROW_HAS_GRAPHEME }
+        if oc.style_id() != 0u16
+            || oc.tag_bits() == TAG_BG_PALETTE
+            || oc.tag_bits() == TAG_BG_RGB
+        {
+            add_flags = add_flags | ROW_STYLED
+        }
+        std.buf.set<u64>(mut s.pages.pages[dp].cells, d_off + k, out_raw)
+        k += 1u64
+    }
+    let dm: RowMeta = std.buf.get<RowMeta>(s.pages.pages[dp].meta, dloc.row_in_page.to_u64())
+    let uc: u64 = dm.used_cols.to_u64()
+    if dst_col + count > uc { uc = dst_col + count }
+    std.buf.set<RowMeta>(mut s.pages.pages[dp].meta, dloc.row_in_page.to_u64(), RowMeta {
+        id: dm.id,
+        gen: dm.gen,
+        flags: dm.flags | add_flags,
+        used_cols: uc.to_u16(),
+    })
+    s.mark_dirty(dst_row)
+}
+
+priv fn op_rect_copy(mut s: Screen, modes: Modes, csi: CsiParams) {
+    let r: OpRect = op_parse_rect(s, modes, csi, 0u64)
+    if !op_rect_valid(r) { return }
+    if s.pages.deferred_scroll > 0u64 { s.flush_sb0_ring() }
+    let (ml, mr): (u64, u64) = op_rect_col_margins(s, modes)
+    let dst_top: u64 = op_rect_axis(csi.primary_val(5u64, 0u64), 1u64, modes.origin, s.scroll_top, s.scroll_bottom, s.rows)
+    let dst_left: u64 = op_rect_axis(csi.primary_val(6u64, 0u64), 1u64, modes.origin, ml, mr, s.cols)
+    let src_h: u64 = r.bottom - r.top + 1u64
+    let src_w: u64 = r.right - r.left + 1u64
+    let copy_h: u64 = if dst_top + src_h > s.rows { s.rows - dst_top } else { src_h }
+    let copy_w: u64 = if dst_left + src_w > s.cols { s.cols - dst_left } else { src_w }
+    if copy_h == 0u64 || copy_w == 0u64 { return }
+    if dst_top > r.top {
+        let i: u64 = copy_h
+        while i > 0u64 {
+            i -= 1u64
+            op_rect_copy_row(mut s, r.top + i, r.left, dst_top + i, dst_left, copy_w)
+        }
+    } else {
+        let i: u64 = 0u64
+        while i < copy_h {
+            op_rect_copy_row(mut s, r.top + i, r.left, dst_top + i, dst_left, copy_w)
+            i += 1u64
+        }
+    }
+}
+
+@inline(always)
+priv fn op_checksum_limit(v: u64, default_v: u64, margin: u64, max_v: u64) -> u64 {
+    let n: u64 = if v == 0u64 { default_v } else { v }
+    let n_m: u64 = if n > std.u64.MAX - margin { std.u64.MAX } else { n + margin }
+    if n_m < 1u64 { 1u64 } else if n_m > max_v { max_v } else { n_m }
+}
+
+@inline(always)
+priv fn op_checksum_dec_value(cp: u32) -> u16 {
+    if cp == 0x7Fu32 || cp == 0xFFu32 {
+        0u16
+    } else if (cp >= 0x20u32 && cp <= 0x7Eu32)
+        || (cp >= 0x80u32 && cp <= 0x9Fu32)
+        || (cp >= 0xA1u32 && cp <= 0xFEu32)
+    {
+        (cp & 0x7Fu32).to_u16()
+    } else {
+        0x1Bu16
+    }
+}
+
+@inline(always)
+priv fn op_checksum_attr(c: Cell, st: Style) -> u16 {
+    let v: u16 = 0u16
+    if c.is_protected() { v = op_u16_add(v, 0x04u16) }
+    if st.has_attr(ATTR_HIDDEN) { v = op_u16_add(v, 0x08u16) }
+    if !(st.underline is .None) { v = op_u16_add(v, 0x10u16) }
+    if st.has_attr(ATTR_REVERSE) { v = op_u16_add(v, 0x20u16) }
+    if st.has_attr(ATTR_BLINK) { v = op_u16_add(v, 0x40u16) }
+    if st.has_attr(ATTR_BOLD) { v = op_u16_add(v, 0x80u16) }
+    v
+}
+
+@inline(always)
+priv fn op_checksum_extended(st: Style) -> bool {
+    st.has_attr(ATTR_DIM) || st.has_attr(ATTR_ITALIC) || st.has_attr(ATTR_STRIKE)
+        || (st.underline is .Double)
+}
+
+priv fn op_checksum_rect(s: Screen, modes: Modes, csi: CsiParams, flags: u8) -> u16 {
+    let rows: u64 = s.rows
+    let cols: u64 = s.cols
+    if rows == 0u64 || cols == 0u64 { return 0u16 }
+    let top_margin: u64 = if modes.origin { s.scroll_top } else { 0u64 }
+    let left_margin: u64 = if modes.origin { s.effective_left(modes) } else { 0u64 }
+    let t1: u64 = op_checksum_limit(csi.primary_val(2u64, 0u64), 1u64, top_margin, rows)
+    let l1: u64 = op_checksum_limit(csi.primary_val(3u64, 0u64), 1u64, left_margin, cols)
+    let b1: u64 = op_checksum_limit(csi.primary_val(4u64, 0u64), rows, top_margin, rows)
+    let r1: u64 = op_checksum_limit(csi.primary_val(5u64, 0u64), cols, left_margin, cols)
+    if t1 > b1 || l1 > r1 {
+        return 0u16
+    }
+    let positive: bool = (flags & 1u8) != 0u8
+    let no_attrs: bool = (flags & 2u8) != 0u8
+    let no_trim: bool = (flags & 4u8) != 0u8
+    let undrawn_ok: bool = (flags & 8u8) != 0u8
+    let full: bool = (flags & 16u8) != 0u8
+    let sum: u16 = 0u16
+    let first: bool = true
+    let row: u64 = t1 - 1u64
+    let last_row: u64 = b1 - 1u64
+    let col_start: u64 = l1 - 1u64
+    let col_end: u64 = r1
+    while row <= last_row {
+        let loc: RowLoc = s.pages.locate(s.live_abs_row(row))
+        let pid: u64 = loc.page_id.to_u64()
+        let off0: u64 = loc.cell_off
+        let p: Page = s.pages.pages[pid]
+        let col: u64 = col_start
+        while col < col_end {
+            let raw: u64 = std.buf.get<u64>(p.cells, off0 + col)
+            let c: Cell = Cell.from_raw(raw)
+            let wb: u64 = c.width_bits()
+            let skip: bool = false
+            let ch: u16 = 0u16
+            let has_text: bool = false
+            if wb == WIDE_TAIL {
+                if full {
+                    skip = true
+                } else {
+                    ch = 0x1Bu16
+                }
+            } else if c.is_empty() {
+                if no_trim || undrawn_ok {
+                    ch = 0x20u16
+                } else {
+                    skip = true
+                }
+            } else {
+                has_text = true
+                let tag: u64 = c.tag_bits()
+                if full {
+                    if tag == TAG_GRAPHEME {
+                        let sc: [u32] = p.graphemes.get(c.grapheme_index())
+                        if sc.len() > 0u64 { ch = (sc[0u64] & 0xFFFFu32).to_u16() } else { ch = 0x20u16 }
+                    } else {
+                        let cp: u32 = c.codepoint()
+                        ch = (cp & 0xFFFFu32).to_u16()
+                    }
+                } else {
+                    if tag == TAG_GRAPHEME {
+                        let sc: [u32] = p.graphemes.get(c.grapheme_index())
+                        let c0: u32 = if sc.len() > 0u64 { sc[0u64] } else { 0u32 }
+                        ch = op_checksum_dec_value(c0)
+                    } else {
+                        ch = op_checksum_dec_value(c.codepoint())
+                    }
+                }
+            }
+            if !skip {
+                let st: Style = resolve_cell_style(c, p.styles.get(c.style_id()))
+                if !no_attrs {
+                    ch = op_u16_add(ch, op_checksum_attr(c, st))
+                }
+                if no_trim {
+                    sum = op_u16_add(sum, ch)
+                    if !full && has_text && c.tag_bits() == TAG_GRAPHEME {
+                        let sc: [u32] = p.graphemes.get(c.grapheme_index())
+                        let gi: u64 = 1u64
+                        while gi < sc.len() {
+                            sum = op_u16_add(sum, (sc[gi] & 0xFFFFu32).to_u16())
+                            gi += 1u64
+                        }
+                    }
+                } else if first || ch != 0x20u16 || op_checksum_extended(st) {
+                    sum = op_u16_add(sum, ch)
+                }
+                first = no_trim
+            }
+            col += 1u64
+        }
+        if !no_trim { first = false }
+        row += 1u64
+    }
+    if positive { sum } else { op_u16_neg(sum) }
+}
+
+priv fn op_checksum_hex_digit(n: u8) -> u8 {
+    if n < 10u8 { '0' + n } else { 'A' + (n - 10u8) }
+}
+
+priv fn op_decrqcra(s: Screen, modes: Modes, csi: CsiParams, mut sink: TermSink) {
+    let id: u16 = csi.primary_val(0u64, 0u64).to_u16()
+    let sum: u16 = op_checksum_rect(s, modes, csi, sink.xt_checksum)
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(32u64)
+    out.push_byte(0x1Bu8)
+    out.push_byte('P')
+    out.push_u64(id.to_u64())
+    out.push_byte('!')
+    out.push_byte('~')
+    out.push_byte(op_checksum_hex_digit(((sum >> 12u16) & 0xFu16).to_u8()))
+    out.push_byte(op_checksum_hex_digit(((sum >> 8u16) & 0xFu16).to_u8()))
+    out.push_byte(op_checksum_hex_digit(((sum >> 4u16) & 0xFu16).to_u8()))
+    out.push_byte(op_checksum_hex_digit((sum & 0xFu16).to_u8()))
+    out.push_byte(0x1Bu8)
+    out.push_byte('\\')
+    sink.push_event(.Reply(move out))
+}
+
+@inline(always)
+priv fn op_xt_rect_clamp(v: u64, default_v: u64, max_v: u64) -> u64 {
+    let n: u64 = if v == 0u64 { default_v } else { v }
+    if n < 1u64 { 1u64 } else if n > max_v { max_v } else { n }
+}
+
+priv fn op_xt_sgr_num(mut out: std.bytes.Bytes, first: bool, n: u64) {
+    if !first { out.push_byte(';') }
+    out.push_u64(n)
+}
+
+priv fn op_xt_sgr_color(mut out: std.bytes.Bytes, c: Color, base: u64, hi: u64, is_ul: bool) {
+    match c {
+        .Default => {},
+        .Indexed(idx) => {
+            let iv: u64 = idx.to_u64()
+            if is_ul {
+                out.push_byte(';')
+                out.push_str("58:5:")
+                out.push_u64(iv)
+            } else if iv < 8u64 {
+                out.push_byte(';')
+                out.push_u64(base + iv)
+            } else if iv < 16u64 {
+                out.push_byte(';')
+                out.push_u64(hi + (iv - 8u64))
+            } else {
+                out.push_byte(';')
+                out.push_u64(base + 8u64)
+                out.push_str(":5:")
+                out.push_u64(iv)
+            }
+        },
+        .Rgb { r, g, b } => {
+            out.push_byte(';')
+            if is_ul {
+                out.push_str("58:2::")
+            } else {
+                out.push_u64(base + 8u64)
+                out.push_str(":2::")
+            }
+            out.push_u64(r.to_u64())
+            out.push_byte(':')
+            out.push_u64(g.to_u64())
+            out.push_byte(':')
+            out.push_u64(b.to_u64())
+        },
+    }
+}
+
+priv fn op_xt_encode_sgr(common: Style, mut out: std.bytes.Bytes) {
+    out.push_byte('0')
+    if common.has_attr(ATTR_BOLD) { op_xt_sgr_num(mut out, false, 1u64) }
+    if common.has_attr(ATTR_DIM) { op_xt_sgr_num(mut out, false, 2u64) }
+    if common.has_attr(ATTR_ITALIC) { op_xt_sgr_num(mut out, false, 3u64) }
+    match common.underline {
+        .None => {},
+        .Single => { op_xt_sgr_num(mut out, false, 4u64) },
+        .Double => { op_xt_sgr_num(mut out, false, 21u64) },
+        .Curly => { out.push_str(";4:3") },
+        .Dotted => { out.push_str(";4:4") },
+        .Dashed => { out.push_str(";4:5") },
+    }
+    if common.has_attr(ATTR_BLINK) { op_xt_sgr_num(mut out, false, 5u64) }
+    if common.has_attr(ATTR_REVERSE) { op_xt_sgr_num(mut out, false, 7u64) }
+    if common.has_attr(ATTR_HIDDEN) { op_xt_sgr_num(mut out, false, 8u64) }
+    if common.has_attr(ATTR_STRIKE) { op_xt_sgr_num(mut out, false, 9u64) }
+    if common.has_attr(ATTR_OVERLINE) { op_xt_sgr_num(mut out, false, 53u64) }
+    op_xt_sgr_color(mut out, common.fg(), 30u64, 90u64, false)
+    op_xt_sgr_color(mut out, common.bg(), 40u64, 100u64, false)
+    op_xt_sgr_color(mut out, common.underline_color(), 58u64, 58u64, true)
+}
+
+priv fn op_xtreport_sgr(s: Screen, csi: CsiParams, mut sink: TermSink) {
+    if s.rows == 0u64 || s.cols == 0u64 {
+        push_reply_str(mut sink, "\x1b[0m")
+        return
+    }
+    let t1: u64 = op_xt_rect_clamp(csi.primary_val(0u64, 0u64), 1u64, s.rows)
+    let l1: u64 = op_xt_rect_clamp(csi.primary_val(1u64, 0u64), 1u64, s.cols)
+    let b1: u64 = op_xt_rect_clamp(csi.primary_val(2u64, 0u64), s.rows, s.rows)
+    let r1: u64 = op_xt_rect_clamp(csi.primary_val(3u64, 0u64), s.cols, s.cols)
+    if t1 > b1 || l1 > r1 {
+        push_reply_str(mut sink, "\x1b[0m")
+        return
+    }
+    let first_cell: bool = true
+    let common: Style = Style.default()
+    let row: u64 = t1 - 1u64
+    let last_row: u64 = b1 - 1u64
+    let col_start: u64 = l1 - 1u64
+    let col_end: u64 = r1
+    while row <= last_row {
+        let loc: RowLoc = s.pages.locate(s.live_abs_row(row))
+        let pid: u64 = loc.page_id.to_u64()
+        let p: Page = s.pages.pages[pid]
+        let col: u64 = col_start
+        while col < col_end {
+            let raw: u64 = std.buf.get<u64>(p.cells, loc.cell_off + col)
+            let c: Cell = Cell.from_raw(raw)
+            let st: Style = resolve_cell_style(c, p.styles.get(c.style_id()))
+            if first_cell {
+                common = st
+                first_cell = false
+            } else {
+                if common.fg != st.fg { common.fg = PackedColor.default() }
+                if common.bg != st.bg { common.bg = PackedColor.default() }
+                if common.underline_color != st.underline_color { common.underline_color = PackedColor.default() }
+                common.attrs = common.attrs & st.attrs
+                if common.underline != st.underline { common.underline = .None }
+            }
+            col += 1u64
+        }
+        row += 1u64
+    }
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(64u64)
+    out.push_str("\x1b[")
+    op_xt_encode_sgr(common, mut out)
+    out.push_byte('m')
+    sink.push_event(.Reply(move out))
+}
+
+priv fn op_erase_display(mut s: Screen, mode: u64, protect: bool) {
+    if mode == 0u64 {
+        op_erase_span(mut s, s.cursor.row, s.cursor.col, s.cols, protect, s.cursor.col == 0u64)
+        let r: u64 = s.cursor.row + 1u64
+        while r < s.rows {
+            op_erase_span(mut s, r, 0u64, s.cols, protect, true)
+            r += 1u64
+        }
+    } else if mode == 1u64 {
+        let r: u64 = 0u64
+        while r < s.cursor.row {
+            op_erase_span(mut s, r, 0u64, s.cols, protect, true)
+            r += 1u64
+        }
+        op_erase_span(mut s, s.cursor.row, 0u64, s.cursor.col + 1u64, protect, false)
+    } else if mode == 2u64 {
+        let r: u64 = 0u64
+        while r < s.rows {
+            op_erase_span(mut s, r, 0u64, s.cols, protect, true)
+            r += 1u64
+        }
+    } else if mode == 3u64 && s.has_scrollback {
+        let sb_before: u64 = s.scrollback_len()
+        s.pages.drop_oldest(s.rows)
+        if sb_before > 0u64 {
+            s.evicted_rows = wrap_add_u64(s.evicted_rows, sb_before)
+            if s.marks.len() > 0u64 { s.marks.evict_before(sb_before) }
+            if s.selection is .Some(sel) { s.selection = selection_evict_before(sel, sb_before) }
+        }
+        s.scroll_offset = 0u64
+        s.invalidate_row_cache()
+        s.all_dirty = false
+        s.mark_all_dirty()
+    }
+}
+
+priv fn op_erase_line(mut s: Screen, mode: u64, protect: bool) {
+    if mode == 0u64 {
+        op_erase_span(mut s, s.cursor.row, s.cursor.col, s.cols, protect, false)
+    } else if mode == 1u64 {
+        op_erase_span(mut s, s.cursor.row, 0u64, s.cursor.col + 1u64, protect, false)
+    } else if mode == 2u64 {
+        op_erase_span(mut s, s.cursor.row, 0u64, s.cols, protect, false)
+    }
 }
 
 priv fn screen_dispatch_csi(mut s: Screen, mut modes: Modes, csi: CsiParams, mut sink: TermSink, pixel_size: Option<PixelSize>, final_b: u8) {
@@ -2734,14 +3936,129 @@ priv fn screen_dispatch_csi(mut s: Screen, mut modes: Modes, csi: CsiParams, mut
                 }
                 i += 1u64
             }
+        } else if csi.inter_len == 0u8 && final_b == 's' {
+            let si: u64 = 0u64
+            let sn: u64 = csi.len.to_u64()
+            while si < sn {
+                if !csi.is_sub(si) {
+                    let mode: u64 = csi.param(si, 0u64)
+                    if mode > 0u64 && mode <= 65535u64 {
+                        let st: DecrqmStatus = query_dec_mode(modes, mode)
+                        let on: bool = (st is .Set) || (st is .PermanentlySet)
+                        let m16: u16 = mode.to_u16()
+                        let found: bool = false
+                        let k: u64 = 0u64
+                        while k < sink.saved_modes.len() {
+                            if sink.saved_modes[k].0 == m16 {
+                                sink.saved_modes[k] = (m16, on)
+                                found = true
+                                break
+                            }
+                            k += 1u64
+                        }
+                        if !found { sink.saved_modes.push((m16, on)) }
+                    }
+                }
+                si += 1u64
+            }
+        } else if csi.inter_len == 0u8 && final_b == 'r' {
+            let ri: u64 = 0u64
+            let rn: u64 = csi.len.to_u64()
+            while ri < rn {
+                if !csi.is_sub(ri) {
+                    let mode: u64 = csi.param(ri, 0u64)
+                    if mode > 0u64 && mode <= 65535u64 {
+                        let m16: u16 = mode.to_u16()
+                        let have: bool = false
+                        let on: bool = false
+                        let k: u64 = sink.saved_modes.len()
+                        while k > 0u64 {
+                            k -= 1u64
+                            if sink.saved_modes[k].0 == m16 {
+                                on = sink.saved_modes[k].1
+                                have = true
+                                break
+                            }
+                        }
+                        if have {
+                            set_dec_mode(mut s, mut modes, mut sink, pixel_size, mode, on)
+                        }
+                    }
+                }
+                ri += 1u64
+            }
+        } else if csi.inter_len == 0u8 && (final_b == 'J' || final_b == 'K') {
+            let mode: u64 = csi.primary_val(0u64, 0u64)
+            let protect: bool = s.prot_mode != 0u8
+            if final_b == 'J' {
+                s.cursor.pending_wrap = false
+                op_erase_display(mut s, mode, protect)
+            } else {
+                s.cursor.pending_wrap = false
+                op_erase_line(mut s, mode, protect)
+            }
         } else if csi.inter_len == 0u8 && final_b == 'n' {
-            if csi.primary_val(0u64, 0u64) == 996u64 {
+            let ps: u64 = csi.primary_val(0u64, 0u64)
+            if ps == 996u64 {
                 let rep: std.bytes.Bytes = std.bytes.Bytes.new()
                 encode_color_scheme_report_into(modes.color_scheme, mut rep)
                 if rep.len() > 0u64 {
                     sink.push_event(.Reply(move rep))
                 }
+            } else if ps == 6u64 {
+                let rr: u64 = if modes.origin && s.cursor.row >= s.scroll_top {
+                    s.cursor.row - s.scroll_top + 1u64
+                } else {
+                    s.cursor.row + 1u64
+                }
+                let left: u64 = s.effective_left(modes)
+                let cc: u64 = if modes.origin && s.cursor.col >= left {
+                    s.cursor.col - left + 1u64
+                } else {
+                    s.cursor.col + 1u64
+                }
+                let b: std.bytes.Bytes = std.bytes.Bytes.new()
+                b.push_str("\x1b[?")
+                b.push_u64(rr)
+                b.push_byte(';')
+                b.push_u64(cc)
+                if s.conformance_level >= 64u8 {
+                    b.push_str(";1")
+                }
+                b.push_byte('R')
+                sink.push_event(.Reply(move b))
+            } else if ps == 15u64 {
+                push_reply_str(mut sink, "\x1b[?13n")
+            } else if ps == 25u64 {
+                push_reply_str(mut sink, "\x1b[?20n")
+            } else if ps == 26u64 {
+                if s.conformance_level >= 64u8 {
+                    push_reply_str(mut sink, "\x1b[?27;1;0;0n")
+                } else if s.conformance_level >= 63u8 {
+                    push_reply_str(mut sink, "\x1b[?27;1;0n")
+                } else {
+                    push_reply_str(mut sink, "\x1b[?27;1n")
+                }
+            } else if ps == 55u64 {
+                push_reply_str(mut sink, "\x1b[?50n")
+            } else if ps == 56u64 {
+                push_reply_str(mut sink, "\x1b[?57;1n")
+            } else if ps == 62u64 {
+                push_reply_str(mut sink, "\x1b[0*{")
+            } else if ps == 63u64 {
+                let pid: u64 = csi.primary_val(1u64, 0u64)
+                let b: std.bytes.Bytes = std.bytes.Bytes.new()
+                b.push_str("\x1bP")
+                b.push_u64(pid)
+                b.push_str("!~0000\x1b\\")
+                sink.push_event(.Reply(move b))
+            } else if ps == 75u64 {
+                push_reply_str(mut sink, "\x1b[?70n")
+            } else if ps == 85u64 {
+                push_reply_str(mut sink, "\x1b[?83n")
             }
+        } else if csi.inter_len == 0u8 && final_b == 'i' {
+            op_print_command(mut s, modes, mut sink, csi.primary_val(0u64, 0u64), true)
         } else if csi.inter_len == 0u8 && final_b == 'u' && csi.len == 0u8 {
             let bits: u64 = s.kitty.current().bits().to_u64()
             let b: std.bytes.Bytes = std.bytes.Bytes.new()
@@ -2751,24 +4068,37 @@ priv fn screen_dispatch_csi(mut s: Screen, mut modes: Modes, csi: CsiParams, mut
             b.push_byte('u')
             sink.push_event(.Reply(move b))
         } else if csi.inter_len == 1u8 && csi.intermediates[0u64] == '$' && final_b == 'p' {
-            let mode: u64 = csi.primary_val(0u64, 0u64)
-            let state: u64 = query_dec_mode(modes, mode).code()
-            let b: std.bytes.Bytes = std.bytes.Bytes.new()
-            b.push_byte(0x1Bu8)
-            b.push_str("[?")
-            b.push_u64(mode)
-            b.push_byte(';')
-            b.push_u64(state)
-            b.push_byte('$')
-            b.push_byte('y')
-            sink.push_event(.Reply(move b))
+            if s.conformance_level >= 63u8 {
+                let mode: u64 = csi.primary_val(0u64, 0u64)
+                let state: u64 = query_dec_mode(modes, mode).code()
+                op_rqm_reply(mut sink, true, mode, state)
+            }
         }
         return
     }
     if csi.private_prefix == '>' {
-        if csi.inter_len == 0u8 && final_b == 'c' {
+        if csi.inter_len == 0u8 && (final_b == 't' || final_b == 'T') {
+            let set: bool = final_b == 't'
+            if csi.len == 0u8 {
+                sink.title_modes = 0u8
+            } else {
+                let ti: u64 = 0u64
+                let tn: u64 = csi.len.to_u64()
+                while ti < tn {
+                    if !csi.is_sub(ti) {
+                        let v: u64 = csi.param(ti, 99u64)
+                        if v <= 3u64 {
+                            let bit: u8 = (1u8 << v.to_u8())
+                            if set { sink.title_modes = sink.title_modes | bit }
+                            else { sink.title_modes = sink.title_modes & ~bit }
+                        }
+                    }
+                    ti += 1u64
+                }
+            }
+        } else if csi.inter_len == 0u8 && final_b == 'c' {
             if csi.primary_val(0u64, 0u64) == 0u64 {
-                push_reply_str(mut sink, "\x1b[>1;10;0c")
+                push_reply_str(mut sink, "\x1b[>64;411;0c")
             }
         } else if csi.inter_len == 0u8 && final_b == 'q' {
             if csi.primary_val(0u64, 0u64) == 0u64 {
@@ -2832,7 +4162,175 @@ priv fn screen_dispatch_csi(mut s: Screen, mut modes: Modes, csi: CsiParams, mut
             modes.cursor_blink = s.cursor.blink
         } else if inter == '!' && final_b == 'p' {
             screen_soft_reset(mut s, mut modes)
+            sink.xt_checksum = sink.xt_checksum_default
             sink.action = .ResetInactiveMargins { include_vertical: true }
+        } else if inter == '"' && final_b == 'q' {
+            let ps: u64 = csi.primary_val(0u64, 0u64)
+            s.prot_mode = 1u8
+            s.write_protect = ps == 1u64
+        } else if inter == '"' && final_b == 'p' {
+            let level: u64 = csi.primary_val(0u64, 0u64)
+            if level >= 61u64 && level <= 65u64 {
+                s.conformance_level = level.to_u8()
+            }
+            s.conformance_7bit = csi.primary_val(1u64, 0u64) == 1u64
+        } else if inter == '*' && final_b == 'x' {
+            let v: u64 = csi.primary_val(0u64, 0u64)
+            s.decsace = if v > 255u64 { 255u8 } else { v.to_u8() }
+        } else if inter == '*' && final_b == '|' {
+            let ps: u64 = csi.primary_val(0u64, 0u64)
+            if ps >= 1u64 && ps <= 255u64 {
+                sink.push_event(.ResizeWindow { rows: ps, cols: 0u64 })
+            }
+        } else if inter == '$' && final_b == '}' {
+            let v: u64 = csi.primary_val(0u64, 0u64)
+            s.status_display = if v <= 1u64 { v.to_u8() } else { 0u8 }
+        } else if inter == '$' && final_b == '~' {
+            let v: u64 = csi.primary_val(0u64, 0u64)
+            s.status_line_type = if v > 255u64 { 255u8 } else { v.to_u8() }
+        } else if inter == '$' && final_b == 'p' {
+            if s.conformance_level >= 63u8 {
+                let mode: u64 = csi.primary_val(0u64, 0u64)
+                let state: u64 = op_ansi_mode_state(modes, mode).code()
+                op_rqm_reply(mut sink, false, mode, state)
+            }
+        } else if inter == '$' && final_b == 'v' {
+            if s.conformance_level >= 64u8 {
+                op_rect_copy(mut s, modes, csi)
+            }
+        } else if inter == '$' && final_b == 'x' {
+            if s.conformance_level >= 64u8 {
+                op_rect_fill_print(mut s, modes, csi)
+            }
+        } else if inter == '$' && final_b == 'z' {
+            if s.conformance_level >= 64u8 {
+                op_rect_erase(mut s, modes, csi, false)
+            }
+        } else if inter == '$' && final_b == '{' {
+            if s.conformance_level >= 64u8 {
+                op_rect_erase(mut s, modes, csi, true)
+            }
+        } else if inter == '$' && final_b == 'r' {
+            if s.conformance_level >= 64u8 {
+                op_rect_attr(mut s, modes, csi, false)
+            }
+        } else if inter == '$' && final_b == 't' {
+            if s.conformance_level >= 64u8 {
+                op_rect_attr(mut s, modes, csi, true)
+            }
+        } else if inter == '#' && final_b == 'y' {
+            sink.xt_checksum = (csi.primary_val(0u64, 0u64) & 31u64).to_u8()
+        } else if inter == '#' && final_b == '|' {
+            op_xtreport_sgr(s, csi, mut sink)
+        } else if inter == '*' && final_b == 'y' {
+            op_decrqcra(s, modes, csi, mut sink)
+        } else if inter == 0x27u8 && final_b == 'z' {
+            let ps: u64 = csi.primary_val(0u64, 0u64)
+            let pu: u64 = csi.primary_val(1u64, 0u64)
+            sink.locator_enabled = if ps <= 2u64 { ps.to_u8() } else { 0u8 }
+            sink.locator_units = if pu <= 2u64 { pu.to_u8() } else { 0u8 }
+            sink.locator_filter_active = false
+        } else if inter == 0x27u8 && final_b == '{' {
+            let evi: u64 = 0u64
+            let evn: u64 = csi.len.to_u64()
+            while evi < evn {
+                if !csi.is_sub(evi) {
+                    let v: u64 = csi.param(evi, 0u64)
+                    if v == 0u64 {
+                        sink.locator_events = 0u8
+                        sink.locator_filter_active = false
+                    } else if v == 1u64 {
+                        sink.locator_events = sink.locator_events | 1u8
+                    } else if v == 2u64 {
+                        sink.locator_events = sink.locator_events & ~1u8
+                    } else if v == 3u64 {
+                        sink.locator_events = sink.locator_events | 2u8
+                    } else if v == 4u64 {
+                        sink.locator_events = sink.locator_events & ~2u8
+                    }
+                }
+                evi += 1u64
+            }
+        } else if inter == 0x27u8 && final_b == '|' {
+            let ps: u64 = csi.primary_val(0u64, 0u64)
+            if ps == 0u64 || ps == 1u64 {
+                op_locator_report(mut sink)
+            }
+        } else if inter == 0x27u8 && final_b == 'w' {
+            if sink.locator_enabled != 0u8 {
+                let host: WindowHostState = sink.window_host
+                let def_r: u32 = if host.pointer_valid {
+                    if sink.locator_units == 1u8 { host.pointer_y_px } else { host.pointer_row }
+                } else {
+                    0u32
+                }
+                let def_c: u32 = if host.pointer_valid {
+                    if sink.locator_units == 1u8 { host.pointer_x_px } else { host.pointer_col }
+                } else {
+                    0u32
+                }
+                if !host.pointer_valid && csi.len > 0u8 {
+                    push_reply_str(mut sink, "\x1b[0&w")
+                    sink.locator_filter_active = false
+                } else if !host.pointer_valid {
+                    sink.locator_filter_top = 1u32
+                    sink.locator_filter_left = 1u32
+                    sink.locator_filter_bottom = 0u32
+                    sink.locator_filter_right = 0u32
+                    sink.locator_filter_active = true
+                } else {
+                    let max_r: u64 = if sink.locator_units == 1u8 {
+                        host.shell_px.height.to_u64()
+                    } else {
+                        s.rows
+                    }
+                    let max_c: u64 = if sink.locator_units == 1u8 {
+                        host.shell_px.width.to_u64()
+                    } else {
+                        s.cols
+                    }
+                    let mut_t: u64 = csi.primary_val(0u64, def_r.to_u64())
+                    let mut_l: u64 = csi.primary_val(1u64, def_c.to_u64())
+                    let mut_b: u64 = csi.primary_val(2u64, mut_t)
+                    let mut_r: u64 = csi.primary_val(3u64, mut_l)
+                    if mut_t < 1u64 { mut_t = 1u64 }
+                    if mut_l < 1u64 { mut_l = 1u64 }
+                    if max_r > 0u64 && mut_t > max_r { mut_t = max_r }
+                    if max_c > 0u64 && mut_l > max_c { mut_l = max_c }
+                    if mut_b < 1u64 { mut_b = 1u64 }
+                    if mut_r < 1u64 { mut_r = 1u64 }
+                    if max_r > 0u64 && mut_b > max_r { mut_b = max_r }
+                    if max_c > 0u64 && mut_r > max_c { mut_r = max_c }
+                    if mut_t > mut_b {
+                        let tmp: u64 = mut_t
+                        mut_t = mut_b
+                        mut_b = tmp
+                    }
+                    if mut_l > mut_r {
+                        let tmp: u64 = mut_l
+                        mut_l = mut_r
+                        mut_r = tmp
+                    }
+                    sink.locator_filter_top = mut_t.to_u32()
+                    sink.locator_filter_left = mut_l.to_u32()
+                    sink.locator_filter_bottom = mut_b.to_u32()
+                    sink.locator_filter_right = mut_r.to_u32()
+                    sink.locator_filter_active = true
+                    let pr: u64 = if sink.locator_units == 1u8 {
+                        host.pointer_y_px.to_u64()
+                    } else {
+                        host.pointer_row.to_u64()
+                    }
+                    let pc: u64 = if sink.locator_units == 1u8 {
+                        host.pointer_x_px.to_u64()
+                    } else {
+                        host.pointer_col.to_u64()
+                    }
+                    if pr < mut_t || pr > mut_b || pc < mut_l || pc > mut_r {
+                        op_locator_report(mut sink)
+                    }
+                }
+            }
         } else if inter == 0x27u8 && (final_b == '}' || final_b == '~') {
             
             let left: u64 = s.effective_left(modes)
@@ -2886,10 +4384,11 @@ priv fn screen_dispatch_csi(mut s: Screen, mut modes: Modes, csi: CsiParams, mut
         },
         'D' => {
             let n: u64 = csi.primary_nz(0u64, 1u64)
-            let left: u64 = s.effective_left(modes)
-            let limit: u64 = if s.cursor.col >= left { left } else { 0u64 }
-            s.cursor.col = if s.cursor.col > limit + n { s.cursor.col - n } else { limit }
-            s.cursor.pending_wrap = false
+            let k: u64 = 0u64
+            while k < n {
+                if !op_backspace_one(mut s, modes) { break }
+                k += 1u64
+            }
         },
         'E' => {
             let n: u64 = csi.primary_nz(0u64, 1u64)
@@ -2934,8 +4433,7 @@ priv fn screen_dispatch_csi(mut s: Screen, mut modes: Modes, csi: CsiParams, mut
         'Z' => {
             let n: u64 = csi.primary_nz(0u64, 1u64)
             s.cursor.pending_wrap = false
-            let left: u64 = s.effective_left(modes)
-            let limit: u64 = if s.cursor.col >= left { left } else { 0u64 }
+            let limit: u64 = 0u64
             let k: u64 = 0u64
             while k < n && s.cursor.col > limit {
                 let c: u64 = s.cursor.col - 1u64
@@ -2959,67 +4457,20 @@ priv fn screen_dispatch_csi(mut s: Screen, mut modes: Modes, csi: CsiParams, mut
         'J' => {
             s.cursor.pending_wrap = false
             let mode: u64 = csi.primary_val(0u64, 0u64)
-            let left: u64 = s.effective_left(modes)
-            let end_col: u64 = s.effective_right(modes) + 1u64
-            if mode == 0u64 {
-                if s.cursor.col == 0u64 && left == 0u64 && end_col == s.cols {
-                    screen_erase_row_reset_size(mut s, s.cursor.row, 0u64, s.cols)
-                } else {
-                    op_erase_clamped(mut s, s.cursor.row, s.cursor.col, end_col, left, end_col)
-                }
-                let r: u64 = s.cursor.row + 1u64
-                while r < s.rows {
-                    screen_erase_row_reset_size(mut s, r, left, end_col)
-                    r += 1u64
-                }
-            } else if mode == 1u64 {
-                let r: u64 = 0u64
-                while r < s.cursor.row {
-                    screen_erase_row_reset_size(mut s, r, left, end_col)
-                    r += 1u64
-                }
-                op_erase_clamped(mut s, s.cursor.row, left, s.cursor.col + 1u64, left, end_col)
-            } else if mode == 2u64 {
-                let r: u64 = 0u64
-                while r < s.rows {
-                    screen_erase_row_reset_size(mut s, r, left, end_col)
-                    r += 1u64
-                }
-            } else if mode == 3u64 && s.has_scrollback {
-                let sb_before: u64 = s.scrollback_len()
-                s.pages.drop_oldest(s.rows)
-                if sb_before > 0u64 {
-                    s.evicted_rows = wrap_add_u64(s.evicted_rows, sb_before)
-                    if s.marks.len() > 0u64 { s.marks.evict_before(sb_before) }
-                    if s.selection is .Some(sel) { s.selection = selection_evict_before(sel, sb_before) }
-                }
-                s.scroll_offset = 0u64
-                s.invalidate_row_cache()
-                s.all_dirty = false
-                s.mark_all_dirty()
-            }
+            op_erase_display(mut s, mode, s.prot_mode == 2u8)
         },
         'K' => {
             s.cursor.pending_wrap = false
             let mode: u64 = csi.primary_val(0u64, 0u64)
-            let left: u64 = s.effective_left(modes)
-            let end_col: u64 = s.effective_right(modes) + 1u64
-            if mode == 0u64 {
-                op_erase_clamped(mut s, s.cursor.row, s.cursor.col, end_col, left, end_col)
-            } else if mode == 1u64 {
-                op_erase_clamped(mut s, s.cursor.row, left, s.cursor.col + 1u64, left, end_col)
-            } else if mode == 2u64 {
-                screen_erase_row_range(mut s, s.cursor.row, left, end_col)
-            }
+            op_erase_line(mut s, mode, s.prot_mode == 2u8)
         },
         'X' => {
             s.cursor.pending_wrap = false
             let n: u64 = csi.primary_nz(0u64, 1u64)
-            let left: u64 = s.effective_left(modes)
-            let right: u64 = s.effective_right(modes)
+            let right: u64 = s.cols - 1u64
             if s.has_double_width { right = screen_clamp_col_dw(s, s.cursor.row, right) }
-            if s.cursor.col >= left && s.cursor.col <= right {
-                op_erase_clamped(mut s, s.cursor.row, s.cursor.col, s.cursor.col + n, left, right + 1u64)
+            if s.cursor.col <= right {
+                op_erase_span(mut s, s.cursor.row, s.cursor.col, s.cursor.col + n, s.prot_mode == 2u8, false)
             }
         },
         'L' => {
@@ -3076,11 +4527,11 @@ priv fn screen_dispatch_csi(mut s: Screen, mut modes: Modes, csi: CsiParams, mut
             } else {
                 0u64
             }
-            op_rep(mut s, modes, csi.primary_nz(0u64, 1u64), wo)
+            op_rep(mut s, modes, mut sink, csi.primary_nz(0u64, 1u64), wo)
         },
         'c' => {
             if csi.primary_val(0u64, 0u64) == 0u64 {
-                push_reply_str(mut sink, "\x1b[?62;22c")
+                op_push_da_reply(mut sink, s.conformance_level)
             }
         },
         'g' => {
@@ -3098,12 +4549,15 @@ priv fn screen_dispatch_csi(mut s: Screen, mut modes: Modes, csi: CsiParams, mut
             while i < n {
                 if !csi.is_sub(i) {
                     let m: u64 = csi.param(i, 0u64)
-                    if m == 4u64 { modes.insert_mode = on }
+                    if m == 2u64 { modes.kam = on }
+                    else if m == 4u64 { modes.insert_mode = on }
+                    else if m == 12u64 { modes.srm = on }
                     else if m == 20u64 { modes.newline_mode = on }
                 }
                 i += 1u64
             }
         },
+        'i' => { op_print_command(mut s, modes, mut sink, csi.primary_val(0u64, 0u64), false) },
         'm' => { screen_apply_sgr(mut s, csi) },
         'n' => {
             let ps: u64 = csi.primary_val(0u64, 0u64)
@@ -3159,26 +4613,116 @@ priv fn screen_dispatch_csi(mut s: Screen, mut modes: Modes, csi: CsiParams, mut
         },
         't' => {
             let ps: u64 = csi.primary_val(0u64, 0u64)
-            if ps == 14u64 {
-                if pixel_size is .Some(px) {
-                    let b: std.bytes.Bytes = std.bytes.Bytes.new()
-                    b.push_byte(0x1Bu8)
-                    b.push_str("[4;")
-                    b.push_u64(px.height.to_u64())
-                    b.push_byte(';')
-                    b.push_u64(px.width.to_u64())
-                    b.push_byte('t')
-                    sink.push_event(.Reply(move b))
+            let host: WindowHostState = sink.window_host
+            if ps == 1u64 {
+                sink.push_event(.WindowOp(.Deiconify))
+            } else if ps == 2u64 {
+                sink.push_event(.WindowOp(.Iconify))
+            } else if ps == 3u64 {
+                let x: i32 = csi.primary_val(1u64, 0u64).to_i32()
+                let y: i32 = csi.primary_val(2u64, 0u64).to_i32()
+                sink.push_event(.WindowOp(.Move { x, y }))
+            } else if ps == 4u64 {
+                let width: Option<u32> = if csi.len > 2u8 && csi.has_value(2u64) {
+                    .Some(csi.param(2u64, 0u64).to_u32())
+                } else { .None }
+                let height: Option<u32> = if csi.len > 1u8 && csi.has_value(1u64) {
+                    .Some(csi.param(1u64, 0u64).to_u32())
+                } else { .None }
+                sink.push_event(.WindowOp(.ResizePixels { width, height }))
+            } else if ps == 5u64 {
+                sink.push_event(.WindowOp(.Raise))
+            } else if ps == 6u64 {
+                sink.push_event(.WindowOp(.Lower))
+            } else if ps == 7u64 {
+                sink.push_event(.WindowOp(.Refresh))
+            } else if ps == 8u64 {
+                let rows: Option<u64> = if csi.len > 1u8 && csi.has_value(1u64) {
+                    .Some(csi.param(1u64, 0u64))
+                } else { .None }
+                let cols: Option<u64> = if csi.len > 2u8 && csi.has_value(2u64) {
+                    .Some(csi.param(2u64, 0u64))
+                } else { .None }
+                sink.push_event(.WindowOp(.ResizeChars { rows, cols }))
+            } else if ps == 9u64 {
+                let m: u64 = csi.primary_val(1u64, 0u64)
+                let mode: WindowMaximizeMode = if m == 1u64 {
+                    .Both
+                } else if m == 2u64 {
+                    .Vertical
+                } else if m == 3u64 {
+                    .Horizontal
+                } else {
+                    .Exit
+                }
+                sink.push_event(.WindowOp(.Maximize { mode }))
+            } else if ps == 10u64 {
+                let a: u64 = csi.primary_val(1u64, 0u64)
+                let action: WindowFullscreenAction = if a == 1u64 {
+                    .Enter
+                } else if a == 2u64 {
+                    .Toggle
+                } else {
+                    .Exit
+                }
+                sink.push_event(.WindowOp(.Fullscreen { action }))
+            } else if ps == 11u64 {
+                if host.iconified { winop_reply1(mut sink, 2u64) } else { winop_reply1(mut sink, 1u64) }
+            } else if ps == 13u64 {
+                let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(32u64)
+                out.push_byte(0x1Bu8)
+                out.push_str("[3;")
+                op_push_i64_text(mut out, host.x.to_i64())
+                out.push_byte(';')
+                op_push_i64_text(mut out, host.y.to_i64())
+                out.push_byte('t')
+                sink.push_event(.Reply(move out))
+            } else if ps == 14u64 {
+                let shell_query: bool = csi.primary_val(1u64, 0u64) == 2u64
+                let px: Option<PixelSize> = if shell_query && host.shell_px.width > 0u32 && host.shell_px.height > 0u32 {
+                    .Some(host.shell_px)
+                } else {
+                    winop_text_px(s, pixel_size, host)
+                }
+                if px is .Some(v) {
+                    winop_reply2(mut sink, 4u64, v.height.to_u64(), v.width.to_u64())
+                }
+            } else if ps == 15u64 {
+                if host.display_px.width > 0u32 && host.display_px.height > 0u32 {
+                    winop_reply2(mut sink, 5u64, host.display_px.height.to_u64(), host.display_px.width.to_u64())
+                }
+            } else if ps == 16u64 {
+                if winop_cell_px(s, pixel_size, host) is .Some(cell) {
+                    winop_reply2(mut sink, 6u64, cell.height.to_u64(), cell.width.to_u64())
                 }
             } else if ps == 18u64 {
-                let b: std.bytes.Bytes = std.bytes.Bytes.new()
-                b.push_byte(0x1Bu8)
-                b.push_str("[8;")
-                b.push_u64(s.rows)
-                b.push_byte(';')
-                b.push_u64(s.cols)
-                b.push_byte('t')
-                sink.push_event(.Reply(move b))
+                winop_reply2(mut sink, 8u64, s.rows, s.cols)
+            } else if ps == 19u64 {
+                if host.display_px.width > 0u32 && host.display_px.height > 0u32 {
+                    if winop_cell_px(s, pixel_size, host) is .Some(cell) && cell.width > 0u32 && cell.height > 0u32 {
+                        let dcols: u64 = host.display_px.width.to_u64() / cell.width.to_u64()
+                        let drows: u64 = host.display_px.height.to_u64() / cell.height.to_u64()
+                        if dcols > 0u64 && drows > 0u64 {
+                            winop_reply2(mut sink, 9u64, drows, dcols)
+                        }
+                    }
+                }
+            } else if ps == 20u64 {
+                let txt: str = sink.icon_str.clone()
+                op_title_report(mut sink, txt, 'L', (sink.title_modes & 2u8) != 0u8)
+            } else if ps == 21u64 {
+                let txt: str = sink.title_str.clone()
+                op_title_report(mut sink, txt, 'l', (sink.title_modes & 2u8) != 0u8)
+            } else if ps == 22u64 {
+                let which: u64 = csi.primary_val(1u64, 0u64)
+                let slot: u64 = csi.primary_val(2u64, 0u64)
+                op_title_push(mut sink, which, slot)
+            } else if ps == 23u64 {
+                let which: u64 = csi.primary_val(1u64, 0u64)
+                let slot: u64 = csi.primary_val(2u64, 0u64)
+                op_title_pop(mut sink, which, slot)
+            } else if ps >= 24u64 {
+                sink.push_event(.ResizeWindow { rows: ps, cols: 0u64 })
             }
         },
         'u' => { restore_cursor_from(mut s, mut modes, s.saved) },
@@ -3266,13 +4810,37 @@ priv fn op_parse_osc_color(spec: [u8]) -> Option<Rgb> {
         let hex_len: u64 = n - 1u64
         if hex_len == 3u64 || hex_len == 6u64 || hex_len == 9u64 || hex_len == 12u64 {
             let cw: u64 = hex_len / 3u64
-            let .Some(r) = op_parse_hex_comp(spec[1u64..1u64 + cw]) else { return .None }
-            let .Some(g) = op_parse_hex_comp(spec[1u64 + cw..1u64 + cw * 2u64]) else { return .None }
-            let .Some(b) = op_parse_hex_comp(spec[1u64 + cw * 2u64..1u64 + cw * 3u64]) else { return .None }
+            let .Some(r) = op_parse_hash_comp(spec[1u64..1u64 + cw]) else { return .None }
+            let .Some(g) = op_parse_hash_comp(spec[1u64 + cw..1u64 + cw * 2u64]) else { return .None }
+            let .Some(b) = op_parse_hash_comp(spec[1u64 + cw * 2u64..1u64 + cw * 3u64]) else { return .None }
             return .Some(Rgb.new(r, g, b))
         }
     }
-    .None
+    parse_color_spec(spec)
+}
+
+priv fn op_parse_hash_comp(bs: [u8]) -> Option<u8> {
+    let n: u64 = bs.len()
+    if n == 1u64 {
+        let d: u64 = op_hex_val(bs[0u64])
+        if d > 15u64 { return .None }
+        return .Some((d << 4u64).to_u8())
+    }
+    op_parse_hex_comp(bs)
+}
+
+priv fn op_parse_u16_dec(tok: [u8]) -> Option<u16> {
+    let n: u64 = tok.len()
+    if n == 0u64 || n > 5u64 { return .None }
+    let acc: u64 = 0u64
+    let i: u64 = 0u64
+    while i < n {
+        let b: u8 = tok[i]
+        if b < '0' || b > '9' { return .None }
+        acc = acc * 10u64 + (b - '0').to_u64()
+        i += 1u64
+    }
+    if acc > 65535u64 { .None } else { .Some(acc.to_u16()) }
 }
 
 priv fn op_parse_u8_dec(tok: [u8]) -> Option<u8> {
@@ -3350,11 +4918,22 @@ priv fn op_push_osc_term(mut b: std.bytes.Bytes, term: OscTerminator) {
     }
 }
 
-priv fn op_reply_osc4(mut sink: TermSink, idx: u8, rgb: Rgb, term: OscTerminator) {
+priv fn op_reply_osc4(mut sink: TermSink, idx: u64, rgb: Rgb, term: OscTerminator) {
     let b: std.bytes.Bytes = std.bytes.Bytes.with_capacity(32u64)
     b.push_byte(0x1Bu8)
     b.push_str("]4;")
-    b.push_u64(idx.to_u64())
+    b.push_u64(idx)
+    b.push_byte(';')
+    op_push_rgb_spec(mut b, rgb)
+    op_push_osc_term(mut b, term)
+    sink.push_event(.Reply(move b))
+}
+
+priv fn op_reply_osc5(mut sink: TermSink, idx: u64, rgb: Rgb, term: OscTerminator) {
+    let b: std.bytes.Bytes = std.bytes.Bytes.with_capacity(32u64)
+    b.push_byte(0x1Bu8)
+    b.push_str("]5;")
+    b.push_u64(idx)
     b.push_byte(';')
     op_push_rgb_spec(mut b, rgb)
     op_push_osc_term(mut b, term)
@@ -3378,18 +4957,71 @@ priv fn op_dispatch_osc4(mut sink: TermSink, mut palette: Palette, term: OscTerm
         let p1: u64 = find_byte(rest, pos, ';')
         if p1 >= rest.len() { break }
         let p2: u64 = find_byte(rest, p1 + 1u64, ';')
-        if op_parse_u8_dec(rest[pos..p1]) is .Some(idx) {
+        if op_parse_u16_dec(rest[pos..p1]) is .Some(idx16) {
+            let idx: u64 = idx16.to_u64()
             let spec: [u8] = rest[p1 + 1u64..p2]
-            let target: ColorTarget = .Palette(idx)
-            if spec.len() == 1u64 && spec[0u64] == '?' {
-                op_reply_osc4(mut sink, idx, palette.get(target), term)
-            } else if op_parse_osc_color(spec) is .Some(rgb) {
-                palette.set(target, rgb)
-                sink.push_event(.PaletteChanged { target, color: .Some(rgb) })
+            if idx < 256u64 {
+                let target: ColorTarget = .Palette(idx.to_u8())
+                if spec.len() == 1u64 && spec[0u64] == '?' {
+                    op_reply_osc4(mut sink, idx, palette.get(target), term)
+                } else if op_parse_osc_color(spec) is .Some(rgb) {
+                    palette.set(target, rgb)
+                    sink.push_event(.PaletteChanged { target, color: .Some(rgb) })
+                }
+            } else if idx < 264u64 {
+                let si: u8 = (idx - 256u64).to_u8()
+                if spec.len() == 1u64 && spec[0u64] == '?' {
+                    op_reply_osc4(mut sink, idx, palette.get_special(si), term)
+                } else if op_parse_osc_color(spec) is .Some(rgb) {
+                    palette.set_special(si, rgb)
+                }
             }
         }
         if p2 >= rest.len() { break }
         pos = p2 + 1u64
+    }
+}
+
+priv fn op_dispatch_osc5(mut sink: TermSink, mut palette: Palette, term: OscTerminator, rest: [u8]) {
+    let pos: u64 = 0u64
+    while pos < rest.len() {
+        let p1: u64 = find_byte(rest, pos, ';')
+        if p1 >= rest.len() { break }
+        let p2: u64 = find_byte(rest, p1 + 1u64, ';')
+        if op_parse_u16_dec(rest[pos..p1]) is .Some(idx16) {
+            let idx: u64 = idx16.to_u64()
+            let spec: [u8] = rest[p1 + 1u64..p2]
+            if idx < 8u64 {
+                let si: u8 = idx.to_u8()
+                if spec.len() == 1u64 && spec[0u64] == '?' {
+                    op_reply_osc5(mut sink, idx, palette.get_special(si), term)
+                } else if op_parse_osc_color(spec) is .Some(rgb) {
+                    palette.set_special(si, rgb)
+                }
+            }
+        }
+        if p2 >= rest.len() { break }
+        pos = p2 + 1u64
+    }
+}
+
+priv fn op_dispatch_osc105(mut palette: Palette, has_rest: bool, rest: [u8]) {
+    if !has_rest || rest.len() == 0u64 {
+        palette.reset_all_special()
+        return
+    }
+    let pos: u64 = 0u64
+    while pos < rest.len() {
+        let end: u64 = find_byte(rest, pos, ';')
+        if op_parse_u16_dec(rest[pos..end]) is .Some(idx16) {
+            let idx: u64 = idx16.to_u64()
+            let si: u64 = if idx >= 256u64 { idx - 256u64 } else { idx }
+            if si < 8u64 {
+                palette.reset_special(si.to_u8())
+            }
+        }
+        if end >= rest.len() { break }
+        pos = end + 1u64
     }
 }
 
@@ -3426,15 +5058,21 @@ priv fn op_dispatch_osc104(mut sink: TermSink, mut palette: Palette, has_rest: b
             }
             idx += 1u64
         }
+        palette.reset_all_special()
         return
     }
     let pos: u64 = 0u64
     while pos < rest.len() {
         let end: u64 = find_byte(rest, pos, ';')
-        if op_parse_u8_dec(rest[pos..end]) is .Some(idx) {
-            let target: ColorTarget = .Palette(idx)
-            palette.reset(target)
-            sink.push_event(.PaletteChanged { target, color: .None })
+        if op_parse_u16_dec(rest[pos..end]) is .Some(idx16) {
+            let idx: u64 = idx16.to_u64()
+            if idx < 256u64 {
+                let target: ColorTarget = .Palette(idx.to_u8())
+                palette.reset(target)
+                sink.push_event(.PaletteChanged { target, color: .None })
+            } else if idx < 264u64 {
+                palette.reset_special((idx - 256u64).to_u8())
+            }
         }
         if end >= rest.len() { break }
         pos = end + 1u64
@@ -3484,6 +5122,139 @@ priv fn op_dispatch_osc133(mut s: Screen, modes: Modes, mut sink: TermSink, rest
     }
 }
 
+priv fn op_decode_title(rest: [u8], hex_set: bool) -> Option<str> {
+    if hex_set {
+        let n: u64 = rest.len()
+        if (n & 1u64) != 0u64 { return .None }
+        let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(n / 2u64)
+        let i: u64 = 0u64
+        while i < n {
+            let hi: u64 = op_hex_val(rest[i])
+            let lo: u64 = op_hex_val(rest[i + 1u64])
+            if hi > 15u64 || lo > 15u64 { return .None }
+            out.push_byte(((hi << 4u64) | lo).to_u8())
+            i += 2u64
+        }
+        .Some(out.to_str() ?? "")
+    } else {
+        .Some(std.bytes.to_str(rest) ?? "")
+    }
+}
+
+priv fn op_encode_title_hex(text: str) -> str {
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(text.len() * 2u64)
+    let i: u64 = 0u64
+    let n: u64 = text.len()
+    while i < n {
+        let b: u8 = text.byte(i)
+        op_push_hex_nibble(mut out, (b >> 4u8) & 0x0Fu8)
+        op_push_hex_nibble(mut out, b & 0x0Fu8)
+        i += 1u64
+    }
+    out.to_str() ?? ""
+}
+
+priv fn op_title_report(mut sink: TermSink, text: str, code: u8, hex: bool) {
+    if !sink.title_report { return }
+    let out: std.bytes.Bytes = std.bytes.Bytes.with_capacity(text.len() + 16u64)
+    out.push_byte(0x1Bu8)
+    out.push_byte(']')
+    out.push_byte(code)
+    if hex {
+        let enc: str = op_encode_title_hex(text)
+        out.push_str(enc)
+    } else {
+        let data: [u8] = text
+        out.push_bytes(data)
+    }
+    out.push_byte(0x1Bu8)
+    out.push_byte('\\')
+    sink.push_event(.Reply(move out))
+}
+
+priv fn op_title_push(mut sink: TermSink, which: u64, slot: u64) {
+    let capture_icon: bool = which == 0u64 || which == 1u64
+    let capture_window: bool = which == 0u64 || which == 2u64
+    let entry: SavedTitleEntry = SavedTitleEntry {
+        icon: if capture_icon { sink.icon_str.clone() } else { "" },
+        window: if capture_window { sink.title_str.clone() } else { "" },
+        has_icon: capture_icon,
+        has_window: capture_window,
+    }
+    if slot > 0u64 {
+        let idx: u64 = (slot - 1u64) % MAX_SAVED_TITLES
+        let have: u64 = sink.title_stack.len()
+        let need: u64 = if idx + 1u64 > have { idx + 1u64 - have } else { 0u64 }
+        sink.title_stack.reserve(need)
+        while sink.title_stack.len() <= idx {
+            sink.title_stack.push(SavedTitleEntry { icon: "", window: "", has_icon: false, has_window: false })
+        }
+        sink.title_stack[idx] = entry
+        return
+    }
+    if sink.title_stack.len() >= MAX_SAVED_TITLES {
+        let _ = sink.title_stack.try_remove(0u64)
+    }
+    sink.title_stack.push(entry)
+}
+
+priv fn op_title_pop(mut sink: TermSink, which: u64, slot: u64) {
+    let entry: SavedTitleEntry = SavedTitleEntry { icon: "", window: "", has_icon: false, has_window: false }
+    let got: bool = false
+    let popped_idx: u64 = 0u64
+    let popped: bool = false
+    if slot > 0u64 {
+        let idx: u64 = (slot - 1u64) % MAX_SAVED_TITLES
+        if idx < sink.title_stack.len() {
+            let src: SavedTitleEntry = sink.title_stack[idx]
+            entry.icon = src.icon.clone()
+            entry.window = src.window.clone()
+            entry.has_icon = src.has_icon
+            entry.has_window = src.has_window
+            popped_idx = idx
+            got = true
+        }
+    } else if sink.title_stack.len() > 0u64 {
+        popped_idx = sink.title_stack.len() - 1u64
+        let src: SavedTitleEntry = sink.title_stack[popped_idx]
+        entry.icon = src.icon.clone()
+        entry.window = src.window.clone()
+        entry.has_icon = src.has_icon
+        entry.has_window = src.has_window
+        got = true
+        popped = true
+    }
+    if !got { return }
+    if !entry.has_icon || !entry.has_window {
+        let j: u64 = popped_idx
+        while j > 0u64 && (!entry.has_icon || !entry.has_window) {
+            j -= 1u64
+            let older: SavedTitleEntry = sink.title_stack[j]
+            if !entry.has_icon && older.has_icon {
+                entry.icon = older.icon.clone()
+                entry.has_icon = true
+            }
+            if !entry.has_window && older.has_window {
+                entry.window = older.window.clone()
+                entry.has_window = true
+            }
+        }
+    }
+    if popped {
+        let _ = sink.title_stack.try_pop()
+    }
+    let want_icon: bool = which == 0u64 || which == 1u64
+    let want_window: bool = which == 0u64 || which == 2u64
+    if want_icon && entry.has_icon && sink.icon_str != entry.icon {
+        sink.icon_str = entry.icon.clone()
+        sink.push_event(.IconTitle(sink.icon_str.clone()))
+    }
+    if want_window && entry.has_window && sink.title_str != entry.window {
+        sink.title_str = entry.window.clone()
+        sink.push_event(.Title(sink.title_str.clone()))
+    }
+}
+
 priv fn screen_dispatch_osc(mut s: Screen, modes: Modes, mut sink: TermSink, mut palette: Palette, term: OscTerminator, payload: [u8]) {
     let n: u64 = payload.len()
     if n == 0u64 { return }
@@ -3503,19 +5274,24 @@ priv fn screen_dispatch_osc(mut s: Screen, modes: Modes, mut sink: TermSink, mut
     let rest: [u8] = if has_rest { payload[semi + 1u64..n] } else { payload[n..n] }
     if cmd == 0u64 || cmd == 1u64 || cmd == 2u64 {
         if !has_rest { return }
-        if cmd != 1u64 && !std.bytes.eq(sink.title_str[0u64..sink.title_str.len()], rest) {
-            sink.title_str = std.bytes.to_str(rest) ?? ""
+        let hex_set: bool = (sink.title_modes & 1u8) != 0u8
+        let .Some(ts) = op_decode_title(rest, hex_set) else { return }
+        if cmd == 0u64 || cmd == 2u64 {
+            if sink.title_str != ts {
+                sink.title_str = ts.clone()
+                sink.push_event(.Title(sink.title_str.clone()))
+            }
         }
-        if cmd == 1u64 && !std.bytes.eq(sink.icon_str[0u64..sink.icon_str.len()], rest) {
-            sink.icon_str = std.bytes.to_str(rest) ?? ""
+        if cmd == 0u64 || cmd == 1u64 {
+            if sink.icon_str != ts {
+                sink.icon_str = ts.clone()
+                sink.push_event(.IconTitle(sink.icon_str.clone()))
+            }
         }
-        if cmd == 0u64 && !std.bytes.eq(sink.icon_str[0u64..sink.icon_str.len()], sink.title_str[0u64..sink.title_str.len()]) {
-            sink.icon_str = sink.title_str.clone()
-        }
-        if cmd != 1u64 && sink.other_count < MAX_QUEUED_OTHER { sink.push_event(.Title(sink.title_str.clone())) }
-        if cmd != 2u64 && sink.other_count < MAX_QUEUED_OTHER { sink.push_event(.IconTitle(sink.icon_str.clone())) }
     } else if cmd == 4u64 {
         if has_rest { op_dispatch_osc4(mut sink, mut palette, term, rest) }
+    } else if cmd == 5u64 {
+        if has_rest { op_dispatch_osc5(mut sink, mut palette, term, rest) }
     } else if cmd == 7u64 {
         if !has_rest { return }
         if !std.bytes.eq(sink.cwd_str[0u64..sink.cwd_str.len()], rest) { sink.cwd_str = std.bytes.to_str(rest) ?? "" }
@@ -3547,6 +5323,8 @@ priv fn screen_dispatch_osc(mut s: Screen, modes: Modes, mut sink: TermSink, mut
         if has_rest { op_dispatch_osc_dynamic(mut sink, mut palette, term, cmd, rest) }
     } else if cmd == 104u64 {
         op_dispatch_osc104(mut sink, mut palette, has_rest, rest)
+    } else if cmd == 105u64 {
+        op_dispatch_osc105(mut palette, has_rest, rest)
     } else if cmd == 110u64 {
         palette.reset(.Foreground)
         sink.push_event(.PaletteChanged { target: .Foreground, color: .None })
@@ -4070,6 +5848,7 @@ priv fn term_hard_reset(mut t: Terminal) {
     let next_pri_rg: u64 = wrap_add_u64(t.primary.reflow_gen, 1u64)
     let next_alt_rg: u64 = wrap_add_u64(t.alt.reflow_gen, 1u64)
     let prev_pri_df: u64 = t.primary.pages.decode_failures
+    let was_132: bool = t.modes.deccolm_132
     t.primary = Screen.new(r, c, mb, mb > 0u64, next_pri_id)
     t.alt = Screen.new(r, c, 0u64, false, next_alt_id)
     t.primary.reflow_gen = next_pri_rg
@@ -4085,11 +5864,30 @@ priv fn term_hard_reset(mut t: Terminal) {
     t.sink.title_str = ""
     t.sink.icon_str = ""
     t.sink.cwd_str = ""
+    t.sink.title_modes = 0u8
+    t.sink.title_stack.clear()
+    t.sink.saved_modes.clear()
     t.sink.action = .None
     t.sink.pending_dec_len = 0u8
     term_clear_kitty_pending(mut t.sink)
     t.sink.kitty.clear_all()
     t.sink.kitty_last_pruned = 0u64
     t.sink.glyphs.clear_all()
+    t.sink.xt_checksum = t.sink.xt_checksum_default
+    t.sink.printer_controller = false
+    t.sink.printer_autoprint = false
+    t.sink.printer_buf.clear()
+    t.sink.printer_ctrl_len = 0u8
+    t.sink.locator_enabled = 0u8
+    t.sink.locator_units = 0u8
+    t.sink.locator_events = 0u8
+    t.sink.locator_filter_active = false
+    t.sink.locator_filter_top = 0u32
+    t.sink.locator_filter_left = 0u32
+    t.sink.locator_filter_bottom = 0u32
+    t.sink.locator_filter_right = 0u32
+    if was_132 {
+        t.sink.push_event(.ResizeWindow { rows: 0u64, cols: 80u64 })
+    }
     t.generation = wrap_add_u64(t.generation, 1u64)
 }

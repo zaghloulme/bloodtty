@@ -1118,7 +1118,7 @@ priv fn bt_draw_tab_strip(
                 }
                 v.text_box("tab_lbl", ch_truncate_utf8(label, chars), .Fill, .Hug,
                     if is_active { lbl_active_st } else { lbl_idle_st })
-                ch_bar_button(mut v, "tab_close", pal, "xmark", "Close Tab", .CloseTab(i), 18.0, 9.0)
+                ch_bar_button(mut v, "tab_close", pal, "xmark", "Close Tab: ${label}", .CloseTab(i), 18.0, 9.0)
             }
         }
     }
@@ -1252,9 +1252,12 @@ priv fn bt_draw_workspace(
 }
 
 priv fn ch_toast_tone(message: str) -> ChTone {
-    if message.starts_with("Could not ") || message.starts_with("Failed ") { return .Error }
+    if message.starts_with("Could not ") || message.starts_with("Failed ")
+        || message.starts_with("Config error") {
+        return .Error
+    }
     if message.starts_with("Ignored ") || message.starts_with("No config ") { return .Warning }
-    if message.starts_with("Reloaded ") || message.starts_with("Imported ")
+    if message.starts_with("Reloaded ") || message.starts_with("Imported ") || message.starts_with("Wrote ")
         || message == "Config up to date" || message == "Copied to clipboard" {
         return .Success
     }
@@ -1337,7 +1340,7 @@ priv fn bt_draw_resize_overlay(m: BtWinModel, pal: ChPalette, mut v: ui.View<BtM
         v.row("pill", ui.Box {
             w: .Hug, h: .Hug, align: .Center, justify: .Center, style: pill_st,
         }) { mut v =>
-            v.describe(0u8, std.text.concat("Resize overlay ", dims))
+            v.describe(0u8, "Terminal size: ${dims}")
             v.text("dims", dims, dims_st)
         }
     }
@@ -1405,7 +1408,7 @@ priv fn bt_draw_secure_input_badge(m: BtWinModel, pal: ChPalette, mut v: ui.View
         }) { mut v =>
             v.describe(0u8, "Secure keyboard entry on")
             ch_symbol(mut v, "lock.fill", 12.0, 10.5, ink)
-            v.text("label", "Secure Input", ch_text_style(mut v, ink, 10.5, ui.FACE_MEDIUM))
+            v.text("label", "Secure Keyboard Entry", ch_text_style(mut v, ink, 10.5, ui.FACE_MEDIUM))
         }
     }
 }
@@ -1616,9 +1619,9 @@ priv fn ch_palette_hint(mut v: ui.View<BtMsg>, pal: ChPalette, keys: str, label:
 }
 
 priv fn ch_fmt_palette_count(shown: u64, total: u64) -> str {
-    if shown < total { return "${shown} of ${total}" }
-    if total == 1 { return "1 command" }
-    "${total} commands"
+    if shown < total { return "${shown} of ${total} results" }
+    if total == 1 { return "1 result" }
+    "${total} results"
 }
 
 priv fn ch_palette_footer(mut v: ui.View<BtMsg>, pal: ChPalette, width: f32, count: str) {
@@ -1626,8 +1629,8 @@ priv fn ch_palette_footer(mut v: ui.View<BtMsg>, pal: ChPalette, width: f32, cou
         h: .Fixed { pt: 32.0 }, align: .Center, gap: 14.0, pad: ui.Insets.xy(15.0, 0.0),
         style: v.style(ui.Style { bg: .Some(ch_side(pal).with_alpha(0.68)) }),
     }) { mut v =>
-        if width >= 390.0 { ch_palette_hint(mut v, pal, "↑+↓", "Move") }
-        if width >= 288.0 { ch_palette_hint(mut v, pal, "↵", "Run") }
+        if width >= 390.0 { ch_palette_hint(mut v, pal, "↑+↓", "Navigate") }
+        if width >= 288.0 { ch_palette_hint(mut v, pal, "↵", "Select") }
         if width >= 210.0 { ch_palette_hint(mut v, pal, "esc", "Close") }
         v.spacer("space", .Fill, .Fixed { pt: 1.0 })
         v.text("count", count, ch_text_style(mut v, ch_muted(pal), 11.0, ui.FACE_MEDIUM))
@@ -1711,7 +1714,7 @@ priv fn bt_draw_palette(
                                 h: .Fill, gap: 8.0, align: .Center, justify: .Center,
                             }) { mut v =>
                                 ch_symbol(mut v, "magnifyingglass", 16.0, 13.0, ch_muted(pal))
-                                v.text("label", "No matching commands",
+                                v.text("label", "No matching commands or themes",
                                     ch_text_style(mut v, ch_quiet(pal), 12.5, ui.FACE_MEDIUM))
                             }
                         } else {
@@ -2089,9 +2092,11 @@ priv fn bt_settings_appearance(
         v.row("heading", ui.Box.row(6.0)) { mut v =>
             ch_section_label(mut v, pal, "Theme")
             let count_label: str = if shown_total < total {
-                "${total} available · showing ${shown_total}"
+                "Showing ${shown_total} of ${total} themes"
+            } else if total == 1u64 {
+                "1 theme"
             } else {
-                "${total} available"
+                "${total} themes"
             }
             v.text_box("total", count_label, .Fill, .Hug, ch_text_style(mut v, ch_muted(pal), 11.5, ui.FACE_REGULAR))
         }
@@ -2158,10 +2163,10 @@ priv fn bt_settings_typography(m: BtWinModel, pal: ChPalette, mut v: ui.View<BtM
     v.col("padding", ui.Box.col(8.0)) { mut v =>
         ch_section_label(mut v, pal, "Padding")
         v.col("rows", ch_group_box(mut v, pal)) { mut v =>
-            ch_settings_stepper(mut v, "pad_x", pal, "Horizontal", ch_fmt_pt(m.cfg.padding_x),
+            ch_settings_stepper(mut v, "pad_x", pal, "Horizontal padding", ch_fmt_pt(m.cfg.padding_x),
                 .StepPadX(-1), .StepPadX(1))
             ch_inset_divider(mut v, "before_y", pal)
-            ch_settings_stepper(mut v, "pad_y", pal, "Vertical", ch_fmt_pt(m.cfg.padding_y),
+            ch_settings_stepper(mut v, "pad_y", pal, "Vertical padding", ch_fmt_pt(m.cfg.padding_y),
                 .StepPadY(-1), .StepPadY(1))
         }
     }
@@ -2215,7 +2220,7 @@ priv fn bt_settings_behavior(m: BtWinModel, pal: ChPalette, mut v: ui.View<BtMsg
     v.col("session", ui.Box.col(8.0)) { mut v =>
         ch_section_label(mut v, pal, "Sessions")
         v.col("rows", ch_group_box(mut v, pal)) { mut v =>
-            ch_settings_toggle(mut v, "confirm_close", pal, "Confirm before closing active sessions",
+            ch_settings_toggle(mut v, "confirm_close", pal, "Confirm before closing running sessions",
                 m.cfg.confirm_close, .ToggleConfirmClose)
         }
     }
@@ -2252,12 +2257,12 @@ priv fn bt_settings_behavior(m: BtWinModel, pal: ChPalette, mut v: ui.View<BtMsg
 priv fn bt_settings_keybindings(m: BtWinModel, pal: ChPalette, mut v: ui.View<BtMsg>) {
     v.col("kb_edit", ui.Box.col(6.0)) { mut v =>
         ch_section_label(mut v, pal, "Shortcuts")
-        v.text_box("kb_hint", "Edit [keys] in config.toml to change shortcuts. Saved changes reload live.", .Fill, .Hug, v.style(ui.Style {
+        v.text_box("kb_hint", "Edit [keys] in the config file. Changes apply automatically when saved.", .Fill, .Hug, v.style(ui.Style {
             color: .Some(ch_quiet(pal)), font: ui.Font.sized(11.5, ui.FACE_REGULAR),
         }))
         v.row("kb_actions", ui.Box { gap: 6.0, align: .Center }) { mut v =>
             ch_config_action(mut v, pal, "Reveal config", "folder", .RevealConfig, false)
-            ch_config_action(mut v, pal, "Reload", "arrow.clockwise", .ReloadConfig, false)
+            ch_config_action(mut v, pal, "Reload config", "arrow.clockwise", .ReloadConfig, false)
         }
     }
     let entries: [BtPaletteEntry] = m.palette_entries.view_of()
@@ -2427,8 +2432,8 @@ priv fn ch_settings_sidebar(
             if m.has_ghostty {
                 ch_config_action(mut v, pal, "Import config", "arrow.down.doc.fill", .ImportGhostty, compact)
             }
-            ch_config_action(mut v, pal, "Reveal Config", "folder", .RevealConfig, compact)
-            ch_config_action(mut v, pal, "Reload", "arrow.clockwise", .ReloadConfig, compact)
+            ch_config_action(mut v, pal, "Reveal config", "folder", .RevealConfig, compact)
+            ch_config_action(mut v, pal, "Reload config", "arrow.clockwise", .ReloadConfig, compact)
         }
     }
 }
@@ -2512,26 +2517,36 @@ priv fn ch_confirm_detail(kind: BtConfirmKind, running_count: u64, title: str) -
     if kind is .ImportGhostty {
         let fitted = ch_sanitize_long_middle(title, 96u64)
         let path = if fitted.is_empty() { "config.toml" } else { fitted }
-        return "Importing replaces “${path}” and saves the original as “${path}.bak”."
+        return "Importing replaces “${path}”. The current file is saved as “${path}.bak”, replacing any existing backup."
     }
     let clean = ch_sanitize_title_bounded(title, 512u64)
     match kind {
         .ImportGhostty => "",
         .ClipboardWrite => {
-            if clean.is_empty() { return "A terminal program wants to copy text to your clipboard." }
+            if clean.is_empty() {
+                return "A terminal program wants to copy text to your clipboard. Only this request will be allowed; future requests will ask again."
+            }
             let preview = ch_truncate_utf8(clean, 96u64)
-            "A terminal program wants to copy this text to your clipboard: “${preview}”"
+            "A terminal program wants to copy this text to your clipboard: “${preview}”. Only this request will be allowed; future requests will ask again."
         }
         .ClipboardRead => {
-            if clean.is_empty() { return "A terminal program wants to read your clipboard." }
-            "A terminal program wants to read your ${clean}."
+            if clean.is_empty() {
+                return "A terminal program wants to read your clipboard. Only this request will be allowed; future requests will ask again."
+            }
+            "A terminal program wants to read your ${clean}. Only this request will be allowed; future requests will ask again."
         }
-        .ClosePane(_) | .CloseTab(_) | .CloseWindow | .QuitApp => {
+        .CloseWindow | .QuitApp => {
+            if running_count == 1 { return "This will end the running session and can’t be undone." }
+            if running_count > 1 { return "This will end ${running_count} running sessions and can’t be undone." }
+            "This action can’t be undone."
+        }
+        .ClosePane(_) | .CloseTab(_) => {
             let name = ch_truncate_utf8(clean, CH_TAB_LABEL_CHARS)
-            let location = if name.is_empty() { "" } else { " in “${name}”" }
-            if running_count == 1 { return "This will end the running session${location}." }
-            if running_count > 1 { return "This will end ${running_count} running sessions${location}." }
-            if !name.is_empty() { return "Close “${name}”?" }
+            let named = if name.is_empty() || name == dm_DEFAULT_TITLE { false } else { true }
+            let location = if named { " in “${name}”" } else { "" }
+            if running_count == 1 { return "This will end the running session${location} and can’t be undone." }
+            if running_count > 1 { return "This will end ${running_count} running sessions${location} and can’t be undone." }
+            if named { return "Closing “${name}” can’t be undone." }
             "This action can’t be undone."
         }
     }
@@ -2577,8 +2592,8 @@ priv fn bt_draw_confirm(
         .CloseWindow => "Close window?",
         .QuitApp => "Quit Bloodtty?",
         .ImportGhostty => "Replace existing config?",
-        .ClipboardWrite => "Allow clipboard write?",
-        .ClipboardRead => "Allow clipboard read?",
+        .ClipboardWrite => "Allow copy to clipboard?",
+        .ClipboardRead => "Allow read from clipboard?",
     }
     let action: str = match kind {
         .QuitApp => "Quit",
@@ -2634,20 +2649,19 @@ priv fn bt_draw_prompt(
 ) {
     let heading: str = match target {
         .Tab => "Rename Tab",
-        .Surface => "Rename Surface",
+        .Surface => "Rename Pane",
         .Window => "Rename Window",
     }
     let detail: str = match target {
         .Tab => "Set a custom title for this tab. Leave empty to use the terminal title or working directory.",
-        .Surface => "Set a title for the focused surface. Leave empty to clear the override.",
-        .Window => "Set a window title override. Leave empty to use the active tab title.",
+        .Surface => "Set a title for the active pane. Leave empty to use the terminal title or working directory.",
+        .Window => "Set a custom title for this window. Leave empty to use the active tab title.",
     }
     let placeholder: str = match target {
         .Tab => "Tab title",
-        .Surface => "Surface title",
+        .Surface => "Pane title",
         .Window => "Window title",
     }
-    let note: str = "Empty resets to automatic title"
     let card_w = ch_clamp_dim(m.win_w, 430.0)
     let cells = (std.f32.max(12.0, card_w - 76.0) / 8.0).to_u64()
     v.stack("bt_prompt_overlay", ch_scrim_box(mut v, pal)) { mut v =>
@@ -2699,8 +2713,6 @@ priv fn bt_draw_prompt(
                     v.row("hint", ui.Box { h: .Fixed { pt: 18.0 }, align: .Center, gap: 12.0 }) { mut v =>
                         ch_palette_hint(mut v, pal, "↵", "Save")
                         ch_palette_hint(mut v, pal, "esc", "Cancel")
-                        v.spacer("sp", .Fill, .Fixed { pt: 1.0 })
-                        v.text("note", note, ch_text_style(mut v, ch_muted(pal), 10.5, ui.FACE_REGULAR))
                     }
                 }
             }
@@ -2745,7 +2757,7 @@ priv fn bt_draw_tab_color(
                     v.text_box("heading", "Set Tab Color", .Fill, .Hug, v.style(ui.Style {
                         color: .Some(ch_ink(pal)), font: ui.Font.sized(15.0, ui.FACE_SEMIBOLD),
                     }))
-                    v.text_box("detail", "Pick a swatch or enter a custom hex color. Empty clears the tab color.", .Fill, .Hug, v.style(ui.Style {
+                    v.text_box("detail", "Pick a swatch or enter a hex color. Empty clears the tab color.", .Fill, .Hug, v.style(ui.Style {
                         color: .Some(ch_quiet(pal)), font: ui.Font.sized(12.5, ui.FACE_REGULAR),
                     }))
                     v.row("swatches", ui.Box {
@@ -2762,7 +2774,7 @@ priv fn bt_draw_tab_color(
                                 w: .Fixed { pt: 30.0 }, h: .Fixed { pt: 30.0 },
                             }) { mut v =>
                                 v.on_click(BtMsg.TabColorPick(i))
-                                v.describe(ch_selection(selected), hex)
+                                v.describe(ch_selection(selected), "Tab color ${hex}")
                                 v.rect("fill", ui.Box {
                                     w: .Fill, h: .Fill,
                                     style: v.style(ui.Style {
@@ -2796,7 +2808,7 @@ priv fn bt_draw_tab_color(
                         if value.is_empty() {
                             v.rect("caret", caret)
                             v.decorative()
-                            v.text("placeholder", "Custom hex (#rrggbb)", ch_text_style(mut v, ch_muted(pal), 13.5, ui.FACE_REGULAR))
+                            v.text("placeholder", "Custom hex (#rgb or #rrggbb)", ch_text_style(mut v, ch_muted(pal), 13.5, ui.FACE_REGULAR))
                         } else {
                             v.text("value", ui.tokens.fit(value, cells, .Left),
                                 ch_text_style(mut v, ch_ink(pal), 13.5, ui.FACE_REGULAR))
@@ -2805,15 +2817,13 @@ priv fn bt_draw_tab_color(
                         }
                     }
                     if invalid {
-                        v.text_box("error", "Enter a 6-digit hex color like #3b82f6", .Fill, .Hug, v.style(ui.Style {
+                        v.text_box("error", "Enter a 3- or 6-digit hex color, like #3b82f6 or #f0a", .Fill, .Hug, v.style(ui.Style {
                             color: .Some(ch_tone_ink(pal, .Error)), font: ui.Font.sized(11.5, ui.FACE_MEDIUM),
                         }))
                     } else {
                         v.row("hint", ui.Box { h: .Fixed { pt: 16.0 }, align: .Center, gap: 12.0 }) { mut v =>
                             ch_palette_hint(mut v, pal, "↵", "Apply")
                             ch_palette_hint(mut v, pal, "esc", "Cancel")
-                            v.spacer("sp", .Fill, .Fixed { pt: 1.0 })
-                            v.text("note", "Empty clears the color", ch_text_style(mut v, ch_muted(pal), 10.5, ui.FACE_REGULAR))
                         }
                     }
                     v.row("actions", ui.Box { gap: 10.0, h: .Fixed { pt: 32.0 } }) { mut v =>
@@ -2844,10 +2854,10 @@ priv const CH_CTX_LABELS: [str; 19] = [
     "Split Left",
     "Split Down",
     "Split Up",
-    "Close Split",
+    "Close Pane",
     "Reset Terminal",
-    "Toggle Terminal Inspector",
-    "Terminal Read-only",
+    "Toggle Inspector",
+    "Toggle Read-Only",
     "New Tab",
     "Close Tab",
     "Move Tab Left",

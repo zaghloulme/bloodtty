@@ -50,19 +50,37 @@ priv fn dm_format_exit_status(status: pty.ExitStatus) -> str {
     match status {
         .Exited(code) => {
             let out: str = std.text.with_capacity(40u64)
-            out.push("\r\n[process exited with status ")
+            out.push("\r\n[Process exited with status ")
             std.text.push_u64(mut out, code.to_u64())
             out.push("]")
             out
         }
         .Signaled(sig) => {
             let out: str = std.text.with_capacity(40u64)
-            out.push("\r\n[process terminated by signal ")
+            out.push("\r\n[Process terminated by signal ")
             std.text.push_u64(mut out, sig.to_u64())
             out.push("]")
             out
         }
-        .Unknown => "\r\n[process exited]",
+        .Unknown => "\r\n[Process exited]",
+    }
+}
+
+priv fn dm_format_exit_notice(status: pty.ExitStatus) -> str {
+    match status {
+        .Exited(code) => {
+            let out: str = std.text.with_capacity(40u64)
+            out.push("Exited with status ")
+            std.text.push_u64(mut out, code.to_u64())
+            out
+        }
+        .Signaled(sig) => {
+            let out: str = std.text.with_capacity(40u64)
+            out.push("Terminated by signal ")
+            std.text.push_u64(mut out, sig.to_u64())
+            out
+        }
+        .Unknown => "Exited with an error",
     }
 }
 

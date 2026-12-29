@@ -313,9 +313,24 @@ pub struct Palette {
     pub base_bg: Rgb,
     pub base_cursor: Rgb,
     pub overrides: Vec<Option<Rgb>>,
+    pub special: Vec<Option<Rgb>>,
     pub fg_override: Option<Rgb>,
     pub bg_override: Option<Rgb>,
     pub cursor_override: Option<Rgb>,
+}
+
+pub fn Palette.default_xterm() -> Palette {
+    Palette {
+        base_ansi: DEFAULT_ANSI_COLORS,
+        base_fg: Rgb { r: 0u8, g: 0u8, b: 0u8 },
+        base_bg: Rgb { r: 255u8, g: 255u8, b: 255u8 },
+        base_cursor: Rgb { r: 0u8, g: 0u8, b: 0u8 },
+        overrides: Vec.new<Option<Rgb>>(),
+        special: Vec.new<Option<Rgb>>(),
+        fg_override: .None,
+        bg_override: .None,
+        cursor_override: .None,
+    }
 }
 
 pub fn Palette.default_dark() -> Palette {
@@ -325,6 +340,7 @@ pub fn Palette.default_dark() -> Palette {
         base_bg: DEFAULT_BG_DARK,
         base_cursor: DEFAULT_CURSOR_DARK,
         overrides: Vec.new<Option<Rgb>>(),
+        special: Vec.new<Option<Rgb>>(),
         fg_override: .None,
         bg_override: .None,
         cursor_override: .None,
@@ -378,9 +394,37 @@ pub fn Palette.reset(mut p: Palette, target: ColorTarget) {
 
 pub fn Palette.reset_all(mut p: Palette) {
     p.overrides.clear()
+    p.special.clear()
     p.fg_override = .None
     p.bg_override = .None
     p.cursor_override = .None
+}
+
+pub fn Palette.get_special(p: Palette, idx: u8) -> Rgb {
+    let i: u64 = idx.to_u64()
+    if i < p.special.len() {
+        if p.special[i] is .Some(rgb) { return rgb }
+    }
+    p.base_fg
+}
+
+pub fn Palette.set_special(mut p: Palette, idx: u8, color: Rgb) {
+    if p.special.len() == 0u64 {
+        p.special = Vec.filled<Option<Rgb>>(8u64, .None)
+    }
+    if idx < 8u8 {
+        p.special[idx.to_u64()] = .Some(color)
+    }
+}
+
+pub fn Palette.reset_special(mut p: Palette, idx: u8) {
+    if idx < 8u8 && idx.to_u64() < p.special.len() {
+        p.special[idx.to_u64()] = .None
+    }
+}
+
+pub fn Palette.reset_all_special(mut p: Palette) {
+    p.special.clear()
 }
 
 pub const MAX_STYLE_ID: u64 = 65535u64

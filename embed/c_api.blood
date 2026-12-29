@@ -64,6 +64,188 @@ pub fn bt_terminal_resize(handle: u64, cols: u32, rows: u32) -> i32 {
     }
 }
 
+@export("bt_terminal_resize_with_pixels")
+pub fn bt_terminal_resize_with_pixels(handle: u64, cols: u32, rows: u32, width_px: u32, height_px: u32, has_pixels: i32) -> i32 {
+    if cols == 0u32 || rows == 0u32 {
+        return BT_ERR_ARGUMENT
+    }
+    let c: u64 = bt_clamp_dim(cols.to_u64(), vt.MIN_DIM, vt.MAX_COLS)
+    let r: u64 = bt_clamp_dim(rows.to_u64(), vt.MIN_DIM, vt.MAX_ROWS)
+    let pixels: Option<vt.PixelSize> = if has_pixels != 0i32 && width_px > 0u32 && height_px > 0u32 {
+        .Some(vt.PixelSize { width: width_px, height: height_px })
+    } else { .None }
+    match std.hot.try_with_box_mut<CState, i32>(handle, |mut s: CState| -> i32 {
+        s.terminal.resize_with_pixels(r, c, pixels)
+        BT_OK
+    }) {
+        .Some(code) => code,
+        .None => BT_ERR_HANDLE,
+    }
+}
+
+@export("bt_terminal_set_window_geometry")
+pub fn bt_terminal_set_window_geometry(handle: u64, x: i32, y: i32, shell_w: u32, shell_h: u32, display_w: u32, display_h: u32, cell_w: u32, cell_h: u32) -> i32 {
+    match std.hot.try_with_box_mut<CState, i32>(handle, |mut s: CState| -> i32 {
+        let host: vt.WindowHostState = s.terminal.term.window_host_state()
+        let next: vt.WindowHostState = vt.WindowHostState {
+            x,
+            y,
+            iconified: host.iconified,
+            shell_px: vt.PixelSize { width: shell_w, height: shell_h },
+            display_px: vt.PixelSize { width: display_w, height: display_h },
+            cell_px: vt.PixelSize { width: cell_w, height: cell_h },
+            pointer_valid: host.pointer_valid,
+            pointer_row: host.pointer_row,
+            pointer_col: host.pointer_col,
+            pointer_x_px: host.pointer_x_px,
+            pointer_y_px: host.pointer_y_px,
+            pointer_buttons: host.pointer_buttons,
+        }
+        s.terminal.set_window_host_state(next)
+        BT_OK
+    }) {
+        .Some(code) => code,
+        .None => BT_ERR_HANDLE,
+    }
+}
+
+@export("bt_terminal_set_window_iconified")
+pub fn bt_terminal_set_window_iconified(handle: u64, iconified: i32) -> i32 {
+    match std.hot.try_with_box_mut<CState, i32>(handle, |mut s: CState| -> i32 {
+        let host: vt.WindowHostState = s.terminal.term.window_host_state()
+        let next: vt.WindowHostState = host
+        next.iconified = iconified != 0i32
+        s.terminal.set_window_host_state(next)
+        BT_OK
+    }) {
+        .Some(code) => code,
+        .None => BT_ERR_HANDLE,
+    }
+}
+
+@export("bt_terminal_take_window_op")
+pub fn bt_terminal_take_window_op(handle: u64, mut out: [i32]) -> i32 {
+    if out.len < 4u64 { return BT_ERR_ARGUMENT }
+    match std.hot.try_with_box_mut<CState, i32>(handle, |mut s: CState| -> i32 {
+        match s.terminal.take_window_op() {
+            .None => 0i32,
+            .Some(op) => {
+                let (kind, a, b): (i32, i32, i32) = match op {
+                    .Deiconify => (1i32, 0i32, 0i32),
+                    .Iconify => (2i32, 0i32, 0i32),
+                    .Move { x, y } => (3i32, x, y),
+                    .ResizePixels { width, height } => (4i32, bt_dim_u32_i32(width), bt_dim_u32_i32(height)),
+                    .ResizeChars { rows, cols } => (5i32, bt_dim_u64_i32(cols), bt_dim_u64_i32(rows)),
+                    .Maximize { mode } => (6i32, match mode {
+                        .Exit => 0i32,
+                        .Both => 1i32,
+                        .Vertical => 2i32,
+                        .Horizontal => 3i32,
+                    }, 0i32),
+                    .Fullscreen { action } => (7i32, match action {
+                        .Exit => 0i32,
+                        .Enter => 1i32,
+                        .Toggle => 2i32,
+                    }, 0i32),
+                    .Raise => (8i32, 0i32, 0i32),
+                    .Lower => (9i32, 0i32, 0i32),
+                    .Refresh => (10i32, 0i32, 0i32),
+                }
+                out[0u64] = kind
+                out[1u64] = a
+                out[2u64] = b
+                out[3u64] = 0i32
+                1i32
+            },
+        }
+    }) {
+        .Some(code) => code,
+        .None => BT_ERR_HANDLE,
+    }
+}
+
+priv fn bt_dim_u32_i32(v: Option<u32>) -> i32 {
+    match v {
+        .Some(x) => x.to_i32(),
+        .None => -1i32,
+    }
+}
+
+priv fn bt_dim_u64_i32(v: Option<u64>) -> i32 {
+    match v {
+        .Some(x) => x.to_i32(),
+        .None => -1i32,
+    }
+}
+
+@export("bt_terminal_next_clipboard_event_len")
+pub fn bt_terminal_next_clipboard_event_len(handle: u64) -> u64 {
+    match std.hot.try_with_box_mut<CState, u64>(handle, |mut s: CState| -> u64 {
+        s.terminal.next_clipboard_encoded_len()
+    }) {
+        .Some(v) => v,
+        .None => 0u64,
+    }
+}
+
+@export("bt_terminal_take_clipboard_event")
+pub fn bt_terminal_take_clipboard_event(handle: u64, mut out: [u8]) -> i64 {
+    let need: u64 = bt_terminal_next_clipboard_event_len(handle)
+    if need == 0u64 { return 0i64 }
+    if need > out.len() { return need.to_i64() }
+    match std.hot.try_with_box_mut<CState, std.bytes.Bytes>(handle, |mut s: CState| -> std.bytes.Bytes {
+        s.terminal.take_clipboard_event_bytes()
+    }) {
+        .Some(bytes) => bt_copy_bytes(mut out, bytes.view_of()).to_i64(),
+        .None => -1i64,
+    }
+}
+
+@export("bt_terminal_reply_clipboard")
+pub fn bt_terminal_reply_clipboard(handle: u64, selection_token: [u8], text: [u8], term: i32) -> i32 {
+    match std.hot.try_with_box_mut<CState, i32>(handle, |mut s: CState| -> i32 {
+        s.terminal.reply_clipboard(selection_token, text, term == 0i32)
+        BT_OK
+    }) {
+        .Some(code) => code,
+        .None => BT_ERR_HANDLE,
+    }
+}
+
+@export("bt_terminal_set_pointer")
+pub fn bt_terminal_set_pointer(handle: u64, row: u32, col: u32, x_px: u32, y_px: u32, buttons: u32, valid: i32) -> i32 {
+    match std.hot.try_with_box_mut<CState, i32>(handle, |mut s: CState| -> i32 {
+        s.terminal.set_pointer_state(row, col, x_px, y_px, (buttons & 15u32).to_u8(), valid != 0i32)
+        BT_OK
+    }) {
+        .Some(code) => code,
+        .None => BT_ERR_HANDLE,
+    }
+}
+
+@export("bt_terminal_next_print_len")
+pub fn bt_terminal_next_print_len(handle: u64) -> u64 {
+    match std.hot.try_with_box_mut<CState, u64>(handle, |mut s: CState| -> u64 {
+        s.terminal.next_print_len()
+    }) {
+        .Some(v) => v,
+        .None => 0u64,
+    }
+}
+
+@export("bt_terminal_take_print")
+pub fn bt_terminal_take_print(handle: u64, mut out: [u8]) -> i64 {
+    let need: u64 = bt_terminal_next_print_len(handle)
+    if need == 0u64 { return 0i64 }
+    if need > out.len() { return need.to_i64() }
+    match std.hot.try_with_box_mut<CState, std.bytes.Bytes>(handle, |mut s: CState| -> std.bytes.Bytes {
+        s.terminal.take_print()
+    }) {
+        .Some(bytes) => bt_copy_bytes(mut out, bytes.view_of()).to_i64(),
+        .None => -1i64,
+    }
+}
+
 @export("bt_terminal_write_dump")
 pub fn bt_terminal_write_dump(handle: u64, format: u32, max_scrollback_rows: u64, mut out: [u8]) -> i64 {
     let rows: u64 = if max_scrollback_rows > BT_MAX_DUMP_ROWS { BT_MAX_DUMP_ROWS } else { max_scrollback_rows }
@@ -139,6 +321,108 @@ pub fn bt_terminal_free(handle: u64) -> i32 {
     }
 }
 
+@export("bt_terminal_set_xt_checksum")
+pub fn bt_terminal_set_xt_checksum(handle: u64, flags: u32) -> i32 {
+    match std.hot.try_with_box_mut<CState, i32>(handle, |mut s: CState| -> i32 {
+        s.terminal.set_xt_checksum((flags & 31u32).to_u8())
+        BT_OK
+    }) {
+        .Some(code) => code,
+        .None => BT_ERR_HANDLE,
+    }
+}
+
+@export("bt_terminal_set_theme")
+pub fn bt_terminal_set_theme(handle: u64, theme: i32) -> i32 {
+    let th: Theme = match theme {
+        0i32 => .Dark,
+        1i32 => .Light,
+        2i32 => .Xterm,
+        _ => return BT_ERR_ARGUMENT,
+    }
+    match std.hot.try_with_box_mut<CState, i32>(handle, |mut s: CState| -> i32 {
+        s.terminal.set_theme(th)
+        BT_OK
+    }) {
+        .Some(code) => code,
+        .None => BT_ERR_HANDLE,
+    }
+}
+
+@export("bt_terminal_set_base_color")
+pub fn bt_terminal_set_base_color(handle: u64, target: u32, r: u32, g: u32, b: u32) -> i32 {
+    if r > 255u32 || g > 255u32 || b > 255u32 || target > 258u32 {
+        return BT_ERR_ARGUMENT
+    }
+    let rgb: vt.Rgb = vt.Rgb { r: r.to_u8(), g: g.to_u8(), b: b.to_u8() }
+    match std.hot.try_with_box_mut<CState, i32>(handle, |mut s: CState| -> i32 {
+        if target < 256u32 {
+            s.terminal.term.palette.base_ansi[target.to_u64()] = rgb
+        } else if target == 256u32 {
+            s.terminal.term.palette.base_fg = rgb
+        } else if target == 257u32 {
+            s.terminal.term.palette.base_bg = rgb
+        } else if target == 258u32 {
+            s.terminal.term.palette.base_cursor = rgb
+        }
+        BT_OK
+    }) {
+        .Some(code) => code,
+        .None => BT_ERR_HANDLE,
+    }
+}
+
+@export("bt_terminal_set_title_report")
+pub fn bt_terminal_set_title_report(handle: u64, enabled: i32) -> i32 {
+    match std.hot.try_with_box_mut<CState, i32>(handle, |mut s: CState| -> i32 {
+        s.terminal.set_title_report(enabled != 0i32)
+        BT_OK
+    }) {
+        .Some(code) => code,
+        .None => BT_ERR_HANDLE,
+    }
+}
+
+@export("bt_terminal_pending_replies_len")
+pub fn bt_terminal_pending_replies_len(handle: u64) -> u64 {
+    match std.hot.try_with_box_mut<CState, u64>(handle, |mut s: CState| -> u64 {
+        s.terminal.pending_replies_len()
+    }) {
+        .Some(v) => v,
+        .None => 0u64,
+    }
+}
+
+@export("bt_terminal_take_replies")
+pub fn bt_terminal_take_replies(handle: u64, mut out: [u8]) -> i64 {
+    let need: u64 = bt_terminal_pending_replies_len(handle)
+    if need > out.len() {
+        return need.to_i64()
+    }
+    if need == 0u64 {
+        return 0i64
+    }
+    match std.hot.try_with_box_mut<CState, std.bytes.Bytes>(handle, |mut s: CState| -> std.bytes.Bytes {
+        s.terminal.take_replies()
+    }) {
+        .Some(bytes) => bt_copy_bytes(mut out, bytes.view_of()).to_i64(),
+        .None => -1i64,
+    }
+}
+
+@export("bt_terminal_take_resize")
+pub fn bt_terminal_take_resize(handle: u64) -> u64 {
+    match std.hot.try_with_box_mut<CState, u64>(handle, |mut s: CState| -> u64 {
+        match s.terminal.take_resize_request() {
+            .Some(size) => (size.rows << 32u64) | (size.cols & 0xFFFF_FFFFu64),
+            .None => 0u64,
+        }
+    }) {
+        .Some(v) => v,
+        .None => 0u64,
+    }
+}
+
 priv fn bt_clamp_dim(v: u64, lo: u64, hi: u64) -> u64 {
     if v < lo {
         lo
@@ -149,8 +433,7 @@ priv fn bt_clamp_dim(v: u64, lo: u64, hi: u64) -> u64 {
     }
 }
 
-priv fn bt_write_text(mut out: [u8], text: str) -> i64 {
-    let src: [u8] = text
+priv fn bt_copy_bytes(mut out: [u8], src: [u8]) -> u64 {
     let cap: u64 = out.len()
     let n: u64 = if src.len() < cap { src.len() } else { cap }
     let i: u64 = 0u64
@@ -158,5 +441,11 @@ priv fn bt_write_text(mut out: [u8], text: str) -> i64 {
         out[i] = src[i]
         i += 1u64
     }
+    n
+}
+
+priv fn bt_write_text(mut out: [u8], text: str) -> i64 {
+    let src: [u8] = text
+    let _ = bt_copy_bytes(mut out, src)
     src.len().to_i64()
 }

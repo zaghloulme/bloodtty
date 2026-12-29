@@ -197,6 +197,9 @@ typedef struct MacShell {
     float              min_h_pt;
     uint32_t           w_pt;
     uint32_t           h_pt;
+    bool               max_saved_valid;
+    NSRect             max_saved_frame;
+    uint32_t           max_saved_mode;
     
     float              side_w;
 
@@ -2428,7 +2431,7 @@ static void build_native_menus(UiAppDelegate *del, NSString *title) {
     (void)bt_menu_action_item(viewMenu, del, @"Decrease Font Size", BT_MENU_FONT_DECREASE, @"-", NSEventModifierFlagCommand);
     (void)bt_menu_action_item(viewMenu, del, @"Reset Font Size", BT_MENU_FONT_RESET, @"0", NSEventModifierFlagCommand);
     [viewMenu addItem:[NSMenuItem separatorItem]];
-    (void)bt_menu_action_item(viewMenu, del, @"Toggle Read-only", BT_MENU_TOGGLE_READONLY, @"", 0);
+    (void)bt_menu_action_item(viewMenu, del, @"Toggle Read-Only", BT_MENU_TOGGLE_READONLY, @"", 0);
     [viewItem setSubmenu:viewMenu];
 
     NSMenuItem *tabItem = [[NSMenuItem alloc] init];
@@ -2459,7 +2462,7 @@ static void build_native_menus(UiAppDelegate *del, NSString *title) {
     [splitMenu addItem:[NSMenuItem separatorItem]];
     (void)bt_menu_action_item(splitMenu, del, @"Equalize Splits", BT_MENU_EQUALIZE, @"=", NSEventModifierFlagCommand | NSEventModifierFlagControl);
     (void)bt_menu_action_item(splitMenu, del, @"Toggle Split Zoom", BT_MENU_TOGGLE_ZOOM, @"\r", NSEventModifierFlagCommand | NSEventModifierFlagShift);
-    (void)bt_menu_action_item(splitMenu, del, @"Close Split", BT_MENU_CLOSE_PANE, @"", 0);
+    (void)bt_menu_action_item(splitMenu, del, @"Close Pane", BT_MENU_CLOSE_PANE, @"", 0);
     [splitItem setSubmenu:splitMenu];
 
     NSMenuItem *winItem = [[NSMenuItem alloc] init];
@@ -4206,6 +4209,179 @@ uint64_t blood_ui_display_at_pointer(uint64_t host, UiDisplayMetrics *out, uint6
         fill_display_metrics(target, out);
     }
     return 1u;
+}
+
+static NSScreen *ui_primary_screen(void) {
+    NSArray<NSScreen *> *screens = [NSScreen screens];
+    return screens.count > 0 ? screens.firstObject : nil;
+}
+
+static NSScreen *ui_window_screen(NSWindow *win) {
+    return win.screen ?: [NSScreen mainScreen] ?: ui_primary_screen();
+}
+
+static float ui_screen_scale(NSScreen *scr) {
+    float sc = scr ? (float)scr.backingScaleFactor : 1.0f;
+    return sc >= 1.0f ? sc : 1.0f;
+}
+
+uint64_t blood_ui_window_metrics(uint64_t host, float *out, uint64_t out_cap) {
+    BORROW_SHELL(s, host);
+    if (!s || !out || out_cap < 8u || s->headless || !s->window) return 0u;
+    @autoreleasepool {
+        NSWindow *w = s->window;
+        NSScreen *scr = ui_window_screen(w);
+        NSScreen *pri = ui_primary_screen() ?: scr;
+        if (!scr || !pri) return 0u;
+        float scale = ui_screen_scale(scr);
+        NSRect frame = w.frame;
+        NSRect pframe = pri.frame;
+        CGFloat primary_top = pframe.origin.y + pframe.size.height;
+        NSRect vis = scr.visibleFrame;
+        out[0] = (float)((frame.origin.x - pframe.origin.x) * (CGFloat)scale);
+        out[1] = (float)((primary_top - (frame.origin.y + frame.size.height)) * (CGFloat)scale);
+        out[2] = (float)(frame.size.width * (CGFloat)scale);
+        out[3] = (float)(frame.size.height * (CGFloat)scale);
+        out[4] = (float)(vis.size.width * (CGFloat)scale);
+        out[5] = (float)(vis.size.height * (CGFloat)scale);
+        out[6] = scale;
+        out[7] = w.isMiniaturized ? 1.0f : 0.0f;
+    }
+    return 1u;
+}
+
+uint64_t blood_ui_window_move(uint64_t host, float x_px, float y_px) {
+    BORROW_SHELL(s, host);
+    if (!s || !isfinite(x_px) || !isfinite(y_px) || s->headless || !s->window) return 0u;
+    @autoreleasepool {
+        NSWindow *w = s->window;
+        NSScreen *scr = ui_window_screen(w);
+        NSScreen *pri = ui_primary_screen() ?: scr;
+        if (!scr || !pri) return 0u;
+        float scale = ui_screen_scale(scr);
+        NSRect frame = w.frame;
+        NSRect pframe = pri.frame;
+        CGFloat primary_top = pframe.origin.y + pframe.size.height;
+        CGFloat nx = pframe.origin.x + (CGFloat)x_px / (CGFloat)scale;
+        CGFloat ny_top = primary_top - (CGFloat)y_px / (CGFloat)scale;
+        CGFloat ny = ny_top - frame.size.height;
+        s->has_origin = true;
+        s->win_x = (float)nx;
+        s->win_y = (float)ny;
+        [CATransaction setDisableActions:YES];
+        [w setFrameOrigin:NSMakePoint(nx, ny)];
+        return 1u;
+    }
+}
+
+uint64_t blood_ui_window_iconify(uint64_t host, uint64_t iconify) {
+    BORROW_SHELL(s, host);
+    if (!s || s->headless || !s->window) return 0u;
+    @autoreleasepool {
+        NSWindow *w = s->window;
+        if (iconify != 0u) {
+            if (!w.isMiniaturized) [w miniaturize:nil];
+        } else {
+            if (w.isMiniaturized) [w deminiaturize:nil];
+        }
+    }
+    return 1u;
+}
+
+uint64_t blood_ui_window_maximize(uint64_t host, uint64_t mode) {
+    BORROW_SHELL(s, host);
+    if (!s || s->headless || !s->window) return 0u;
+    @autoreleasepool {
+        NSWindow *w = s->window;
+        if (mode == 0u) {
+            if (s->max_saved_valid) {
+                [CATransaction setDisableActions:YES];
+                [w setFrame:s->max_saved_frame display:YES];
+                s->max_saved_valid = false;
+            }
+            return 1u;
+        }
+        if (!s->max_saved_valid) {
+            s->max_saved_frame = w.frame;
+            s->max_saved_mode = (uint32_t)mode;
+            s->max_saved_valid = true;
+        }
+        NSScreen *scr = ui_window_screen(w);
+        if (!scr) return 0u;
+        NSRect vis = scr.visibleFrame;
+        NSRect cur = w.frame;
+        NSRect target = cur;
+        if (mode == 1u) {
+            target = vis;
+        } else if (mode == 2u) {
+            target.origin.y = vis.origin.y;
+            target.size.height = vis.size.height;
+        } else if (mode == 3u) {
+            target.origin.x = vis.origin.x;
+            target.size.width = vis.size.width;
+        }
+        [CATransaction setDisableActions:YES];
+        [w setFrame:target display:YES];
+    }
+    return 1u;
+}
+
+uint64_t blood_ui_window_set_fullscreen(uint64_t host, uint64_t action) {
+    BORROW_SHELL(s, host);
+    if (!s || s->headless || !s->window || s->is_panel) return 0u;
+    @autoreleasepool {
+        NSWindow *w = s->window;
+        bool is_fs = (w.styleMask & NSWindowStyleMaskFullScreen) != 0u;
+        bool want = action == 1u ? true : (action == 0u ? false : !is_fs);
+        if (want != is_fs) [w toggleFullScreen:nil];
+    }
+    return 1u;
+}
+
+uint64_t blood_ui_window_raise(uint64_t host) {
+    BORROW_SHELL(s, host);
+    if (!s || s->headless || !s->window) return 0u;
+    @autoreleasepool {
+        [s->window orderFront:nil];
+    }
+    return 1u;
+}
+
+uint64_t blood_ui_window_lower(uint64_t host) {
+    BORROW_SHELL(s, host);
+    if (!s || s->headless || !s->window) return 0u;
+    @autoreleasepool {
+        [s->window orderBack:nil];
+    }
+    return 1u;
+}
+
+uint64_t blood_ui_print_text(uint64_t host, const uint8_t *text, uint64_t text_len) {
+    BORROW_SHELL(s, host);
+    if (!s || !text || text_len == 0u || s->headless || !s->window) return 0u;
+    @autoreleasepool {
+        NSFileManager *fm = [NSFileManager defaultManager];
+        if (![fm isExecutableFileAtPath:@"/usr/bin/lp"]) return 0u;
+        NSTask *task = [[NSTask alloc] init];
+        task.executableURL = [NSURL fileURLWithPath:@"/usr/bin/lp"];
+        task.arguments = @[];
+        NSPipe *pipe = [NSPipe pipe];
+        task.standardInput = pipe;
+        task.standardOutput = [NSFileHandle fileHandleWithNullDevice];
+        task.standardError = [NSFileHandle fileHandleWithNullDevice];
+        @try {
+            [task launch];
+            NSData *data = [NSData dataWithBytes:text length:(NSUInteger)text_len];
+            NSFileHandle *fh = pipe.fileHandleForWriting;
+            [fh writeData:data];
+            [fh closeFile];
+            [task waitUntilExit];
+            return task.terminationStatus == 0 ? 1u : 0u;
+        } @catch (NSException *exc) {
+            (void)exc;
+            return 0u;
+        }
+    }
 }
 
 uint64_t blood_ui_window_display(uint64_t host, UiDisplayMetrics *out, uint64_t out_cap) {

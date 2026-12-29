@@ -12,7 +12,7 @@ usage() {
   cat <<'EOF'
 usage: install.sh [OPTIONS]
 
-Install the latest Bloodtty release on macOS 15+ (macOS only; Linux and Windows are not supported).
+Install the latest Bloodtty release on macOS 15+.
 
   --version <ver>     Install a specific release (default: latest)
   --install-dir <dir> macOS app directory (default: /Applications if writable)

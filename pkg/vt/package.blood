@@ -7,6 +7,7 @@ Package {
     deps: [Dep { name: "ui.tokens" }]
     caps: [.Env]
     batches: [
+        Batch { name: "tests", marks: [.Test, .Leaf], include: ["pkg/vt/*_tests.blood"] }
         Batch { name: "vt", include: ["pkg/vt/*.blood"], exclude: ["pkg/vt/*_tests.blood"] }
     ]
 }

@@ -13,6 +13,7 @@ pub const MAX_CLIPBOARD_B64_BYTES: u64 = 1_048_576u64
 pub enum Theme {
     Dark,
     Light,
+    Xterm,
 }
 
 priv const DARK_ANSI: [vt.Rgb; 16] = [
@@ -61,6 +62,7 @@ pub fn Theme.palette(theme: Theme) -> vt.Palette {
             base_bg: vt.Rgb { r: 10u8, g: 12u8, b: 16u8 },
             base_cursor: vt.Rgb { r: 230u8, g: 236u8, b: 245u8 },
             overrides: Vec.new<Option<vt.Rgb>>(),
+            special: Vec.new<Option<vt.Rgb>>(),
             fg_override: .None,
             bg_override: .None,
             cursor_override: .None,
@@ -71,10 +73,12 @@ pub fn Theme.palette(theme: Theme) -> vt.Palette {
             base_bg: vt.Rgb { r: 250u8, g: 251u8, b: 253u8 },
             base_cursor: vt.Rgb { r: 31u8, g: 35u8, b: 40u8 },
             overrides: Vec.new<Option<vt.Rgb>>(),
+            special: Vec.new<Option<vt.Rgb>>(),
             fg_override: .None,
             bg_override: .None,
             cursor_override: .None,
         },
+        .Xterm => vt.Palette.default_xterm(),
     }
 }
 
@@ -83,6 +87,8 @@ pub fn Theme.named(name: str) -> Option<Theme> {
         .Some(.Dark)
     } else if std.text.eq_ignore_ascii_case(name, "light") {
         .Some(.Light)
+    } else if std.text.eq_ignore_ascii_case(name, "xterm") {
+        .Some(.Xterm)
     } else {
         .None
     }
@@ -119,6 +125,7 @@ pub fn Config.with_theme(cfg: Config, theme: Theme) -> Config {
     let scheme: vt.ColorScheme = match theme {
         .Dark => .Dark,
         .Light => .Light,
+        .Xterm => .Light,
     }
     Config { theme, color_scheme: scheme, ..cfg }
 }
@@ -128,10 +135,10 @@ pub fn Config.with_color_scheme(cfg: Config, scheme: vt.ColorScheme) -> Config {
 }
 
 pub enum ClipboardEvent {
-    Write { selection: u8, text: str },
-    Query { selection: u8 },
-    Clear { selection: u8 },
-    Rejected { selection: u8 },
+    Write { selection: u8, selection_token: str, text: str },
+    Query { selection: u8, selection_token: str, term: vt.OscTerminator },
+    Clear { selection: u8, selection_token: str },
+    Rejected { selection: u8, selection_token: str },
 }
 
 pub struct Terminal {
@@ -139,6 +146,7 @@ pub struct Terminal {
     priv theme: Theme,
     priv pending: Vec<vt.Event>,
     priv clipboard: Vec<ClipboardEvent>,
+    priv clipboard_lens: Vec<u64>,
 }
 
 pub fn Terminal.with_config(cfg: Config) -> Terminal {
@@ -155,6 +163,7 @@ pub fn Terminal.with_config(cfg: Config) -> Terminal {
         theme: cfg.theme,
         pending: Vec.new<vt.Event>(),
         clipboard: Vec.new<ClipboardEvent>(),
+        clipboard_lens: Vec.new<u64>(),
     }
 }
 
@@ -267,6 +276,7 @@ pub fn Terminal.set_theme(mut t: Terminal, theme: Theme) {
     let scheme: vt.ColorScheme = match theme {
         .Dark => .Dark,
         .Light => .Light,
+        .Xterm => .Light,
     }
     t.term.set_color_scheme(scheme)
     embed_collect_events(mut t)
@@ -335,9 +345,205 @@ pub fn Terminal.drain_events(mut t: Terminal, mut out: Vec<vt.Event>) {
     }
 }
 
+pub fn Terminal.pending_replies_len(t: Terminal) -> u64 {
+    let total: u64 = 0u64
+    for ev in t.pending {
+        if ev is vt.Event.Reply(bytes) {
+            total += bytes.len()
+        }
+    }
+    total
+}
+
+pub fn Terminal.take_replies(mut t: Terminal) -> std.bytes.Bytes {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let old: Vec<vt.Event> = std.mem.replace(mut t.pending, Vec.new<vt.Event>())
+    let kept: Vec<vt.Event> = Vec.new<vt.Event>()
+    for ev in move old {
+        match move ev {
+            .Reply(bytes) => {
+                out.push_bytes(bytes.view_of())
+            },
+            other => {
+                kept.push(move other)
+            },
+        }
+    }
+    t.pending = move kept
+    move out
+}
+
+pub fn Terminal.set_window_host_state(mut t: Terminal, state: vt.WindowHostState) {
+    t.term.set_window_host_state(state)
+}
+
+pub fn Terminal.set_pointer_state(mut t: Terminal, row: u32, col: u32, x_px: u32, y_px: u32, buttons: u8, valid: bool) {
+    let host: vt.WindowHostState = t.term.window_host_state()
+    let next: vt.WindowHostState = vt.WindowHostState {
+        pointer_valid: valid,
+        pointer_row: if row == 0u32 { 1u32 } else { row },
+        pointer_col: if col == 0u32 { 1u32 } else { col },
+        pointer_x_px: x_px,
+        pointer_y_px: y_px,
+        pointer_buttons: buttons,
+        ..host
+    }
+    t.term.set_window_host_state(next)
+}
+
+pub fn Terminal.next_print_len(t: Terminal) -> u64 {
+    for ev in t.pending {
+        if ev is .Print(text) {
+            return text.len()
+        }
+    }
+    0u64
+}
+
+pub fn Terminal.take_print(mut t: Terminal) -> std.bytes.Bytes {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let old: Vec<vt.Event> = std.mem.replace(mut t.pending, Vec.new<vt.Event>())
+    let kept: Vec<vt.Event> = Vec.new<vt.Event>()
+    let found: bool = false
+    for ev in move old {
+        match move ev {
+            .Print(text) => {
+                if !found {
+                    out.push_str(text)
+                    found = true
+                } else {
+                    kept.push(vt.Event.Print(text))
+                }
+            },
+            other => {
+                kept.push(move other)
+            },
+        }
+    }
+    t.pending = move kept
+    out
+}
+
+pub fn Terminal.take_window_op(mut t: Terminal) -> Option<vt.WindowOp> {
+    let old: Vec<vt.Event> = std.mem.replace(mut t.pending, Vec.new<vt.Event>())
+    let kept: Vec<vt.Event> = Vec.new<vt.Event>()
+    let found: Option<vt.WindowOp> = .None
+    for ev in move old {
+        match move ev {
+            .WindowOp(op) => {
+                if found is .None {
+                    found = .Some(op)
+                } else {
+                    kept.push(vt.Event.WindowOp(op))
+                }
+            },
+            other => {
+                kept.push(move other)
+            },
+        }
+    }
+    t.pending = move kept
+    found
+}
+
+pub fn Terminal.take_resize_request(mut t: Terminal) -> Option<vt.GridSize> {
+    let old: Vec<vt.Event> = std.mem.replace(mut t.pending, Vec.new<vt.Event>())
+    let kept: Vec<vt.Event> = Vec.new<vt.Event>()
+    let found: Option<vt.GridSize> = .None
+    for ev in move old {
+        match move ev {
+            .ResizeWindow { rows, cols } => {
+                if found is .None {
+                    found = .Some(vt.GridSize.new(rows, cols))
+                } else {
+                    kept.push(vt.Event.ResizeWindow { rows, cols })
+                }
+            },
+            .WindowOp(op) => {
+                if op is .ResizeChars { rows, cols } {
+                    if found is .None {
+                        let r: u64 = match rows {
+                            .Some(v) => v,
+                            .None => 0u64,
+                        }
+                        let c: u64 = match cols {
+                            .Some(v) => v,
+                            .None => 0u64,
+                        }
+                        found = .Some(vt.GridSize.new(r, c))
+                    } else {
+                        kept.push(vt.Event.WindowOp(op))
+                    }
+                } else {
+                    kept.push(vt.Event.WindowOp(op))
+                }
+            },
+            other => {
+                kept.push(move other)
+            },
+        }
+    }
+    t.pending = move kept
+    found
+}
+
+pub fn Terminal.set_xt_checksum(mut t: Terminal, flags: u8) {
+    t.term.set_xt_checksum(flags)
+}
+
+pub fn Terminal.set_title_report(mut t: Terminal, enabled: bool) {
+    t.term.set_title_report(enabled)
+}
+
 pub fn Terminal.take_clipboard(mut t: Terminal) -> Vec<ClipboardEvent> {
     let out: Vec<ClipboardEvent> = std.mem.replace(mut t.clipboard, Vec.new<ClipboardEvent>())
+    t.clipboard_lens.clear()
     out
+}
+
+pub fn Terminal.next_clipboard_encoded_len(t: Terminal) -> u64 {
+    if t.clipboard_lens.len() == 0u64 { 0u64 } else { t.clipboard_lens[0u64] }
+}
+
+pub fn Terminal.take_clipboard_event_bytes(mut t: Terminal) -> std.bytes.Bytes {
+    let out: std.bytes.Bytes = std.bytes.Bytes.new()
+    let ev: ClipboardEvent = match t.clipboard.try_remove(0u64) {
+        .Some(v) => move v,
+        .None => return out,
+    }
+    let _ = t.clipboard_lens.try_remove(0u64)
+    let (kind, term_b, token, text): (u8, u8, str, str) = match move ev {
+        .Write { selection: _, selection_token, text } => (1u8, 0u8, selection_token, text),
+        .Query { selection: _, selection_token, term } => (2u8, if term is .Bel { 0u8 } else { 1u8 }, selection_token, ""),
+        .Clear { selection: _, selection_token } => (3u8, 0u8, selection_token, ""),
+        .Rejected { selection: _, selection_token } => (4u8, 0u8, selection_token, ""),
+    }
+    let token_bytes: [u8] = token
+    let text_bytes: [u8] = text
+    let text_len: u64 = if kind == 1u8 { text_bytes.len() } else { 0u64 }
+    out.push_byte(kind)
+    out.push_byte(term_b)
+    out.push_byte(token_bytes.len().to_u8())
+    out.push_byte(0u8)
+    out.push_byte((text_len & 0xFFu64).to_u8())
+    out.push_byte(((text_len >> 8u64) & 0xFFu64).to_u8())
+    out.push_byte(((text_len >> 16u64) & 0xFFu64).to_u8())
+    out.push_byte(((text_len >> 24u64) & 0xFFu64).to_u8())
+    out.push_bytes(token_bytes)
+    if text_len > 0u64 {
+        out.push_bytes(text_bytes[0u64..text_len])
+    }
+    out
+}
+
+pub fn Terminal.reply_clipboard(mut t: Terminal, selection_token: [u8], text: [u8], term_bel: bool) {
+    let tok: str = std.bytes.to_str(selection_token) ?? "c"
+    let payload: str = std.enc.base64_str(text, std.enc.Base64.Standard)
+    let term: vt.OscTerminator = if term_bel { .Bel } else { .St }
+    let rep: std.bytes.Bytes = vt.osc_ext_format_osc52_reply_token(tok, payload, term)
+    if rep.len() > 0u64 && t.pending.len() < MAX_PENDING_EVENTS {
+        t.pending.push(vt.Event.Reply(move rep))
+    }
 }
 
 pub fn terminal_new(rows: u64, cols: u64) -> Terminal {
@@ -391,8 +597,8 @@ priv fn embed_collect_events(mut t: Terminal) {
     for ev in move old {
         match move ev {
             vt.Event.OscExt(ext) => match move ext {
-                vt.OscExtEvent.Clipboard52 { clipboard, term: _ } => {
-                    embed_push_clipboard(mut t, clipboard)
+                vt.OscExtEvent.Clipboard52 { clipboard, term } => {
+                    embed_push_clipboard(mut t, clipboard, term)
                 },
                 other => embed_push_event(mut t, vt.Event.OscExt(move other)),
             },
@@ -408,17 +614,34 @@ priv fn embed_push_event(mut t: Terminal, move ev: vt.Event) {
     t.pending.push(move ev)
 }
 
-priv fn embed_push_clipboard(mut t: Terminal, move clipboard: vt.Osc52) {
+priv fn embed_push_clipboard(mut t: Terminal, move clipboard: vt.Osc52, term: vt.OscTerminator) {
     if t.clipboard.len() >= MAX_CLIPBOARD_EVENTS {
         return
     }
     let selection: u8 = clipboard.selection
+    let selection_token: str = clipboard.selection_token.clone()
     match move clipboard.command {
-        .Query => t.clipboard.push(ClipboardEvent.Query { selection }),
-        .Clear => t.clipboard.push(ClipboardEvent.Clear { selection }),
+        .Query => {
+            let len: u64 = 8u64 + selection_token.len()
+            t.clipboard.push(ClipboardEvent.Query { selection, selection_token, term })
+            t.clipboard_lens.push(len)
+        },
+        .Clear => {
+            let len: u64 = 8u64 + selection_token.len()
+            t.clipboard.push(ClipboardEvent.Clear { selection, selection_token })
+            t.clipboard_lens.push(len)
+        },
         .Write(encoded) => match embed_decode_clipboard(encoded) {
-            .Some(text) => t.clipboard.push(ClipboardEvent.Write { selection, text }),
-            .None => t.clipboard.push(ClipboardEvent.Rejected { selection }),
+            .Some(text) => {
+                let len: u64 = 8u64 + selection_token.len() + text.len()
+                t.clipboard.push(ClipboardEvent.Write { selection, selection_token, text })
+                t.clipboard_lens.push(len)
+            },
+            .None => {
+                let len: u64 = 8u64 + selection_token.len()
+                t.clipboard.push(ClipboardEvent.Rejected { selection, selection_token })
+                t.clipboard_lens.push(len)
+            },
         },
     }
 }

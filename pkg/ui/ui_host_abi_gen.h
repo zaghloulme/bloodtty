@@ -145,6 +145,14 @@ extern uint64_t blood_ui_screenshot(uint64_t host, const uint8_t *path_ptr, uint
 extern uint64_t blood_ui_read_pixels(uint64_t host, uint8_t *dst_ptr, uint64_t dst_len);
 extern uint64_t blood_ui_display_at_pointer(uint64_t host, DisplayMetrics *out_ptr, uint64_t out_len);
 extern uint64_t blood_ui_window_display(uint64_t host, DisplayMetrics *out_ptr, uint64_t out_len);
+extern uint64_t blood_ui_window_metrics(uint64_t host, float *out_ptr, uint64_t out_len);
+extern uint64_t blood_ui_window_move(uint64_t host, float x_px, float y_px);
+extern uint64_t blood_ui_window_iconify(uint64_t host, uint64_t iconify);
+extern uint64_t blood_ui_window_maximize(uint64_t host, uint64_t mode);
+extern uint64_t blood_ui_window_set_fullscreen(uint64_t host, uint64_t action);
+extern uint64_t blood_ui_window_raise(uint64_t host);
+extern uint64_t blood_ui_window_lower(uint64_t host);
+extern uint64_t blood_ui_print_text(uint64_t host, const uint8_t *text_ptr, uint64_t text_len);
 extern uint64_t blood_ui_set_ui_scale(uint64_t host, uint64_t scale_milli);
 extern float blood_ui_ui_scale(uint64_t host);
 extern uint64_t blood_ui_register_hotkey(uint64_t host, uint64_t id, uint64_t key_code, uint64_t mods);

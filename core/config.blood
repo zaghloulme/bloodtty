@@ -153,9 +153,9 @@ pub fn cfg_clone(cfg: BtConfig) -> BtConfig {
 
 priv fn cfg_fmt_parse_error(line: u64, col: u64, msg: str) -> str {
     let out: std.bytes.Bytes = std.bytes.Bytes.new()
-    out.push_str("TOML parse error at ")
+    out.push_str("Config error at line ")
     out.push_u64(line)
-    out.push_byte(':')
+    out.push_str(", column ")
     out.push_u64(col)
     out.push_str(": ")
     out.push_str(msg)
@@ -164,7 +164,7 @@ priv fn cfg_fmt_parse_error(line: u64, col: u64, msg: str) -> str {
 
 priv fn cfg_fmt_conflict_error(path: str, msg: str) -> str {
     let out: std.bytes.Bytes = std.bytes.Bytes.new()
-    out.push_str("TOML edit conflict at ")
+    out.push_str("Could not update config at ")
     out.push_str(path)
     out.push_str(": ")
     out.push_str(msg)
@@ -368,7 +368,6 @@ priv fn cfg_enum_allowed(key: str) -> str {
         "macos-icon" => "official,blueprint,chalkboard,microchip,glass,holographic,paper,retro,xray,custom,custom-style",
         "macos-icon-frame" => "aluminum,beige,plastic,chrome",
         "macos-shortcuts" => "ask,allow,deny",
-        "async-backend" => "auto,epoll,io_uring",
         "auto-update" => "off,check,download",
         "auto-update-channel" => "stable,tip",
         "notify-on-command-finish" => "never,unfocused,always",
@@ -425,7 +424,6 @@ priv fn cfg_list_allowed_bases(key: str) -> str {
     match key {
         "font-synthetic-style" => "bold,italic,bold-italic",
         "font-shaping-break" => "cursor",
-        "freetype-load-flags" => "hinting,force-autohint,autohint,monochrome,light,normal",
         "scroll-to-bottom" => "keystroke,output",
         "split-preserve-zoom" => "navigation",
         "notify-on-command-finish-action" => "bell,notify",
@@ -2324,7 +2322,7 @@ priv fn cfg_decode_doc(doc: toml.Value) -> BtConfigLoad {
     let warnings: Vec<str> = Vec.new<str>()
     let feat_capped: bool = false
     let .Table(entries) = doc else {
-        warnings.push("expected top-level TOML table")
+        warnings.push("Config error: expected a top-level table")
         return BtConfigLoad { config: cfg, warnings }
     }
     let i: u64 = 0u64
@@ -2359,7 +2357,7 @@ priv fn cfg_apply_edit(src: str, path: str, raw_value: str, as_string: bool) -> 
         .Ok(toml.edit(src, ops.view_of())?)
     } catch {
         toml.EditError.Parse(e) => .Err(cfg_fmt_parse_error(e.line, e.col, e.msg)),
-        toml.EditError.NotFound(p) => .Err(std.text.concat("TOML path not found: ", p)),
+        toml.EditError.NotFound(p) => .Err(std.text.concat("Could not update config: key not found at ", p)),
         toml.EditError.Conflict { path: p, msg } => .Err(cfg_fmt_conflict_error(p, msg)),
     }
 }

@@ -1,0 +1,725 @@
+namespace vt
+
+// Conversions mirror the Xcms color pipeline used by xterm's OSC color
+// parser: CIE/TekHVC coordinates are converted to linear RGB, gamut-clipped
+// through TekHVC maximum chroma, then passed through the linear-RGB tone
+// tables.  Keeping this behavior compatible matters for applications that
+// query or set colors with these xterm-compatible formats.
+
+@derive(Copy)
+struct ColorTone {
+    v: u8,
+    i: f64,
+}
+
+const COL_RED: [ColorTone; 52] = [
+    ColorTone { v: 0u8, i: 0.000000f64 },
+    ColorTone { v: 9u8, i: 0.000000f64 },
+    ColorTone { v: 10u8, i: 0.000936f64 },
+    ColorTone { v: 15u8, i: 0.001481f64 },
+    ColorTone { v: 20u8, i: 0.002329f64 },
+    ColorTone { v: 25u8, i: 0.003529f64 },
+    ColorTone { v: 30u8, i: 0.005127f64 },
+    ColorTone { v: 35u8, i: 0.007169f64 },
+    ColorTone { v: 40u8, i: 0.009699f64 },
+    ColorTone { v: 45u8, i: 0.012759f64 },
+    ColorTone { v: 50u8, i: 0.016392f64 },
+    ColorTone { v: 55u8, i: 0.020637f64 },
+    ColorTone { v: 60u8, i: 0.025533f64 },
+    ColorTone { v: 65u8, i: 0.031119f64 },
+    ColorTone { v: 70u8, i: 0.037431f64 },
+    ColorTone { v: 75u8, i: 0.044504f64 },
+    ColorTone { v: 80u8, i: 0.052373f64 },
+    ColorTone { v: 85u8, i: 0.061069f64 },
+    ColorTone { v: 90u8, i: 0.070624f64 },
+    ColorTone { v: 95u8, i: 0.081070f64 },
+    ColorTone { v: 100u8, i: 0.092433f64 },
+    ColorTone { v: 105u8, i: 0.104744f64 },
+    ColorTone { v: 110u8, i: 0.118026f64 },
+    ColorTone { v: 115u8, i: 0.132307f64 },
+    ColorTone { v: 120u8, i: 0.147610f64 },
+    ColorTone { v: 125u8, i: 0.163958f64 },
+    ColorTone { v: 130u8, i: 0.181371f64 },
+    ColorTone { v: 135u8, i: 0.199871f64 },
+    ColorTone { v: 140u8, i: 0.219475f64 },
+    ColorTone { v: 145u8, i: 0.240202f64 },
+    ColorTone { v: 150u8, i: 0.262069f64 },
+    ColorTone { v: 155u8, i: 0.285089f64 },
+    ColorTone { v: 160u8, i: 0.309278f64 },
+    ColorTone { v: 165u8, i: 0.334647f64 },
+    ColorTone { v: 170u8, i: 0.361208f64 },
+    ColorTone { v: 175u8, i: 0.388971f64 },
+    ColorTone { v: 180u8, i: 0.417945f64 },
+    ColorTone { v: 185u8, i: 0.448138f64 },
+    ColorTone { v: 190u8, i: 0.479555f64 },
+    ColorTone { v: 195u8, i: 0.512202f64 },
+    ColorTone { v: 200u8, i: 0.546082f64 },
+    ColorTone { v: 205u8, i: 0.581199f64 },
+    ColorTone { v: 210u8, i: 0.617552f64 },
+    ColorTone { v: 215u8, i: 0.655144f64 },
+    ColorTone { v: 220u8, i: 0.693971f64 },
+    ColorTone { v: 225u8, i: 0.734031f64 },
+    ColorTone { v: 230u8, i: 0.775322f64 },
+    ColorTone { v: 235u8, i: 0.817837f64 },
+    ColorTone { v: 240u8, i: 0.861571f64 },
+    ColorTone { v: 245u8, i: 0.906515f64 },
+    ColorTone { v: 250u8, i: 0.952662f64 },
+    ColorTone { v: 255u8, i: 1.000000f64 }
+]
+
+const COL_GREEN: [ColorTone; 50] = [
+    ColorTone { v: 0u8, i: 0.000000f64 },
+    ColorTone { v: 19u8, i: 0.000000f64 },
+    ColorTone { v: 20u8, i: 0.000832f64 },
+    ColorTone { v: 25u8, i: 0.001998f64 },
+    ColorTone { v: 30u8, i: 0.003612f64 },
+    ColorTone { v: 35u8, i: 0.005736f64 },
+    ColorTone { v: 40u8, i: 0.008428f64 },
+    ColorTone { v: 45u8, i: 0.011745f64 },
+    ColorTone { v: 50u8, i: 0.015740f64 },
+    ColorTone { v: 55u8, i: 0.020463f64 },
+    ColorTone { v: 60u8, i: 0.025960f64 },
+    ColorTone { v: 65u8, i: 0.032275f64 },
+    ColorTone { v: 70u8, i: 0.039449f64 },
+    ColorTone { v: 75u8, i: 0.047519f64 },
+    ColorTone { v: 80u8, i: 0.056520f64 },
+    ColorTone { v: 85u8, i: 0.066484f64 },
+    ColorTone { v: 90u8, i: 0.077439f64 },
+    ColorTone { v: 95u8, i: 0.089409f64 },
+    ColorTone { v: 100u8, i: 0.102418f64 },
+    ColorTone { v: 105u8, i: 0.116485f64 },
+    ColorTone { v: 110u8, i: 0.131625f64 },
+    ColorTone { v: 115u8, i: 0.147853f64 },
+    ColorTone { v: 120u8, i: 0.165176f64 },
+    ColorTone { v: 125u8, i: 0.183604f64 },
+    ColorTone { v: 130u8, i: 0.203140f64 },
+    ColorTone { v: 135u8, i: 0.223783f64 },
+    ColorTone { v: 140u8, i: 0.245533f64 },
+    ColorTone { v: 145u8, i: 0.268384f64 },
+    ColorTone { v: 150u8, i: 0.292327f64 },
+    ColorTone { v: 155u8, i: 0.317351f64 },
+    ColorTone { v: 160u8, i: 0.343441f64 },
+    ColorTone { v: 165u8, i: 0.370580f64 },
+    ColorTone { v: 170u8, i: 0.398747f64 },
+    ColorTone { v: 175u8, i: 0.427919f64 },
+    ColorTone { v: 180u8, i: 0.458068f64 },
+    ColorTone { v: 185u8, i: 0.489165f64 },
+    ColorTone { v: 190u8, i: 0.521176f64 },
+    ColorTone { v: 195u8, i: 0.554067f64 },
+    ColorTone { v: 200u8, i: 0.587797f64 },
+    ColorTone { v: 205u8, i: 0.622324f64 },
+    ColorTone { v: 210u8, i: 0.657604f64 },
+    ColorTone { v: 215u8, i: 0.693588f64 },
+    ColorTone { v: 220u8, i: 0.730225f64 },
+    ColorTone { v: 225u8, i: 0.767459f64 },
+    ColorTone { v: 230u8, i: 0.805235f64 },
+    ColorTone { v: 235u8, i: 0.843491f64 },
+    ColorTone { v: 240u8, i: 0.882164f64 },
+    ColorTone { v: 245u8, i: 0.921187f64 },
+    ColorTone { v: 250u8, i: 0.960490f64 },
+    ColorTone { v: 255u8, i: 1.000000f64 }
+]
+
+const COL_BLUE: [ColorTone; 51] = [
+    ColorTone { v: 0u8, i: 0.000000f64 },
+    ColorTone { v: 14u8, i: 0.000000f64 },
+    ColorTone { v: 15u8, i: 0.001341f64 },
+    ColorTone { v: 20u8, i: 0.002080f64 },
+    ColorTone { v: 25u8, i: 0.003188f64 },
+    ColorTone { v: 30u8, i: 0.004729f64 },
+    ColorTone { v: 35u8, i: 0.006766f64 },
+    ColorTone { v: 40u8, i: 0.009357f64 },
+    ColorTone { v: 45u8, i: 0.012559f64 },
+    ColorTone { v: 50u8, i: 0.016424f64 },
+    ColorTone { v: 55u8, i: 0.021004f64 },
+    ColorTone { v: 60u8, i: 0.026344f64 },
+    ColorTone { v: 65u8, i: 0.032489f64 },
+    ColorTone { v: 70u8, i: 0.039481f64 },
+    ColorTone { v: 75u8, i: 0.047357f64 },
+    ColorTone { v: 80u8, i: 0.056154f64 },
+    ColorTone { v: 85u8, i: 0.065903f64 },
+    ColorTone { v: 90u8, i: 0.076634f64 },
+    ColorTone { v: 95u8, i: 0.088373f64 },
+    ColorTone { v: 100u8, i: 0.101145f64 },
+    ColorTone { v: 105u8, i: 0.114968f64 },
+    ColorTone { v: 110u8, i: 0.129862f64 },
+    ColorTone { v: 115u8, i: 0.145841f64 },
+    ColorTone { v: 120u8, i: 0.162915f64 },
+    ColorTone { v: 125u8, i: 0.181095f64 },
+    ColorTone { v: 130u8, i: 0.200386f64 },
+    ColorTone { v: 135u8, i: 0.220791f64 },
+    ColorTone { v: 140u8, i: 0.242309f64 },
+    ColorTone { v: 145u8, i: 0.264937f64 },
+    ColorTone { v: 150u8, i: 0.288670f64 },
+    ColorTone { v: 155u8, i: 0.313499f64 },
+    ColorTone { v: 160u8, i: 0.339410f64 },
+    ColorTone { v: 165u8, i: 0.366390f64 },
+    ColorTone { v: 170u8, i: 0.394421f64 },
+    ColorTone { v: 175u8, i: 0.423481f64 },
+    ColorTone { v: 180u8, i: 0.453547f64 },
+    ColorTone { v: 185u8, i: 0.484592f64 },
+    ColorTone { v: 190u8, i: 0.516587f64 },
+    ColorTone { v: 195u8, i: 0.549498f64 },
+    ColorTone { v: 200u8, i: 0.583291f64 },
+    ColorTone { v: 205u8, i: 0.617925f64 },
+    ColorTone { v: 210u8, i: 0.653361f64 },
+    ColorTone { v: 215u8, i: 0.689553f64 },
+    ColorTone { v: 220u8, i: 0.726454f64 },
+    ColorTone { v: 225u8, i: 0.764013f64 },
+    ColorTone { v: 230u8, i: 0.802178f64 },
+    ColorTone { v: 235u8, i: 0.840891f64 },
+    ColorTone { v: 240u8, i: 0.880093f64 },
+    ColorTone { v: 245u8, i: 0.919723f64 },
+    ColorTone { v: 250u8, i: 0.959715f64 },
+    ColorTone { v: 255u8, i: 1.000000f64 }
+]
+
+const COL_WP_X: f64 = 0.9496644f64
+const COL_WP_Y: f64 = 1.0f64
+const COL_WP_Z: f64 = 1.4060403f64
+const COL_UW: f64 = 0.18835273895939375f64
+const COL_VW: f64 = 0.4462562381601712f64
+const COL_THETA_OFFSET: f64 = 5.1050967778975425f64
+const COL_CHROMA_SCALE: f64 = 7.50725f64
+
+fn col_lower(b: u8) -> u8 {
+    if b >= 'A' && b <= 'Z' { b + 32u8 } else { b }
+}
+
+fn col_starts_ci(spec: [u8], word: str) -> bool {
+    let n: u64 = word.len()
+    if spec.len() < n { return false }
+    let i: u64 = 0u64
+    while i < n {
+        if col_lower(spec[i]) != word.byte(i) { return false }
+        i += 1u64
+    }
+    true
+}
+
+fn col_parse_float(bs: [u8]) -> Option<f64> {
+    let n: u64 = bs.len()
+    if n == 0u64 { return .None }
+    let i: u64 = 0u64
+    let neg: bool = bs[0u64] == '-'
+    if bs[0u64] == '-' || bs[0u64] == '+' { i = 1u64 }
+    if i >= n { return .None }
+    let int_part: f64 = 0.0f64
+    let frac_part: f64 = 0.0f64
+    let frac_scale: f64 = 1.0f64
+    let digits: u64 = 0u64
+    while i < n && bs[i] >= '0' && bs[i] <= '9' {
+        int_part = int_part * 10.0f64 + (bs[i] - '0').to_f64()
+        digits += 1u64
+        i += 1u64
+    }
+    if i < n && bs[i] == '.' {
+        i += 1u64
+        while i < n && bs[i] >= '0' && bs[i] <= '9' {
+            frac_scale = frac_scale * 10.0f64
+            frac_part = frac_part * 10.0f64 + (bs[i] - '0').to_f64()
+            digits += 1u64
+            i += 1u64
+        }
+    }
+    if digits == 0u64 { return .None }
+    let exp: i64 = 0i64
+    if i < n && (bs[i] == 'e' || bs[i] == 'E') {
+        i += 1u64
+        let esign: i64 = 1i64
+        if i < n && (bs[i] == '+' || bs[i] == '-') {
+            if bs[i] == '-' { esign = -1i64 }
+            i += 1u64
+        }
+        if i >= n { return .None }
+        let ed: u64 = 0u64
+        let edigits: u64 = 0u64
+        while i < n && bs[i] >= '0' && bs[i] <= '9' {
+            ed = ed * 10u64 + (bs[i] - '0').to_u64()
+            edigits += 1u64
+            if ed > 400u64 { return .None }
+            i += 1u64
+        }
+        if edigits == 0u64 { return .None }
+        exp = esign * ed.to_i64()
+    }
+    if i != n { return .None }
+    let v: f64 = (int_part + frac_part / frac_scale) * std.f64.pow(10.0f64, exp.to_f64())
+    if neg { v = -v }
+    if !std.f64.is_finite(v) { return .None }
+    .Some(v)
+}
+
+fn col_triplet(body: [u8]) -> Option<(f64, f64, f64)> {
+    let n: u64 = body.len()
+    let s1: u64 = 0u64
+    while s1 < n && body[s1] != '/' { s1 += 1u64 }
+    if s1 >= n { return .None }
+    let s2: u64 = s1 + 1u64
+    while s2 < n && body[s2] != '/' { s2 += 1u64 }
+    if s2 >= n { return .None }
+    let .Some(a) = col_parse_float(body[0u64..s1]) else { return .None }
+    let .Some(b) = col_parse_float(body[s1 + 1u64..s2]) else { return .None }
+    let .Some(c) = col_parse_float(body[s2 + 1u64..n]) else { return .None }
+    .Some((a, b, c))
+}
+
+fn col_min3(a: f64, b: f64, c: f64) -> f64 {
+    let m: f64 = if a < b { a } else { b }
+    if c < m { c } else { m }
+}
+
+fn col_max3(a: f64, b: f64, c: f64) -> f64 {
+    let m: f64 = if a > b { a } else { b }
+    if c > m { c } else { m }
+}
+
+const COL_DBL_EPSILON: f64 = 2.220446049250313e-16f64
+const COL_DMAXPOWTWO: f64 = 9007199250546688.0f64
+const COL_PI: f64 = 3.14159265358979323846264338327950f64
+const COL_TWOPI: f64 = 6.28318530717958620f64
+const COL_HALFPI: f64 = 1.57079632679489660f64
+const COL_FOURTHPI: f64 = 0.785398163397448280f64
+const COL_X6_UNDERFLOWS: f64 = 4.209340e-52f64
+
+fn col_abs(x: f64) -> f64 {
+    if x < 0.0f64 { -x } else { x }
+}
+
+// Algorithm compatible with Xcms' machine-independent math routines.
+fn col_sqrt(a: f64) -> f64 {
+    if a == 0.0f64 { return 0.0f64 }
+    if a < 0.0f64 { return 0.0f64 }
+    let cur: f64 = if a > 1.0f64 { a / 4.0f64 } else { a * 4.0f64 }
+    let delta: f64 = 0.0f64
+    loop {
+        delta = (cur - a / cur) / 2.0f64
+        cur -= delta
+        if delta < 0.0f64 { delta = -delta }
+        if !(delta >= cur * COL_DBL_EPSILON) { break }
+    }
+    cur
+}
+
+fn col_cbrt(a: f64) -> f64 {
+    if a == 0.0f64 { return 0.0f64 }
+    let abs_a: f64 = if a < 0.0f64 { -a } else { a }
+    let cur: f64 = if abs_a > 1.0f64 { abs_a / 8.0f64 } else { abs_a * 8.0f64 }
+    let delta: f64 = 0.0f64
+    loop {
+        delta = (cur - abs_a / (cur * cur)) / 3.0f64
+        cur -= delta
+        if delta < 0.0f64 { delta = -delta }
+        if !(delta >= cur * COL_DBL_EPSILON) { break }
+    }
+    if a < 0.0f64 { -cur } else { cur }
+}
+
+fn col_poly3(c0: f64, c1: f64, c2: f64, c3: f64, x: f64) -> f64 {
+    ((c3 * x + c2) * x + c1) * x + c0
+}
+
+fn col_modulo_f(val: f64) -> f64 {
+    let abs_v: f64 = col_abs(val)
+    let ip: f64 = if abs_v >= COL_DMAXPOWTWO {
+        val
+    } else {
+        let t: f64 = abs_v + COL_DMAXPOWTWO
+        let u: f64 = t - COL_DMAXPOWTWO
+        let v: f64 = if u > abs_v { u - 1.0f64 } else { u }
+        col_abs(v)
+    }
+    val - ip
+}
+
+fn col_modulo(value: f64, base: f64) -> f64 {
+    let v: f64 = value / base
+    v = col_modulo_f(v)
+    v * base
+}
+
+fn col_cos(x_in: f64) -> f64 {
+    let x: f64 = x_in
+    if x < -COL_PI || x > COL_PI {
+        x = col_modulo(x, COL_TWOPI)
+        if x > COL_PI { x = x - COL_TWOPI }
+        else if x < -COL_PI { x = x + COL_TWOPI }
+    }
+    if x > COL_HALFPI {
+        return -col_cos(x - COL_PI)
+    } else if x < -COL_HALFPI {
+        return -col_cos(x + COL_PI)
+    } else if x > COL_FOURTHPI {
+        return col_sin(COL_HALFPI - x)
+    } else if x < -COL_FOURTHPI {
+        return col_sin(COL_HALFPI + x)
+    } else if x < COL_X6_UNDERFLOWS && x > -COL_X6_UNDERFLOWS {
+        return col_sqrt(1.0f64 - x * x)
+    }
+    let y: f64 = x / COL_FOURTHPI
+    let yt2: f64 = y * y
+    let p: f64 = col_poly3(0.12905394659037374438e7f64, -0.37456703915723204710e6f64,
+        0.13432300986539084285e5f64, -0.11231450823340933092e3f64, yt2)
+    let q: f64 = col_poly3(0.12905394659037373590e7f64, 0.23467773107245835052e5f64,
+        0.20969518196726306286e3f64, 1.0f64, yt2)
+    p / q
+}
+
+fn col_sin(x_in: f64) -> f64 {
+    let x: f64 = x_in
+    if x < -COL_PI || x > COL_PI {
+        x = col_modulo(x, COL_TWOPI)
+        if x > COL_PI { x = x - COL_TWOPI }
+        else if x < -COL_PI { x = x + COL_TWOPI }
+    }
+    if x > COL_HALFPI {
+        return -col_sin(x - COL_PI)
+    } else if x < -COL_HALFPI {
+        return -col_sin(x + COL_PI)
+    } else if x > COL_FOURTHPI {
+        return col_cos(COL_HALFPI - x)
+    } else if x < -COL_FOURTHPI {
+        return -col_cos(COL_HALFPI + x)
+    } else if x < COL_X6_UNDERFLOWS && x > -COL_X6_UNDERFLOWS {
+        return x
+    }
+    let y: f64 = x / COL_FOURTHPI
+    let yt2: f64 = y * y
+    let p: f64 = col_poly3(0.20664343336995858240e7f64, -0.18160398797407332550e6f64,
+        0.35999306949636188317e4f64, -0.20107483294588615719e2f64, yt2)
+    let q: f64 = col_poly3(0.26310659102647698963e7f64, 0.39270242774649000308e5f64,
+        0.27811919481083844087e3f64, 1.0f64, yt2)
+    y * (p / q)
+}
+
+fn col_atan(x: f64) -> f64 {
+    if x == 0.0f64 { return 0.0f64 }
+    let maxerror: f64 = if x < 1.0f64 { x * 0.000001f64 } else { 0.000001f64 }
+    let ai: f64 = col_sqrt(1.0f64 / (1.0f64 + x * x))
+    let bi: f64 = 1.0f64
+    let a1: f64 = 0.0f64
+    let b1: f64 = 0.0f64
+    let i: u64 = 0u64
+    while i < 10000u64 {
+        a1 = (ai + bi) / 2.0f64
+        b1 = col_sqrt(a1 * bi)
+        if a1 == b1 { break }
+        let d: f64 = col_abs(a1 - b1)
+        if d < maxerror { break }
+        ai = a1
+        bi = b1
+        i += 1u64
+    }
+    let l: f64 = if a1 > b1 { b1 } else { a1 }
+    let ax: f64 = col_sqrt(1.0f64 + x * x)
+    x / (ax * l)
+}
+
+fn col_tone_value(tbl: [ColorTone], inten: f64) -> u8 {
+    let len: u64 = tbl.len()
+    if len == 0u64 { return 0u8 }
+    if inten <= tbl[0u64].i { return tbl[0u64].v }
+    if inten >= tbl[len - 1u64].i { return tbl[len - 1u64].v }
+    let k: u64 = 1u64
+    while k < len {
+        if inten <= tbl[k].i {
+            let lo: ColorTone = tbl[k - 1u64]
+            let hi: ColorTone = tbl[k]
+            let denom: f64 = hi.i - lo.i
+            let ratio: f64 = if denom > 0.0f64 { (inten - lo.i) / denom } else { 0.0f64 }
+            let lo_v: f64 = (lo.v.to_u64() * 257u64).to_f64()
+            let hi_v: f64 = (hi.v.to_u64() * 257u64).to_f64()
+            let target_f: f64 = lo_v + (hi_v - lo_v) * ratio
+            let target: u64 = if target_f <= 0.0f64 { 0u64 } else if target_f >= 65535.0f64 { 65535u64 } else { target_f.to_u64() }
+            let n: u64 = target >> 8u64
+            let up0: u64 = n * 257u64
+            let up: u64 = if up0 < target {
+                let nn: u64 = if n >= 255u64 { 255u64 } else { n + 1u64 }
+                nn * 257u64
+            } else {
+                up0
+            }
+            let down: u64 = if up == up0 && up0 >= target {
+                if n == 0u64 { 0u64 } else { (n - 1u64) * 257u64 }
+            } else {
+                up0
+            }
+            let choose: u64 = if up - target < target - down { up } else { down }
+            return (choose / 257u64).to_u8()
+        }
+        k += 1u64
+    }
+    tbl[len - 1u64].v
+}
+
+fn col_linear_to_bytes(r: f64, g: f64, b: f64) -> Rgb {
+    let cr: f64 = if r < 0.0f64 { 0.0f64 } else if r > 1.0f64 { 1.0f64 } else { r }
+    let cg: f64 = if g < 0.0f64 { 0.0f64 } else if g > 1.0f64 { 1.0f64 } else { g }
+    let cb: f64 = if b < 0.0f64 { 0.0f64 } else if b > 1.0f64 { 1.0f64 } else { b }
+    Rgb.new(
+        col_tone_value(COL_RED, cr),
+        col_tone_value(COL_GREEN, cg),
+        col_tone_value(COL_BLUE, cb),
+    )
+}
+
+fn col_linear_channels(x: f64, y: f64, z: f64) -> (f64, f64, f64) {
+    let r: f64 = 3.48340481253539f64 * x - 1.521763749272852f64 * y - 0.5592313335404978f64 * z
+    let g: f64 = -1.071527513061936f64 * x + 1.965937952043724f64 * y + 0.03673691339553462f64 * z
+    let b: f64 = 0.06351179790497788f64 * x - 0.2002050100049648f64 * y + 0.8107094203164822f64 * z
+    (r, g, b)
+}
+
+fn col_rgbi_to_xyz(r: f64, g: f64, b: f64) -> (f64, f64, f64) {
+    let x: f64 = 0.3810614910871479f64 * r + 0.3202571236535211f64 * g + 0.248345785259331f64 * b
+    let y: f64 = 0.2072974511514085f64 * r + 0.6805463877637324f64 * g + 0.1121561610848592f64 * b
+    let z: f64 = 0.02133944350088028f64 * r + 0.1429719302024648f64 * g + 1.241728926296655f64 * b
+    (x, y, z)
+}
+
+fn col_uvy_to_xyz(up: f64, vp: f64, y: f64) -> (f64, f64, f64) {
+    let div: f64 = 6.0f64 * up - 16.0f64 * vp + 12.0f64
+    let x: f64 = 0.0f64
+    let yy: f64 = 0.0f64
+    if div == 0.0f64 {
+        let dw: f64 = 6.0f64 * COL_UW - 16.0f64 * COL_VW + 12.0f64
+        x = 9.0f64 * COL_UW / dw
+        yy = 4.0f64 * COL_VW / dw
+    } else {
+        x = 9.0f64 * up / div
+        yy = 4.0f64 * vp / div
+    }
+    let z: f64 = 1.0f64 - x - yy
+    let xx: f64 = if yy != 0.0f64 { x * y / yy } else { x }
+    let zz: f64 = if yy != 0.0f64 { z * y / yy } else { z }
+    (xx, y, zz)
+}
+
+fn col_xyz_to_uvy(x: f64, y: f64, z: f64) -> (f64, f64, f64) {
+    let div: f64 = x + 15.0f64 * y + 3.0f64 * z
+    if div == 0.0f64 { return (COL_UW, COL_VW, y) }
+    (4.0f64 * x / div, 9.0f64 * y / div, y)
+}
+
+fn col_hvc_to_xyz(h: f64, v: f64, c: f64) -> (f64, f64, f64) {
+    let up: f64 = COL_UW
+    let vp: f64 = COL_VW
+    let y: f64 = 0.0f64
+    if v == 0.0f64 || v == 100.0f64 {
+        y = if v == 100.0f64 { 1.0f64 } else { 0.0f64 }
+    } else {
+        let temp_hue: f64 = h + COL_THETA_OFFSET
+        let th: f64 = temp_hue - std.f64.floor(temp_hue / 360.0f64) * 360.0f64
+        let rad: f64 = th * 3.14159265358979323846f64 / 180.0f64
+        let u: f64 = col_cos(rad) * c / (v * COL_CHROMA_SCALE)
+        let vv: f64 = col_sin(rad) * c / (v * COL_CHROMA_SCALE)
+        up = u + COL_UW
+        vp = vv + COL_VW
+        if v < 7.99953624f64 {
+            y = v / 903.29f64
+        } else {
+            let tmp: f64 = (v + 16.0f64) / 116.0f64
+            y = tmp * tmp * tmp
+        }
+    }
+    col_uvy_to_xyz(up, vp, y)
+}
+
+fn col_uvy_to_hvc(up: f64, vp: f64, y: f64) -> (f64, f64, f64) {
+    let u: f64 = up - COL_UW
+    let v: f64 = vp - COL_VW
+    let theta: f64 = if u == 0.0f64 {
+        0.0f64
+    } else {
+        col_atan(v / u) * 180.0f64 / 3.14159265358979323846f64
+    }
+    let mut_theta: f64 = theta
+    let mut_low: f64 = 0.0f64
+    let mut_high: f64 = 360.0f64
+    if u > 0.0f64 && v > 0.0f64 {
+        mut_low = 0.0f64; mut_high = 90.0f64
+    } else if u < 0.0f64 && v > 0.0f64 {
+        mut_low = 90.0f64; mut_high = 180.0f64
+    } else if u < 0.0f64 && v < 0.0f64 {
+        mut_low = 180.0f64; mut_high = 270.0f64
+    } else if u > 0.0f64 && v < 0.0f64 {
+        mut_low = 270.0f64; mut_high = 360.0f64
+    }
+    while mut_theta < mut_low { mut_theta += 90.0f64 }
+    while mut_theta >= mut_high { mut_theta -= 90.0f64 }
+    let l2: f64 = if y < 0.008856f64 {
+        y * 903.29f64
+    } else {
+        col_cbrt(y) * 116.0f64 - 16.0f64
+    }
+    let chroma: f64 = l2 * COL_CHROMA_SCALE * col_sqrt(u * u + v * v)
+    if chroma < 0.0f64 { mut_theta = 0.0f64 }
+    let hue: f64 = mut_theta - COL_THETA_OFFSET
+    (hue, l2, chroma)
+}
+
+fn col_xyz_to_hvc(x: f64, y: f64, z: f64) -> (f64, f64, f64) {
+    let (up, vp, yy): (f64, f64, f64) = col_xyz_to_uvy(x, y, z)
+    let (h, v, c): (f64, f64, f64) = col_uvy_to_hvc(up, vp, yy)
+    (h, v, c)
+}
+
+fn col_query_max_vc(hue: f64) -> (f64, f64, f64, f64, f64, f64) {
+    let (x, y, z): (f64, f64, f64) = col_hvc_to_xyz(hue, 40.0f64, 120.0f64)
+    let (r, g, b): (f64, f64, f64) = col_linear_channels(x, y, z)
+    let small: f64 = col_min3(r, g, b)
+    let r2: f64 = r - small
+    let g2: f64 = g - small
+    let b2: f64 = b - small
+    let large: f64 = col_max3(r2, g2, b2)
+    let sr: f64 = if large != 0.0f64 { r2 / large } else { 0.0f64 }
+    let sg: f64 = if large != 0.0f64 { g2 / large } else { 0.0f64 }
+    let sb: f64 = if large != 0.0f64 { b2 / large } else { 0.0f64 }
+    let (xx, yy, zz): (f64, f64, f64) = col_rgbi_to_xyz(sr, sg, sb)
+    let (up, vp, yv): (f64, f64, f64) = col_xyz_to_uvy(xx, yy, zz)
+    let (mh, mv, mc): (f64, f64, f64) = col_uvy_to_hvc(up, vp, yv)
+    (mv, mc, sr, sg, sb, mh)
+}
+
+fn col_query_max_c(hue: f64, value: f64) -> (f64, f64) {
+    let (max_v, max_c, sr, sg, sb, _mh): (f64, f64, f64, f64, f64, f64) = col_query_max_vc(hue)
+    if value <= max_v {
+        let c: f64 = if max_v != 0.0f64 { value * max_c / max_v } else { 0.0f64 }
+        return (value, c)
+    }
+    let max_dist: f64 = 100.0f64 - max_v
+    let n_value: f64 = value
+    let saved_value: f64 = value
+    let last_chroma: f64 = -1.0f64
+    let last_value: f64 = -1.0f64
+    let r_factor: f64 = 1.0f64
+    let tmp_v: f64 = value
+    let tmp_c: f64 = 100.0f64
+    let iter: u64 = 0u64
+    while iter < 100u64 {
+        let prev_value: f64 = last_value
+        last_value = tmp_v
+        last_chroma = tmp_c
+        let n_t: f64 = (n_value - max_v) / max_dist * r_factor
+        let rr: f64 = sr * (1.0f64 - n_t) + n_t
+        let gg: f64 = sg * (1.0f64 - n_t) + n_t
+        let bb: f64 = sb * (1.0f64 - n_t) + n_t
+        let (xx, yy, zz): (f64, f64, f64) = col_rgbi_to_xyz(rr, gg, bb)
+        let (up, vp, yv): (f64, f64, f64) = col_xyz_to_uvy(xx, yy, zz)
+        let (th, tv, tc): (f64, f64, f64) = col_uvy_to_hvc(up, vp, yv)
+        tmp_v = tv
+        tmp_c = tc
+        if tmp_v >= saved_value - 0.001f64 && tmp_v <= saved_value + 0.001f64 {
+            return (tmp_v, tmp_c)
+        }
+        n_value += saved_value - tmp_v
+        if n_value < max_v {
+            n_value = max_v
+            r_factor = r_factor * 0.5f64
+        } else if n_value > 100.0f64 {
+            if std.f64.abs(last_value - saved_value) < std.f64.abs(tmp_v - saved_value) {
+                tmp_v = last_value
+                tmp_c = last_chroma
+            }
+            return (tmp_v, tmp_c)
+        } else if tmp_v <= prev_value + 0.001f64 && tmp_v >= prev_value - 0.001f64 {
+            r_factor = r_factor * 0.5f64
+        }
+        iter += 1u64
+    }
+    if std.f64.abs(last_value - saved_value) < std.f64.abs(tmp_v - saved_value) {
+        tmp_v = last_value
+        tmp_c = last_chroma
+    }
+    (tmp_v, tmp_c)
+}
+
+fn col_xyz_to_rgb(x: f64, y: f64, z: f64) -> Rgb {
+    let (mut_r, mut_g, mut_b): (f64, f64, f64) = col_linear_channels(x, y, z)
+    if col_min3(mut_r, mut_g, mut_b) < -0.001f64 || col_max3(mut_r, mut_g, mut_b) > 1.001f64 {
+        let (h, v, _c): (f64, f64, f64) = col_xyz_to_hvc(x, y, z)
+        let (nv, nc): (f64, f64) = col_query_max_c(h, v)
+        let (x2, y2, z2): (f64, f64, f64) = col_hvc_to_xyz(h, nv, nc)
+        let (r2, g2, b2): (f64, f64, f64) = col_linear_channels(x2, y2, z2)
+        mut_r = r2
+        mut_g = g2
+        mut_b = b2
+        // Xcms' tone table has a discontinuity at exactly zero; gamut-clipped
+        // boundaries can land on either side of zero due to rounding.  Treat
+        // sub-epsilon excursion as the smallest positive table value.
+        if col_abs(mut_r) < 1.0e-12f64 { mut_r = 1.0e-12f64 }
+        if col_abs(mut_g) < 1.0e-12f64 { mut_g = 1.0e-12f64 }
+        if col_abs(mut_b) < 1.0e-12f64 { mut_b = 1.0e-12f64 }
+    }
+    col_linear_to_bytes(mut_r, mut_g, mut_b)
+}
+
+pub fn parse_color_spec(spec: [u8]) -> Option<Rgb> {
+    let n: u64 = spec.len()
+    let colon: u64 = 0u64
+    while colon < n && spec[colon] != ':' { colon += 1u64 }
+    if colon >= n { return .None }
+    let head: [u8] = spec[0u64..colon]
+    let body: [u8] = spec[colon + 1u64..n]
+    let .Some((a, b, c)) = col_triplet(body) else { return .None }
+    if col_starts_ci(head, "rgbi") {
+        return .Some(col_linear_to_bytes(a, b, c))
+    }
+    let x: f64 = 0.0f64
+    let y: f64 = 0.0f64
+    let z: f64 = 0.0f64
+    if col_starts_ci(head, "ciexyz") {
+        if b < 0.0f64 || b > 1.00001f64 { return .None }
+        x = a; y = b; z = c
+    } else if col_starts_ci(head, "cieuvy") {
+        if b < 0.0f64 || b > 1.00001f64 { return .None }
+        let (xx, yy, zz): (f64, f64, f64) = col_uvy_to_xyz(a, b, c)
+        x = xx; y = yy; z = zz
+    } else if col_starts_ci(head, "ciexyy") {
+        if c < 0.0f64 || c > 1.00001f64 { return .None }
+        if b == 0.0f64 { return .Some(Rgb.new(0u8, 0u8, 0u8)) }
+        x = a * c / b
+        y = c
+        z = (1.0f64 - a - b) * c / b
+    } else if col_starts_ci(head, "cielab") {
+        let tmp_l: f64 = (a + 16.0f64) / 116.0f64
+        let y3: f64 = tmp_l * tmp_l * tmp_l
+        if y3 < 0.008856f64 {
+            let tl: f64 = a / 9.03292f64
+            x = COL_WP_X * (b / 3893.5f64 + tl)
+            y = tl
+            z = COL_WP_Z * (tl - c / 1557.4f64)
+        } else {
+            let tx: f64 = tmp_l + b / 5.0f64
+            let tz: f64 = tmp_l - c / 2.0f64
+            x = COL_WP_X * tx * tx * tx
+            y = y3
+            z = COL_WP_Z * tz * tz * tz
+        }
+    } else if col_starts_ci(head, "cieluv") {
+        if a < 0.0f64 || a > 100.00001f64 { return .None }
+        let yy: f64 = if a < 7.99953624f64 {
+            a / 903.29f64
+        } else {
+            let tl: f64 = (a + 16.0f64) / 116.0f64
+            tl * tl * tl
+        }
+        let up: f64 = COL_UW
+        let vp: f64 = COL_VW
+        if a != 0.0f64 {
+            let tv: f64 = 13.0f64 * (a / 100.0f64)
+            up = b / tv + COL_UW
+            vp = c / tv + COL_VW
+        }
+        let (xx, y2, zz): (f64, f64, f64) = col_uvy_to_xyz(up, vp, yy)
+        x = xx; y = y2; z = zz
+    } else if col_starts_ci(head, "tekhvc") {
+        if b < 0.0f64 || b > 100.00001f64 || c < 0.0f64 { return .None }
+        let (xx, yy, zz): (f64, f64, f64) = col_hvc_to_xyz(a, b, c)
+        x = xx; y = yy; z = zz
+    } else {
+        return .None
+    }
+    if !std.f64.is_finite(x) || !std.f64.is_finite(y) || !std.f64.is_finite(z) { return .None }
+    .Some(col_xyz_to_rgb(x, y, z))
+}

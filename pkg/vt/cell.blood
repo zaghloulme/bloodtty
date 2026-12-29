@@ -24,6 +24,7 @@ pub const CELL_WIDTH_SHIFT: u64 = 26u64
 pub const CELL_WIDTH_MASK: u64 = 3u64
 pub const CELL_HYPERLINK_BIT: u64 = 1u64 << 28u64
 pub const CELL_PROTECTED_BIT: u64 = 1u64 << 29u64
+pub const CELL_PROTECTED_ISO_BIT: u64 = 1u64 << 48u64
 pub const CELL_SEMANTIC_SHIFT: u64 = 30u64
 pub const CELL_SEMANTIC_MASK: u64 = 3u64
 pub const CELL_STYLE_SHIFT: u64 = 32u64
@@ -251,8 +252,18 @@ pub fn Cell.has_hyperlink(c: Cell) -> bool {
 }
 
 @inline(always)
-pub fn Cell.is_protected(c: Cell) -> bool {
+pub fn Cell.is_dec_protected(c: Cell) -> bool {
     (c.raw & CELL_PROTECTED_BIT) != 0u64
+}
+
+@inline(always)
+pub fn Cell.is_iso_protected(c: Cell) -> bool {
+    (c.raw & CELL_PROTECTED_ISO_BIT) != 0u64
+}
+
+@inline(always)
+pub fn Cell.is_protected(c: Cell) -> bool {
+    (c.raw & (CELL_PROTECTED_BIT | CELL_PROTECTED_ISO_BIT)) != 0u64
 }
 
 @inline(always)
