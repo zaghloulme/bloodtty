@@ -14,7 +14,7 @@ ap.add_argument('--kitty', default='/Applications/kitty.app')
 ap.add_argument('--json', default='bench/terminals.json')
 args = ap.parse_args()
 apps = {
-    'Bloodtty': app_record('Bloodtty', args.bloodtty, 'Contents/MacOS/bloodtty', 'Contents/MacOS/bloodtty-gui'),
+    'Bloodtty': app_record('Bloodtty', args.bloodtty, 'Contents/MacOS/bloodtty', 'Contents/MacOS/bloodtty'),
     'Ghostty': app_record('Ghostty', args.ghostty, 'Contents/MacOS/ghostty', 'Contents/MacOS/ghostty'),
     'Alacritty': app_record('Alacritty', args.alacritty, 'Contents/MacOS/alacritty', 'Contents/MacOS/alacritty'),
 }

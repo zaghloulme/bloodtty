@@ -143,17 +143,15 @@ PKG_ARGS+=("${SIGN_ARGS[@]}")
 APP="$MAC_OUT/Bloodtty.app"
 [[ -d "$APP" ]] || die "missing app bundle: $APP"
 
-for bin in bloodtty bloodtty-gui; do
-  archs="$(lipo -archs "$APP/Contents/MacOS/$bin")"
-  case " $archs " in
-    *" arm64 "*) ;;
-    *) die "$bin is missing arm64 slice ($archs)" ;;
-  esac
-  case " $archs " in
-    *" x86_64 "*) ;;
-    *) die "$bin is missing x86_64 slice ($archs)" ;;
-  esac
-done
+archs="$(lipo -archs "$APP/Contents/MacOS/bloodtty")"
+case " $archs " in
+  *" arm64 "*) ;;
+  *) die "bloodtty is missing arm64 slice ($archs)" ;;
+esac
+case " $archs " in
+  *" x86_64 "*) ;;
+  *) die "bloodtty is missing x86_64 slice ($archs)" ;;
+esac
 codesign --verify --deep --strict "$APP"
 
 if [[ "$DO_SMOKE" == "1" ]]; then
@@ -169,7 +167,7 @@ if [[ "$DO_SMOKE" == "1" ]]; then
   esac
   shot="$OUT_DIR/smoke-macos.png"
   rm -f "$shot"
-  "$APP/Contents/MacOS/bloodtty-gui" --demo --headless-mode terminal --screenshot "$shot" >/dev/null 2>&1
+  "$APP/Contents/MacOS/bloodtty" --demo --headless-mode terminal --screenshot "$shot" >/dev/null 2>&1
   [[ -s "$shot" ]] || die "headless screenshot smoke test failed"
   file "$shot" | grep -q 'PNG image' || die "smoke screenshot is not a PNG"
 fi

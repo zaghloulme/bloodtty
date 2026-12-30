@@ -51,7 +51,7 @@ jobs:
           test -f "$RUNNER_TEMP/installed-app/Bloodtty.app/Contents/Resources/Bloodtty.sdef"
           scripts/bench.sh --runs 3 --save "$RUNNER_TEMP/bench.json" \
             "$RUNNER_TEMP/installed-bin/bloodtty" \
-            "$RUNNER_TEMP/installed-app/Bloodtty.app/Contents/MacOS/bloodtty-gui"
+            "$RUNNER_TEMP/installed-app/Bloodtty.app/Contents/MacOS/bloodtty"
           BLOODTTY_INSTALL_DIR="$RUNNER_TEMP/installed-app" BLOODTTY_BIN_DIR="$RUNNER_TEMP/installed-bin" scripts/uninstall.sh
           test ! -e "$RUNNER_TEMP/installed-app/Bloodtty.app"
           test ! -e "$RUNNER_TEMP/installed-bin/bloodtty"

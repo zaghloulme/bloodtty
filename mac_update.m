@@ -1,50 +1,9 @@
 #import <AppKit/AppKit.h>
 #import <Foundation/Foundation.h>
-#include <dlfcn.h>
+#import <Security/Security.h>
 
- 
-@interface SPUUpdater : NSObject
-- (void)checkForUpdatesInBackground;
-@end
-
-@interface SPUStandardUpdaterController : NSObject
-- (instancetype)initWithUpdaterDelegate:(id)updaterDelegate
-                     userDriverDelegate:(id)userDriverDelegate
-                       startingUpdater:(BOOL)startingUpdater;
-- (void)checkForUpdates:(id)sender;
-@property (nonatomic, readonly) SPUUpdater *updater;
-@end
-
-static SPUStandardUpdaterController *g_bt_sparkle_controller = nil;
-static bool g_bt_sparkle_checked = false;
-static bool g_bt_sparkle_loaded = false;
-
-static bool bt_sparkle_available(void) {
-    if (g_bt_sparkle_checked) return g_bt_sparkle_loaded;
-    g_bt_sparkle_checked = true;
-    NSString *fw_path = [[[NSBundle mainBundle] privateFrameworksPath] stringByAppendingPathComponent:@"Sparkle.framework"];
-    if (fw_path.length == 0) {
-        fw_path = [[[NSBundle mainBundle] bundlePath] stringByAppendingPathComponent:@"Contents/Frameworks/Sparkle.framework"];
-    }
-    if ([[NSFileManager defaultManager] fileExistsAtPath:fw_path]) {
-        (void)dlopen([fw_path fileSystemRepresentation], RTLD_NOW | RTLD_GLOBAL);
-        g_bt_sparkle_loaded = NSClassFromString(@"SPUStandardUpdaterController") != Nil;
-    }
-    return g_bt_sparkle_loaded;
-}
-
-static SPUStandardUpdaterController *bt_sparkle_controller(void) {
-    if (!bt_sparkle_available()) return nil;
-    if (g_bt_sparkle_controller == nil) {
-        Class cls = NSClassFromString(@"SPUStandardUpdaterController");
-        if (cls == Nil) return nil;
-        g_bt_sparkle_controller = [(SPUStandardUpdaterController *)[cls alloc]
-            initWithUpdaterDelegate:nil
-                 userDriverDelegate:nil
-                   startingUpdater:YES];
-    }
-    return g_bt_sparkle_controller;
-}
+extern const CFStringRef kSecAttrKeyTypeEd25519;
+extern const CFStringRef kSecKeyAlgorithmEdDSASignatureMessageCurve25519SHA512;
 
 static NSString *bt_local_name(NSString *name) {
     NSRange range = [name rangeOfString:@":"];
@@ -224,6 +183,29 @@ static void bt_present_update_result(NSString *title, NSString *body, NSString *
     }
 }
 
+static NSData *bt_b64decode(NSString *value) {
+    if (value.length == 0) return nil;
+    return [[NSData alloc] initWithBase64EncodedString:value options:NSDataBase64DecodingIgnoreUnknownCharacters];
+}
+
+static BOOL bt_verify_ed25519(NSData *pub, NSData *msg, NSData *sig) {
+    if (pub.length != 32 || sig.length != 64 || msg.length == 0) return NO;
+    NSDictionary *attrs = @{
+        (__bridge id)kSecAttrKeyType: (__bridge id)kSecAttrKeyTypeEd25519,
+        (__bridge id)kSecAttrKeyClass: (__bridge id)kSecAttrKeyClassPublic,
+    };
+    CFErrorRef err = NULL;
+    SecKeyRef key = SecKeyCreateWithData((__bridge CFDataRef)pub, (__bridge CFDictionaryRef)attrs, &err);
+    if (err != NULL) CFRelease(err);
+    if (key == NULL) return NO;
+    CFErrorRef verr = NULL;
+    BOOL ok = SecKeyVerifySignature(key, kSecKeyAlgorithmEdDSASignatureMessageCurve25519SHA512,
+                                    (__bridge CFDataRef)msg, (__bridge CFDataRef)sig, &verr);
+    if (verr != NULL) CFRelease(verr);
+    CFRelease(key);
+    return ok;
+}
+
 static int32_t bt_mac_check_for_updates_impl(int quiet) {
     NSDictionary *info = [NSBundle mainBundle].infoDictionary ?: @{};
     NSString *currentVersion = info[@"CFBundleShortVersionString"] ?: @"0";
@@ -244,6 +226,7 @@ static int32_t bt_mac_check_for_updates_impl(int quiet) {
         if (!quiet) bt_present_update_result(@"Could not check for updates", @"The update address is not valid.", nil);
         return -1;
     }
+    NSData *publicKey = bt_b64decode(info[@"SUPublicEDKey"]);
     NSURLSessionConfiguration *cfg = [NSURLSessionConfiguration ephemeralSessionConfiguration];
     cfg.timeoutIntervalForRequest = 15.0;
     cfg.timeoutIntervalForResource = 30.0;
@@ -279,52 +262,46 @@ static int32_t bt_mac_check_for_updates_impl(int quiet) {
                 NSString *body = [NSString stringWithFormat:@"Bloodtty %@ (build %@) is the latest version.", currentVersion, currentBuild];
                 bt_present_update_result(@"You're up to date", body, nil);
             }
-        } else {
-            NSString *newVersion = item.shortVersion.length > 0 ? item.shortVersion : item.version;
-            NSString *newBuild = item.version.length > 0 ? item.version : @"?";
+            [session finishTasksAndInvalidate];
+            return;
+        }
+        NSString *newVersion = item.shortVersion.length > 0 ? item.shortVersion : item.version;
+        NSString *newBuild = item.version.length > 0 ? item.version : @"?";
+        NSString *openURL = item.releaseNotesURL.length > 0 ? item.releaseNotesURL : item.url;
+        NSURL *artifactURL = [NSURL URLWithString:item.url];
+        NSData *signature = bt_b64decode(item.edSignature);
+        if (publicKey.length != 32 || signature.length != 64 || artifactURL == nil || ![item.url hasPrefix:@"https://"]) {
+            if (!quiet) bt_present_update_result(@"Could not verify update", @"The update is missing a valid signed artifact.", nil);
+            [session finishTasksAndInvalidate];
+            return;
+        }
+        NSURLSession *artifactSession = [NSURLSession sessionWithConfiguration:cfg];
+        NSURLSessionDataTask *artifactTask = [artifactSession dataTaskWithURL:artifactURL completionHandler:^(NSData *artifact, NSURLResponse *artifactResponse, NSError *artifactError) {
+            BOOL verified = NO;
+            if (artifactError == nil && artifact != nil && [artifactResponse isKindOfClass:[NSHTTPURLResponse class]]) {
+                NSInteger code = ((NSHTTPURLResponse *)artifactResponse).statusCode;
+                verified = code >= 200 && code < 300 && bt_verify_ed25519(publicKey, artifact, signature);
+            }
+            [artifactSession finishTasksAndInvalidate];
+            [session finishTasksAndInvalidate];
+            if (!verified) {
+                if (!quiet) bt_present_update_result(@"Could not verify update", @"The downloaded update failed signature verification.", nil);
+                return;
+            }
             NSString *body = [NSString stringWithFormat:@"You're running %@ (build %@). Open the release page to download version %@ (build %@).", currentVersion, currentBuild, newVersion, newBuild];
-            NSString *openURL = item.releaseNotesURL.length > 0 ? item.releaseNotesURL : item.url;
             NSString *title = [NSString stringWithFormat:@"Bloodtty %@ is available", newVersion];
             bt_present_update_result(title, body, openURL);
-        }
-        [session finishTasksAndInvalidate];
+        }];
+        [artifactTask resume];
     }];
     [task resume];
     return 0;
 }
 
 int32_t bt_mac_check_for_updates(void) {
-    if (bt_sparkle_available()) {
-        if (![NSThread isMainThread]) {
-            dispatch_async(dispatch_get_main_queue(), ^{
-                SPUStandardUpdaterController *ctrl = bt_sparkle_controller();
-                if (ctrl) [ctrl checkForUpdates:nil];
-            });
-            return 0;
-        }
-        SPUStandardUpdaterController *ctrl = bt_sparkle_controller();
-        if (ctrl) {
-            [ctrl checkForUpdates:nil];
-            return 0;
-        }
-    }
     return bt_mac_check_for_updates_impl(0);
 }
 
 int32_t bt_mac_check_for_updates_quiet(void) {
-    if (bt_sparkle_available()) {
-        if (![NSThread isMainThread]) {
-            dispatch_async(dispatch_get_main_queue(), ^{
-                SPUStandardUpdaterController *ctrl = bt_sparkle_controller();
-                if (ctrl) [ctrl.updater checkForUpdatesInBackground];
-            });
-            return 0;
-        }
-        SPUStandardUpdaterController *ctrl = bt_sparkle_controller();
-        if (ctrl != nil) {
-            [ctrl.updater checkForUpdatesInBackground];
-            return 0;
-        }
-    }
     return bt_mac_check_for_updates_impl(1);
 }

@@ -95,10 +95,10 @@ jobs:
           unzip -q dist/Bloodtty-*-macos-universal.zip -d "$RUNNER_TEMP/app"
           APP="$RUNNER_TEMP/app/Bloodtty.app"
           file "$APP/Contents/MacOS/bloodtty"
-          file "$APP/Contents/MacOS/bloodtty-gui" | grep -q x86_64
+          file "$APP/Contents/MacOS/bloodtty" | grep -q x86_64
           codesign --verify --deep --strict "$APP"
           "$APP/Contents/MacOS/bloodtty" +version
           "$APP/Contents/MacOS/bloodtty" +explain-config --option=background-opacity | grep -qi opacity
-          "$APP/Contents/MacOS/bloodtty-gui" --demo --headless-mode terminal --screenshot "$RUNNER_TEMP/intel-shot.png"
+          "$APP/Contents/MacOS/bloodtty" --demo --headless-mode terminal --screenshot "$RUNNER_TEMP/intel-shot.png"
           file "$RUNNER_TEMP/intel-shot.png" | grep -q PNG
 

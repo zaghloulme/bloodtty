@@ -26,7 +26,7 @@ Package {
             c_sources: ["mac_launch_opt.m", "mac_update.m", "bt_quit_posix.c"]
             c_flags: ["-std=c23", "-fobjc-arc"]
             libs: ["objc"]
-            frameworks: ["AppKit", "Foundation", "Carbon", "QuickLookUI"]
+            frameworks: ["AppKit", "Foundation", "Carbon", "QuickLookUI", "Security"]
         }
     }
     batches: [

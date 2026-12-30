@@ -9,12 +9,12 @@ Build, bundle, sign, verify, and optionally install Bloodtty.app on macOS.
   --dev                  Build Bloodtty Dev.app (com.anomaly.bloodtty.dev)
   --arch <arch>          Build host, arm64, x86_64, or universal (default: universal for release, host for --dev)
   --release              Require timestamped hardened-runtime signing (no ad-hoc/dev fallback)
-  --no-build             Reuse existing staged binaries at <out>/bloodtty.stage and <out>/bloodtty-gui.stage
+  --no-build             Reuse existing staged binary at <out>/bloodtty.stage
   --stage-only <bin> <app.app>  Package an already-built binary into <app.app> without compiling
-  --stage-gui <path>     Companion GUI binary for --stage-only split bundles (default: <bin>-gui when present)
+  --stage-gui <path>     Legacy alias for --stage-only single binary builds
   --unsigned             Skip codesign (disallowed with --release; also reads BLOODTTY_UNSIGNED=1)
   --install [DIR]        Copy the verified bundle into DIR (default: /Applications) and register
-  --update-bin <path>    Atomically install the CLI at <path> and GUI at <path>-gui with docs resource
+  --update-bin <path>    Atomically install the unified binary at <path> with docs resource
   --out <dir>            Output staging directory (default: <repo>/target/bloodtty-mac)
   --blood <path>         Blood compiler binary (default: BLOOD env or blood on PATH)
   --db <dir>             Blood store directory (default: <out>/store)
@@ -23,7 +23,7 @@ Build, bundle, sign, verify, and optionally install Bloodtty.app on macOS.
   --build-number <n>     Override CFBundleVersion (default: 1; BLOODTTY_BUILD_NUMBER)
   --sign-id <identity>   Override codesign identity (also reads BLOODTTY_SIGN_ID)
   --feed-url <url>       SUFeedURL for appcast updates (also reads BLOODTTY_FEED_URL)
-  --public-ed-key <key>  Sparkle Ed25519 public key for SUPublicEDKey (SPARKLE_PUBLIC_ED_KEY)
+  --public-ed-key <key>  Ed25519 public key for signed appcast updates (SPARKLE_PUBLIC_ED_KEY)
   --update-channel <ch>  Sparkle update channel for SUUpdateChannel (default: stable)
   -h, --help             Print this usage message
 EOF
@@ -35,10 +35,6 @@ CALLER_PWD="$(pwd -P)"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
 APP_SRC_DIR="$(cd "$SCRIPT_DIR/.." && pwd -P)"
 REPO_ROOT="$APP_SRC_DIR"
-SPARKLE_VERSION="${BLOODTTY_SPARKLE_VERSION:-2.11.1}"
-SPARKLE_URL="https://github.com/sparkle-project/Sparkle/releases/download/${SPARKLE_VERSION}/Sparkle-${SPARKLE_VERSION}.tar.xz"
-SPARKLE_SHA256="d1ab0b72bb04127d1bc3c530a65521a69399149c772d18937e4b5a18a73ade98"
-
 die() {
   printf 'package-mac.sh: %s\n' "$*" >&2
   exit "${DIE_CODE:-1}"
@@ -212,13 +208,12 @@ if [[ "$STAGE_ONLY" == "1" ]]; then
   BIN_STAGE="$(abs_path "$STAGE_BIN")"
   APP_DIR="$(abs_path "$STAGE_APP")"
   if [[ -n "$STAGE_GUI" ]]; then
-    GUI_STAGE="$(abs_path "$STAGE_GUI")"
+    BIN_STAGE="$(abs_path "$STAGE_GUI")"
   elif [[ -f "${BIN_STAGE}-gui" ]]; then
-    GUI_STAGE="${BIN_STAGE}-gui"
+    BIN_STAGE="${BIN_STAGE}-gui"
   fi
 else
   BIN_STAGE="$OUT_DIR/bloodtty.stage"
-  GUI_STAGE="$OUT_DIR/bloodtty-gui.stage"
   APP_DIR="$OUT_DIR/$BUNDLE_NAME"
 fi
 INSTALL_DIR="$(abs_path "$INSTALL_DIR")"
@@ -298,39 +293,6 @@ resolve_signing() {
   fi
 }
 
-fetch_sparkle_framework() {
-  if [[ "${BLOODTTY_NO_SPARKLE:-0}" == "1" ]]; then
-    return 1
-  fi
-  if [[ -n "${BLOODTTY_SPARKLE_FRAMEWORK:-}" && -d "${BLOODTTY_SPARKLE_FRAMEWORK}" ]]; then
-    printf '%s\n' "$BLOODTTY_SPARKLE_FRAMEWORK"
-    return 0
-  fi
-  local cache_dir="${BLOODTTY_SPARKLE_CACHE:-$HOME/Library/Caches/bloodtty/Sparkle}/$SPARKLE_VERSION"
-  local fw="$cache_dir/Sparkle.framework"
-  if [[ -d "$fw" ]]; then
-    printf '%s\n' "$fw"
-    return 0
-  fi
-  mkdir -p "$cache_dir"
-  local archive="$cache_dir/Sparkle-$SPARKLE_VERSION.tar.xz"
-  if [[ ! -f "$archive" ]]; then
-    curl -fsSL --retry 3 --connect-timeout 15 -o "$archive.tmp" "$SPARKLE_URL" || { rm -f "$archive.tmp"; return 1; }
-    mv -f "$archive.tmp" "$archive"
-  fi
-  if [[ "$SPARKLE_VERSION" == "2.11.1" ]]; then
-    local got
-    got="$(shasum -a 256 "$archive" | awk '{print $1}')"
-    if [[ "$got" != "$SPARKLE_SHA256" ]]; then
-      echo "package-mac.sh: warning: Sparkle archive checksum mismatch; skipping auto-update framework" >&2
-      return 1
-    fi
-  fi
-  tar -xf "$archive" -C "$cache_dir" ./Sparkle.framework ./LICENSE >/dev/null 2>&1 || return 1
-  [[ -d "$fw" ]] || return 1
-  printf '%s\n' "$fw"
-}
-
 codesign_target() {
   local target="$1"
   local ident="${2:-$BUNDLE_ID}"
@@ -342,19 +304,6 @@ codesign_target() {
     local ts_flag="--timestamp=none"
     [[ "$RELEASE_MODE" == "1" ]] && ts_flag="--timestamp"
     codesign --force --options runtime "$ts_flag" --sign "$SIGN_ID" --identifier "$ident" "$target"
-  fi
-}
-
-codesign_framework_target() {
-  local target="$1"
-  if [[ "$SIGN_MODE" == "unsigned" ]]; then
-    return
-  elif [[ "$SIGN_MODE" == "adhoc" ]]; then
-    codesign --force --deep --sign - --identifier "org.sparkle-project.Sparkle" "$target"
-  else
-    local ts_flag="--timestamp=none"
-    [[ "$RELEASE_MODE" == "1" ]] && ts_flag="--timestamp"
-    codesign --force --deep --options runtime "$ts_flag" --sign "$SIGN_ID" --identifier "org.sparkle-project.Sparkle" "$target"
   fi
 }
 
@@ -510,22 +459,14 @@ if [[ "$DO_BUILD" == "1" ]]; then
     ln -sf "$SCRIPT_DIR/clang-size-shim.sh" "$CC_SHIM_DIR/clang"
     BUILD_PATH="$CC_SHIM_DIR:$PATH"
   fi
-  build_one bloodtty.cli.main "$BIN_STAGE"
-  build_one bloodtty.main "$GUI_STAGE"
-  cp -f "$GUI_STAGE" "${BIN_STAGE}-gui"
-  chmod 0755 "$BIN_STAGE" "$GUI_STAGE" "${BIN_STAGE}-gui"
+  build_one bloodtty.main "$BIN_STAGE"
+  chmod 0755 "$BIN_STAGE"
 elif [[ "$STAGE_ONLY" != "1" ]]; then
   mkdir -p "$OUT_DIR"
   [[ -f "$BIN_STAGE" && -x "$BIN_STAGE" ]] || die "missing executable compiled binary at $BIN_STAGE"
-  [[ -f "$GUI_STAGE" && -x "$GUI_STAGE" ]] || die "missing executable compiled binary at $GUI_STAGE"
-  cp -f "$GUI_STAGE" "${BIN_STAGE}-gui"
-  chmod 0755 "${BIN_STAGE}-gui"
 fi
 
 [[ -f "$BIN_STAGE" && -x "$BIN_STAGE" ]] || die "missing executable compiled binary at $BIN_STAGE"
-if [[ -n "$GUI_STAGE" ]]; then
-  [[ -f "$GUI_STAGE" && -x "$GUI_STAGE" ]] || die "missing executable compiled GUI binary at $GUI_STAGE"
-fi
 
 TMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/bloodtty-bundle.XXXXXX")"
 TMP_ICON_OUT="$(mktemp -d "${TMPDIR:-/tmp}/bloodtty-icon.XXXXXX")"
@@ -536,10 +477,7 @@ TMP_APP="$TMP_ROOT/$BUNDLE_NAME"
 mkdir -p "$TMP_APP/Contents/MacOS" "$TMP_APP/Contents/Resources"
 cp -f "$BIN_STAGE" "$TMP_APP/Contents/MacOS/bloodtty"
 chmod 0755 "$TMP_APP/Contents/MacOS/bloodtty"
-if [[ -n "$GUI_STAGE" ]]; then
-  cp -f "$GUI_STAGE" "$TMP_APP/Contents/MacOS/bloodtty-gui"
-  chmod 0755 "$TMP_APP/Contents/MacOS/bloodtty-gui"
-fi
+ln -sfn bloodtty "$TMP_APP/Contents/MacOS/bloodtty-gui"
 
 DOCS_RESOURCE="$APP_SRC_DIR/assets/ghostty_docs.z"
 if [[ -f "$DOCS_RESOURCE" ]]; then
@@ -555,18 +493,6 @@ fi
 if [[ -d "$APP_SRC_DIR/licenses" ]]; then
   mkdir -p "$TMP_APP/Contents/Resources/licenses"
   cp -R "$APP_SRC_DIR/licenses/." "$TMP_APP/Contents/Resources/licenses/"
-fi
-
-SPARKLE_FW_SRC=""
-if SPARKLE_FW_SRC="$(fetch_sparkle_framework 2>/dev/null)"; then
-  mkdir -p "$TMP_APP/Contents/Frameworks"
-  ditto "$SPARKLE_FW_SRC" "$TMP_APP/Contents/Frameworks/Sparkle.framework"
-  if [[ -f "$(dirname "$SPARKLE_FW_SRC")/LICENSE" ]]; then
-    cp -f "$(dirname "$SPARKLE_FW_SRC")/LICENSE" "$TMP_APP/Contents/Resources/LICENSE-Sparkle"
-  fi
-else
-  SPARKLE_FW_SRC=""
-  echo "package-mac.sh: warning: Sparkle.framework unavailable; building without embedded auto-updater" >&2
 fi
 
 ICON_ICNS="$APP_SRC_DIR/assets/logo/mac/AppIcon.icns"
@@ -626,17 +552,8 @@ if [[ -n "$PUBLIC_ED_KEY" ]]; then
 fi
 plutil -lint -s "$PLIST"
 
-if [[ -n "$GUI_STAGE" ]]; then
-  codesign_target "$TMP_APP/Contents/MacOS/bloodtty-gui" "$BUNDLE_ID.gui"
-fi
-if [[ -d "$TMP_APP/Contents/Frameworks/Sparkle.framework" ]]; then
-  codesign_framework_target "$TMP_APP/Contents/Frameworks/Sparkle.framework"
-fi
 codesign_target "$TMP_APP"
 if [[ "$SIGN_MODE" != "unsigned" ]]; then
-  if [[ -n "$GUI_STAGE" ]]; then
-    codesign --verify --strict "$TMP_APP/Contents/MacOS/bloodtty-gui"
-  fi
   codesign --verify --deep --strict "$TMP_APP"
 fi
 
@@ -692,10 +609,8 @@ install_docs() {
 }
 
 if [[ -n "$UPDATE_BIN" ]]; then
-  [[ -n "$GUI_STAGE" ]] || die "missing companion GUI binary for --update-bin"
   install_binary "$BIN_STAGE" "$UPDATE_BIN" "$BUNDLE_ID"
-  install_binary "$GUI_STAGE" "${UPDATE_BIN}-gui" "$BUNDLE_ID.gui"
+  ln -sfn "$(basename "$UPDATE_BIN")" "${UPDATE_BIN}-gui"
   install_docs "$(dirname "$UPDATE_BIN")"
   echo "updated: $UPDATE_BIN"
-  echo "updated: ${UPDATE_BIN}-gui"
 fi
