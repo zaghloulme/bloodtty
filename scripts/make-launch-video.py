@@ -222,31 +222,31 @@ def shake_amp(t):
 
 METRICS = {
     "size": dict(
-        title="APP SIZE", method="on-disk app bundle · MB", unit="MB", decimals=1, color="black",
+        title="APP SIZE", method="App bundle on disk · MB", unit="MB", decimals=1, color="black",
         rows=[("Bloodtty", 13.43, "13.4 MB"), ("Alacritty", 14.67, "14.7 MB"),
               ("Ghostty", 70.57, "70.6 MB"), ("kitty", 258.77, "258.8 MB")],
-        max_val=258.77, hero="13.4 MB", hero_label="SMALLEST APP",
-        hero_sub="Alacritty 14.7 / Ghostty 70.6 / kitty 258.8 MB", layout="h"),
+        max_val=258.77, hero="13.4 MB", hero_label="SMALLEST APP BUNDLE",
+        hero_sub="Alacritty 14.7 MB · Ghostty 70.6 MB · kitty 258.8 MB", layout="h"),
     "launch": dict(
-        title="APP LAUNCH", method="launch to command marker p50 · n=5 · ms", unit="ms", decimals=0, color="red",
+        title="APP LAUNCH", method="Launch until a shell command runs · p50 (n=5)", unit="ms", decimals=0, color="red",
         rows=[("Bloodtty", 216.7, "217 ms"), ("Alacritty", 320.9, "321 ms"),
               ("Ghostty", 374.4, "374 ms"), ("kitty", 491.1, "491 ms")],
-        max_val=491.1, hero="217 ms", hero_label="FASTEST LAUNCH",
-        hero_sub="321 / 374 / 491 ms · other terminals", layout="v"),
+        max_val=491.1, hero="217 ms", hero_label="FASTEST APP LAUNCH",
+        hero_sub="Alacritty 321 ms · Ghostty 374 ms · kitty 491 ms", layout="v"),
     "tab": dict(
-        title="LOADED NEW TAB", method="zsh + git status + ls · p50 · n=15 · ms", unit="ms", decimals=0, color="black",
+        title="LOADED NEW TAB", method="New tab runs zsh, git status and ls · p50 (n=15)", unit="ms", decimals=0, color="black",
         rows=[("Bloodtty", 94.83, "95 ms"), ("Alacritty", 182.13, "182 ms"), ("Ghostty", 239.29, "239 ms")],
         max_val=239.29, hero="95 ms", hero_label="FASTEST LOADED TAB",
-        hero_sub="zsh + git status + ls · 182 / 239 ms · Alacritty has no tabs", layout="h"),
+        hero_sub="Alacritty 182 ms (new window) · Ghostty 239 ms", layout="h"),
     "memory": dict(
-        title="IDLE MEMORY", method="RSS after 1 s p50 · n=3 · MiB", unit="MiB", decimals=0, color="red",
+        title="IDLE MEMORY", method="Memory after 1 s idle · p50 (n=3)", unit="MiB", decimals=0, color="red",
         rows=[("Bloodtty", 66.6, "67 MiB"), ("Alacritty", 93.3, "93 MiB"),
               ("Ghostty", 111.2, "111 MiB"), ("kitty", 120.9, "121 MiB")],
-        max_val=120.9, hero="67 MiB", hero_label="LEAST IDLE MEMORY",
-        hero_sub="93 / 111 / 121 MiB · other terminals", layout="h"),
+        max_val=120.9, hero="67 MiB", hero_label="LOWEST IDLE MEMORY",
+        hero_sub="Alacritty 93 MiB · Ghostty 111 MiB · kitty 121 MiB", layout="h"),
 }
 
-FOOT = "same host · Apple M5 · macOS 27.2.1 · release builds · p50"
+FOOT = "same Apple M5 host · macOS 27.2.1 · release builds · median (p50)"
 
 
 def scene_ident(lt):
@@ -288,9 +288,9 @@ def scene_statement(lt):
     huge = fit_text("BENCHMARKED.", IMPACT, 1830, 420, BLACK, start=540)
     p = ease_out_back((lt - 0.01) / 0.22, 1.5)
     blit_center(red, huge, W / 2, 360, scale=1.22 - 0.22 * clamp01(p), alpha=clamp01(lt / 0.08))
-    line = fit_text("4 TERMINALS. SAME MAC.", IMPACT, 1700, 170, CREAM, start=260)
+    line = fit_text("4 TERMINALS. ONE MAC.", IMPACT, 1700, 170, CREAM, start=260)
     blit(red, line, 98 - 140 * (1 - ease_out((lt - 0.1) / 0.22)), 650)
-    label(red, "REAL KERNELS · REAL LOADS · REAL NUMBERS", 104, 880, (70, 4, 12, 240), 30, 2.0, smooth((lt - 0.15) / 0.18))
+    label(red, "SAME HOST · SAME LOAD · RELEASE BUILDS", 104, 880, (70, 4, 12, 240), 30, 2.0, smooth((lt - 0.15) / 0.18))
     if lt < 0.07:
         red = Image.alpha_composite(red, Image.new("RGBA", (W, H), (255, 255, 255, int(80 * (1 - lt / 0.07)))))
     return zoom_crop(red, 1.03 - 0.02 * ease_out(lt / 1.0), W / 2, H / 2)
@@ -401,11 +401,11 @@ def scene_memory(lt):
 
 
 FEATURES = [
-    ("TABS", "SPLITS", "splits.png", "T / D"),
-    ("COMMAND", "PALETTE", "palette.png", "SHIFT P"),
-    ("TRUECOLOR", "UNICODE", "demo.png", "24-bit · grapheme aware"),
-    ("KITTY", "GRAPHICS", "demo.png", "keyboard · images · sync output"),
-    ("SSH + SHELLS", "INTEGRATION", "settings.png", "zsh · bash · fish · nu · elvish"),
+    ("TABS", "SPLITS", "splits.png", "⌘T new tab · ⌘D split"),
+    ("COMMAND", "PALETTE", "palette.png", "⌘⇧P"),
+    ("TRUECOLOR", "UNICODE", "demo.png", "24-bit color · Unicode graphemes"),
+    ("KITTY", "GRAPHICS", "demo.png", "Inline images · enhanced keys · synchronized output"),
+    ("SHELL + SSH", "INTEGRATION", "settings.png", "zsh · bash · fish · nushell · elvish"),
 ]
 
 
@@ -453,14 +453,14 @@ def scene_install(lt):
             cx = 88 + int(f.getlength(cmd2)) + 6
             d.rectangle((cx, 186, cx + 20, 224), fill=RED)
         blit(im, strip, 130, 390 + 60 * (1 - ease_out(lt / 0.25)), alpha=clamp01(lt / 0.12))
-        label(im, "MACOS · DMG / ZIP / HOMEBREW", 96, 1008, (70, 4, 12, 235), 24, 1.5)
+        label(im, "HOMEBREW · DMG · ZIP", 96, 1008, (70, 4, 12, 235), 24, 1.5)
         return zoom_crop(im, 1.0 + 0.03 * ease_out(lt / 1.0), W / 2, H / 2)
     hlt = lt - 1.0
     im = flat()
     big = fit_text("INSTALLED.", IMPACT, 1720, 380, CREAM, start=460)
     blit_center(im, big, W / 2, 430, scale=1.3 - 0.3 * ease_out(hlt / 0.22), alpha=clamp01(hlt / 0.06))
     bar(im, 110, 690, int(1700 * ease_out(hlt / 0.35)), 14, RED, 1.0)
-    label(im, "BREW INSTALL --CASK ZAGHLOULME/TAP/BLOODTTY", 112, 742, (176, 170, 161, 235), 25, 1.35, smooth((hlt - 0.18) / 0.18))
+    label(im, "brew install --cask zaghloulme/tap/bloodtty", 112, 742, (176, 170, 161, 235), 25, 1.35, smooth((hlt - 0.18) / 0.18))
     icon = resized_sprite(str(MARK), 230)
     ip = ease_out_back((hlt - 0.1) / 0.3, 2.0)
     blit_center(im, icon, 1660, 860 - 140 * (1 - ip), alpha=clamp01((hlt - 0.08) / 0.08), scale=0.8 + 0.2 * ip)
@@ -491,7 +491,7 @@ def scene_final(lt):
         blit(im, url, (W - url.width) // 2, 782, alpha=smooth((lt - 0.55) / 0.2))
         ImageDraw.Draw(im).rectangle((W // 2 - 220, 842, W // 2 - 220 + int(440 * ease_out((lt - 0.55) / 0.4)), 846), fill=RED)
     if lt > 0.85:
-        foot = text_sprite("Benchmarks: same-host Apple M5 release builds · Ghostty · Alacritty · kitty · p50; results vary by machine.", MONO, 17, (100, 96, 90, 225), 0.2)
+        foot = text_sprite("Measured on one Apple M5 vs Ghostty, Alacritty and kitty release builds · median (p50) · results vary by machine.", MONO, 17, (100, 96, 90, 225), 0.2)
         blit(im, foot, (W - foot.width) // 2, 1016, alpha=smooth((lt - 0.85) / 0.22))
     if lt < 0.22:
         im = Image.alpha_composite(im, Image.new("RGBA", (W, H), (239, 32, 56, int(75 * (1 - lt / 0.22)))))
