@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the Bloodtty launch film (24s, 1920x1080, 30fps)."""
+"""Render the Bloodtty launch film (38s, 1920x1080, 30fps, 120 BPM)."""
 import argparse
 import math
 import random
@@ -12,7 +12,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 W, H, FPS = 1920, 1080, 30
-DUR = 24.0
+DUR = 38.0
 
 BLACK = (7, 7, 9, 255)
 RED = (239, 32, 56, 255)
@@ -25,7 +25,8 @@ IMPACT = "/System/Library/Fonts/Supplemental/Impact.ttf"
 MENLO = "/System/Library/Fonts/Menlo.ttc"
 MONO = MENLO
 SCREENS = REPO / "assets/screenshots"
-MARK = REPO / "assets/logo/bloodtty-icon-rounded.png"
+MARK = REPO / "assets/logo/bloodtty-icon-rounded-clean.png"
+LOGO = REPO / "assets/logo/bloodtty-logo-dark.png"
 
 
 def clamp01(x):
@@ -154,9 +155,18 @@ def label(im, text, x, y, color, size=24, tracking=1.2, alpha=1.0, index=0):
     blit(im, text_sprite(text, MONO, size, color, tracking, index), x, y, alpha)
 
 
-@lru_cache(maxsize=64)
-def screenshot(path, w, border=CREAM, bw=3):
+@lru_cache(maxsize=4)
+def lockup_sprite(width):
+    im = Image.open(LOGO).convert("RGBA")
+    im = im.crop(im.getchannel("A").getbbox())
+    h = int(round(im.height * width / im.width))
+    return im.resize((width, h), Image.LANCZOS)
+
+
+def screenshot(path, w, border=CREAM, bw=3, crop=None):
     im = Image.open(path).convert("RGB")
+    if crop is not None:
+        im = im.crop(crop)
     h = int(round(im.height * w / im.width))
     im = im.resize((w, h), Image.LANCZOS).convert("RGBA")
     ImageDraw.Draw(im).rectangle((1, 1, w - 2, h - 2), outline=border, width=bw)
@@ -185,30 +195,38 @@ def round_mask(im, radius=12):
     out = im.copy(); out.putalpha(mask); return out
 
 
-LOCKUP = None
 SHAKE_HITS = []
 
 
 def init_textures():
-    global LOCKUP
-    icon = resized_sprite(str(MARK), 300)
-    sz = 210
-    LOCKUP = (icon,
-              text_sprite("blood", MONO, sz, CREAM, index=1),
-              text_sprite("tty", MONO, sz, CREAM, index=1),
-              text_sprite("_", MONO, sz, RED, index=1))
+    global SHAKE_HITS
+    lockup_sprite(1280)
 
 
-CUTS = [0.5, 1.0, 2.0, 3.5, 5.0, 6.5, 8.0, 9.5, 11.0, 12.5, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0, 21.0]
+CUTS = [4.0, 6.0, 8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0,
+        22.0, 24.0, 26.0, 28.0, 30.0, 32.0, 34.0]
 
 
 def build_shake_hits():
     global SHAKE_HITS
     hits = []
     for t in CUTS:
-        amp = 24.0 if t in (1.0, 2.0, 21.0) else (28.0 if t in (3.5, 6.5, 9.5, 12.5) else 18.0)
+        if t == 4.0:
+            amp = 30.0
+        elif t in (8.0, 12.0, 16.0, 20.0):
+            amp = 25.0
+        elif t in (6.0, 10.0, 14.0, 18.0):
+            amp = 22.0
+        elif t == 34.0:
+            amp = 28.0
+        elif t == 32.0:
+            amp = 22.0
+        elif t in (22.0, 24.0, 26.0, 28.0):
+            amp = 19.0
+        else:
+            amp = 17.0
         hits.append((t, amp))
-    hits.append((0.23, 26.0))
+    hits.append((0.80, 26.0))
     SHAKE_HITS = hits
 
 
@@ -251,52 +269,47 @@ FOOT = "same Apple M5 host · macOS 27.2.1 · release builds · median (p50)"
 
 def scene_ident(lt):
     im = flat()
-    # typing prompt, then mark slams in on the beat
-    typed = "bloodtty"[: max(0, min(8, int(lt / 0.032)))]
+    # slow typed prompt, then the real lockup lands and holds
     prompt = text_sprite("$ ", MONO, 58, RED)
-    typed_sp = text_sprite(typed, MONO, 58, CREAM)
-    px = (W - (prompt.width + typed_sp.width + 24)) // 2
-    if lt < 0.34:
-        blit(im, prompt, px, 510)
-        blit(im, typed_sp, px + prompt.width, 510)
-        if int(lt * 8) % 2 == 0:
-            blit(im, Image.new("RGBA", (16, 54), RED), px + prompt.width + typed_sp.width + 6, 522)
-    if lt >= 0.23:
-        icon, blood, tty, cur = LOCKUP
-        p = ease_out_back((lt - 0.23) / 0.2, 1.8)
-        scale = 2.4 - 1.4 * p
-        row_w = icon.width + 26 + blood.width + tty.width + cur.width - 16
-        x0 = (W - row_w) // 2
-        y0 = 322
-        blit_center(im, icon, x0 + icon.width / 2, y0 + icon.height / 2, alpha=clamp01((lt - 0.22) / 0.05), scale=scale)
-        tp = ease_out((lt - 0.25) / 0.18)
-        tx = x0 + icon.width + 8 + 180 * (1 - tp)
-        blit(im, blood, tx, y0 + 64)
-        blit(im, tty, tx + blood.width - 4, y0 + 64)
-        blit(im, cur, tx + blood.width + tty.width - 8, y0 + 64)
-        if lt > 0.5:
-            tag = text_sprite("A NATIVE TERMINAL FOR MACOS", MONO, 25, (190, 184, 174, 240), 2.4)
-            blit(im, tag, (W - tag.width) // 2, 730, alpha=smooth((lt - 0.5) / 0.15))
-            bar(im, (W - 340) // 2, 782, 340, 3, RED, ease_out((lt - 0.54) / 0.25))
-    if 0.23 <= lt < 0.39:
-        im = Image.alpha_composite(im, Image.new("RGBA", (W, H), (255, 255, 255, int(110 * (1 - (lt - 0.23) / 0.16)))))
-    return zoom_crop(im, 1.01 + 0.035 * ease_out(lt / 1.0), W / 2, H / 2)
+    full = text_sprite("bloodtty", MONO, 58, CREAM)
+    px = (W - (prompt.width + full.width + 18)) // 2
+    if lt < 0.98:
+        n = 0 if lt < 0.10 else min(8, int((lt - 0.10) / 0.085) + 1)
+        typed = text_sprite("bloodtty"[:n], MONO, 58, CREAM)
+        a = 1.0 - smooth((lt - 0.78) / 0.16)
+        blit(im, prompt, px, 506, alpha=a)
+        blit(im, typed, px + prompt.width + 4, 506, alpha=a)
+        if int(lt * 6) % 2 == 0:
+            blit(im, Image.new("RGBA", (16, 54), RED), px + prompt.width + typed.width + 10, 518, alpha=a)
+    if lt >= 0.78:
+        p = ease_out_back((lt - 0.78) / 0.42, 1.35)
+        scale = 1.22 - 0.22 * clamp01(p)
+        cy = 478 + 26 * (1.0 - clamp01(p))
+        blit_center(im, lockup_sprite(1280), W / 2, cy,
+                    alpha=clamp01((lt - 0.78) / 0.12), scale=scale)
+    if lt > 1.85:
+        tag = text_sprite("A NATIVE TERMINAL FOR MACOS", MONO, 25, (190, 184, 174, 240), 2.4)
+        blit(im, tag, (W - tag.width) // 2, 718, alpha=smooth((lt - 1.85) / 0.3))
+        bar(im, (W - 340) // 2, 772, 340, 3, RED, ease_out((lt - 1.95) / 0.45))
+    if 0.78 <= lt < 0.94:
+        im = Image.alpha_composite(im, Image.new("RGBA", (W, H), (255, 255, 255, int(70 * (1 - (lt - 0.78) / 0.16)))))
+    return zoom_crop(im, 1.015 + 0.03 * ease_out(lt / 4.0), W / 2, H / 2)
 
 
 def scene_statement(lt):
     red = Image.new("RGBA", (W, H), RED)
     huge = fit_text("BENCHMARKED.", IMPACT, 1830, 420, BLACK, start=540)
-    p = ease_out_back((lt - 0.01) / 0.22, 1.5)
-    blit_center(red, huge, W / 2, 360, scale=1.22 - 0.22 * clamp01(p), alpha=clamp01(lt / 0.08))
+    p = ease_out_back(lt / 0.28, 1.5)
+    blit_center(red, huge, W / 2, 360, scale=1.22 - 0.22 * clamp01(p), alpha=clamp01(lt / 0.10))
     line = fit_text("4 TERMINALS. ONE MAC.", IMPACT, 1700, 170, CREAM, start=260)
-    blit(red, line, 98 - 140 * (1 - ease_out((lt - 0.1) / 0.22)), 650)
-    label(red, "SAME HOST · SAME LOAD · RELEASE BUILDS", 104, 880, (70, 4, 12, 240), 30, 2.0, smooth((lt - 0.15) / 0.18))
-    if lt < 0.07:
-        red = Image.alpha_composite(red, Image.new("RGBA", (W, H), (255, 255, 255, int(80 * (1 - lt / 0.07)))))
-    return zoom_crop(red, 1.03 - 0.02 * ease_out(lt / 1.0), W / 2, H / 2)
+    blit(red, line, 98 - 140 * (1 - ease_out((lt - 0.14) / 0.34)), 650)
+    label(red, "SAME HOST · SAME LOAD · RELEASE BUILDS", 104, 880, (70, 4, 12, 240), 30, 2.0, smooth((lt - 0.42) / 0.32))
+    if lt < 0.09:
+        red = Image.alpha_composite(red, Image.new("RGBA", (W, H), (255, 255, 255, int(80 * (1 - lt / 0.09)))))
+    return zoom_crop(red, 1.045 - 0.045 * ease_out(lt / 2.4), W / 2, H / 2)
 
 
-def draw_hbars(im, lt, cfg, red_bg=False, start=0.16):
+def draw_hbars(im, lt, cfg, red_bg=False, start=0.24):
     rows = cfg["rows"]
     top = 350
     gap = 118 if len(rows) == 4 else 146
@@ -309,11 +322,11 @@ def draw_hbars(im, lt, cfg, red_bg=False, start=0.16):
         bt_col, oth_col, txt_col, dim_col, val_col = RED, (66, 64, 60, 255), CREAM, (120, 115, 108, 235), CREAM
     for i, (name, val, disp) in enumerate(rows):
         is_bt = name == "Bloodtty"
-        p = ease_out_back((lt - start - i * 0.055) / 0.5, 1.15)
+        p = ease_out_back((lt - start - i * 0.07) / 0.8, 1.1)
         if p <= 0:
             continue
         y = top + i * gap
-        la = clamp01((lt - 0.03 - i * 0.03) / 0.14)
+        la = clamp01((lt - 0.12 - i * 0.06) / 0.2)
         if red_bg and is_bt:
             blit(im, Image.new("RGBA", (W - 160, 86), CREAM), 80, y - 10, alpha=la)
         elif not red_bg and is_bt:
@@ -328,7 +341,7 @@ def draw_hbars(im, lt, cfg, red_bg=False, start=0.16):
         blit(im, vs, 1604, y + 12, alpha=la)
 
 
-def draw_vbars(im, lt, cfg, red_bg=False, start=0.16):
+def draw_vbars(im, lt, cfg, red_bg=False, start=0.24):
     rows = cfg["rows"]
     max_val = cfg["max_val"]
     base_y, max_h = 780, 420
@@ -336,12 +349,12 @@ def draw_vbars(im, lt, cfg, red_bg=False, start=0.16):
     bw = 210
     for i, (name, val, disp) in enumerate(rows):
         is_bt = name == "Bloodtty"
-        p = ease_out_back((lt - start - i * 0.055) / 0.5, 1.15)
+        p = ease_out_back((lt - start - i * 0.07) / 0.8, 1.1)
         if p <= 0:
             continue
         x = xs[i]
         bh = max(1, int(max_h * (val / max_val) * max(0.0, min(1.0, p))))
-        la = clamp01((lt - 0.03 - i * 0.03) / 0.14)
+        la = clamp01((lt - 0.12 - i * 0.06) / 0.2)
         col = (BLACK if red_bg else RED) if is_bt else ((CREAM if red_bg else (66, 64, 60, 255)))
         im.paste(Image.new("RGBA", (bw, bh), col), (x, base_y - bh), Image.new("RGBA", (bw, bh), col))
         val_s = text_sprite(f"{int(round(val * max(0.0, min(1.0, p))))} ms", MONO, 33, (BLACK if red_bg else (CREAM if is_bt else DIM)))
@@ -352,36 +365,34 @@ def draw_vbars(im, lt, cfg, red_bg=False, start=0.16):
 
 def metric_scene(lt, cfg, start):
     red_bg = cfg["color"] == "red"
-    if lt < 1.5:
+    if lt < 2.0:
         im = flat(red_bg)
-        fg = BLACK if red_bg else CREAM
-        accent = BLACK if red_bg else RED
-        hp = ease_out_back((lt - 0.01) / 0.2, 1.5)
-        head = fit_text(cfg["title"], IMPACT, 1480, 168, accent, start=220)
-        blit(im, head, 126 - 220 * (1 - clamp01((lt - 0.01) / 0.2)), 64)
-        label(im, cfg["method"].upper(), 132, 242, (86, 12, 20, 240) if red_bg else (140, 134, 126, 240), 20, 1.25, smooth((lt - 0.04) / 0.18))
+        hp = ease_out_back((lt - 0.01) / 0.26, 1.5)
+        head = fit_text(cfg["title"], IMPACT, 1480, 168, BLACK if red_bg else RED, start=220)
+        blit(im, head, 126 - 220 * (1 - clamp01((lt - 0.01) / 0.26)), 64)
+        label(im, cfg["method"].upper(), 132, 242, (86, 12, 20, 240) if red_bg else (140, 134, 126, 240), 20, 1.25, smooth((lt - 0.12) / 0.26))
         if cfg["layout"] == "v":
             draw_vbars(im, lt, cfg, red_bg)
         else:
             draw_hbars(im, lt, cfg, red_bg)
-        label(im, FOOT.upper(), 132, 1038, (86, 12, 20, 220) if red_bg else (100, 96, 90, 235), 17, 1.2, smooth((lt - 0.3) / 0.2))
-        return zoom_crop(im, 1.0 + 0.028 * ease_out(lt / 1.5), W / 2 + 16 * math.sin(lt * 2.2), H / 2)
+        label(im, FOOT.upper(), 132, 1038, (86, 12, 20, 220) if red_bg else (100, 96, 90, 235), 17, 1.2, smooth((lt - 0.78) / 0.3))
+        return zoom_crop(im, 1.0 + 0.03 * ease_out(lt / 2.0), W / 2 + 12 * math.sin(lt * 1.8), H / 2)
     # phase B: giant hero number on contrasting flat background
-    hlt = lt - 1.5
+    hlt = lt - 2.0
     red_hero = not red_bg
     im = flat(red_hero)
     fg = BLACK if red_hero else CREAM
     accent = BLACK if red_hero else RED
     hero = fit_text(cfg["hero"], IMPACT, 1700, 640, fg, start=760)
-    cy = 420 + 16 * math.sin(hlt * 34) * max(0, 1 - hlt / 0.2)
-    blit_center(im, hero, W / 2, cy, scale=1.34 - 0.34 * clamp01(hlt / 0.22))
+    cy = 420 + 14 * math.sin(hlt * 30) * max(0, 1 - hlt / 0.22)
+    blit_center(im, hero, W / 2, cy, scale=1.30 - 0.30 * clamp01(hlt / 0.28))
     lab = fit_text(cfg["hero_label"], IMPACT, 1510, 140, accent if not red_hero else CREAM, start=210)
-    blit(im, lab, 104 - 120 * (1 - ease_out((hlt - 0.1) / 0.2)), 770)
-    label(im, cfg["hero_sub"].upper(), 110, 946, fg if red_hero else (176, 170, 161, 235), 25, 1.35, smooth((hlt - 0.2) / 0.18))
+    blit(im, lab, 104 - 120 * (1 - ease_out((hlt - 0.16) / 0.3)), 770)
+    label(im, cfg["hero_sub"].upper(), 110, 946, fg if red_hero else (176, 170, 161, 235), 25, 1.35, smooth((hlt - 0.38) / 0.28))
     label(im, FOOT.upper(), 110, 1038, (70, 4, 12, 220) if red_hero else (100, 96, 90, 235), 17, 1.2, 0.9)
-    if hlt < 0.08:
-        im = Image.alpha_composite(im, Image.new("RGBA", (W, H), (255, 255, 255, int(70 * (1 - hlt / 0.08)))))
-    return zoom_crop(im, 1.025 - 0.02 * ease_out(hlt / 1.5), W / 2, H / 2)
+    if hlt < 0.09:
+        im = Image.alpha_composite(im, Image.new("RGBA", (W, H), (255, 255, 255, int(70 * (1 - hlt / 0.09)))))
+    return zoom_crop(im, 1.03 - 0.02 * ease_out(hlt / 2.0), W / 2, H / 2)
 
 
 def scene_size(lt):
@@ -401,65 +412,66 @@ def scene_memory(lt):
 
 
 FEATURES = [
-    ("TABS", "SPLITS", "splits.png", "⌘T new tab · ⌘D split"),
-    ("COMMAND", "PALETTE", "palette.png", "⌘⇧P"),
-    ("TRUECOLOR", "UNICODE", "demo.png", "24-bit color · Unicode graphemes"),
-    ("KITTY", "GRAPHICS", "demo.png", "Inline images · enhanced keys · sync output"),
-    ("SHELL + SSH", "INTEGRATION", "settings.png", "zsh · bash · fish · nushell · elvish"),
+    ("TRUE", "COLOR", "truecolor.png", "24-bit RGB · 16.7M colors", None),
+    ("KITTY", "GRAPHICS", "graphics.png", "Inline images · enhanced keys · sync output", None),
+    ("TABS", "SPLITS", "splits.png", "⌘T new tab · ⌘D split", None),
+    ("COMMAND", "PALETTE", "palette.png", "⌘⇧P", (210, 120, 1510, 1000)),
 ]
 
 
 def scene_features(lt):
-    idx = min(4, int(lt / 1.0))
-    sub = lt - idx * 1.0
+    idx = min(3, int(lt / 2.0))
+    sub = lt - idx * 2.0
     red_bg = idx % 2 == 1
     im = flat(red_bg)
     fg = BLACK if red_bg else CREAM
     accent = CREAM if red_bg else RED
-    title_a, title_b, shot_name, tag = FEATURES[idx]
+    title_a, title_b, shot_name, tag, crop = FEATURES[idx]
     text_left = idx % 2 == 0
 
     # text column
     tx = 96 if text_left else 1016
-    ty = 286
-    sp = ease_out_back(sub / 0.18, 1.35)
+    ty = 276
+    p = clamp01(sub / 0.28)
+    off = (-120 if text_left else 120) * (1 - ease_out(p))
     a = fit_text(title_a, IMPACT, 780, 190, accent, start=300)
     b = fit_text(title_b, IMPACT, 780, 190, fg, start=300)
-    off = (-120 if text_left else 120) * (1 - clamp01(sub / 0.18))
-    blit(im, a, tx + off, ty, alpha=clamp01(sub / 0.06))
-    blit(im, b, tx + off, ty + a.height + 14, alpha=clamp01(sub / 0.06))
+    blit(im, a, tx + off, ty, alpha=clamp01(sub / 0.1))
+    blit(im, b, tx + off, ty + a.height + 14, alpha=clamp01(sub / 0.1))
     tag_sp = text_sprite(tag.upper(), MONO, 22, fg if not red_bg else (70, 4, 12, 240), 1.15)
-    blit(im, tag_sp, tx + 4, ty + a.height + b.height + 52, alpha=smooth((sub - 0.12) / 0.16))
+    blit(im, tag_sp, tx + 4, ty + a.height + b.height + 54, alpha=smooth((sub - 0.30) / 0.3))
 
     # screenshot column
-    shot = window_chrome(round_mask(screenshot(str(SCREENS / shot_name), 880, border=BLACK if red_bg else CREAM, bw=3)), "bloodtty", "")
-    scx = 1402 if text_left else 522
-    scy = 548
-    slide = ease_out(sub / 0.2)
+    shot = window_chrome(round_mask(screenshot(str(SCREENS / shot_name), 890,
+                                              border=BLACK if red_bg else CREAM, bw=3, crop=crop)),
+                         "bloodtty", "")
+    scx = 1412 if text_left else 508
+    scy = 552
+    slide = ease_out(sub / 0.38)
     px = scx + (90 if text_left else -90) * (1 - slide)
-    py = scy + 18 * math.sin(sub * math.pi)
-    # simple offset backing slab
-    slab_col = (BLACK if red_bg else RED)
+    py = scy + 8 * math.sin(sub * 1.6)
+    slab_col = BLACK if red_bg else RED
     d = ImageDraw.Draw(im)
     sw, sh = shot.width, shot.height
-    d.rectangle((int(px - sw / 2 + 18), int(py - sh / 2 + 18), int(px + sw / 2 + 18), int(py + sh / 2 + 18)), fill=slab_col)
-    blit_center(im, shot, px, py, alpha=clamp01(sub / 0.08), scale=0.94 + 0.06 * slide)
+    d.rectangle((int(px - sw / 2 + 16), int(py - sh / 2 + 16),
+                 int(px + sw / 2 + 16), int(py + sh / 2 + 16)), fill=slab_col)
+    blit_center(im, shot, px, py, alpha=clamp01(sub / 0.12), scale=0.95 + 0.05 * slide)
 
     # thin frame accent line on outer edge
     if text_left:
         d.rectangle((0, 0, 16, H), fill=accent)
     else:
         d.rectangle((W - 16, 0, W, H), fill=accent)
-    if sub < 0.04:
-        im = Image.alpha_composite(im, Image.new("RGBA", (W, H), (255, 255, 255, int(80 * (1 - sub / 0.04)))))
-    return zoom_crop(im, 1.01 + 0.025 * ease_out(sub / 1.0), W / 2 + (24 if text_left else -24) * ease_out(sub / 1.0), H / 2)
+    if sub < 0.06:
+        im = Image.alpha_composite(im, Image.new("RGBA", (W, H), (255, 255, 255, int(60 * (1 - sub / 0.06)))))
+    return zoom_crop(im, 1.008 + 0.03 * ease_out(sub / 2.0), W / 2 + (24 if text_left else -24) * ease_out(sub / 2.0), H / 2)
 
 
 def scene_install(lt):
-    if lt < 1.0:
+    if lt < 2.0:
         im = flat(True)
         head = fit_text("INSTALL.", IMPACT, 1700, 260, BLACK, start=320)
-        blit(im, head, 90 - 150 * (1 - ease_out(lt / 0.18)), 54)
+        blit(im, head, 90 - 150 * (1 - ease_out((lt - 0.02) / 0.28)), 54)
         strip = Image.new("RGBA", (1660, 330), DARK)
         d = ImageDraw.Draw(strip)
         d.rectangle((0, 0, 1659, 329), outline=BLACK, width=3)
@@ -468,69 +480,60 @@ def scene_install(lt):
         f = font(MONO, 38)
         cmd1 = "brew trust zaghloulme/tap"
         cmd2 = "brew install --cask zaghloulme/tap/bloodtty"
-        n1 = int(max(0, min(len(cmd1), (lt - 0.08) / 0.18 * len(cmd1))))
-        n2 = int(max(0, min(len(cmd2), (lt - 0.34) / 0.5 * len(cmd2))))
+        n1 = int(max(0, min(len(cmd1), (lt - 0.18) / 0.62 * len(cmd1))))
+        n2 = int(max(0, min(len(cmd2), (lt - 0.82) / 0.95 * len(cmd2))))
         d.text((42, 88), "$", font=f, fill=RED); d.text((88, 88), cmd1[:n1], font=f, fill=CREAM)
         d.text((42, 182), "$", font=f, fill=RED); d.text((88, 182), cmd2[:n2], font=f, fill=CREAM)
-        if n2 >= len(cmd2) and int(lt * 10) % 2 == 0:
+        if n2 >= len(cmd2) and int(lt * 8) % 2 == 0:
             cx = 88 + int(f.getlength(cmd2)) + 6
             d.rectangle((cx, 186, cx + 20, 224), fill=RED)
-        blit(im, strip, 130, 390 + 60 * (1 - ease_out(lt / 0.25)), alpha=clamp01(lt / 0.12))
-        label(im, "HOMEBREW · DMG · ZIP", 96, 1008, (70, 4, 12, 235), 24, 1.5)
-        return zoom_crop(im, 1.0 + 0.03 * ease_out(lt / 1.0), W / 2, H / 2)
-    hlt = lt - 1.0
+        blit(im, strip, 130, 390 + 60 * (1 - ease_out((lt - 0.02) / 0.36)), alpha=clamp01(lt / 0.18))
+        label(im, "HOMEBREW · DMG · ZIP", 96, 1008, (70, 4, 12, 235), 24, 1.5, smooth((lt - 1.3) / 0.3))
+        return zoom_crop(im, 1.0 + 0.032 * ease_out(lt / 2.0), W / 2, H / 2)
+    hlt = lt - 2.0
     im = flat()
     big = fit_text("INSTALLED.", IMPACT, 1720, 380, CREAM, start=460)
-    blit_center(im, big, W / 2, 430, scale=1.3 - 0.3 * ease_out(hlt / 0.22), alpha=clamp01(hlt / 0.06))
-    bar(im, 110, 690, int(1700 * ease_out(hlt / 0.35)), 14, RED, 1.0)
-    label(im, "brew install --cask zaghloulme/tap/bloodtty", 112, 742, (176, 170, 161, 235), 25, 1.35, smooth((hlt - 0.18) / 0.18))
+    blit_center(im, big, W / 2, 430, scale=1.30 - 0.30 * clamp01(hlt / 0.28), alpha=clamp01(hlt / 0.1))
+    bar(im, 110, 690, int(1700 * ease_out(hlt / 0.45)), 14, RED, 1.0)
+    label(im, "brew install --cask zaghloulme/tap/bloodtty", 112, 742, (176, 170, 161, 235), 25, 1.35, smooth((hlt - 0.35) / 0.3))
     icon = resized_sprite(str(MARK), 230)
-    ip = ease_out_back((hlt - 0.1) / 0.3, 2.0)
-    blit_center(im, icon, 1660, 860 - 140 * (1 - ip), alpha=clamp01((hlt - 0.08) / 0.08), scale=0.8 + 0.2 * ip)
-    if hlt < 0.07:
-        im = Image.alpha_composite(im, Image.new("RGBA", (W, H), (255, 255, 255, int(70 * (1 - hlt / 0.07)))))
-    return zoom_crop(im, 1.02 + 0.035 * ease_out(hlt / 1.0), W / 2, H / 2)
+    ip = ease_out_back((hlt - 0.18) / 0.36, 1.9)
+    blit_center(im, icon, 1660, 860 - 140 * (1 - ip), alpha=clamp01((hlt - 0.18) / 0.12), scale=0.82 + 0.18 * ip)
+    if hlt < 0.09:
+        im = Image.alpha_composite(im, Image.new("RGBA", (W, H), (255, 255, 255, int(70 * (1 - hlt / 0.09)))))
+    return zoom_crop(im, 1.02 + 0.032 * ease_out(hlt / 2.0), W / 2, H / 2)
 
 
 def scene_final(lt):
     im = flat()
-    icon, blood, tty, cur = LOCKUP
-    p = ease_out_back(lt / 0.28, 1.45)
-    breath = 1.0 + 0.008 * math.sin(lt * 2.4)
-    row_w = icon.width + 26 + blood.width + tty.width + cur.width - 16
-    x0 = (W - row_w) // 2
-    y0 = 300
-    scale = (0.9 + 0.1 * clamp01(p)) * breath
-    blit_center(im, icon, x0 + icon.width / 2, y0 + icon.height / 2, alpha=clamp01(lt / 0.1), scale=scale)
-    tx = x0 + icon.width + 12
-    blit(im, blood, tx, y0 + 62)
-    blit(im, tty, tx + blood.width - 4, y0 + 62)
-    blit(im, cur, tx + blood.width + tty.width - 8, y0 + 62)
-    if lt > 0.3:
+    p = ease_out_back(lt / 0.4, 1.35)
+    blit_center(im, lockup_sprite(1260), W / 2, 390 + 18 * (1 - clamp01(p)),
+                alpha=clamp01(lt / 0.14), scale=1.16 - 0.16 * clamp01(p))
+    if lt > 0.5:
         tag = text_sprite("A native terminal for macOS.", MONO, 36, (196, 190, 180, 245), 0.4)
-        blit(im, tag, (W - tag.width) // 2, 690, alpha=smooth((lt - 0.3) / 0.2))
-    if lt > 0.55:
+        blit(im, tag, (W - tag.width) // 2, 648, alpha=smooth((lt - 0.5) / 0.3))
+    if lt > 0.9:
         url = text_sprite("bloodtty.org  ·  github.com/zaghloulme/bloodtty", MONO, 29, RED, 0.8)
-        blit(im, url, (W - url.width) // 2, 782, alpha=smooth((lt - 0.55) / 0.2))
-        ImageDraw.Draw(im).rectangle((W // 2 - 220, 842, W // 2 - 220 + int(440 * ease_out((lt - 0.55) / 0.4)), 846), fill=RED)
-    if lt > 0.85:
+        blit(im, url, (W - url.width) // 2, 742, alpha=smooth((lt - 0.9) / 0.3))
+        bar(im, W // 2 - 220, 806, 440, 4, RED, ease_out((lt - 0.95) / 0.5))
+    if lt > 1.35:
         foot = text_sprite("Measured on one Apple M5 vs Ghostty, Alacritty and kitty release builds · median (p50) · results vary by machine.", MONO, 17, (100, 96, 90, 225), 0.2)
-        blit(im, foot, (W - foot.width) // 2, 1016, alpha=smooth((lt - 0.85) / 0.22))
+        blit(im, foot, (W - foot.width) // 2, 1016, alpha=smooth((lt - 1.35) / 0.35))
     if lt < 0.22:
         im = Image.alpha_composite(im, Image.new("RGBA", (W, H), (239, 32, 56, int(75 * (1 - lt / 0.22)))))
-    return zoom_crop(im, 1.0 + 0.03 * ease_out(lt / 3.0), W / 2, H / 2)
+    return zoom_crop(im, 1.0 + 0.032 * ease_out(lt / 4.0), W / 2, H / 2)
 
 
 SEGMENTS = [
-    (0.0, 1.0, "ident"),
-    (1.0, 2.0, "statement"),
-    (2.0, 5.0, "size"),
-    (5.0, 8.0, "launch"),
-    (8.0, 11.0, "tab"),
-    (11.0, 14.0, "memory"),
-    (14.0, 19.0, "features"),
-    (19.0, 21.0, "install"),
-    (21.0, 24.0, "final"),
+    (0.0, 4.0, "ident"),
+    (4.0, 6.0, "statement"),
+    (6.0, 10.0, "size"),
+    (10.0, 14.0, "launch"),
+    (14.0, 18.0, "tab"),
+    (18.0, 22.0, "memory"),
+    (22.0, 30.0, "features"),
+    (30.0, 34.0, "install"),
+    (34.0, 38.0, "final"),
 ]
 
 
@@ -557,20 +560,20 @@ def rgb_split(im, shift):
 def render_frame(t, frame_idx=0):
     idx, name, lt, prev = scene_for_time(t)
     im = render_scene(name, lt, t)
-    # snappy beat-synced whip cuts (0.08s) on segment boundaries
-    if prev is not None and lt < 0.08:
+    # beat-synced whip cuts on segment boundaries
+    if prev is not None and lt < 0.11:
         pa, pb, pname = prev
         prev_im = render_scene(pname, pb - pa, t)
-        p = ease_out(lt / 0.08)
+        p = ease_out(lt / 0.11)
         canvas = flat(False)
         canvas.paste(prev_im, (-int(W * p), 0))
         canvas.paste(im, (int(W * (1.0 - p)), 0))
         im = canvas
-        im = Image.alpha_composite(im, Image.new("RGBA", (W, H), (255, 255, 255, int(55 * (1 - lt / 0.08)))))
-    # metric internal cut at 1.5s: hard cut flash + slice glitch
+        im = Image.alpha_composite(im, Image.new("RGBA", (W, H), (255, 255, 255, int(55 * (1 - lt / 0.11)))))
+    # metric internal cut at 2.0s: hard cut flash + slice glitch
     if name in ("size", "launch", "tab", "memory"):
-        dt = lt - 1.5
-        if 0 <= dt < 0.055:
+        dt = lt - 2.0
+        if 0 <= dt < 0.07:
             rnd = random.Random(frame_idx * 23 + 7)
             out = im.copy()
             for _ in range(7):
@@ -579,7 +582,7 @@ def render_frame(t, frame_idx=0):
                 dx = rnd.randrange(-36, 37)
                 out.paste(im.crop((0, y0, W, y0 + h)), (dx, y0))
             im = out
-            im = Image.alpha_composite(im, Image.new("RGBA", (W, H), (255, 255, 255, int(70 * (1 - dt / 0.055)))))
+            im = Image.alpha_composite(im, Image.new("RGBA", (W, H), (255, 255, 255, int(70 * (1 - dt / 0.07)))))
     # global beat shake + punch
     amp = shake_amp(t)
     if amp > 0.3:
@@ -798,146 +801,182 @@ def synth_audio(path):
             if t >= end:
                 break
 
-    # ---- Intro (0.0-1.0): sub swell, riser, pickup clicks ----
-    add(bass(38, 0.85, 2.8, 0.35, 0.35), 0.0, 0.34)
-    add(pad([50, 57, 62], 1.0, 0.09, 0.05, 0.3), 0.0, 0.9)
-    add(riser(0.75), 0.18, 0.34)
-    for i, tt in enumerate((0.05, 0.17, 0.28)):
-        add(tick(1200 + i * 180), tt, 0.12)
-    add(impact(0.7, 64), 0.23, 0.46)
-    add(K2, 0.5, 0.62)
-    add(SN, 0.72, 0.3); add(SN, 0.84, 0.38); add(SN, 0.93, 0.44)
-    # ---- Statement (1.0-2.0) ----
-    add(impact(1.2, 60), 1.0, 0.6); add(CR, 1.0, 0.35)
-    add(stab([50, 57, 62, 65], 0.65, 0.8, 4.0), 1.0, 0.5)
-    add(K, 1.0, 0.8); add(CL, 1.5, 0.6); add(K, 1.5, 0.5)
-    add(stab([53, 60, 65, 69], 0.45, 0.7, 5.0), 1.5, 0.34)
-    for tt in (1.0, 1.25, 1.5, 1.75): add(HH, tt, 0.18)
-    for i in range(7): add(SN, 1.62 + i * 0.052, 0.26 + i * 0.03)
-    add(riser(0.42), 1.58, 0.32)
-    # ---- Size (2.0-5.0) groove, cut at 3.5 ----
-    add(impact(1.4, 58), 2.0, 0.66); add(CR, 2.0, 0.38)
-    pat = ['k','h','o','h','k','h','o','h','k','h','o','h']
-    for bar in range(2):
-        base_t = 2.0 + bar * 2.0
-        for j, c in enumerate(['k','h','o','h','k','h','o','h','k','h','o','h']):
-            pass
-    # manual patterns with syncopated claps/bass
+    # ---- Ident (0.0-4.0): cold open, slow typing, logo lands, tension rises ----
+    add(bass(38, 3.6, 2.2, 0.20, 0.08), 0.0, 0.20)
+    add(pad([50, 57, 62], 2.4, 0.10, 0.4, 0.45), 0.0, 0.9)
+    add(pad([53, 60, 65], 2.2, 0.11, 0.35, 0.35), 1.8, 0.9)
+    for i in range(8):
+        tt = 0.14 + i * 0.085
+        add(tick(1080 + (i % 4) * 130), tt, 0.075)
+    add(riser(0.42), 0.44, 0.16)
+    add(impact(1.1, 62), 0.80, 0.44)
+    add(bell(74, 1.0, 0.3), 0.84, 0.5)
+    for tt in (2.0, 2.5, 3.0, 3.5):
+        add(HH, tt, 0.07)
+        add(RM, tt + 0.25, 0.11)
+    add(K2, 2.0, 0.34); add(K2, 3.0, 0.40)
+    # build into statement
+    for i in range(7):
+        tt = 3.25 + i * 0.09
+        add(SN, tt, 0.10 + i * 0.038)
+    add(riser(1.3), 2.65, 0.34)
+    # ---- Statement (4.0-6.0): huge slam and held power chord ----
+    add(impact(1.6, 58), 4.0, 0.78); add(CR, 4.0, 0.42)
+    add(stab([50, 57, 62, 65], 0.9, 0.8, 3.2), 4.0, 0.52)
+    add(pad([48, 55, 60], 2.0, 0.12, 0.05, 0.25), 4.0, 0.9)
+    add(K, 4.0, 0.85); add(CL, 5.0, 0.62); add(K, 5.0, 0.5)
+    add(bass(38, 0.8, 3.0, 0.4), 4.0, 0.40)
+    for tt in (4.0, 4.25, 4.5, 4.75): add(HH, tt, 0.14)
+    for i in range(5):
+        tt = 5.55 + i * 0.085
+        add(SN, tt, 0.18 + i * 0.035)
+    add(riser(0.5), 5.5, 0.30)
+    # ---- Size (6.0-10.0): groove enters, hero cut at 8.0 ----
+    add(impact(1.2, 58), 6.0, 0.60); add(CR, 6.0, 0.34)
+    add(impact(1.0, 64), 8.0, 0.52); add(CR, 8.0, 0.26); add(SN, 8.0, 0.34)
+    add(stab([53, 60, 65, 69], 0.52, 0.8, 5.0), 8.0, 0.34)
     for b in range(2):
-        st = 2.0 + b * 2.0
+        st = 6.0 + b * 2.0
         for j in range(8):
             tt = st + j * 0.25
-            if j in (0, 3, 4, 6): add(K, tt, 0.78 if j in (0,4) else 0.55)
-            if j == 2 or j == 6: add(CL, tt, 0.5)
-            add(HH if j % 2 == 0 else OH, tt + 0.125, 0.18 if j % 2 == 0 else 0.1)
-        add(bass(38, 0.3, 5.0, 0.5), st, 0.42); add(bass(38, 0.22, 7.0), st + 0.25, 0.3)
-        add(bass(41, 0.22, 7.0), st + 0.75, 0.28); add(bass(36, 0.28, 6.0), st + 1.0, 0.36)
-        add(bass(38, 0.22, 7.0), st + 1.5, 0.3); add(bass(45, 0.18, 8.0), st + 1.75, 0.24)
+            if j in (0, 3, 4, 6): add(K, tt, 0.74 if j in (0, 4) else 0.52)
+            if j in (2, 6): add(CL, tt, 0.46)
+            add(HH, tt + 0.125, 0.14 if j % 2 == 0 else 0.08)
+        add(bass(38, 0.3, 5.0, 0.45), st, 0.40); add(bass(38, 0.22, 7.0), st + 0.25, 0.28)
+        add(bass(41, 0.22, 7.0), st + 0.75, 0.26); add(bass(36, 0.28, 6.0), st + 1.0, 0.34)
+        add(bass(38, 0.22, 7.0), st + 1.5, 0.28); add(bass(45, 0.18, 8.0), st + 1.75, 0.22)
         for k, nt in enumerate([62, 65, 69, 74, 69, 65, 62, 67] if b == 0 else [62, 67, 70, 74, 70, 67, 65, 69]):
-            add(pluck(nt + 12, 0.17, 12.0, 0.5), st + k * 0.25, 0.13)
-    # size hero cut at 3.5
-    add(impact(1.0, 64), 3.5, 0.5); add(CR, 3.5, 0.24); add(SN, 3.5, 0.35)
-    add(stab([53, 60, 65, 69], 0.42, 0.8, 5.5), 3.5, 0.34)
-    # fill into launch
-    for i, (f, a) in enumerate([(160, 0.35), (130, 0.4), (100, 0.45)]):
-        add(tom(f), 4.62 + i * 0.1, a)
-    add(riser(0.45), 4.55, 0.32)
-    # ---- Launch (5.0-8.0): add arps and rising chords, cut at 6.5 ----
-    add(impact(1.4, 58), 5.0, 0.66); add(CR, 5.0, 0.4)
+            add(pluck(nt + 12, 0.17, 12.0, 0.45), st + k * 0.25, 0.11)
+    for i, (f, a) in enumerate([(160, 0.30), (130, 0.34), (100, 0.38)]):
+        add(tom(f), 9.62 + i * 0.11, a)
+    add(riser(0.45), 9.55, 0.28)
+    # ---- Launch (10.0-14.0): add arps and rising chords, hero cut at 12.0 ----
+    add(impact(1.4, 58), 10.0, 0.62); add(CR, 10.0, 0.38)
+    add(impact(1.0, 64), 12.0, 0.52); add(CR, 12.0, 0.26); add(SN, 12.0, 0.36)
+    add(stab([55, 62, 67, 70], 0.5, 0.85, 5.0), 12.0, 0.34)
     for b in range(2):
-        st = 5.0 + b * 2.0
+        st = 10.0 + b * 2.0
         for j in range(8):
             tt = st + j * 0.25
-            if j in (0, 2, 4, 5, 7): add(K, tt, 0.76 if j in (0,4) else 0.55)
-            if j in (2, 6): add(SN, tt, 0.55)
-            add(HH if j % 2 == 0 else OH, tt + 0.125, 0.2 if j % 2 == 0 else 0.12)
+            if j in (0, 2, 4, 5, 7): add(K, tt, 0.76 if j in (0, 4) else 0.54)
+            if j in (2, 6): add(SN, tt, 0.52)
+            add(HH, tt + 0.125, 0.16 if j % 2 == 0 else 0.10)
+            if j % 2 == 0: add(HH, tt + 0.0625, 0.055)
         roots = [46, 41] if b == 0 else [48, 43]
         for k, root in enumerate((roots[0], roots[1])):
             rt = st + k * 1.0
-            add(bass(root, 0.34, 5.2, 0.5), rt, 0.42); add(bass(root, 0.2, 7.0), rt + 0.5, 0.3)
-            add(bass(root + 12, 0.18, 8.0), rt + 0.75, 0.24)
-            add(stab([root + 12, root + 19, root + 24], 0.35, 0.65, 6.0), rt + 0.5, 0.22)
+            add(bass(root, 0.34, 5.2, 0.48), rt, 0.40); add(bass(root, 0.2, 7.0), rt + 0.5, 0.28)
+            add(bass(root + 12, 0.18, 8.0), rt + 0.75, 0.22)
+            add(stab([root + 12, root + 19, root + 24], 0.35, 0.65, 6.0), rt + 0.5, 0.20)
         for k, nt in enumerate([74, 77, 81, 86, 81, 77, 74, 79] if b == 0 else [72, 76, 79, 84, 79, 76, 72, 74]):
-            add(pluck(nt + 12, 0.15, 11.0, 0.55), st + k * 0.25, 0.12)
-    add(impact(1.0, 64), 6.5, 0.5); add(CR, 6.5, 0.24); add(SN, 6.5, 0.35)
-    add(stab([55, 62, 67, 70], 0.45, 0.85, 5.0), 6.5, 0.32)
-    for i in range(6): add(SN, 7.55 + i * 0.06, 0.24 + i * 0.04)
-    add(riser(0.42), 7.55, 0.32)
-    # ---- Tab (8.0-11.0): bouncy arp + syncopation, cut at 9.5 ----
-    add(impact(1.4, 58), 8.0, 0.66); add(CR, 8.0, 0.38)
+            add(pluck(nt + 12, 0.15, 11.0, 0.5), st + k * 0.25, 0.12)
+    for i in range(6):
+        tt = 13.55 + i * 0.07
+        add(SN, tt, 0.18 + i * 0.035)
+    add(riser(0.42), 13.5, 0.30)
+    # ---- Tab (14.0-18.0): bouncy arps and syncopation, hero cut at 16.0 ----
+    add(impact(1.4, 58), 14.0, 0.62); add(CR, 14.0, 0.38)
+    add(impact(1.0, 64), 16.0, 0.52); add(CR, 16.0, 0.26); add(SN, 16.0, 0.36)
+    add(stab([57, 64, 69, 72], 0.48, 0.8, 5.2), 16.0, 0.34)
     for b in range(2):
-        st = 8.0 + b * 2.0
+        st = 14.0 + b * 2.0
         for j in range(8):
             tt = st + j * 0.25
-            if j in (0, 3, 4, 7): add(K, tt, 0.74 if j in (0,4) else 0.52)
-            if j in (2, 6): add(CL, tt, 0.52)
-            add(HH if j % 2 else OH, tt + 0.125, 0.17 if j % 2 else 0.1)
-        add(bass(43, 0.3, 5.0, 0.5), st, 0.4); add(bass(43, 0.2, 7.0), st + 0.5, 0.3)
-        add(bass(48, 0.22, 7.0), st + 1.0, 0.32); add(bass(46, 0.22, 7.0), st + 1.5, 0.3)
+            if j in (0, 3, 4, 7): add(K, tt, 0.74 if j in (0, 4) else 0.52)
+            if j in (2, 6): add(CL, tt, 0.50)
+            add(HH if j % 2 else OH, tt + 0.125, 0.15 if j % 2 else 0.09)
+            if j % 2 == 0: add(RM, tt + 0.0625, 0.12)
+        add(bass(43, 0.3, 5.0, 0.48), st, 0.38); add(bass(43, 0.2, 7.0), st + 0.5, 0.28)
+        add(bass(48, 0.22, 7.0), st + 1.0, 0.30); add(bass(46, 0.22, 7.0), st + 1.5, 0.28)
         arp = [74, 79, 82, 86, 82, 79, 74, 77] if b == 0 else [76, 79, 84, 88, 84, 79, 76, 79]
         for k, nt in enumerate(arp):
             add(pluck(nt, 0.14, 12.5, 0.55), st + k * 0.25, 0.14)
-    add(impact(1.0, 64), 9.5, 0.5); add(CR, 9.5, 0.25); add(SN, 9.5, 0.35)
-    add(stab([57, 64, 69, 72], 0.4, 0.8, 5.5), 9.5, 0.3)
-    for i in range(4): add(tom(175 - i * 25), 10.55 + i * 0.08, 0.35)
-    add(riser(0.44), 10.55, 0.34)
-    # ---- Memory (11.0-14.0): half-time pad tension, cut at 12.5 ----
-    add(impact(1.5, 54), 11.0, 0.7); add(CR, 11.0, 0.3)
-    add(pad([50, 57, 62, 65], 2.0, 0.17, 0.25, 0.2), 11.0, 0.9)
-    add(pad([46, 53, 58, 62], 1.0, 0.18, 0.15, 0.25), 13.0, 0.9)
+    for i in range(4): add(tom(175 - i * 25), 17.55 + i * 0.09, 0.32)
+    add(riser(0.45), 17.52, 0.32)
+    # ---- Memory (18.0-22.0): half-time breakdown, tension builds to features ----
+    add(impact(1.8, 54), 18.0, 0.72); add(CR, 18.0, 0.28)
+    add(pad([50, 57, 62, 65], 2.1, 0.17, 0.3, 0.25), 18.0, 0.9)
+    add(bass(38, 0.6, 4.0, 0.30, 0.15), 18.0, 0.36); add(bass(38, 0.3, 5.0, 0.30), 18.5, 0.26)
+    add(K, 18.0, 0.84); add(SN, 18.5, 0.60); add(K, 18.5, 0.42)
+    for j in range(4): add(HH, 18.0 + j * 0.5 + 0.25, 0.08)
+    add(impact(1.0, 62), 20.0, 0.54); add(CR, 20.0, 0.25)
+    add(stab([58, 65, 70, 74], 0.6, 0.85, 4.5), 20.0, 0.40)
+    add(pad([46, 53, 58, 62], 2.0, 0.18, 0.2, 0.2), 20.0, 0.9)
+    add(K, 20.0, 0.84); add(SN, 20.5, 0.62); add(K, 20.5, 0.44)
+    add(bass(36, 0.6, 4.0, 0.30, 0.15), 20.0, 0.36); add(bass(36, 0.3, 5.0, 0.30), 20.5, 0.26)
+    for i in range(12):
+        tt = 21.15 + i * 0.066
+        add(SN, tt, 0.12 + i * 0.024)
+    add(riser(0.95), 21.05, 0.36)
+    # ---- Features (22.0-30.0): four 2s clips, driving groove with rising roots ----
+    for i, root in enumerate([50, 53, 55, 57]):
+        tt = 22.0 + i * 2.0
+        add(impact(1.0, 60 + i * 2), tt, 0.58); add(CR, tt, 0.30 + i * 0.015)
+        add(stab([root, root + 7, root + 12, root + 16], 0.65, 0.85, 4.2), tt, 0.40)
+        for j in range(8):
+            tb = tt + j * 0.25
+            if j in (0, 2, 4, 6): add(K, tb, 0.82 if j in (0, 4) else 0.58)
+            if j in (2, 6): add(SN, tb, 0.56); add(CL, tb, 0.30)
+            add(HH, tb + 0.125, 0.16 if j % 2 == 0 else 0.10)
+            if i >= 1 and j % 2 == 0: add(HH, tb + 0.0625, 0.06)
+            if i >= 2 and j in (1, 3, 5, 7): add(RM, tb, 0.14)
+        bass_root = root - 12 if root - 12 >= 28 else root
+        add(bass(bass_root, 0.42, 5.0, 0.5), tt, 0.42)
+        add(bass(bass_root, 0.26, 7.0), tt + 0.5, 0.30)
+        add(bass(bass_root + 7, 0.26, 7.0), tt + 1.0, 0.32)
+        add(bass(bass_root, 0.26, 7.0), tt + 1.5, 0.30)
+        arp_notes = [root + 24, root + 28, root + 31, root + 36, root + 31, root + 28, root + 24, root + 31]
+        if i >= 3:
+            arp_notes = [n + 12 for n in arp_notes]
+        for k, nt in enumerate(arp_notes):
+            add(pluck(nt, 0.15, 12.0, 0.55 + 0.05 * i), tt + k * 0.25, 0.13 + 0.01 * i)
+        if i == 3:
+            add(stab([root + 12, root + 19, root + 24], 0.5, 0.85, 5.5), tt + 1.0, 0.26)
+    for i in range(8):
+        tt = 29.35 + i * 0.066
+        add(SN, tt, 0.14 + i * 0.032)
+    for i, f in enumerate((175, 150, 125)):
+        add(tom(f), 29.62 + i * 0.1, 0.36)
+    add(riser(0.62), 29.34, 0.36)
+    # ---- Install (30.0-34.0): sparse command groove, lift at 32.0 ----
+    add(impact(1.2, 58), 30.0, 0.58); add(K, 30.0, 0.78); add(CL, 30.5, 0.56)
+    for j in range(4): add(HH, 30.25 + j * 0.25, 0.12)
+    add(bass(41, 0.36, 5.5, 0.35), 30.0, 0.36); add(bass(41, 0.24, 7.0, 0.35), 30.5, 0.28)
+    for i in range(11):
+        add(tick(1250 + (i % 3) * 140), 30.2 + i * 0.145, 0.045)
+    add(impact(1.4, 62), 32.0, 0.64); add(CR, 32.0, 0.32)
+    add(stab([55, 62, 67, 71], 0.6, 0.85, 4.2), 32.0, 0.42)
+    add(pad([55, 62, 67, 71], 1.9, 0.12, 0.1, 0.25), 32.0, 0.9)
+    add(K, 32.0, 0.82); add(SN, 32.5, 0.52); add(K, 32.5, 0.46)
+    for j in range(4): add(HH, 32.125 + j * 0.25, 0.13)
+    add(bass(43, 0.38, 5.0, 0.4), 32.0, 0.38); add(bass(43, 0.24, 7.0, 0.4), 32.5, 0.28)
+    for i in range(10):
+        tt = 33.32 + i * 0.064
+        add(SN, tt, 0.14 + i * 0.028)
+    for i, f in enumerate((170, 140, 110)):
+        add(tom(f), 33.55 + i * 0.11, 0.36)
+    add(riser(0.66), 33.32, 0.38)
+    # ---- Final (34.0-38.0): chord drop, pad, bells ----
+    add(impact(2.0, 56), 34.0, 0.84); add(CR, 34.0, 0.45)
+    add(stab([50, 57, 62, 65, 69], 1.4, 0.75, 2.6), 34.0, 0.52)
+    add(pad([50, 57, 62, 65, 69], 4.0, 0.21, 0.2, 0.5), 34.0, 1.0)
+    add(pad([38, 50, 57], 4.0, 0.18, 0.2, 0.5), 34.0, 0.8)
     for b in range(2):
-        st = 11.0 + b * 1.0
-        add(K, st, 0.82); add(K, st + 0.5, 0.45)
-        add(SN, st + 0.5, 0.62)
-        for j in range(4): add(HH, st + j * 0.25 + 0.125, 0.12 + 0.04 * j)
-    add(bass(38, 0.5, 4.0, 0.3, 0.2), 11.0, 0.38); add(bass(38, 0.3, 5.0, 0.3), 11.5, 0.28)
-    add(bass(36, 0.5, 4.0, 0.3, 0.2), 12.0, 0.38); add(bass(36, 0.3, 5.0, 0.3), 12.5, 0.28)
-    add(impact(1.0, 62), 12.5, 0.5); add(CR, 12.5, 0.26)
-    add(stab([58, 65, 70, 74], 0.55, 0.85, 4.5), 12.5, 0.4)
-    for i in range(10): add(SN, 13.0 + i * 0.09, 0.2 + i * 0.035)
-    add(riser(0.65), 13.3, 0.38)
-    # ---- Features (14.0-19.0): one musical hit per clip, rising chords ----
-    for i, root in enumerate([50, 53, 55, 57, 60]):
-        tt = 14.0 + i * 1.0
-        add(impact(0.9, 60 + i * 2), tt, 0.52); add(CR, tt, 0.28 + i * 0.02)
-        add(stab([root, root + 7, root + 12, root + 16], 0.55, 0.85, 4.2), tt, 0.38)
-        add(K, tt, 0.8); add(K, tt + 0.5, 0.52)
-        add(SN, tt + 0.5, 0.58); add(CL, tt + 0.75, 0.4)
-        for j in range(4): add(HH, tt + j * 0.25 + 0.125, 0.15 if j % 2 else 0.09)
-        add(bass(root - 12 if root - 12 >= 28 else root, 0.35, 5.0, 0.5), tt, 0.4)
-        add(bass(root - 12 if root - 12 >= 28 else root, 0.25, 7.0), tt + 0.5, 0.3)
-        add(pluck(root + 24, 0.15, 12.0, 0.55), tt + 0.25, 0.14)
-        add(pluck(root + 28, 0.15, 12.0, 0.55), tt + 0.5, 0.14)
-        add(pluck(root + 31, 0.15, 12.0, 0.55), tt + 0.75, 0.14)
-    add(riser(0.55), 18.45, 0.32)
-    # ---- Install (19.0-21.0): sparse groove, cut at 20.0 ----
-    add(impact(1.2, 58), 19.0, 0.62); add(K, 19.0, 0.78); add(CL, 19.5, 0.56)
-    for j in range(4): add(HH, 19.25 + j * 0.25, 0.13)
-    add(bass(41, 0.36, 5.5, 0.35), 19.0, 0.36); add(bass(41, 0.24, 7.0, 0.35), 19.5, 0.28)
-    add(riser(0.42), 19.55, 0.28)
-    add(impact(1.4, 62), 20.0, 0.66); add(CR, 20.0, 0.32)
-    add(stab([55, 62, 67, 71], 0.5, 0.85, 4.5), 20.0, 0.4)
-    add(K, 20.0, 0.8); add(SN, 20.5, 0.5); add(K, 20.5, 0.45)
-    for j in range(4): add(HH, 20.125 + j * 0.25, 0.14)
-    add(bass(43, 0.38, 5.0, 0.4), 20.0, 0.36)
-    for i in range(8): add(SN, 20.55 + i * 0.055, 0.2 + i * 0.04)
-    add(riser(0.45), 20.55, 0.36)
-    # ---- Final (21.0-24.0): chord drop, pad, bells ----
-    add(impact(1.8, 56), 21.0, 0.82); add(CR, 21.0, 0.42)
-    add(stab([50, 57, 62, 65, 69], 1.2, 0.7, 2.6), 21.0, 0.5)
-    add(pad([50, 57, 62, 65, 69], 3.0, 0.2, 0.15, 0.35), 21.0, 1.0)
-    add(pad([38, 50, 57], 3.0, 0.2, 0.15, 0.35), 21.0, 0.8)
-    for i, tt in enumerate((21.0, 22.0, 23.0)):
-        add(K, tt, 0.75)
-        if i < 2: add(SN, tt + 0.5, 0.5)
-        add(HH, tt + 0.25, 0.18); add(HH, tt + 0.75, 0.12)
-    add(bass(50, 0.8, 3.0, 0.35), 21.0, 0.35); add(bass(45, 0.8, 3.0, 0.35), 22.0, 0.32)
-    add(bass(50, 0.8, 3.0, 0.35), 23.0, 0.3)
-    for k, (tt, nt) in enumerate([(21.25, 74), (21.75, 77), (22.25, 81), (22.75, 86), (23.25, 81), (23.6, 74)]):
-        add(bell(nt, 0.9, 0.24), tt, 0.75)
-    add(riser(0.4), 20.6, 0.2)  # subtle extra pre-drop air (safe overlap)
+        st = 34.0 + b * 2.0
+        for j in range(8):
+            tt = st + j * 0.25
+            if j in (0, 3, 4): add(K, tt, 0.78 if j in (0, 4) else 0.50)
+            if j in (2, 6): add(SN, tt, 0.48)
+            add(HH, tt + 0.125, 0.13 if j % 2 == 0 else 0.08)
+    add(bass(50, 0.8, 3.0, 0.35), 34.0, 0.35)
+    add(bass(45, 0.8, 3.0, 0.35), 35.0, 0.32)
+    add(bass(48, 0.8, 3.0, 0.35), 36.0, 0.34)
+    add(bass(50, 0.8, 3.0, 0.35), 37.0, 0.30)
+    for tt, nt in [(34.25, 74), (34.75, 77), (35.25, 81), (35.75, 86),
+                   (36.25, 84), (36.75, 81), (37.25, 77), (37.55, 74)]:
+        add(bell(nt, 0.9, 0.24), tt, 0.72)
     # ---- mix, gentle bus glue, fades ----
-    fade_start = int((DUR - 0.75) * SR)
+    fade_start = int((DUR - 0.9) * SR)
     for i in range(N):
         x = math.tanh(buf[i] * 1.55)
         if i > fade_start:
@@ -1057,7 +1096,7 @@ Task {
 }
 sem0.wait()
 guard let vt = vTrack, let at = aTrack else { fputs("missing tracks\n", stderr); exit(2) }
-let vDur = CMTime(seconds: 24.0, preferredTimescale: 600)
+let vDur = CMTime(seconds: 38.0, preferredTimescale: 600)
 let compVideo = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)!
 let compAudio = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)!
 let sem1 = DispatchSemaphore(value: 0)
@@ -1081,7 +1120,7 @@ fputs("mux ok\n", stderr)
 """
 
 
-def encode_video(frames_dir, out_mp4, audio_wav, workdir, count, bitrate=4_600_000, audio_bitrate=128000, tag="launch"):
+def encode_video(frames_dir, out_mp4, audio_wav, workdir, count, bitrate=4_100_000, audio_bitrate=128000, tag="launch"):
     swift_file = workdir / "encode.swift"
     swift_file.write_text(ENCODER_SWIFT)
     video_only = workdir / f"video-only-{tag}.mp4"
@@ -1111,7 +1150,7 @@ def main():
     work = Path(args.work); work.mkdir(parents=True, exist_ok=True)
     if args.stills:
         sd = work / "stills"; sd.mkdir(exist_ok=True)
-        times = [0.2, 0.55, 0.85, 1.5, 2.6, 3.3, 4.1, 4.8, 5.9, 6.9, 7.7, 8.6, 9.9, 10.7, 11.6, 12.9, 13.7, 14.5, 15.5, 16.5, 17.5, 18.5, 19.4, 19.8, 20.4, 20.8, 21.4, 22.4, 23.5]
+        times = [0.45, 1.1, 2.8, 3.6, 4.5, 5.2, 5.8, 6.6, 7.7, 8.6, 9.4, 10.6, 11.7, 12.6, 13.4, 14.6, 15.7, 16.6, 17.4, 18.6, 19.7, 20.6, 21.4, 22.7, 23.4, 24.7, 25.4, 26.7, 27.4, 28.7, 29.4, 30.8, 31.6, 32.6, 33.4, 34.6, 35.5, 36.4, 37.2]
         thumbs = []
         for i, t in enumerate(times):
             im = render_frame(t, int(t * FPS))
@@ -1138,11 +1177,11 @@ def main():
         if not wav.exists(): synth_audio(wav)
         count = int(DUR * FPS)
         out = Path(args.out)
-        encode_video(work / "frames", out, wav, work, count, bitrate=4_600_000, audio_bitrate=128000, tag="launch")
+        encode_video(work / "frames", out, wav, work, count, bitrate=4_100_000, audio_bitrate=128000, tag="launch")
         if out.stat().st_size > 25 * 1024 * 1024:
             raise SystemExit(f"launch video too large for web hosting: {out} ({out.stat().st_size} bytes)")
         init_textures(); build_shake_hits()
-        render_frame(22.7, int(22.7 * FPS)).save(args.poster)
+        render_frame(36.0, int(36.0 * FPS)).save(args.poster)
         print("poster", args.poster)
 
 
