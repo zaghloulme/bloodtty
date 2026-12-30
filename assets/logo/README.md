@@ -8,7 +8,7 @@ Canonical brand sources live here. Everything used by the macOS app and the webs
 - `bloodtty-icon-rounded-clean.png` — 1024×1024 transparent rounded mark without dither.
 - `bloodtty-icon-square.png` — 1024×1024 full-bleed opaque master for macOS/app icons.
 - `bloodtty-icon.svg` — vector version of the rounded mark.
-- `bloodtty-logo-dark.png` / `.svg` — horizontal icon + `bloodtty_` lockup for dark backgrounds.
+- `bloodtty-logo-dark.png` / `.svg` — horizontal icon + `bloodtty` lockup for dark backgrounds.
 - `bloodtty-logo-light.png` / `.svg` — horizontal lockup for light backgrounds.
 - `bloodtty-social.png` — 1280×640 social/Open Graph card.
 - `mac/AppIcon.icns` and `mac/AppIcon.iconset/` — generated macOS app icon sizes and bundle icon.

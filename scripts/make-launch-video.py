@@ -243,25 +243,25 @@ METRICS = {
         title="APP SIZE", method="App bundle on disk · MB", unit="MB", decimals=1, color="black",
         rows=[("Bloodtty", 12.29, "12.3 MB"), ("Alacritty", 14.67, "14.7 MB"),
               ("Ghostty", 70.57, "70.6 MB"), ("kitty", 258.77, "258.8 MB")],
-        max_val=258.77, hero="12.3 MB", hero_label="SMALLEST APP BUNDLE",
-        hero_sub="Alacritty 14.7 MB · Ghostty 70.6 MB · kitty 258.8 MB", layout="h"),
+        max_val=258.77, hero="21× SMALLER", hero_label="APP BUNDLE THAN KITTY",
+        hero_sub="12.3 MB vs 258.8 MB · Alacritty 14.7 MB · Ghostty 70.6 MB", layout="h"),
     "launch": dict(
         title="APP LAUNCH", method="Launch until a shell command runs · p50 (n=5)", unit="ms", decimals=0, color="red",
         rows=[("Bloodtty", 216.7, "217 ms"), ("Alacritty", 320.9, "321 ms"),
               ("Ghostty", 374.4, "374 ms"), ("kitty", 491.1, "491 ms")],
-        max_val=491.1, hero="217 ms", hero_label="FASTEST APP LAUNCH",
-        hero_sub="Alacritty 321 ms · Ghostty 374 ms · kitty 491 ms", layout="v"),
+        max_val=491.1, hero="2.3× FASTER", hero_label="APP LAUNCH THAN KITTY",
+        hero_sub="217 ms vs 491 ms · Alacritty 321 ms · Ghostty 374 ms", layout="v"),
     "tab": dict(
         title="LOADED NEW TAB", method="New tab runs zsh, git status and ls · p50 (n=15)", unit="ms", decimals=0, color="black",
         rows=[("Bloodtty", 94.83, "95 ms"), ("Alacritty", 182.13, "182 ms"), ("Ghostty", 239.29, "239 ms")],
-        max_val=239.29, hero="95 ms", hero_label="FASTEST LOADED TAB",
-        hero_sub="Alacritty 182 ms (new window) · Ghostty 239 ms", layout="h"),
+        max_val=239.29, hero="2.5× FASTER", hero_label="LOADED TAB THAN GHOSTTY",
+        hero_sub="95 ms vs 239 ms · Alacritty 182 ms (new window)", layout="h"),
     "memory": dict(
         title="IDLE MEMORY", method="Memory after 1 s idle · p50 (n=3)", unit="MiB", decimals=0, color="red",
         rows=[("Bloodtty", 66.6, "67 MiB"), ("Alacritty", 93.3, "93 MiB"),
               ("Ghostty", 111.2, "111 MiB"), ("kitty", 120.9, "121 MiB")],
-        max_val=120.9, hero="67 MiB", hero_label="LOWEST IDLE MEMORY",
-        hero_sub="Alacritty 93 MiB · Ghostty 111 MiB · kitty 121 MiB", layout="h"),
+        max_val=120.9, hero="1.8× LESS", hero_label="IDLE MEMORY THAN KITTY",
+        hero_sub="67 MiB vs 121 MiB · Alacritty 93 MiB · Ghostty 111 MiB", layout="h"),
 }
 
 FOOT = "same Apple M5 host · macOS 27.2.1 · release builds · median (p50)"
@@ -298,12 +298,13 @@ def scene_ident(lt):
 
 def scene_statement(lt):
     red = Image.new("RGBA", (W, H), RED)
-    huge = fit_text("BENCHMARKED.", IMPACT, 1830, 420, BLACK, start=540)
-    p = ease_out_back(lt / 0.28, 1.5)
-    blit_center(red, huge, W / 2, 360, scale=1.22 - 0.22 * clamp01(p), alpha=clamp01(lt / 0.10))
-    line = fit_text("4 TERMINALS. ONE MAC.", IMPACT, 1700, 170, CREAM, start=260)
-    blit(red, line, 98 - 140 * (1 - ease_out((lt - 0.14) / 0.34)), 650)
-    label(red, "SAME HOST · SAME LOAD · RELEASE BUILDS", 104, 880, (70, 4, 12, 240), 30, 2.0, smooth((lt - 0.42) / 0.32))
+    l1 = fit_text("WE BENCHMARKED", IMPACT, 1770, 235, BLACK, start=400)
+    l2 = fit_text("4 TERMINALS.", IMPACT, 1770, 325, CREAM, start=460)
+    l3 = fit_text("BLOODTTY WON ALL 4 TESTS.", IMPACT, 1610, 165, BLACK, start=300)
+    blit(red, l1, 78 - 150 * (1 - ease_out(lt / 0.28)), 96, alpha=clamp01(lt / 0.10))
+    blit(red, l2, 78 - 190 * (1 - ease_out((lt - 0.12) / 0.32)), 344, alpha=clamp01((lt - 0.12) / 0.12))
+    blit(red, l3, 82 - 160 * (1 - ease_out((lt - 0.28) / 0.32)), 736, alpha=smooth((lt - 0.28) / 0.24))
+    label(red, "SAME APPLE M5 · SAME LOAD · RELEASE BUILDS · MEDIAN (p50)", 86, 962, (70, 4, 12, 240), 28, 1.9, smooth((lt - 0.44) / 0.28))
     if lt < 0.09:
         red = Image.alpha_composite(red, Image.new("RGBA", (W, H), (255, 255, 255, int(80 * (1 - lt / 0.09)))))
     return zoom_crop(red, 1.045 - 0.045 * ease_out(lt / 2.4), W / 2, H / 2)
