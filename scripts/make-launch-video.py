@@ -223,9 +223,9 @@ def shake_amp(t):
 METRICS = {
     "size": dict(
         title="APP SIZE", method="App bundle on disk · MB", unit="MB", decimals=1, color="black",
-        rows=[("Bloodtty", 13.43, "13.4 MB"), ("Alacritty", 14.67, "14.7 MB"),
+        rows=[("Bloodtty", 12.29, "12.3 MB"), ("Alacritty", 14.67, "14.7 MB"),
               ("Ghostty", 70.57, "70.6 MB"), ("kitty", 258.77, "258.8 MB")],
-        max_val=258.77, hero="13.4 MB", hero_label="SMALLEST APP BUNDLE",
+        max_val=258.77, hero="12.3 MB", hero_label="SMALLEST APP BUNDLE",
         hero_sub="Alacritty 14.7 MB · Ghostty 70.6 MB · kitty 258.8 MB", layout="h"),
     "launch": dict(
         title="APP LAUNCH", method="Launch until a shell command runs · p50 (n=5)", unit="ms", decimals=0, color="red",
@@ -273,7 +273,7 @@ def scene_ident(lt):
         tx = x0 + icon.width + 8 + 180 * (1 - tp)
         blit(im, blood, tx, y0 + 64)
         blit(im, tty, tx + blood.width - 4, y0 + 64)
-        blit(im, cur, tx + blood.width + tty.width - 8, y0 + 64, alpha=0.4 + 0.6 * (int(lt * 8) % 2))
+        blit(im, cur, tx + blood.width + tty.width - 8, y0 + 64)
         if lt > 0.5:
             tag = text_sprite("A NATIVE TERMINAL FOR MACOS", MONO, 25, (190, 184, 174, 240), 2.4)
             blit(im, tag, (W - tag.width) // 2, 730, alpha=smooth((lt - 0.5) / 0.15))
@@ -404,7 +404,7 @@ FEATURES = [
     ("TABS", "SPLITS", "splits.png", "⌘T new tab · ⌘D split"),
     ("COMMAND", "PALETTE", "palette.png", "⌘⇧P"),
     ("TRUECOLOR", "UNICODE", "demo.png", "24-bit color · Unicode graphemes"),
-    ("KITTY", "GRAPHICS", "demo.png", "Inline images · enhanced keys · synchronized output"),
+    ("KITTY", "GRAPHICS", "demo.png", "Inline images · enhanced keys · sync output"),
     ("SHELL + SSH", "INTEGRATION", "settings.png", "zsh · bash · fish · nushell · elvish"),
 ]
 
@@ -417,19 +417,42 @@ def scene_features(lt):
     fg = BLACK if red_bg else CREAM
     accent = CREAM if red_bg else RED
     title_a, title_b, shot_name, tag = FEATURES[idx]
-    shot = window_chrome(round_mask(screenshot(str(SCREENS / shot_name), 1080, border=BLACK if red_bg else CREAM, bw=3)), "bloodtty", tag)
-    zp = ease_out(sub / 1.0)
-    px = W / 2 + (240 if idx % 2 == 0 else -240) * (1 - zp)
-    py = 600 + (idx - 2) * 25
-    blit_center(im, shot, px, py, alpha=clamp01(sub / 0.05), scale=0.88 + 0.15 * zp, angle=(-4 if idx % 2 == 0 else 4) * (1 - 0.7 * zp))
-    a = fit_text(title_a, IMPACT, 1500, 178, fg, start=240)
-    b = fit_text(title_b, IMPACT, 1500, 178, accent, start=240)
-    yy = 68 if idx % 2 == 0 else 700
-    blit(im, a, 88 - 180 * (1 - clamp01(sub / 0.15)), yy)
-    blit(im, b, 92 + 180 * (1 - clamp01(sub / 0.15)), yy + 158)
-    if sub < 0.045:
-        im = Image.alpha_composite(im, Image.new("RGBA", (W, H), (255, 255, 255, int(85 * (1 - sub / 0.045)))))
-    return zoom_crop(im, 1.015 + 0.045 * ease_out(sub / 1.0), W / 2 + (1 if idx % 2 == 0 else -1) * 28, H / 2)
+    text_left = idx % 2 == 0
+
+    # text column
+    tx = 96 if text_left else 1016
+    ty = 286
+    sp = ease_out_back(sub / 0.18, 1.35)
+    a = fit_text(title_a, IMPACT, 780, 190, accent, start=300)
+    b = fit_text(title_b, IMPACT, 780, 190, fg, start=300)
+    off = (-120 if text_left else 120) * (1 - clamp01(sub / 0.18))
+    blit(im, a, tx + off, ty, alpha=clamp01(sub / 0.06))
+    blit(im, b, tx + off, ty + a.height + 14, alpha=clamp01(sub / 0.06))
+    tag_sp = text_sprite(tag.upper(), MONO, 22, fg if not red_bg else (70, 4, 12, 240), 1.15)
+    blit(im, tag_sp, tx + 4, ty + a.height + b.height + 52, alpha=smooth((sub - 0.12) / 0.16))
+
+    # screenshot column
+    shot = window_chrome(round_mask(screenshot(str(SCREENS / shot_name), 880, border=BLACK if red_bg else CREAM, bw=3)), "bloodtty", "")
+    scx = 1402 if text_left else 522
+    scy = 548
+    slide = ease_out(sub / 0.2)
+    px = scx + (90 if text_left else -90) * (1 - slide)
+    py = scy + 18 * math.sin(sub * math.pi)
+    # simple offset backing slab
+    slab_col = (BLACK if red_bg else RED)
+    d = ImageDraw.Draw(im)
+    sw, sh = shot.width, shot.height
+    d.rectangle((int(px - sw / 2 + 18), int(py - sh / 2 + 18), int(px + sw / 2 + 18), int(py + sh / 2 + 18)), fill=slab_col)
+    blit_center(im, shot, px, py, alpha=clamp01(sub / 0.08), scale=0.94 + 0.06 * slide)
+
+    # thin frame accent line on outer edge
+    if text_left:
+        d.rectangle((0, 0, 16, H), fill=accent)
+    else:
+        d.rectangle((W - 16, 0, W, H), fill=accent)
+    if sub < 0.04:
+        im = Image.alpha_composite(im, Image.new("RGBA", (W, H), (255, 255, 255, int(80 * (1 - sub / 0.04)))))
+    return zoom_crop(im, 1.01 + 0.025 * ease_out(sub / 1.0), W / 2 + (24 if text_left else -24) * ease_out(sub / 1.0), H / 2)
 
 
 def scene_install(lt):
@@ -482,7 +505,7 @@ def scene_final(lt):
     tx = x0 + icon.width + 12
     blit(im, blood, tx, y0 + 62)
     blit(im, tty, tx + blood.width - 4, y0 + 62)
-    blit(im, cur, tx + blood.width + tty.width - 8, y0 + 62, alpha=0.35 + 0.65 * (int(lt * 5) % 2))
+    blit(im, cur, tx + blood.width + tty.width - 8, y0 + 62)
     if lt > 0.3:
         tag = text_sprite("A native terminal for macOS.", MONO, 36, (196, 190, 180, 245), 0.4)
         blit(im, tag, (W - tag.width) // 2, 690, alpha=smooth((lt - 0.3) / 0.2))
@@ -570,7 +593,7 @@ def render_frame(t, frame_idx=0):
     for ht, a in SHAKE_HITS:
         if 0 <= t - ht < 0.06:
             split = max(split, int(3 + a * 0.45))
-    if split > 0:
+    if split > 0 and name not in ("ident", "final"):
         rgb = rgb_split(rgb, split)
     if t > DUR - 0.35:
         k = clamp01((t - (DUR - 0.35)) / 0.35)

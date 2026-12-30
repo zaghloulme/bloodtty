@@ -138,7 +138,7 @@ Same-host comparison with major macOS terminals (release builds, Apple M5 10-cor
 | GUI launch to command marker p50 (n=5) | 217 ms | 374 ms | 321 ms | 491 ms |
 | Idle RSS after 1 s p50 (n=3) | 67 MiB | 111 MiB | 93 MiB | 121 MiB |
 | Loaded new tab p50 (n=15; zsh + git status + ls) | 95 ms | 239 ms | 182 ms | — |
-| App bundle on disk | 13.4 MB | 70.6 MB | 14.7 MB | 258.8 MB |
+| App bundle on disk | 12.3 MB | 70.6 MB | 14.7 MB | 258.8 MB |
 
 Bloodtty-only measurements (same host/release build):
 
