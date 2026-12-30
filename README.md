@@ -130,15 +130,15 @@ Release builds compile with `--opt=3 --lto=full`. The measurements below were ta
 | Idle RSS after 1 s, p50 (n=3) | 72.9 MiB | 117.0 MiB |
 | Terminal output plain / ANSI / UTF-8 / scrollback (MiB/s, n=7) | 197.8 / 178.7 / 243.4 / 63.8 | 358.9 / 260.5 / 170.7 / 308.8 |
 
-Same-host comparison with major macOS terminals (release builds, Apple M5 10-core, 16 GiB, macOS 27.2.1; `scripts/bench_terminals.py`, raw samples in `bench/terminals-2026-12-29.json` and `bench/loaded-tab-2026-12-29.json`):
+Same-host comparison with major macOS terminals (release builds, Apple M5 10-core, 16 GiB, macOS 27.2.1; `scripts/bench_terminals.py`, raw samples in `bench/terminals-2026-12-30.json` and `bench/loaded-tab-2026-12-30.json`):
 
 | Metric | Bloodtty | Ghostty 1.4.0 | Alacritty 0.17.0 | kitty 0.51.1 |
 | --- | ---: | ---: | ---: | ---: |
-| CLI `--version` warm p50 (n=30) | 2.0 ms | 8.4 ms | 3.6 ms | 4.0 ms |
-| GUI launch to command marker p50 (n=5) | 200 ms | 307 ms | 368 ms | 617 ms |
-| Idle RSS after 1 s p50 (n=3) | 73 MiB | 116 MiB | 97 MiB | 127 MiB |
-| Loaded new tab p50 (n=15; zsh + git status + ls) | 101 ms | 151 ms | 166 ms | — |
-| App bundle on disk | 18 MB | 67 MB | 14 MB | 247 MB |
+| CLI `--version` warm p50 (n=30) | 4.7 ms | 7.9 ms | 3.5 ms | 3.9 ms |
+| GUI launch to command marker p50 (n=5) | 217 ms | 374 ms | 321 ms | 491 ms |
+| Idle RSS after 1 s p50 (n=3) | 67 MiB | 111 MiB | 93 MiB | 121 MiB |
+| Loaded new tab p50 (n=15; zsh + git status + ls) | 95 ms | 239 ms | 182 ms | — |
+| App bundle on disk | 13.4 MB | 70.6 MB | 14.7 MB | 258.8 MB |
 
 Bloodtty-only measurements (same host/release build):
 
