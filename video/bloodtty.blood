@@ -1,0 +1,1107 @@
+/// Bloodtty. A code-first launch film for the native macOS terminal.
+namespace bloodshot.bloodtty
+
+priv const BLACK: ui.Color = ui.Color.srgb(7u8, 7u8, 9u8, 1.0)
+priv const RED: ui.Color = ui.Color.srgb(246u8, 42u8, 66u8, 1.0)
+priv const RED_LABEL: ui.Color = ui.Color.srgb(255u8, 78u8, 98u8, 1.0)
+priv const CREAM: ui.Color = ui.Color.srgb(244u8, 239u8, 231u8, 1.0)
+priv const CREAM_DIM: ui.Color = ui.Color.srgb(204u8, 198u8, 188u8, 1.0)
+priv const INK: ui.Color = ui.Color.srgb(0u8, 0u8, 0u8, 1.0)
+priv const DISPLAY: u8 = 16u8
+priv const MONO: u8 = 17u8
+
+priv const T_OPEN3D_END: u64 = 1_500_000_000u64
+priv const T_STATEMENT: u64 = 4_000_000_000u64
+priv const T_SIZE: u64 = 6_000_000_000u64
+priv const T_SIZE_HERO: u64 = 8_000_000_000u64
+priv const T_LAUNCH: u64 = 10_000_000_000u64
+priv const T_LAUNCH_HERO: u64 = 12_000_000_000u64
+priv const T_TAB: u64 = 14_000_000_000u64
+priv const T_TAB_HERO: u64 = 16_000_000_000u64
+priv const T_MEMORY: u64 = 18_000_000_000u64
+priv const T_MEMORY_HERO: u64 = 20_000_000_000u64
+priv const T_FEATURES: u64 = 22_000_000_000u64
+priv const T_INSTALL: u64 = 30_000_000_000u64
+priv const T_INSTALLED: u64 = 32_000_000_000u64
+priv const T_FINAL: u64 = 34_000_000_000u64
+priv const T_END: u64 = 40_000_000_000u64
+
+priv fn clamp01(x: f32) -> f32 { ui.clamp01(x) }
+
+priv fn ease_out(u: f32) -> f32 {
+    let x = clamp01(u)
+    let k = 1.0 - x
+    1.0 - k * k * k
+}
+
+priv fn ease_out5(u: f32) -> f32 {
+    let x = clamp01(u)
+    let k = 1.0 - x
+    1.0 - k * k * k * k * k
+}
+
+priv fn ease_in_out(u: f32) -> f32 {
+    let x = clamp01(u)
+    x * x * (3.0 - 2.0 * x)
+}
+
+priv fn snap(u: f32) -> f32 {
+    bloodshot.ease_at(bloodshot.Ease.snap(), clamp01(u))
+}
+
+priv fn since(t_ns: u64, at_ns: u64) -> f32 {
+    if t_ns <= at_ns { 0.0 } else { (t_ns - at_ns).to_f32() * 1.0e-9 }
+}
+
+priv fn red_section(t_ns: u64) -> bool {
+    if t_ns >= T_STATEMENT && t_ns < T_SIZE { return true }
+    if t_ns >= T_SIZE_HERO && t_ns < T_LAUNCH { return true }
+    if t_ns >= T_LAUNCH && t_ns < T_LAUNCH_HERO { return true }
+    if t_ns >= T_TAB_HERO && t_ns < T_MEMORY { return true }
+    if t_ns >= T_MEMORY && t_ns < T_MEMORY_HERO { return true }
+    if t_ns >= T_FEATURES + 2_000_000_000u64 && t_ns < T_FEATURES + 4_000_000_000u64 { return true }
+    if t_ns >= T_FEATURES + 6_000_000_000u64 && t_ns < T_INSTALL { return true }
+    if t_ns >= T_INSTALL && t_ns < T_INSTALLED { return true }
+    false
+}
+
+priv fn ink_bg(mut stage: bloodshot.Stage, t_s: f32, dx: f32, dy: f32, start_s: f32, strength: f32) {
+    let p0 = bloodshot.gpu.InkPulse.fired(dx, dy, start_s, t_s, 0.72 * strength)
+    let p1 = bloodshot.gpu.InkPulse.fired(dx, dy, start_s + 1.0, t_s, 0.34 * strength)
+    let p2 = bloodshot.gpu.InkPulse.fired(dx, dy, start_s + 2.0, t_s, 0.42 * strength)
+    let p3 = bloodshot.gpu.InkPulse.fired(dx, dy, start_s + 3.0, t_s, 0.30 * strength)
+    let water = bloodshot.gpu.InkWater.new()
+        .with_drop(dx, dy)
+        .emerged(1.0)
+        .boosted(1.75, 1.45)
+        .stirred(0.46)
+        .with_pulse(0u64, p0)
+        .with_pulse(1u64, p1)
+        .with_pulse(2u64, p2)
+        .with_pulse(3u64, p3)
+    stage.ink_water(stage.canvas, water, t_s)
+}
+
+priv fn draw_stars(mut stage: bloodshot.Stage, t_s: f32, alpha: f32) {
+    if alpha <= 0.01 { return }
+    for i in 0..38u64 {
+        let fx = ((i * 173u64 + 31u64) % 997u64).to_f32() / 997.0
+        let fy = ((i * 389u64 + 113u64) % 991u64).to_f32() / 991.0
+        let sp = 2.5 + (i % 5u64).to_f32() * 1.9
+        let raw_y = fy * 610.0 - t_s * sp
+        let yy = raw_y - std.f32.floor(raw_y / 610.0) * 610.0 - 35.0
+        let xx = fx * 940.0 + 9.0 + 7.0 * std.f32.sin(t_s * (0.35 + 0.09 * (i % 4u64).to_f32()) + i.to_f32())
+        let tw = 0.5 + 0.5 * std.f32.sin(t_s * (1.1 + 0.5 * (i % 3u64).to_f32()) + i.to_f32() * 1.7)
+        let r = 0.7 + (i % 4u64).to_f32() * 0.38
+        let c = if i % 6u64 == 0u64 { RED } else { CREAM }
+        let a = alpha * (0.16 + 0.54 * tw)
+        let pts: [ui.canvas.Pt; 4] = [
+            ui.canvas.Pt.new(xx, yy - r),
+            ui.canvas.Pt.new(xx + r * 0.8, yy),
+            ui.canvas.Pt.new(xx, yy + r),
+            ui.canvas.Pt.new(xx - r * 0.8, yy),
+        ]
+        stage.fill_polygon(pts, bloodshot.with_alpha(c, a), 1.0)
+    }
+}
+
+priv fn text_line(
+    mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage,
+    key: str, s: str, x: f32, y: f32, pt: f32, face: u8, ink: ui.Color, track: f32,
+) {
+    let tr = if face >= ui.FACE_USER { 0.0 } else { track }
+    let style = bloodshot.TypeStyle.new(pt, face, ink).tracking(tr)
+    stage.type_line(mut v, key, s, bloodshot.StyledTextSpec { x, y, style })
+}
+
+priv fn centered_text(
+    mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage,
+    key: str, s: str, cx: f32, y: f32, pt: f32, face: u8, ink: ui.Color, track: f32,
+) {
+    let tr = if face >= ui.FACE_USER { 0.0 } else { track }
+    let style = bloodshot.TypeStyle.new(pt, face, ink).tracking(tr)
+    let w = style.width(s)
+    stage.type_line(mut v, key, s, bloodshot.StyledTextSpec { x: cx - w * 0.5, y, style })
+}
+
+priv fn foot_line(
+    mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage,
+    key: str, s: str, x: f32, y: f32, red_bg: bool, alpha: f32,
+) {
+    if alpha <= 0.01 { return }
+    let ink = if red_bg { INK } else { CREAM_DIM }
+    text_line(mut v, mut stage, key, s, x, y, 8.0, ui.FACE_MONO, ink, 0.105)
+}
+
+priv fn diagonal_bands(mut stage: bloodshot.Stage, t_s: f32, tint: ui.Color, count: u64) {
+    for i in 0..count {
+        let off = ((i * 137u64) % 960u64).to_f32() + (t_s * (10.0 + i.to_f32() * 2.0)) % 960.0
+        let x = ((off % 1200.0) - 320.0)
+        let w: f32 = 86.0 + (i % 3u64).to_f32() * 42.0
+        let pts: [ui.canvas.Pt; 4] = [
+            ui.canvas.Pt.new(x, 0.0),
+            ui.canvas.Pt.new(x + w, 0.0),
+            ui.canvas.Pt.new(x + w - 220.0, 540.0),
+            ui.canvas.Pt.new(x - 220.0, 540.0),
+        ]
+        stage.fill_polygon(pts, tint, 1.0)
+    }
+}
+
+priv fn drop_mesh() -> bloodshot.Mesh3D {
+    bloodshot.Mesh3D.lathe([
+        bloodshot.profile3d(0.0, 0.0), bloodshot.profile3d(0.12, 0.03), bloodshot.profile3d(0.26, 0.12),
+        bloodshot.profile3d(0.40, 0.30), bloodshot.profile3d(0.47, 0.52), bloodshot.profile3d(0.47, 0.72),
+        bloodshot.profile3d(0.41, 0.94), bloodshot.profile3d(0.31, 1.16), bloodshot.profile3d(0.22, 1.38),
+        bloodshot.profile3d(0.14, 1.58), bloodshot.profile3d(0.075, 1.76), bloodshot.profile3d(0.025, 1.88),
+        bloodshot.profile3d(0.0, 1.92)
+    ], 128u64)
+}
+
+priv fn drop_camera(t: f32) -> bloodshot.Camera3D {
+    let eye = bloodshot.v3(-1.15 + 0.75 * t, 1.52 + 0.07 * std.f32.sin(t * 1.7), 6.55 - 0.22 * t)
+    let aim = bloodshot.v3(0.0, 1.06, 0.0)
+    bloodshot.Camera3D.photograph(eye, aim, 6.45, 0.24, 0.62, 3.2)
+}
+
+pub struct Open3D {}
+
+// ── 0.0–4.0  Cold open ─────────────────────────────────────────────────────────────────────────
+
+priv fn scene_open_3d(
+    mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage,
+    drop: bloodshot.MeshId, floor: bloodshot.MeshId, card: bloodshot.MeshId, t_ns: u64,
+) {
+    let lt = since(t_ns, 0u64)
+    let t_s = t_ns.to_f32() * 1.0e-9
+    let open = drop_camera(lt)
+    let close = drop_camera(lt + stage.shutter_s)
+    stage.scene3d.begin_shutter(open, close, bloodshot.Trace3D {
+        spp: 24u32, bounces: 5u32, denoise_passes: 3u32, coverage_filter: 0.62
+        environment: bloodshot.v3(0.018, 0.020, 0.026), exposure: 1.12
+    })
+    let ruby = bloodshot.Material3D {
+        albedo: bloodshot.v3(0.36, 0.006, 0.013), roughness: 0.11, base_ior: 1.5, metallic: 0.06
+        clearcoat: 1.0, coat_roughness: 0.03, coat_ior: 1.5
+    }
+    let floor_mat = bloodshot.Material3D {
+        albedo: bloodshot.v3(0.007, 0.007, 0.010), roughness: 0.34, base_ior: 1.45
+    }
+    let pose = bloodshot.Transform3D.at(bloodshot.v3(0.0, 0.28, 0.0)).yaw(lt * 0.65)
+    stage.scene3d.instance(drop, pose, ruby)
+    stage.scene3d.instance(floor, bloodshot.Transform3D {}, floor_mat)
+    let up = bloodshot.v3(0.0, 1.0, 0.0)
+    let target = bloodshot.v3(0.0, 1.2, 0.0)
+    stage.scene3d.area_light(card, bloodshot.v3(-2.8, 3.8, 2.6), target, up, 2.2, 3.0, bloodshot.v3(205.0, 178.0, 152.0))
+    stage.scene3d.area_light(card, bloodshot.v3(2.7, 3.2, 1.8), target, up, 0.9, 3.0, bloodshot.v3(92.0, 108.0, 148.0))
+    stage.scene3d.area_light(card, bloodshot.v3(2.6, 2.8, -2.4), target, up, 0.9, 3.2, bloodshot.v3(255.0, 44.0, 58.0))
+    stage.scene3d.area_light(card, bloodshot.v3(-2.5, 1.4, -1.9), target, up, 0.6, 2.0, bloodshot.v3(165.0, 28.0, 34.0))
+
+    draw_stars(mut stage, t_s, 0.55)
+    if lt > 0.45 {
+        centered_text(mut v, mut stage, "open3_cap", "BLOODTTY · NATIVE TERMINAL FOR MACOS", 480.0, 482.0,
+            8.6, ui.FACE_MONO, CREAM_DIM, 0.26)
+    }
+    stage.set_cinema_grade(bloodshot.gpu.CinemaGrade {
+        log_contrast: 1.035, bloom_threshold: 1.5, bloom_intensity: 0.035,
+        bloom_radius_px: 16.0, vignette: 0.17, grain: 0.007, grain_seed: 9u32
+    })
+}
+
+priv fn scene_open_logo(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t_ns: u64) {
+    let lt = since(t_ns, T_OPEN3D_END)
+    let t_s = t_ns.to_f32() * 1.0e-9
+    let dy = 246.0 + 5.0 * std.f32.sin(t_s * 1.5)
+    ink_bg(mut stage, t_s, 480.0, dy, 1.5, 1.0)
+    draw_stars(mut stage, t_s, 0.85)
+
+    // Actual logo lockup arrives cleanly on the ink.
+    let le = snap(lt / 0.62)
+    let la = clamp01(lt / 0.22)
+    if la > 0.01 {
+        let sc = 0.88 + 0.12 * le
+        let xf = bloodshot.gpu.LayerTransform {
+            anchor_x: 480.0, anchor_y: 272.0, sx: sc, sy: sc,
+            opacity: la, blur_px: 9.0 * (1.0 - le),
+        }
+        stage.layer_begin(v, xf)
+        stage.image(1u32, ui.Rect.new(212.0, 202.0, 536.0, 134.0), 1.0)
+        stage.layer_end(v)
+    }
+
+    if lt > 0.55 {
+        let ty = 370.0 + 6.0 * (1.0 - ease_out((lt - 0.55) / 0.6))
+        centered_text(mut v, mut stage, "open_tag", "A NATIVE TERMINAL FOR MACOS", 480.0, ty, 10.0,
+            ui.FACE_MONO, CREAM_DIM, 0.32)
+    }
+    if lt > 0.75 {
+        let rw = 150.0 * ease_out((lt - 0.75) / 0.7)
+        let _ = bloodshot.draw_panel(mut v, "open_rule",
+            ui.Rect.new(480.0 - rw * 0.5, 400.0, rw, 1.5),
+            bloodshot.PanelSpec { fill: bloodshot.with_alpha(RED, 0.95) })
+    }
+    if lt > 1.0 {
+        let blink = 0.45 + 0.55 * (0.5 + 0.5 * std.f32.sin(lt * 5.2))
+        let prompt = "$ bloodtty"
+        let style = bloodshot.TypeStyle.new(9.5, ui.FACE_MONO, CREAM_DIM).tracking(0.12)
+        let pw = style.width(prompt)
+        let px = 480.0 - pw * 0.5
+        stage.type_line(mut v, "open_prompt", prompt, bloodshot.StyledTextSpec { x: px, y: 448.0, style })
+        let _ = bloodshot.draw_panel(mut v, "open_cursor",
+            ui.Rect.new(px + pw + 4.0, 448.0, 5.5, 11.0),
+            bloodshot.PanelSpec { fill: bloodshot.with_alpha(RED_LABEL, blink) })
+    }
+}
+
+// ── 4.0–6.0  Statement ────────────────────────────────────────────────────────────────────────
+
+priv fn scene_statement(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t_ns: u64) {
+    let lt = since(t_ns, T_STATEMENT)
+    // Oversized tonal 4 drifting behind the type.
+    if true {
+        let ge = ease_out(lt / 2.0)
+        let gx = 618.0 - 26.0 * ge
+        let style = bloodshot.TypeStyle.new(470.0, DISPLAY, bloodshot.with_alpha(INK, 0.095))
+        stage.bleed_begin(v)
+        stage.type_line(mut v, "stmt_ghost", "4", bloodshot.StyledTextSpec { x: gx, y: -82.0, style })
+        stage.bleed_end(v)
+    }
+    // Moving hazard bars along the right edge.
+    for i in 0..4u64 {
+        let x = 902.0 + i.to_f32() * 13.0
+        let _ = bloodshot.draw_panel(mut v, "stmt_bar${i}",
+            ui.Rect.new(x, 0.0, 4.0, 540.0),
+            bloodshot.PanelSpec { fill: bloodshot.with_alpha(INK, 0.11) })
+    }
+
+    // WE BENCHMARKED
+    let e1 = snap((lt - 0.02) / 0.42)
+    let x1 = -90.0 * (1.0 - e1)
+    let xf1 = bloodshot.gpu.LayerTransform {
+        anchor_x: 38.0, anchor_y: 100.0, tx: x1, ty: 0.0,
+        opacity: 1.0, blur_px: 7.0 * (1.0 - e1),
+    }
+    stage.bleed_begin(v)
+    stage.layer_begin(v, xf1)
+    text_line(mut v, mut stage, "stmt_1", "WE BENCHMARKED", 34.0, 26.0, 132.0, DISPLAY, INK, -0.018)
+    stage.layer_end(v)
+    stage.bleed_end(v)
+
+    // 4 TERMINALS.
+    let e2 = snap((lt - 0.14) / 0.48)
+    let sc2 = 1.14 - 0.14 * e2
+    let xf2 = bloodshot.gpu.LayerTransform {
+        anchor_x: 460.0, anchor_y: 240.0, sx: sc2, sy: sc2, tx: 0.0, ty: 14.0 * (1.0 - e2),
+        opacity: 1.0, blur_px: 8.0 * (1.0 - e2),
+    }
+    stage.bleed_begin(v)
+    stage.layer_begin(v, xf2)
+    text_line(mut v, mut stage, "stmt_2", "4 TERMINALS.", 30.0, 148.0, 172.0, DISPLAY, CREAM, -0.022)
+    stage.layer_end(v)
+    stage.bleed_end(v)
+
+    // BLOODTTY WON ALL 4 TESTS. on a black slab.
+    let e3 = ease_out((lt - 0.34) / 0.42)
+    if e3 > 0.01 {
+        let sx = 36.0 - 30.0 * (1.0 - e3)
+        let xf3 = bloodshot.gpu.LayerTransform {
+            anchor_x: 36.0, anchor_y: 376.0, tx: sx, ty: 0.0, opacity: 1.0, blur_px: 5.0 * (1.0 - e3),
+        }
+        stage.bleed_begin(v)
+        stage.layer_begin(v, xf3)
+        let _ = bloodshot.draw_panel(mut v, "stmt_slab",
+            ui.Rect.new(36.0, 340.0, 792.0, 78.0), bloodshot.PanelSpec { radius: 8.0, fill: INK })
+        text_line(mut v, mut stage, "stmt_3", "BLOODTTY WON ALL 4 TESTS.", 54.0, 356.0, 52.0, DISPLAY, CREAM, -0.012)
+        stage.layer_end(v)
+        stage.bleed_end(v)
+    }
+
+    // Method line and four test pips.
+    if lt > 0.42 {
+        foot_line(mut v, mut stage, "stmt_foot",
+            "SAME APPLE M5 · SAME LOAD · RELEASE BUILDS · MEDIAN (P50)", 40.0, 492.0, true, 1.0)
+        for i in 0..4u64 {
+            let on = clamp01((lt - 0.48 - i.to_f32() * 0.055) / 0.12)
+            let _ = bloodshot.draw_panel(mut v, "stmt_pip${i}",
+                ui.Rect.new(804.0 + i.to_f32() * 24.0, 494.0, 16.0, 4.0),
+                bloodshot.PanelSpec { radius: 2.0, fill: bloodshot.with_alpha(INK, 0.25 + 0.65 * on) })
+        }
+    }
+}
+
+// ── Metric charts and hero cards ─────────────────────────────────────────────────────────────
+
+priv fn draw_chart(
+    mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage,
+    t_ns: u64, lt: f32, red_bg: bool, title: str, method: str,
+    labels: [str], values: [f32], displays: [str], max_val: f32,
+) {
+    let t_s = t_ns.to_f32() * 1.0e-9
+    if !red_bg { ink_bg(mut stage, t_s, 760.0, 290.0, t_s - lt, 0.78); draw_stars(mut stage, t_s, 0.55) }
+    else { diagonal_bands(mut stage, t_s, bloodshot.with_alpha(INK, 0.055), 3u64) }
+
+    let main = if red_bg { INK } else { CREAM }
+    let accent = if red_bg { INK } else { RED }
+    let dim = if red_bg { INK } else { CREAM_DIM }
+
+    // Header.
+    let he = snap((lt - 0.02) / 0.4)
+    let xf_h = bloodshot.gpu.LayerTransform {
+        anchor_x: 44.0, anchor_y: 80.0, tx: -18.0 * (1.0 - he), opacity: 1.0, blur_px: 6.0 * (1.0 - he),
+    }
+    stage.layer_begin(v, xf_h)
+    let _ = bloodshot.draw_panel(mut v, "chart_accent", ui.Rect.new(44.0, 34.0, 6.0, 84.0),
+        bloodshot.PanelSpec { radius: 3.0, fill: if red_bg { INK } else { RED } })
+    text_line(mut v, mut stage, "chart_title", title, 64.0, 20.0, 68.0, DISPLAY, main, -0.018)
+    text_line(mut v, mut stage, "chart_method", method, 66.0, 104.0, 9.8, MONO, dim, 0.08)
+    stage.layer_end(v)
+
+    // Grid rules.
+    for k in 0..4u64 {
+        let x = 166.0 + 594.0 * (k.to_f32() / 4.0)
+        let _ = bloodshot.draw_panel(mut v, "chart_grid${k}", ui.Rect.new(x, 154.0, 0.75, 290.0),
+            bloodshot.PanelSpec { fill: if red_bg { bloodshot.with_alpha(INK, 0.15) } else { bloodshot.with_alpha(CREAM, 0.10) } })
+    }
+
+    let n = labels.len
+    for i in 0..n {
+        let row_y = 156.0 + i.to_f32() * 68.0
+        let is_bt = i == 0u64
+        let la = clamp01((lt - 0.10 - i.to_f32() * 0.06) / 0.18)
+        if la <= 0.01 { continue }
+        let u = clamp01((lt - 0.16 - i.to_f32() * 0.075) / 0.82)
+        let p = ease_out(u)
+
+        if is_bt {
+            let hl = if red_bg { bloodshot.with_alpha(CREAM, 0.16) } else { bloodshot.with_alpha(CREAM, 0.075) }
+            let _ = bloodshot.draw_panel(mut v, "chart_row_hl", ui.Rect.new(30.0, row_y - 4.0, 904.0, 50.0),
+                bloodshot.PanelSpec { radius: 7.0, fill: hl })
+            let _ = bloodshot.draw_panel(mut v, "chart_row_accent", ui.Rect.new(30.0, row_y + 2.0, 4.0, 36.0),
+                bloodshot.PanelSpec { radius: 2.0, fill: accent })
+        }
+        let label_ink = if is_bt { if red_bg { INK } else { CREAM } } else { dim }
+        text_line(mut v, mut stage, "chart_lbl${i}", labels[i], 46.0, row_y + 16.0, 11.5, MONO, label_ink, 0.06)
+
+        let track = if red_bg { bloodshot.with_alpha(INK, 0.22) } else { bloodshot.with_alpha(CREAM, 0.14) }
+        let _ = bloodshot.draw_panel(mut v, "chart_track${i}", ui.Rect.new(166.0, row_y + 15.0, 594.0, 23.0),
+            bloodshot.PanelSpec { radius: 5.0, fill: track })
+        let bw = 594.0 * (values[i] / max_val) * p
+        if bw > 1.0 {
+            let c = if is_bt { accent } else if red_bg { bloodshot.with_alpha(INK, 0.62) } else { bloodshot.with_alpha(CREAM, 0.46) }
+            let _ = bloodshot.draw_panel(mut v, "chart_bar${i}", ui.Rect.new(166.0, row_y + 15.0, bw, 23.0),
+                bloodshot.PanelSpec { radius: 5.0, fill: c })
+            if is_bt {
+                let hi = if red_bg { bloodshot.with_alpha(CREAM, 0.28) } else { bloodshot.with_alpha(CREAM, 0.28) }
+                let _ = bloodshot.draw_panel(mut v, "chart_bar_hi", ui.Rect.new(170.0, row_y + 17.0, std.num.max<f32>(1.0, bw - 8.0), 2.0),
+                    bloodshot.PanelSpec { radius: 1.0, fill: hi })
+            }
+        }
+        let va = clamp01((lt - 0.16 - i.to_f32() * 0.075) / 0.2)
+        text_line(mut v, mut stage, "chart_val${i}", displays[i], 776.0, row_y + 15.0, 12.0, MONO,
+            if is_bt { main } else { dim }, 0.02)
+        if va < 1.0 {
+            // Nothing extra: value reveals with the bar in the same beat.
+        }
+    }
+    foot_line(mut v, mut stage, "chart_foot",
+        "SAME APPLE M5 HOST · MACOS 27.2.1 · RELEASE BUILDS · MEDIAN (P50)", 44.0, 503.0, red_bg, 1.0)
+}
+
+priv fn draw_hero(
+    mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage,
+    t_ns: u64, lt: f32, start_ns: u64, red_bg: bool,
+    hero: str, hero_pt: f32, label: str, label_pt: f32, sub: str,
+) {
+    let t_s = t_ns.to_f32() * 1.0e-9
+    if !red_bg { ink_bg(mut stage, t_s, 740.0, 286.0, start_ns.to_f32() * 1.0e-9, 1.0); draw_stars(mut stage, t_s, 0.72) }
+    else {
+        diagonal_bands(mut stage, t_s, bloodshot.with_alpha(INK, 0.075), 4u64)
+        // large tonal ghost of the multiplier's x
+        let style = bloodshot.TypeStyle.new(390.0, DISPLAY, bloodshot.with_alpha(CREAM, 0.10))
+        stage.bleed_begin(v)
+        stage.type_line(mut v, "hero_ghost", "×", bloodshot.StyledTextSpec { x: 742.0, y: 16.0, style })
+        stage.bleed_end(v)
+    }
+    let main = if red_bg { INK } else { CREAM }
+    let accent = if red_bg { INK } else { RED }
+    let dim = if red_bg { INK } else { CREAM_DIM }
+
+    // Giant multiplier.
+    let e1 = snap(lt / 0.42)
+    let sc = 1.20 - 0.20 * e1
+    let xf1 = bloodshot.gpu.LayerTransform {
+        anchor_x: 460.0, anchor_y: 164.0, sx: sc, sy: sc, tx: 0.0, ty: 18.0 * (1.0 - e1),
+        opacity: 1.0, blur_px: 10.0 * (1.0 - e1),
+    }
+    stage.bleed_begin(v)
+    stage.layer_begin(v, xf1)
+    text_line(mut v, mut stage, "hero_main", hero, 36.0, 42.0, hero_pt, DISPLAY, main, -0.022)
+    stage.layer_end(v)
+    stage.bleed_end(v)
+
+    // What the multiplier means.
+    let e2 = ease_out((lt - 0.16) / 0.44)
+    if e2 > 0.01 {
+        let xf2 = bloodshot.gpu.LayerTransform {
+            anchor_x: 44.0, anchor_y: 330.0, tx: -24.0 * (1.0 - e2), ty: 0.0,
+            opacity: 1.0, blur_px: 6.0 * (1.0 - e2),
+        }
+        stage.layer_begin(v, xf2)
+        let _ = bloodshot.draw_panel(mut v, "hero_rule", ui.Rect.new(38.0, 316.0, 6.0, label_pt * 0.92),
+            bloodshot.PanelSpec { radius: 3.0, fill: accent })
+        text_line(mut v, mut stage, "hero_label", label, 56.0, 306.0, label_pt, DISPLAY, main, -0.015)
+        stage.layer_end(v)
+    }
+
+    // Exact numbers.
+    if lt > 0.30 {
+        text_line(mut v, mut stage, "hero_sub", sub, 42.0, 418.0, 10.5, MONO, dim, 0.07)
+    }
+    if lt > 0.42 {
+        foot_line(mut v, mut stage, "hero_foot",
+            "SAME APPLE M5 HOST · MACOS 27.2.1 · RELEASE BUILDS · MEDIAN (P50)", 42.0, 500.0, red_bg, 1.0)
+    }
+
+    // Thin lower corner marker.
+    let m = clamp01((lt - 0.2) / 0.4)
+    let _ = bloodshot.draw_panel(mut v, "hero_tick",
+        ui.Rect.new(900.0, 480.0, 2.0, 30.0 * m), bloodshot.PanelSpec { fill: bloodshot.with_alpha(accent, 0.9) })
+}
+
+// ── 22.0–30.0  Feature cards ─────────────────────────────────────────────────────────────────
+
+priv fn draw_feature(
+    mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage,
+    t_ns: u64, lt: f32, clip_start_s: f32, red_bg: bool, text_left: bool,
+    slot: u32, img_w: f32, img_h: f32, title_a: str, title_b: str, tag: str,
+) {
+    let t_s = t_ns.to_f32() * 1.0e-9
+    if !red_bg {
+        let dx = if text_left { 760.0 } else { 190.0 }
+        ink_bg(mut stage, t_s, dx, 278.0, clip_start_s, 0.9)
+        draw_stars(mut stage, t_s, 0.55)
+    } else {
+        diagonal_bands(mut stage, t_s, bloodshot.with_alpha(INK, 0.065), 3u64)
+    }
+    let main = if red_bg { INK } else { CREAM }
+    let accent = if red_bg { CREAM } else { RED }
+    let dim = if red_bg { INK } else { CREAM_DIM }
+    let tag_ink = if red_bg { INK } else { CREAM_DIM }
+
+    // Text column.
+    let tx = if text_left { 42.0 } else { 520.0 }
+    let slide_dir: f32 = if text_left { -1.0 } else { 1.0 }
+    let te = snap((lt - 0.02) / 0.36)
+    let xf_t = bloodshot.gpu.LayerTransform {
+        anchor_x: tx, anchor_y: 250.0, tx: 22.0 * slide_dir * (1.0 - te), ty: 0.0,
+        opacity: 1.0, blur_px: 7.0 * (1.0 - te),
+    }
+    stage.layer_begin(v, xf_t)
+    let _ = bloodshot.draw_panel(mut v, "feat_accent", ui.Rect.new(tx, 112.0, 46.0, 5.0),
+        bloodshot.PanelSpec { radius: 2.5, fill: accent })
+    text_line(mut v, mut stage, "feat_t1", title_a, tx, 122.0, 82.0, DISPLAY, main, -0.02)
+    text_line(mut v, mut stage, "feat_t2", title_b, tx, 216.0, 82.0, DISPLAY, main, -0.02)
+    text_line(mut v, mut stage, "feat_tag", tag, tx + 2.0, 338.0, 9.0, MONO, tag_ink, 0.06)
+    stage.layer_end(v)
+
+    // Framed screenshot card.
+    let cx = if text_left { 592.0 + img_w * 0.5 } else { 372.0 - img_w * 0.0 } // authored center x below
+    let ix: f32 = if text_left { 498.0 } else { 36.0 }
+    let iy: f32 = 270.0 - img_h * 0.5
+    let ccx = ix + img_w * 0.5
+    let ccy = 270.0
+    let ce = snap((lt - 0.10) / 0.52)
+    let enter_dx = if text_left { 72.0 } else { -72.0 } * (1.0 - ce)
+    let rot: f32 = (if text_left { 2.1 } else { -2.1 }) + (if text_left { -5.5 } else { 5.5 }) * (1.0 - ce) + 0.55 * std.f32.sin(lt * 1.5)
+    let float_y = 4.0 * std.f32.sin(lt * 1.7 + 0.4)
+    let sc = 0.93 + 0.07 * ce
+    let xf_c = bloodshot.gpu.LayerTransform {
+        anchor_x: ccx, anchor_y: ccy, sx: sc, sy: sc, rotate_deg: rot,
+        tx: enter_dx, ty: float_y + 14.0 * (1.0 - ce),
+        opacity: clamp01((lt - 0.10) / 0.16), blur_px: 8.0 * (1.0 - ce),
+    }
+    stage.bleed_begin(v)
+    stage.layer_begin(v, xf_c)
+    let slab_x = ix + 10.0
+    let slab_y = iy + 12.0
+    let _ = bloodshot.draw_panel(mut v, "feat_slab",
+        ui.Rect.new(slab_x, slab_y, img_w + 4.0, img_h + 4.0),
+        bloodshot.PanelSpec { radius: 14.0, fill: accent })
+    let _ = bloodshot.draw_panel(mut v, "feat_frame",
+        ui.Rect.new(ix - 5.0, iy - 5.0, img_w + 10.0, img_h + 10.0),
+        bloodshot.PanelSpec { radius: 13.0, fill: if red_bg { INK } else { CREAM } })
+    stage.image(slot, ui.Rect.new(ix, iy, img_w, img_h), 1.0)
+    stage.layer_effect(bloodshot.gpu.LayerEffect.drop_shadow(bloodshot.gpu.DropShadow {
+        radius_px: 30.0, dx_px: 0.0, dy_px: 16.0, tint: ui.Color.from_rgb(0u32, 0.55)
+    }))
+    stage.layer_end(v)
+    stage.bleed_end(v)
+
+    // Subtle floating specks in front.
+    let _ = cx
+}
+
+// ── 30.0–34.0  Install ──────────────────────────────────────────────────────────────────────
+
+priv fn scene_install_cmd(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t_ns: u64) {
+    let lt = since(t_ns, T_INSTALL)
+    let t_s = t_ns.to_f32() * 1.0e-9
+    diagonal_bands(mut stage, t_s, bloodshot.with_alpha(INK, 0.06), 3u64)
+
+    let e = snap(lt / 0.4)
+    let xf = bloodshot.gpu.LayerTransform {
+        anchor_x: 40.0, anchor_y: 70.0, tx: -22.0 * (1.0 - e), opacity: 1.0, blur_px: 7.0 * (1.0 - e),
+    }
+    stage.layer_begin(v, xf)
+    text_line(mut v, mut stage, "inst_title", "INSTALL.", 36.0, 12.0, 122.0, DISPLAY, INK, -0.02)
+    stage.layer_end(v)
+
+    // Terminal card.
+    let ce = snap((lt - 0.14) / 0.5)
+    if ce > 0.01 {
+        let rect = ui.Rect.new(48.0, 190.0, 864.0, 246.0)
+        let xf_c = bloodshot.gpu.LayerTransform {}
+        stage.layer_begin(v, xf_c)
+        stage.surface(rect, bloodshot.gpu.Surface.sculpted(16.0).lifted(1.25).rimmed(1.0).tinted(ui.Color.srgb(255u8, 232u8, 232u8, 1.0)), 1.0)
+        let _ = bloodshot.draw_panel(mut v, "inst_card_edge", rect,
+            bloodshot.PanelSpec { radius: 16.0, border: bloodshot.with_alpha(CREAM, 0.22), border_w: 1.0 })
+        let _ = bloodshot.draw_panel(mut v, "inst_card_hdr", ui.Rect.new(48.0, 190.0, 864.0, 34.0),
+            bloodshot.PanelSpec { radius: 0.0, fill: bloodshot.with_alpha(CREAM, 0.055) })
+        let _ = bloodshot.draw_panel(mut v, "inst_d1", ui.Rect.new(66.0, 202.0, 8.0, 8.0),
+            bloodshot.PanelSpec { radius: 4.0, fill: RED_LABEL })
+        let _ = bloodshot.draw_panel(mut v, "inst_d2", ui.Rect.new(82.0, 202.0, 8.0, 8.0),
+            bloodshot.PanelSpec { radius: 4.0, fill: bloodshot.with_alpha(CREAM, 0.28) })
+        let _ = bloodshot.draw_panel(mut v, "inst_d3", ui.Rect.new(98.0, 202.0, 8.0, 8.0),
+            bloodshot.PanelSpec { radius: 4.0, fill: bloodshot.with_alpha(CREAM, 0.28) })
+        text_line(mut v, mut stage, "inst_path", "bloodtty — install", 126.0, 197.0, 9.5, ui.FACE_MONO,
+            bloodshot.with_alpha(CREAM_DIM, 0.95), 0.04)
+
+        let cmd1 = "brew trust zaghloulme/tap"
+        let cmd2 = "brew install --cask zaghloulme/tap/bloodtty"
+        let u1 = clamp01((lt - 0.34) / 0.58)
+        let u2 = clamp01((lt - 0.96) / 0.94)
+        let p1 = bloodshot.typed_prefix(cmd1, u1)
+        let p2 = bloodshot.typed_prefix(cmd2, u2)
+        text_line(mut v, mut stage, "inst_p1", "$", 72.0, 250.0, 15.0, MONO, RED_LABEL, 0.02)
+        if p1.len > 0 {
+            text_line(mut v, mut stage, "inst_c1", p1, 92.0, 250.0, 15.0, MONO, CREAM, 0.02)
+        }
+        text_line(mut v, mut stage, "inst_p2", "$", 72.0, 300.0, 15.0, MONO, RED_LABEL, 0.02)
+        if p2.len > 0 {
+            text_line(mut v, mut stage, "inst_c2", p2, 92.0, 300.0, 15.0, MONO, CREAM, 0.02)
+        }
+        // Cursor block.
+        let typing_line = u1 < 1.0 || (u2 > 0.0 && u2 < 1.0)
+        let blink = if typing_line { 0.95 } else { 0.25 + 0.75 * (0.5 + 0.5 * std.f32.sin(lt * 6.0)) }
+        let cw = 9.0f32
+        if u1 < 1.0 {
+            cw = bloodshot.TypeStyle.new(15.0, MONO, CREAM).width("$ ") + bloodshot.TypeStyle.new(15.0, MONO, CREAM).width(p1) + 1.0
+            let _ = bloodshot.draw_panel(mut v, "inst_cursor1", ui.Rect.new(72.0 + cw, 253.0, 8.0, 18.0),
+                bloodshot.PanelSpec { radius: 1.5, fill: bloodshot.with_alpha(RED_LABEL, blink) })
+        } else if lt < 1.18 {
+            let cw2 = bloodshot.TypeStyle.new(15.0, MONO, CREAM).width("$ ") + bloodshot.TypeStyle.new(15.0, MONO, CREAM).width(cmd1) + 1.0
+            let _ = bloodshot.draw_panel(mut v, "inst_cursor1b", ui.Rect.new(72.0 + cw2, 253.0, 8.0, 18.0),
+                bloodshot.PanelSpec { radius: 1.5, fill: bloodshot.with_alpha(RED_LABEL, blink) })
+        }
+        if u2 > 0.0 {
+            let cw = bloodshot.TypeStyle.new(15.0, MONO, CREAM).width("$ ") + bloodshot.TypeStyle.new(15.0, MONO, CREAM).width(p2) + 1.0
+            let _ = bloodshot.draw_panel(mut v, "inst_cursor2", ui.Rect.new(72.0 + cw, 303.0, 8.0, 18.0),
+                bloodshot.PanelSpec { radius: 1.5, fill: bloodshot.with_alpha(RED_LABEL, blink) })
+        }
+        stage.layer_end(v)
+    }
+
+    if lt > 0.65 {
+        text_line(mut v, mut stage, "inst_foot", "HOMEBREW · DMG · ZIP", 50.0, 480.0, 10.0, ui.FACE_MONO,
+            INK, 0.16)
+    }
+}
+
+priv fn scene_installed(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t_ns: u64) {
+    let lt = since(t_ns, T_INSTALLED)
+    let t_s = t_ns.to_f32() * 1.0e-9
+    ink_bg(mut stage, t_s, 740.0, 300.0, 32.0, 1.0)
+    draw_stars(mut stage, t_s, 0.8)
+
+    // INSTALLED.
+    let e1 = snap(lt / 0.42)
+    let sc = 1.16 - 0.16 * e1
+    let xf1 = bloodshot.gpu.LayerTransform {
+        anchor_x: 470.0, anchor_y: 150.0, sx: sc, sy: sc, tx: 0.0, ty: 16.0 * (1.0 - e1),
+        opacity: 1.0, blur_px: 10.0 * (1.0 - e1),
+    }
+    stage.bleed_begin(v)
+    stage.layer_begin(v, xf1)
+    text_line(mut v, mut stage, "done_title", "INSTALLED.", 36.0, 70.0, 126.0, DISPLAY, CREAM, -0.022)
+    stage.layer_end(v)
+    stage.bleed_end(v)
+
+    // Command and underline.
+    let e2 = ease_out((lt - 0.18) / 0.55)
+    if e2 > 0.01 {
+        let _ = bloodshot.draw_panel(mut v, "done_rule", ui.Rect.new(42.0, 250.0, 610.0 * e2, 6.0),
+            bloodshot.PanelSpec { radius: 3.0, fill: RED })
+        text_line(mut v, mut stage, "done_cmd", "brew install --cask zaghloulme/tap/bloodtty",
+            44.0, 284.0, 15.0, MONO, CREAM, 0.02)
+        text_line(mut v, mut stage, "done_note", "OPEN BLOODTTY FROM /APPLICATIONS",
+            44.0, 338.0, 9.0, ui.FACE_MONO, CREAM_DIM, 0.12)
+    }
+
+    // App icon on a dark plinth.
+    let ie = snap((lt - 0.12) / 0.55)
+    if ie > 0.01 {
+        let sc2 = 0.72 + 0.28 * ie
+        let bob = 3.5 * std.f32.sin(lt * 1.8 + 0.6)
+        let xf_i = bloodshot.gpu.LayerTransform {
+            anchor_x: 798.0, anchor_y: 324.0, sx: sc2, sy: sc2,
+            ty: 34.0 * (1.0 - ie) + bob, opacity: clamp01((lt - 0.12) / 0.16), blur_px: 8.0 * (1.0 - ie),
+        }
+        stage.layer_begin(v, xf_i)
+        stage.image(2u32, ui.Rect.new(700.0, 226.0, 196.0, 196.0), 1.0)
+        stage.layer_effect(bloodshot.gpu.LayerEffect.drop_shadow(bloodshot.gpu.DropShadow {
+            radius_px: 34.0, dx_px: 0.0, dy_px: 22.0, tint: ui.Color.from_rgb(0u32, 0.62)
+        }))
+        stage.layer_end(v)
+    }
+    foot_line(mut v, mut stage, "done_foot", "SAME APPLE M5 HOST · MACOS 27.2.1 · RELEASE BUILDS", 44.0, 502.0, false, 0.9)
+}
+
+// ── 34.0–40.0  Final lockup ─────────────────────────────────────────────────────────────────
+
+priv fn scene_final(mut v: ui.View<bloodshot.PreviewMsg>, mut stage: bloodshot.Stage, t_ns: u64) {
+    let lt = since(t_ns, T_FINAL)
+    let t_s = t_ns.to_f32() * 1.0e-9
+    let fp0 = bloodshot.gpu.InkPulse.fired(480.0, 188.0, 34.0, t_s, 0.40)
+    let fp1 = bloodshot.gpu.InkPulse.fired(480.0, 188.0, 36.0, t_s, 0.22)
+    let fwater = bloodshot.gpu.InkWater.new()
+        .with_drop(480.0, 188.0).emerged(0.86).boosted(1.02, 0.86).stirred(0.34)
+        .with_pulse(0u64, fp0).with_pulse(1u64, fp1)
+    stage.ink_water(stage.canvas, fwater, t_s)
+    draw_stars(mut stage, t_s, 0.85)
+
+    // Actual lockup, no underscore.
+    let le = snap((lt - 0.05) / 0.72)
+    if lt > 0.02 {
+        let sc = (0.90 + 0.10 * le) * (1.0 + 0.018 * ease_out(lt / 6.0))
+        let xf = bloodshot.gpu.LayerTransform {
+            anchor_x: 480.0, anchor_y: 250.0, sx: sc, sy: sc, ty: 8.0 * (1.0 - le),
+            opacity: clamp01((lt - 0.02) / 0.32), blur_px: 10.0 * (1.0 - le),
+        }
+        stage.layer_begin(v, xf)
+        stage.image(1u32, ui.Rect.new(190.0, 172.0, 580.0, 145.0), 1.0)
+        stage.layer_end(v)
+    }
+
+    if lt > 0.50 {
+        let ty = 348.0 + 7.0 * (1.0 - ease_out((lt - 0.50) / 0.6))
+        centered_text(mut v, mut stage, "fin_tag", "A native terminal for macOS.", 480.0, ty,
+            18.0, ui.FACE_MONO, CREAM, 0.0)
+    }
+    if lt > 0.90 {
+        centered_text(mut v, mut stage, "fin_url", "bloodtty.org  ·  github.com/zaghloulme/bloodtty", 480.0, 400.0,
+            12.5, ui.FACE_MONO, CREAM, 0.02)
+        let rw = 300.0 * ease_out((lt - 1.05) / 0.65)
+        let _ = bloodshot.draw_panel(mut v, "fin_rule", ui.Rect.new(480.0 - rw * 0.5, 444.0, rw, 2.6),
+            bloodshot.PanelSpec { radius: 1.3, fill: RED })
+    }
+    if lt > 1.35 {
+        centered_text(mut v, mut stage, "fin_foot",
+            "MEASURED ON ONE APPLE M5 VS GHOSTTY, ALACRITTY AND KITTY RELEASE BUILDS · MEDIAN (P50) · RESULTS VARY BY MACHINE.",
+            480.0, 497.0, 7.8, ui.FACE_MONO, CREAM_DIM, 0.06)
+    }
+}
+
+@derive(Copy)
+pub struct Rig {
+    pub duration_ms: u64
+    pub drop: bloodshot.MeshId
+    pub floor: bloodshot.MeshId
+    pub card: bloodshot.MeshId
+}
+
+impl bloodshot.Painter for Rig {
+    fn draw(r: Rig, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        let t_ns = sample.t_ns
+        let red = red_section(t_ns)
+        let root_st = v.style(ui.Style { bg: if red { .Some(RED) } else { .None } })
+        let root = v.open_stack("root", ui.Box { style: root_st, w: ui.Sizing.Fill, h: ui.Sizing.Fill })
+
+        // Global film grade: a tactile, high-contrast print look with restrained glow.
+        stage.set_cinema_grade(bloodshot.gpu.CinemaGrade {
+            bloom_threshold: 0.62,
+            bloom_intensity: 0.0,
+            bloom_radius_px: 20.0,
+            halation_intensity: 0.0,
+            halation_threshold: 0.58,
+            ca_px: 0.35,
+            vignette: 0.09,
+            grain: 0.007,
+            grain_seed: 17u32,
+            ambient_rgb: ui.Color.srgb(20u8, 12u8, 15u8, 1.0),
+            ambient_strength: 0.03,
+            ambient_u: 0.5,
+            ambient_v: 0.48,
+            ambient_radius: 0.85,
+        })
+
+        if t_ns < T_OPEN3D_END {
+            scene_open_3d(mut v, mut stage, r.drop, r.floor, r.card, t_ns)
+        } else if t_ns < T_STATEMENT {
+            scene_open_logo(mut v, mut stage, t_ns)
+        } else if t_ns < T_SIZE {
+            scene_statement(mut v, mut stage, t_ns)
+        } else if t_ns < T_SIZE_HERO {
+            draw_chart(mut v, mut stage, t_ns, since(t_ns, T_SIZE), false, "APP SIZE",
+                "App bundle on disk · MB",
+                ["BLOODTTY", "ALACRITTY", "GHOSTTY", "KITTY"],
+                [12.29, 14.67, 70.57, 258.77],
+                ["12.3 MB", "14.7 MB", "70.6 MB", "258.8 MB"], 258.77)
+        } else if t_ns < T_LAUNCH {
+            draw_hero(mut v, mut stage, t_ns, since(t_ns, T_SIZE_HERO), T_SIZE_HERO, true,
+                "21× SMALLER", 174.0, "APP BUNDLE THAN KITTY", 78.0,
+                "12.3 MB vs 258.8 MB · ALACRITTY 14.7 MB · GHOSTTY 70.6 MB")
+        } else if t_ns < T_LAUNCH_HERO {
+            draw_chart(mut v, mut stage, t_ns, since(t_ns, T_LAUNCH), true, "APP LAUNCH",
+                "Launch until a shell command runs · p50 (n=5)",
+                ["BLOODTTY", "ALACRITTY", "GHOSTTY", "KITTY"],
+                [216.7, 320.9, 374.4, 491.1],
+                ["217 ms", "321 ms", "374 ms", "491 ms"], 491.1)
+        } else if t_ns < T_TAB {
+            draw_hero(mut v, mut stage, t_ns, since(t_ns, T_LAUNCH_HERO), T_LAUNCH_HERO, false,
+                "2.3× FASTER", 190.0, "APP LAUNCH THAN KITTY", 78.0,
+                "217 ms vs 491 ms · ALACRITTY 321 ms · GHOSTTY 374 ms")
+        } else if t_ns < T_TAB_HERO {
+            draw_chart(mut v, mut stage, t_ns, since(t_ns, T_TAB), false, "LOADED NEW TAB",
+                "New tab runs zsh, git status and ls · p50 (n=15)",
+                ["BLOODTTY", "ALACRITTY", "GHOSTTY"],
+                [94.83, 182.13, 239.29],
+                ["95 ms", "182 ms", "239 ms"], 239.29)
+        } else if t_ns < T_MEMORY {
+            draw_hero(mut v, mut stage, t_ns, since(t_ns, T_TAB_HERO), T_TAB_HERO, true,
+                "2.5× FASTER", 190.0, "LOADED TAB THAN GHOSTTY", 78.0,
+                "95 ms vs 239 ms · ALACRITTY 182 ms (NEW WINDOW)")
+        } else if t_ns < T_MEMORY_HERO {
+            draw_chart(mut v, mut stage, t_ns, since(t_ns, T_MEMORY), true, "IDLE MEMORY",
+                "Memory after 1 s idle · p50 (n=3)",
+                ["BLOODTTY", "ALACRITTY", "GHOSTTY", "KITTY"],
+                [66.6, 93.3, 111.2, 120.9],
+                ["67 MiB", "93 MiB", "111 MiB", "121 MiB"], 120.9)
+        } else if t_ns < T_FEATURES {
+            draw_hero(mut v, mut stage, t_ns, since(t_ns, T_MEMORY_HERO), T_MEMORY_HERO, false,
+                "1.8× LESS", 224.0, "IDLE MEMORY THAN KITTY", 78.0,
+                "67 MiB vs 121 MiB · ALACRITTY 93 MiB · GHOSTTY 111 MiB")
+        } else if t_ns < T_FEATURES + 2_000_000_000u64 {
+            draw_feature(mut v, mut stage, t_ns, since(t_ns, T_FEATURES), 22.0, false, true,
+                3u32, 404.0, 254.0, "TRUE", "COLOR", "24-BIT RGB · 16.7M COLORS")
+        } else if t_ns < T_FEATURES + 4_000_000_000u64 {
+            draw_feature(mut v, mut stage, t_ns, since(t_ns, T_FEATURES + 2_000_000_000u64), 24.0, true, false,
+                4u32, 412.0, 262.0, "KITTY", "GRAPHICS", "INLINE IMAGES · ENHANCED KEYS · SYNC OUTPUT")
+        } else if t_ns < T_FEATURES + 6_000_000_000u64 {
+            draw_feature(mut v, mut stage, t_ns, since(t_ns, T_FEATURES + 4_000_000_000u64), 26.0, false, true,
+                5u32, 410.0, 265.0, "TABS", "SPLITS", "⌘T NEW TAB · ⌘D SPLIT")
+        } else if t_ns < T_INSTALL {
+            draw_feature(mut v, mut stage, t_ns, since(t_ns, T_FEATURES + 6_000_000_000u64), 28.0, true, false,
+                6u32, 410.0, 265.0, "COMMAND", "PALETTE", "⌘⇧P")
+        } else if t_ns < T_INSTALLED {
+            scene_install_cmd(mut v, mut stage, t_ns)
+        } else if t_ns < T_FINAL {
+            scene_installed(mut v, mut stage, t_ns)
+        } else {
+            scene_final(mut v, mut stage, t_ns)
+        }
+        v.end(move root)
+    }
+}
+
+
+// ── Soundtrack: 120 BPM, 20 bars, D minor ──────────────────────────────────────────────────────
+
+priv fn ping(mut sc: audio.Score, at_ns: u64, midi: f32, vel: f32, mat: audio.ModalMaterial, pan: f32) {
+    sc.modal_hit(audio.ModalSpec {
+        at_ns: at_ns, midi: midi, vel: vel, pan: pan, material: mat
+        tight: 0.78, bright: 0.66, room: 0.50, seed: .None
+    })
+}
+
+priv fn compose_score(path: str) needs { std.sys.Fs } fails { bloodshot.Error } {
+        let key = audio.Key.d_minor()
+        let sc = audio.Score.new(audio.Groove.straight(120.0), key, T_END)
+        sc.space(3.1, 22.0, 0.46, 1.08)
+        sc.sidechain_pump_db(-4.6)
+        sc.master_target(-15.2, -1.6)
+
+        let kit = audio.Rack.braun_kit()
+        let sub = audio.Rack.warm_analog_sub().tight(0.82).warm(0.70).punch(0.76).bright(0.46).grit(0.18)
+        let glass = audio.Rack.glass_fm_pluck().room(0.48).bright(0.58)
+        let foley = audio.Rack.hardware_foley()
+        let riser = audio.Rack.tension_riser()
+
+        // Intro (bars 1–2): cold open, glass air, ticks, drop and logo reveal.
+        sc.glass_chord_ns(glass, 0u64, audio.Chord.open_studio(key, 1i32, 2i32), 0.34, 380.0, 3.2, 8.0, 36.0)
+        ping(mut sc, 140_000_000u64, 74.0, 0.32, audio.ModalMaterial.Glass, -0.25)
+        ping(mut sc, 520_000_000u64, 81.0, 0.28, audio.ModalMaterial.Glass, 0.25)
+        ping(mut sc, 900_000_000u64, 86.0, 0.30, audio.ModalMaterial.Bell, 0.0)
+        ping(mut sc, T_OPEN3D_END, 86.0, 0.46, audio.ModalMaterial.Bell, 0.0)
+        sc.boom(audio.BoomSpec.at(audio.BoomSpec { midi: 33.0, vel: 0.55, decay_ms: 420.0, punch: 0.58, grit: 0.38, room: 0.55 }, T_OPEN3D_END))
+        ping(mut sc, 2_450_000_000u64, 77.0, 0.25, audio.ModalMaterial.Glass, -0.2)
+        ping(mut sc, 3_050_000_000u64, 81.0, 0.24, audio.ModalMaterial.Glass, 0.2)
+        sc.drums(foley, audio.PadRole.FoleyTick, 1u32, 2u32, "....x.......x...", "....5.......6...")
+        sc.drums(kit, audio.PadRole.ClosedHat, 2u32, 2u32, "..x...x...x...x.", "..3...4...3...5.")
+        sc.riser_ns(riser, 2_900_000_000u64, T_STATEMENT, -12.0)
+        sc.swell(audio.SwellCue { end_ns: T_STATEMENT, len_ns: 1_800_000_000u64, midi: 62.0, gain_db: -10.5, bright: 0.46, breath: 0.58, t60_s: 3.0 })
+
+        // Statement (bar 3): the verdict hits.
+        sc.boom(audio.BoomSpec.at(audio.BoomSpec { midi: 31.0, vel: 0.95, decay_ms: 760.0, punch: 0.86, grit: 0.6, room: 0.62 }, T_STATEMENT))
+        sc.braam(audio.BraamSpec { at_ns: T_STATEMENT, dur_ns: 1_650_000_000u64, midi: 26.0, vel: 0.82, swell_ms: 170.0, grit: 0.6, dissonant_st: 1.0, room: 0.55 })
+        sc.glass_chord_ns(glass, T_STATEMENT, audio.Chord.open_studio(key, 1i32, 3i32), 0.82, 5.0, 1.25, 7.0, 5.0)
+        sc.drums(kit, audio.PadRole.Kick, 3u32, 3u32, "x...x...x...x...", "9...7...8...7...")
+        sc.drums(kit, audio.PadRole.Clap, 3u32, 3u32, "....x.......x...", "....9.......8...")
+        sc.drums(kit, audio.PadRole.ClosedHat, 3u32, 3u32, "x.x.x.x.x.x.x.x.", "4545454545454545")
+        sc.bass(sub, 3u32, 3u32, "1...1...1...1...", "9...5...8...6...", 2i32, 10.0)
+        sc.riser_ns(riser, 5_350_000_000u64, T_SIZE, -11.0)
+
+        // Size (bars 4–5).
+        sc.drums(kit, audio.PadRole.Kick, 4u32, 5u32, "x...x...x...x...", "9...7...8...6...")
+        sc.drums(kit, audio.PadRole.Clap, 4u32, 5u32, "....x.......x...", "....6.......6...")
+        sc.drums(kit, audio.PadRole.ClosedHat, 4u32, 5u32, "x.x.x.x.x.x.x.x.", "4545454545454545")
+        sc.drums(kit, audio.PadRole.Rim, 4u32, 5u32, "..x...x...x...x.", "..3...3...3...3.")
+        sc.bass(sub, 4u32, 5u32, "1...1...1...1.3.", "9...5...8...5.4.", 2i32, 10.0)
+        sc.pluck(glass, 4u32, 4u32, "1...3...5...3...", "5...4...6...4...", 4i32)
+        sc.pluck(glass, 5u32, 5u32, "1...3...5...3...", "5...4...6...4...", 4i32)
+        sc.glass_chord_ns(glass, T_SIZE, audio.Chord.open_studio(key, 1i32, 3i32), 0.54, 7.0, 1.3, 7.0, 5.0)
+        sc.glass_chord_ns(glass, T_SIZE_HERO, audio.Chord.open_studio(key, 4i32, 3i32), 0.62, 5.0, 1.1, 7.0, 4.0)
+        sc.boom(audio.BoomSpec.at(audio.BoomSpec { midi: 31.0, vel: 0.72, decay_ms: 520.0, punch: 0.72, grit: 0.45, room: 0.55 }, T_SIZE_HERO))
+        ping(mut sc, T_SIZE_HERO, 86.0, 0.34, audio.ModalMaterial.Bell, 0.1)
+        sc.riser_ns(riser, 9_350_000_000u64, T_LAUNCH, -11.0)
+
+        // Launch (bars 6–7).
+        sc.drums(kit, audio.PadRole.Kick, 6u32, 7u32, "x...x...x.x.x...", "9...7...9.6.7...")
+        sc.drums(kit, audio.PadRole.Clap, 6u32, 7u32, "....x.......x...", "....7.......7...")
+        sc.drums(kit, audio.PadRole.ClosedHat, 6u32, 7u32, "x.x.x.x.x.x.x.x.", "5656565656565656")
+        sc.drums(kit, audio.PadRole.OpenHat, 6u32, 7u32, "..x...x...x...x.", "..3...3...3...3.")
+        sc.bass(sub, 6u32, 7u32, "1...1...5...1...", "9...6...8...6...", 2i32, 8.0)
+        sc.pluck(glass, 6u32, 6u32, "1.2.3.2.5.4.3.2.", "6.4.6.4.7.4.5.4.", 4i32)
+        sc.pluck(glass, 7u32, 7u32, "3.4.5.4.3.2.1.2.", "6.4.6.4.7.4.5.4.", 4i32)
+        sc.glass_chord_ns(glass, T_LAUNCH, audio.Chord.open_studio(key, 1i32, 3i32), 0.56, 7.0, 1.2, 7.0, 5.0)
+        sc.glass_chord_ns(glass, T_LAUNCH_HERO, audio.Chord.open_studio(key, 4i32, 3i32), 0.66, 5.0, 1.1, 7.0, 4.0)
+        sc.boom(audio.BoomSpec.at(audio.BoomSpec { midi: 31.0, vel: 0.74, decay_ms: 520.0, punch: 0.72, grit: 0.45, room: 0.55 }, T_LAUNCH_HERO))
+        ping(mut sc, T_LAUNCH_HERO, 88.0, 0.32, audio.ModalMaterial.Bell, -0.1)
+        sc.riser_ns(riser, 13_350_000_000u64, T_TAB, -11.0)
+
+        // Loaded tab (bars 8–9).
+        sc.drums(kit, audio.PadRole.Kick, 8u32, 9u32, "x..x..x.x..x..x.", "9..6..7.8..6..7.")
+        sc.drums(kit, audio.PadRole.Clap, 8u32, 9u32, "....x.......x...", "....7.......8...")
+        sc.drums(kit, audio.PadRole.ClosedHat, 8u32, 9u32, "x.xxx.x.x.xxx.x.", "4545645454564545")
+        sc.drums(kit, audio.PadRole.Rim, 8u32, 9u32, "..x...x...x...x.", "..4...4...4...4.")
+        sc.bass(sub, 8u32, 9u32, "1...1...3...1.5.", "9...6...7...6.5.", 2i32, 8.0)
+        sc.pluck(glass, 8u32, 8u32, "1.2.3.5.3.2.1.3.", "5.4.6.4.5.4.6.4.", 4i32)
+        sc.pluck(glass, 9u32, 9u32, "3.4.5.6.5.4.3.5.", "5.4.6.4.5.4.6.4.", 4i32)
+        sc.glass_chord_ns(glass, T_TAB, audio.Chord.open_studio(key, 1i32, 3i32), 0.56, 7.0, 1.2, 7.0, 5.0)
+        sc.glass_chord_ns(glass, T_TAB_HERO, audio.Chord.open_studio(key, 5i32, 3i32), 0.66, 5.0, 1.1, 7.0, 4.0)
+        sc.boom(audio.BoomSpec.at(audio.BoomSpec { midi: 31.0, vel: 0.74, decay_ms: 520.0, punch: 0.72, grit: 0.45, room: 0.55 }, T_TAB_HERO))
+        ping(mut sc, T_TAB_HERO, 90.0, 0.30, audio.ModalMaterial.Glass, 0.15)
+        sc.riser_ns(riser, 17_350_000_000u64, T_MEMORY, -12.0)
+
+        // Idle memory (bars 10–11): half-time tension before the feature run.
+        sc.drums(kit, audio.PadRole.Kick, 10u32, 11u32, "x.......x.......", "9.......7.......")
+        sc.drums(kit, audio.PadRole.Clap, 10u32, 11u32, "........x.......", "........8.......")
+        sc.drums(kit, audio.PadRole.ClosedHat, 10u32, 11u32, "....x...x.x.x...", "....3...3.4.3...")
+        sc.bass(sub, 10u32, 11u32, "1~~~~~~~1~~~~~~~", "9.......8.......", 2i32, 30.0)
+        sc.glass_chord_ns(glass, T_MEMORY, audio.Chord.open_studio(key, 1i32, 2i32), 0.50, 240.0, 3.0, 9.0, 32.0)
+        sc.glass_chord_ns(glass, T_MEMORY_HERO, audio.Chord.open_studio(key, 4i32, 3i32), 0.56, 200.0, 2.8, 9.0, 28.0)
+        sc.boom(audio.BoomSpec.at(audio.BoomSpec { midi: 29.0, vel: 0.72, decay_ms: 620.0, punch: 0.68, grit: 0.42, room: 0.60 }, T_MEMORY))
+        sc.boom(audio.BoomSpec.at(audio.BoomSpec { midi: 31.0, vel: 0.66, decay_ms: 560.0, punch: 0.68, grit: 0.42, room: 0.58 }, T_MEMORY_HERO))
+        ping(mut sc, T_MEMORY_HERO, 74.0, 0.34, audio.ModalMaterial.Bell, -0.15)
+        sc.riser_ns(riser, 20_400_000_000u64, T_FEATURES, -6.0)
+        sc.swell(audio.SwellCue { end_ns: T_FEATURES, len_ns: 1_600_000_000u64, midi: 50.0, gain_db: -9.0, bright: 0.52, breath: 0.50, t60_s: 3.2 })
+
+        // Features (bars 12–15): four bars, four cards, everything forward.
+        sc.drums(kit, audio.PadRole.Kick, 12u32, 15u32, "x...x...x...x...", "9...7...8...7...")
+        sc.drums(kit, audio.PadRole.Clap, 12u32, 15u32, "....x.......x...", "....8.......8...")
+        sc.drums(kit, audio.PadRole.ClosedHat, 12u32, 15u32, "x.x.x.x.x.x.x.x.", "5656565656565656")
+        sc.drums(kit, audio.PadRole.OpenHat, 12u32, 15u32, "..x...x...x...x.", "..4...4...4...4.")
+        sc.drums(kit, audio.PadRole.Rim, 12u32, 15u32, ".x..x..x.x..x..x", ".3..3..3.3..3..3")
+        sc.bass(sub, 12u32, 12u32, "1...1...1...1.5.", "9...6...8...6.5.", 2i32, 8.0)
+        sc.bass(sub, 13u32, 13u32, "3...3...3...3.7.", "9...6...8...6.5.", 2i32, 8.0)
+        sc.bass(sub, 14u32, 14u32, "4...4...4...4.1.", "9...6...8...6.5.", 2i32, 8.0)
+        sc.bass(sub, 15u32, 15u32, "5...5...5...5.2.", "9...6...8...6.5.", 2i32, 8.0)
+        sc.pluck(glass, 12u32, 12u32, "1.3.5.8.5.3.1.3.", "6.4.6.4.7.4.5.4.", 4i32)
+        sc.pluck(glass, 13u32, 13u32, "3.5.7.3.7.5.3.5.", "6.4.6.4.7.4.5.4.", 4i32)
+        sc.pluck(glass, 14u32, 14u32, "4.6.8.4.8.6.4.6.", "6.4.6.4.7.4.5.4.", 4i32)
+        sc.pluck(glass, 15u32, 15u32, "5.7.9.5.9.7.5.7.", "6.4.6.4.7.4.5.4.", 4i32)
+        sc.glass_chord_ns(glass, T_FEATURES, audio.Chord.open_studio(key, 1i32, 3i32), 0.64, 5.0, 1.1, 7.0, 4.0)
+        sc.glass_chord_ns(glass, T_FEATURES + 2_000_000_000u64, audio.Chord.open_studio(key, 3i32, 3i32), 0.58, 5.0, 1.1, 7.0, 4.0)
+        sc.glass_chord_ns(glass, T_FEATURES + 4_000_000_000u64, audio.Chord.open_studio(key, 4i32, 3i32), 0.58, 5.0, 1.1, 7.0, 4.0)
+        sc.glass_chord_ns(glass, T_FEATURES + 6_000_000_000u64, audio.Chord.open_studio(key, 5i32, 3i32), 0.62, 5.0, 1.1, 7.0, 4.0)
+        sc.boom(audio.BoomSpec.at(audio.BoomSpec { midi: 31.0, vel: 0.86, decay_ms: 600.0, punch: 0.78, grit: 0.5, room: 0.58 }, T_FEATURES))
+        sc.boom(audio.BoomSpec.at(audio.BoomSpec { midi: 31.0, vel: 0.62, decay_ms: 440.0, punch: 0.70, grit: 0.45, room: 0.52 }, T_FEATURES + 2_000_000_000u64))
+        sc.boom(audio.BoomSpec.at(audio.BoomSpec { midi: 31.0, vel: 0.62, decay_ms: 440.0, punch: 0.70, grit: 0.45, room: 0.52 }, T_FEATURES + 4_000_000_000u64))
+        sc.boom(audio.BoomSpec.at(audio.BoomSpec { midi: 31.0, vel: 0.66, decay_ms: 460.0, punch: 0.72, grit: 0.45, room: 0.54 }, T_FEATURES + 6_000_000_000u64))
+        ping(mut sc, T_FEATURES, 86.0, 0.30, audio.ModalMaterial.Bell, 0.0)
+        ping(mut sc, T_FEATURES + 2_000_000_000u64, 81.0, 0.26, audio.ModalMaterial.Glass, -0.2)
+        ping(mut sc, T_FEATURES + 4_000_000_000u64, 84.0, 0.26, audio.ModalMaterial.Glass, 0.2)
+        ping(mut sc, T_FEATURES + 6_000_000_000u64, 88.0, 0.30, audio.ModalMaterial.Bell, 0.0)
+        sc.riser_ns(riser, 28_950_000_000u64, T_INSTALL, -8.0)
+        sc.swell(audio.SwellCue { end_ns: T_INSTALL, len_ns: 1_400_000_000u64, midi: 50.0, gain_db: -9.5, bright: 0.5, breath: 0.5, t60_s: 3.0 })
+
+        // Install (bars 16–17): typing pocket, then the lift.
+        sc.drums(kit, audio.PadRole.Kick, 16u32, 16u32, "x.......x.......", "8.......5.......")
+        sc.drums(kit, audio.PadRole.Clap, 16u32, 16u32, "....x.......x...", "....6.......5...")
+        sc.drums(kit, audio.PadRole.ClosedHat, 16u32, 16u32, "..x...x...x...x.", "..4...4...3...4.")
+        sc.bass(sub, 16u32, 16u32, "4~~~~~~~4~~~~~~~", "8.......6.......", 2i32, 24.0)
+        ping(mut sc, T_INSTALL, 86.0, 0.30, audio.ModalMaterial.Bell, 0.0)
+        for i in 0..10u64 {
+            let at = T_INSTALL + 150_000_000u64 + i * 152_000_000u64
+            sc.cue_ns(foley, audio.PadRole.FoleyTick, at, -14.0 + (i % 3u64).to_f32(), 0.0, -0.15 + 0.3 * (i % 2u64).to_f32())
+        }
+        sc.drums(kit, audio.PadRole.Kick, 17u32, 17u32, "x...x...x...x...", "9...7...8...7...")
+        sc.drums(kit, audio.PadRole.Clap, 17u32, 17u32, "....x.......x...", "....8.......8...")
+        sc.drums(kit, audio.PadRole.ClosedHat, 17u32, 17u32, "x.x.x.x.x.x.x.x.", "5656565656565656")
+        sc.bass(sub, 17u32, 17u32, "5...5...5...5...", "9...6...8...6...", 2i32, 8.0)
+        sc.pluck(glass, 17u32, 17u32, "5.7.9.5.9.7.5.7.", "6.4.6.4.7.4.5.4.", 4i32)
+        sc.glass_chord_ns(glass, T_INSTALLED, audio.Chord.open_studio(key, 5i32, 3i32), 0.62, 5.0, 1.1, 7.0, 4.0)
+        sc.boom(audio.BoomSpec.at(audio.BoomSpec { midi: 31.0, vel: 0.72, decay_ms: 520.0, punch: 0.74, grit: 0.46, room: 0.55 }, T_INSTALLED))
+        ping(mut sc, T_INSTALLED, 88.0, 0.32, audio.ModalMaterial.Bell, 0.0)
+        sc.riser_ns(riser, 32_950_000_000u64, T_FINAL, -5.0)
+        sc.swell(audio.SwellCue { end_ns: T_FINAL, len_ns: 1_900_000_000u64, midi: 50.0, gain_db: -8.0, bright: 0.5, breath: 0.52, t60_s: 3.4 })
+
+        // Final (bars 18–20): the drop and lockup hold.
+        sc.boom(audio.BoomSpec.at(audio.BoomSpec { midi: 29.0, vel: 1.0, decay_ms: 900.0, punch: 0.88, grit: 0.62, room: 0.66 }, T_FINAL))
+        sc.braam(audio.BraamSpec { at_ns: T_FINAL, dur_ns: 2_400_000_000u64, midi: 26.0, vel: 0.78, swell_ms: 110.0, grit: 0.58, dissonant_st: 0.0, room: 0.60 })
+        sc.drums(kit, audio.PadRole.Kick, 18u32, 20u32, "x...x...x...x...", "9...6...8...6...")
+        sc.drums(kit, audio.PadRole.Clap, 18u32, 20u32, "....x.......x...", "....8.......7...")
+        sc.drums(kit, audio.PadRole.ClosedHat, 18u32, 20u32, "x.x.x.x.x.x.x.x.", "4545454545454545")
+        sc.drums(kit, audio.PadRole.OpenHat, 18u32, 20u32, "..x...x...x...x.", "..3...3...3...3.")
+        sc.bass(sub, 18u32, 18u32, "1...1...1...1...", "9...6...8...6...", 2i32, 10.0)
+        sc.bass(sub, 19u32, 19u32, "4...4...4...4...", "9...6...8...6...", 2i32, 10.0)
+        sc.bass(sub, 20u32, 20u32, "1~~~~~~~1~~~~~~~", "9.......7.......", 2i32, 30.0)
+        sc.glass_chord_ns(glass, T_FINAL, audio.Chord.open_studio(key, 1i32, 3i32), 0.80, 28.0, 3.2, 8.0, 8.0)
+        sc.glass_chord_ns(glass, T_FINAL + 2_000_000_000u64, audio.Chord.open_studio(key, 4i32, 3i32), 0.56, 30.0, 2.8, 8.0, 10.0)
+        sc.glass_chord_ns(glass, T_FINAL + 4_000_000_000u64, audio.Chord.open_studio(key, 1i32, 3i32), 0.62, 25.0, 3.6, 8.0, 8.0)
+        sc.pluck(glass, 18u32, 18u32, "1.3.5.8.5.3.1...", "6.5.6.7.5.4.5...", 4i32)
+        sc.pluck(glass, 19u32, 19u32, "4.6.8.4.8.6.4...", "6.5.6.7.5.4.5...", 4i32)
+        sc.pluck(glass, 20u32, 20u32, "1...3...5...1...", "6...5...6...4...", 4i32)
+        ping(mut sc, T_FINAL, 86.0, 0.38, audio.ModalMaterial.Bell, 0.0)
+        ping(mut sc, T_FINAL + 2_000_000_000u64, 81.0, 0.28, audio.ModalMaterial.Bell, -0.2)
+        ping(mut sc, T_FINAL + 4_000_000_000u64, 86.0, 0.34, audio.ModalMaterial.Bell, 0.2)
+        ping(mut sc, 38_950_000_000u64, 74.0, 0.30, audio.ModalMaterial.Bell, 0.0)
+        sc.tail_fade(39_200_000_000u64)
+
+        let buf = sc.bounce(audio.KitBank.empty())
+        bloodshot.write_wav_i16(path, buf)?
+}
+
+priv fn build_scene(audio_path: Option<str>) -> bloodshot.Scene<Rig> needs { std.sys.Fs, bloodshot.TextHost } fails { bloodshot.Error } {
+    let _ = bloodshot.register_font_file("assets/fonts/anton.ttf", DISPLAY)
+    let _ = bloodshot.register_font_file("assets/fonts/ibm-plex-mono-400.ttf", MONO)
+
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Open")
+    seq.seek(T_STATEMENT)
+    let _ = seq.beat("Statement")
+    seq.seek(T_SIZE)
+    let _ = seq.beat("Size")
+    seq.seek(T_SIZE_HERO)
+    let _ = seq.beat("SizeWins")
+    seq.seek(T_LAUNCH)
+    let _ = seq.beat("Launch")
+    seq.seek(T_LAUNCH_HERO)
+    let _ = seq.beat("LaunchWins")
+    seq.seek(T_TAB)
+    let _ = seq.beat("Tab")
+    seq.seek(T_TAB_HERO)
+    let _ = seq.beat("TabWins")
+    seq.seek(T_MEMORY)
+    let _ = seq.beat("Memory")
+    seq.seek(T_MEMORY_HERO)
+    let _ = seq.beat("MemoryWins")
+    seq.seek(T_FEATURES)
+    let _ = seq.beat("Truecolor")
+    seq.seek(T_FEATURES + 2_000_000_000u64)
+    let _ = seq.beat("Graphics")
+    seq.seek(T_FEATURES + 4_000_000_000u64)
+    let _ = seq.beat("Splits")
+    seq.seek(T_FEATURES + 6_000_000_000u64)
+    let _ = seq.beat("Palette")
+    seq.seek(T_INSTALL)
+    let _ = seq.beat("Install")
+    seq.seek(T_INSTALLED)
+    let _ = seq.beat("Installed")
+    seq.seek(T_FINAL)
+    let _ = seq.beat("Final")
+
+    let images: Vec<bloodshot.ImageSpec> = [
+        bloodshot.ImageSpec { slot: 1u32, path: "assets/bloodtty/logo-dark.png" },
+        bloodshot.ImageSpec { slot: 2u32, path: "assets/bloodtty/icon.png" },
+        bloodshot.ImageSpec { slot: 3u32, path: "assets/bloodtty/truecolor.png" },
+        bloodshot.ImageSpec { slot: 4u32, path: "assets/bloodtty/graphics.png" },
+        bloodshot.ImageSpec { slot: 5u32, path: "assets/bloodtty/splits.png" },
+        bloodshot.ImageSpec { slot: 6u32, path: "assets/bloodtty/palette.png" },
+    ]
+    let fonts: Vec<bloodshot.FontSpec> = [
+        bloodshot.FontSpec { slot: DISPLAY, spec: "assets/fonts/anton.ttf" },
+        bloodshot.FontSpec { slot: MONO, spec: "assets/fonts/ibm-plex-mono-400.ttf" },
+    ]
+    let cuts: Vec<u64> = [
+        T_OPEN3D_END, T_STATEMENT, T_SIZE, T_SIZE_HERO, T_LAUNCH, T_LAUNCH_HERO, T_TAB, T_TAB_HERO,
+        T_MEMORY, T_MEMORY_HERO, T_FEATURES, T_FEATURES + 2_000_000_000u64,
+        T_FEATURES + 4_000_000_000u64, T_FEATURES + 6_000_000_000u64, T_INSTALL,
+        T_INSTALLED, T_FINAL,
+    ]
+    let whips: Vec<bloodshot.Span> = [
+        bloodshot.Span { start_ns: T_STATEMENT, end_ns: T_STATEMENT + 260_000_000u64 },
+        bloodshot.Span { start_ns: T_FEATURES, end_ns: T_FEATURES + 400_000_000u64 },
+    ]
+    let clips: Vec<bloodshot.AudioClip> = match audio_path {
+        .Some(wav) => {
+            compose_score(wav.clone())?
+            [bloodshot.AudioClip.single(wav)]
+        }
+        .None => []
+    }
+    let g = bloodshot.Geometry3D {}
+    let drop_id = g.add(drop_mesh())
+    let floor_id = g.add(bloodshot.Mesh3D.cyclorama(30.0, 10.0, -8.0, 3.6, 12.0))
+    let card_id = g.add(bloodshot.Mesh3D.panel())
+    bloodshot.Scene<Rig> {
+        title: "Bloodtty"
+        duration_ns: T_END
+        rig: Rig { duration_ms: 40000u64, drop: drop_id, floor: floor_id, card: card_id }
+        geometry: move g
+        tl: seq.compile_timeline()?
+        spec: bloodshot.CanvasSpec { deep: true, ..bloodshot.CanvasSpec.hd1080p60() }
+        auto_glide: true
+        fonts: move fonts
+        images: move images
+        audio: move clips
+        cuts: move cuts
+        whips: move whips
+    }
+}
+
+pub fn run(args: Vec<str>) -> u8 needs {
+    std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock,
+    ui.WindowHost, bloodshot.Host, bloodshot.TextHost
+} {
+    let params = try { bloodshot.FilmParams.parse(args)? } catch { u => return cli.report(u) }
+    try {
+        params.apply_cli_overrides()?
+        let .Some(opts) = params.finish()? else { return 0u8 }
+        if !opts.uses_audio() {
+            return bloodshot.run_scene_cli(build_scene(.None)?, opts)
+        }
+        let tmp_dir = std.sys.temp_dir()
+        let (pid, nonce) = std.sys.Fs.temp_seed("bloodtty-launch")
+        let wav = std.path.join_in(std.path.host_flavor(), tmp_dir, "bloodshot-bloodtty-${pid}-${nonce}.wav")
+        defer { std.sys.Fs.remove(wav) ?? () }
+        bloodshot.run_scene_cli(build_scene(.Some(wav.clone()))?, opts)
+    } catch {
+        e => { std.sys.Stdio.eprintln("bloodtty: ${e.detail}"); 1u8 }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        run(std.os.args())
+    }
+}
