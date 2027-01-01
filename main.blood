@@ -2952,11 +2952,11 @@ priv fn bt_spawn_pane(
                     if !allow_cwd_fallback || eff_cwd.is_empty() || cmd.len() > 0u64 {
                         return false
                     }
-                    eff_cwd = ""
+                    eff_cwd = app.home.clone()
                     actions.clear()
                     let retry_opt: Option<ui.terminal.LocalSession> = bt_spawn_local_session(
                         cmd,
-                        "",
+                        eff_cwd.clone(),
                         size,
                         enable_si,
                         login_shell,
@@ -6712,10 +6712,18 @@ priv fn bt_run_app(parsed: DmArgs) -> u8
         .Demo | .Remote { .. } => "",
     }
     let initial_cmd: str = if parsed_cmd.len() > 0u64 { parsed_cmd } else { cfg_cmd }
+    let cwd_res: Result<str, std.sys.IoError> = try { .Ok(std.sys.Fs.resolve(".")?) } catch { e => .Err(e) }
+    let process_cwd: str = match cwd_res {
+        .Ok(p) => p,
+        .Err(_) => "",
+    }
+    let default_home_cwd: bool = process_cwd.len() == 0u64 || process_cwd == "/"
     let cfg_cwd: str = match cfg_ghostty_get(cfg, "working-directory") {
         .Some(w) => {
             let wt: str = w.trim()
-            if wt.len() == 0u64 || wt == "inherit" {
+            if wt.len() == 0u64 {
+                if default_home_cwd { home.clone() } else { "" }
+            } else if wt == "inherit" {
                 ""
             } else if wt == "home" || wt == "~" {
                 home.clone()
@@ -6725,10 +6733,19 @@ priv fn bt_run_app(parsed: DmArgs) -> u8
                 wt.clone()
             }
         },
-        .None => "",
+        .None => if default_home_cwd { home.clone() } else { "" },
     }
     let initial_cwd: str = match parsed.cwd {
-        .Some(d) => d.clone(),
+        .Some(d) => {
+            let dt: str = d.trim()
+            if dt == "home" || dt == "~" {
+                home.clone()
+            } else if dt.starts_with("~/") {
+                std.text.concat(home, dt[1u64..dt.len()])
+            } else {
+                dt.clone()
+            }
+        },
         .None => cfg_cwd,
     }
     let trace_interval: u64 = dm_parse_trace_interval(std.sys.Env.var("BLOOD_BLOODTTY_TRACE"))
