@@ -180,7 +180,7 @@ Package a development or release build on macOS (Xcode Command Line Tools):
 
 ```sh
 scripts/package-mac.sh --dev --unsigned
-scripts/package-mac-release.sh --version 1.0.4 --out target/release
+scripts/package-mac-release.sh --version 1.0.5 --out target/release
 ```
 
 Tag releases run `.github/workflows/release.yml`, which runs checks and publishes the DMG, ZIP, appcast and metadata. The same pipeline can be run locally from a tagged checkout with `scripts/package-mac-release.sh`.
